@@ -290,6 +290,7 @@ await step("accessibilité (axe, WCAG 2 A/AA) : vues, thèmes, panneaux", async 
   const axe = readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
   const found = [];
   const audit = async (page, what) => {
+    await page.waitForFunction(() => window.__carnet?.presse);
     if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ content: axe });
     const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "best-practice"] })).violations.map((x) => `${x.id} ×${x.nodes.length} (${x.nodes[0].target.join(" ")})`));
     for (const x of v) found.push(`${what} : ${x}`);
@@ -355,7 +356,11 @@ await step("téléphone sans stylet actif : le doigt dessine, deux doigts défil
   const m = await b.newContext({ ...devices["Pixel 7"] });
   const q = await m.newPage();
   await q.goto(url);
-  await q.waitForFunction(() => window.__carnet?.core);
+  // Vérifier le placement après l’initialisation du rendu, y compris sur les jours en fin de semaine.
+  await q.waitForFunction(() => window.__carnet?.presse);
+  const fixed = (id) => q.locator(id).evaluate(el => getComputedStyle(el).position);
+  eq(await fixed("#cn-tab"), "fixed", "barre de navigation attachée à l’écran");
+  eq(await fixed("#cn-fab"), "fixed", "bouton de saisie attaché à l’écran");
   const t = await m.newCDPSession(q);
   const touch = async (frames, radius = 4) => {
     // frames : une liste de positions de doigts [[x, y], …] par instant ; le premier pose, le dernier lève.
@@ -369,6 +374,7 @@ await step("téléphone sans stylet actif : le doigt dessine, deux doigts défil
     return window.__carnet.decor.items(k).filter((i) => i.type === "stroke").length;
   });
   await q.tap("#cn-more-open");
+  eq(await fixed("#cn-more"), "fixed", "feuille Plus attachée à l’écran");
   await q.tap('#cn-more [data-proxy="cn-draw"]');
   const at = await q.evaluate(() => {
     const b = document.querySelector(`#spread [data-block="day:${window.__carnet.ctx.now}"]`);

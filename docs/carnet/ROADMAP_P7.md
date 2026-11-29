@@ -397,7 +397,7 @@ banc `tools/carnet-bench-core.ts` : vue Mois < 5 ms sur un an de données.
       protège sa nouvelle place. Une tâche planifiée dans le mois reste traitée pour cette revue.
 - [x] Reprendre à la tâche sélectionnée après fermeture. Les décisions passent par le journal IndexedDB
       et voyagent avec la sauvegarde du carnet. Après la dernière tâche, ouvrir le mois suivant.
-- [ ] Recette sur le téléphone de référence avec Gboard, TalkBack et réouverture hors ligne.
+- [ ] Vérifier la réouverture hors ligne sur le téléphone de référence. La recette manuelle Gboard et TalkBack est reportée.
 
 Le parcours automatisé Pixel 7 couvre les quatre décisions, l’annulation, la première ouverture
 hors ligne, la fermeture de l’onglet et la reprise de la sélection. Il vérifie aussi la revue avec

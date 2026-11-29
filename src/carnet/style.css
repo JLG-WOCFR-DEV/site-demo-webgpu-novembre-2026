@@ -22,6 +22,8 @@
   --serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --g: 26px;
+  /* Presse rend le body transparent au-dessus du canvas. Le document garde la couleur du papier. */
+  background-color: var(--paper);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -1764,12 +1766,19 @@ body > .cn-settings.cn-settings.cn-settings {
   .cn-foot {
     margin-top: 8px;
   }
-  .cn-tab {
+  /* Ces commandes restent attachées à l’écran quand Presse superpose le DOM au canvas. */
+  #cn-tab, #cn-fab {
     position: fixed;
+    z-index: 18;
+  }
+  #cn-more {
+    position: fixed;
+    z-index: 21;
+  }
+  .cn-tab {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 18;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     padding: 4px 4px env(safe-area-inset-bottom, 0px);
@@ -1810,10 +1819,8 @@ body > .cn-settings.cn-settings.cn-settings {
     stroke-width: 2.1;
   }
   .cn-fab {
-    position: fixed;
     right: max(16px, env(safe-area-inset-right, 0px));
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-    z-index: 18;
     display: grid;
     place-items: center;
     width: 56px;
@@ -1838,11 +1845,9 @@ body > .cn-settings.cn-settings.cn-settings {
     transform: scale(0.94);
   }
   .cn-sheet:not([hidden]) {
-    position: fixed;
     left: 8px;
     right: 8px;
     bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-    z-index: 21;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
