@@ -185,6 +185,7 @@ impl Notebook {
                         .map(|e| Line {
                             entry: e.clone(),
                             departed_to: None,
+                            scheduled: false,
                         })
                         .collect(),
                     days,

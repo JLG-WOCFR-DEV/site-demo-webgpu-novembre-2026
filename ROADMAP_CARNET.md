@@ -435,12 +435,17 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       Réglages ; exemple décoré ; jours vides allégés ; douze thèmes du mois (accent lisible vérifié, page de garde
       dessinée à la plume, intention du mois, bordure de marge). e2e 25 étapes ; JS gzip 57,3 Ko.
 
+- [x] **Revue mensuelle L6.1, 29 novembre**. Les tâches des jours, semaines et pages du mois se traitent
+      depuis « Faire le point du mois ». Les décisions et leur annulation survivent à la réouverture.
+- [ ] Valider la saisie Gboard, le parcours TalkBack et la reprise hors ligne sur téléphone. Observer
+      un cycle de 30 jours avant de choisir le lot suivant.
+
 #### P8–P14 — « qualité Notion » (à faire, 23 novembre)
 
 Feuille de route : [`docs/carnet/ROADMAP_NOTION.md`](docs/carnet/ROADMAP_NOTION.md). Manuel de Carnet (design system
 inspiré du NHS), éditeur de blocs (texte riche, imbrication, `/`, annuler), pages et liens, bases de données et vues
 (moteur de requêtes Rust), WebGPU étendu (traits, autocollants, page qui tourne), GPUI pour une app bureau et essai
-web à portes, synchro chiffrée, import Notion/Markdown. Le reste de P7 s'y intercale (§ 11).
+web à portes, import Notion/Markdown. Options à arbitrer après la revue mensuelle (§ 12). La synchro reste suspendue à D10.
 
 #### Sauvegardes locales (D10) — avancement
 

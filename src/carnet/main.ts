@@ -42,7 +42,7 @@ import { Decor } from "./decor.ts";
 import { icsKey, parseIcs } from "./ics.ts";
 import { getMedia, mediaAvailable, prepare, putMedia, restoreMedia, sweep } from "./media.ts";
 import { fetchDaily, isStale, locate, savedPlace, savePlace, searchPlaces, type Daily, type Place as WxPlace } from "./weather.ts";
-import { addMonths, monthOf, render, titleFor, type RenderCtx, type View } from "./view.ts";
+import { addMonths, monthOf, reviewMonthFor, render, titleFor, type RenderCtx, type View } from "./view.ts";
 import { flyBetween } from "./flight.ts";
 import { initShell, sampleBannerHidden, showSampleBanner } from "./shell.ts";
 import { seedDecor } from "./sample-decor.ts";
@@ -84,6 +84,7 @@ function draw() {
   $("#cn-sample").hidden = !isSample() || sampleBannerHidden();
   helpCard();
   entryDrag.bindRows();
+  reviewPanel?.refresh();
   // Préférences du carnet (P7) : l'apparence ne se réapplique que si elles ont changé (ici, dans un
   // autre onglet, ou par une restauration).
   const sig = signature(core);
@@ -369,8 +370,44 @@ function focusNextGhost() {
   spread.querySelector<HTMLElement>(".cn-ghost")?.focus({ preventScroll: true });
 }
 
+let reviewPanel: { refresh(): void } | undefined;
+let openingReview = false;
+const reviewCursor = "carnet.revue";
+async function openReview(month: string, task = "") {
+  if (openingReview || reviewPanel) return;
+  openingReview = true;
+  try {
+    const { showReview } = await import("./review.ts");
+    reviewPanel = showReview(month, task, {
+      read: () => core.monthReview(month),
+      decide: (id, action, date) => act(() => { core.reviewTask(month, id, action, date); return true; }) === true,
+      undo: (id, token) => act(() => { core.undoReview(month, id, token); return true; }) === true,
+      remember: (id) => lsSet(reviewCursor, `${month}:${id}`),
+      close: (finished) => {
+        reviewPanel = undefined;
+        lsSet(reviewCursor, "");
+        if (finished) {
+          if (!$("#cn-settings").hidden) $("#cn-settings-close").click();
+          act(() => core.dismiss(`review:${month}`));
+          void openView("month", `${addMonths(month, 1)}-01`);
+        }
+      },
+    });
+  } catch (e) {
+    toast(e instanceof Error ? e.message : String(e));
+  } finally {
+    openingReview = false;
+  }
+}
+
+$("#cn-review-open").addEventListener("click", () => {
+  void openReview(ctx.view === "month" ? monthOf(ctx.cur) : reviewMonthFor(ctx.now));
+});
 spread.addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
+  const review = t.closest<HTMLElement>("[data-review], [data-dismiss-review]");
+  if (review?.dataset.review) return void openReview(review.dataset.review);
+  if (review?.dataset.dismissReview) return void act(() => core.dismiss(`review:${review.dataset.dismissReview}`));
   const col = t.closest<HTMLElement>("[data-col]");
   if (col && col.tagName === "BUTTON") {
     ctx.col = col.dataset.col!;
@@ -1510,6 +1547,8 @@ async function boot() {
     if (document.hidden) void store.flush();
   });
   draw();
+  const cursor = lsGet(reviewCursor)?.match(/^(\d{4}-(?:0[1-9]|1[0-2])):([\s\S]*)$/);
+  if (cursor) void openReview(cursor[1]!, cursor[2]);
   if (seeded) decorateSample();
   void startCloud();
   void refreshWeather();

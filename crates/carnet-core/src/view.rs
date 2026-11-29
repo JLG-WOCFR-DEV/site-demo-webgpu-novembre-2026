@@ -15,6 +15,7 @@ pub struct Line {
     pub entry: Entry,
     /// Pour une ligne « > » : la place actuelle de l'entrée.
     pub departed_to: Option<Place>,
+    pub scheduled: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -83,6 +84,7 @@ fn line(e: &Entry) -> Line {
     Line {
         entry: e.clone(),
         departed_to: None,
+        scheduled: false,
     }
 }
 
@@ -120,18 +122,22 @@ pub(crate) fn departed_from(live: &[Entry], here: &Place) -> Vec<Line> {
 }
 
 fn departed(live: &[Entry], here: &Place) -> Vec<Line> {
-    let mut v: Vec<Entry> = live
+    let on_page =
+        |p: &Place| p == here || (matches!(here.scope, Scope::Month(_)) && p.scope == here.scope);
+    let mut lines: Vec<_> = live
         .iter()
-        .filter(|e| e.place != *here && e.trail.iter().any(|d| d.from == *here))
-        .cloned()
-        .collect();
-    sort_day(&mut v);
-    v.into_iter()
-        .map(|e| Line {
-            departed_to: Some(e.place.clone()),
-            entry: e,
+        .filter(|e| !on_page(&e.place))
+        .filter_map(|e| {
+            let d = e.trail.iter().rev().find(|d| on_page(&d.from))?;
+            Some(Line {
+                departed_to: Some(d.to.clone().unwrap_or_else(|| e.place.clone())),
+                scheduled: d.scheduled,
+                entry: e.clone(),
+            })
         })
-        .collect()
+        .collect();
+    lines.sort_by(|a, b| by_time(&a.entry, &b.entry));
+    lines
 }
 
 impl Notebook {

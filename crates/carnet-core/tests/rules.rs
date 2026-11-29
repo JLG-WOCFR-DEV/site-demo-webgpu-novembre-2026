@@ -399,6 +399,12 @@ fn import_v0_merges_copy_chains_and_is_idempotent() {
         .map(|t| t.from.day.unwrap().to_string())
         .collect();
     assert_eq!(from, ["2026-11-03", "2026-11-04"]);
+    let old = nb.day_view(d("2026-11-03"), d("2026-11-05"), 0);
+    assert!(!old.departed[0].scheduled);
+    assert_eq!(
+        old.departed[0].departed_to,
+        Some(Place::day(d("2026-11-05")))
+    );
     assert_eq!(nb.get("b1").unwrap().time.as_deref(), Some("07:45"));
     assert_eq!(
         nb.get("n1").unwrap().place.scope,

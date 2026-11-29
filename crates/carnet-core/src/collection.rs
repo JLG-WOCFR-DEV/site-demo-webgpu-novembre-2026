@@ -198,6 +198,7 @@ impl Notebook {
                 .map(|entry| Line {
                     entry,
                     departed_to: None,
+                    scheduled: false,
                 })
                 .collect(),
             departed: crate::view::departed_from(&live, &here),

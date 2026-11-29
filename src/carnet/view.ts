@@ -51,7 +51,7 @@ const fShort = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short"
 
 const GLYPH: Record<Line["state"], string> = { open: "•", done: "×", cancelled: "•" };
 const STATE_LABEL: Record<Line["state"], string> = { open: "ouverte", done: "faite", cancelled: "annulée" };
-const glyphOf = (e: Line) => (e.departedTo ? ">" : e.kind === "event" ? "○" : e.kind === "note" ? "–" : GLYPH[e.state]);
+const glyphOf = (e: Line) => (e.departedTo ? (e.scheduled ? "<" : ">") : e.kind === "event" ? "○" : e.kind === "note" ? "–" : GLYPH[e.state]);
 const stateClass = (e: Line) => (e.departedTo ? "migrated" : e.state);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -61,6 +61,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return n;
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function reviewMonthFor(day: Day) {
+  return Number(day.slice(8)) <= 5 ? addMonths(monthOf(day), -1) : monthOf(day);
+}
 
 export function weekRange(ws: Day) {
   const a = parseDay(ws);
@@ -185,7 +189,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       (b as HTMLButtonElement).disabled = e.kind !== "task" || !!e.departedTo;
       b!.setAttribute(
         "aria-label",
-        e.departedTo ? `Tâche migrée vers ${placeLabel(e.departedTo.day)}` : e.kind === "task" ? `Tâche ${STATE_LABEL[e.state]}, changer l’état` : e.kind === "event" ? "Événement" : "Note",
+        e.departedTo ? `Tâche ${e.scheduled ? "planifiée" : "reportée"} vers ${placeLabel(e.departedTo.day)}` : e.kind === "task" ? `Tâche ${STATE_LABEL[e.state]}, changer l’état` : e.kind === "event" ? "Événement" : "Note",
       );
       time!.textContent = dated && e.place.day ? `${Number(e.place.day.slice(8))}${e.time ? ` · ${e.time}` : ""}` : (e.time ?? "");
       const t = body!.firstElementChild as HTMLElement;
@@ -318,6 +322,20 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
   input.placeholder = big ? "Écris une ligne…  « . appeler Marc »  « o 14:00 dentiste »" : "ajouter une ligne";
   input.setAttribute("aria-label", `Nouvelle entrée, ${fWeek.format(d)}`);
 
+  const reviewMonth = reviewMonthFor(k);
+  const n = d.getDate();
+  const showReview = big && k === ctx.now && (n >= 28 || n <= 5) && !ctx.core.isDismissed(`review:${reviewMonth}`);
+  let reminder = sec.querySelector<HTMLElement>(".cn-review-reminder");
+  if (showReview && !reminder) {
+    reminder = el("div", "cn-review-reminder");
+    const review = el("button", "cn-link", "Faire le point du mois");
+    review.dataset.review = reviewMonth;
+    const dismiss = el("button", "cn-link", "Écarter");
+    dismiss.dataset.dismissReview = reviewMonth;
+    dismiss.setAttribute("aria-label", "Écarter l’invitation à faire le point ce mois-ci");
+    reminder.append(review, dismiss);
+    sec.querySelector(".cn-log")!.before(reminder);
+  } else if (!showReview) reminder?.remove();
   const q = ctx.prompt?.(k);
   const sugs = q ? [...v.suggestions, q] : v.suggestions;
   for (const s of sugs) sugIndex.set(s.key, s);
@@ -528,7 +546,9 @@ function monthPage(host: HTMLElement, mv: MonthView, ctx: RenderCtx, sugIndex: M
   if (!sec) {
     sec = el("section", "cn-day cn-mpage is-big");
     const head = el("div", "cn-dhead");
-    head.append(el("span", "cn-label", "Page du mois"));
+    const review = el("button", "cn-link", "Faire le point du mois");
+    review.dataset.review = mv.month;
+    head.append(el("span", "cn-label", "Page du mois"), review);
     const ol = el("ol", "cn-log");
     const f = el("form", "cn-form");
     f.autocomplete = "off";

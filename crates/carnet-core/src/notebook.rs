@@ -11,6 +11,8 @@
 //! file que l'hôte vide (`take_updates`) pour l'écrire ; l'hôte rend les mises à jour lues ou reçues
 //! par `apply_update`.
 
+pub mod review;
+
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -137,6 +139,8 @@ impl Place {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Departure {
     pub from: Place,
+    pub scheduled: bool,
+    pub to: Option<Place>,
     pub at: f64,
 }
 
@@ -282,7 +286,7 @@ fn any_str(a: &HashMap<String, Any>, k: &str) -> Option<String> {
         _ => None,
     }
 }
-fn place_any(p: &Place, at: f64) -> Any {
+fn departure_any(p: &Place, to: &Place, scheduled: bool, at: f64) -> Any {
     let mut h: HashMap<String, Any> = HashMap::new();
     h.insert(
         "scope".into(),
@@ -291,8 +295,44 @@ fn place_any(p: &Place, at: f64) -> Any {
     if let Some(d) = p.day {
         h.insert("day".into(), Any::String(Arc::from(d.to_string())));
     }
+    h.insert("toScope".into(), Any::from(String::from(to.scope.clone())));
+    if let Some(day) = to.day {
+        h.insert("toDay".into(), Any::from(day.to_string()));
+    }
+    if scheduled {
+        h.insert("scheduled".into(), Any::Bool(true));
+    }
     h.insert("at".into(), Any::Number(yrs::any::Number::Float(at)));
     Any::Map(Arc::new(h))
+}
+
+fn put_place(txn: &mut TransactionMut, entry: &MapRef, place: &Place) {
+    entry.insert(txn, "scope", String::from(place.scope.clone()));
+    if let Some(day) = place.day {
+        entry.insert(txn, "day", day.to_string());
+    } else {
+        entry.remove(txn, "day");
+    }
+}
+
+fn move_in(
+    txn: &mut TransactionMut,
+    entry: &MapRef,
+    from: &Place,
+    to: &Place,
+    scheduled: bool,
+    at: f64,
+) {
+    if from == to {
+        return;
+    }
+    let trail: ArrayRef = match entry.get(txn, "trail") {
+        Some(Out::YArray(a)) => a,
+        _ => entry.insert(txn, "trail", ArrayPrelim::default()),
+    };
+    trail.push_back(txn, departure_any(from, to, scheduled, at));
+    entry.remove(txn, "reviewToken");
+    put_place(txn, entry, to);
 }
 
 fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
@@ -326,6 +366,13 @@ fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
                 };
                 trail.push(Departure {
                     from: Place { scope, day },
+                    scheduled: matches!(h.get("scheduled"), Some(Any::Bool(true))),
+                    to: any_str(&h, "toScope")
+                        .and_then(|s| Scope::try_from(s).ok())
+                        .map(|scope| Place {
+                            scope,
+                            day: any_str(&h, "toDay").and_then(|s| s.parse().ok()),
+                        }),
                     at,
                 });
             }
@@ -627,6 +674,7 @@ impl Notebook {
             if get_str(&m, txn, "kind").as_deref() != Some("task") {
                 return Err(Error::Invalid("seules les tâches ont un état".into()));
             }
+            m.remove(txn, "reviewToken");
             m.insert(txn, "state", v);
             Ok(())
         })
@@ -691,20 +739,7 @@ impl Notebook {
             if e.place == to {
                 return Ok(());
             }
-            let trail: ArrayRef = match m.get(txn, "trail") {
-                Some(Out::YArray(a)) => a,
-                _ => m.insert(txn, "trail", ArrayPrelim::default()),
-            };
-            trail.push_back(txn, place_any(&e.place, now));
-            m.insert(txn, "scope", String::from(to.scope.clone()));
-            match to.day {
-                Some(d) => {
-                    m.insert(txn, "day", d.to_string());
-                }
-                None => {
-                    m.remove(txn, "day");
-                }
-            }
+            move_in(txn, &m, &e.place, &to, false, now);
             Ok(())
         })
     }

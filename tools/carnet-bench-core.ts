@@ -93,6 +93,7 @@ async function main() {
     viewMs: {
       week: median(() => c.weekView(today, today)),
       day: median(() => c.dayView(today, today, 5)),
+      monthReview: median(() => c.monthReview(today.slice(0, 7))),
       month: median(() => c.monthView(today.slice(0, 7), today)),
       year: median(() => c.yearView(Number(today.slice(0, 4)), today)),
       // Recherche : un mot fréquent (des centaines de résultats), puis deux mots (peu).

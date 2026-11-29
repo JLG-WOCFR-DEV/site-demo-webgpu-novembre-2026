@@ -12,7 +12,7 @@ export type State = "open" | "done" | "cancelled";
 /** "day" | "week:<lundi>" | "month:<AAAA-MM>" | "collection:<id>" */
 export type Scope = string;
 export type Place = { scope: Scope; day: Day | null };
-export type Departure = { from: Place; at: number };
+export type Departure = { from: Place; at: number; scheduled: boolean; to: Place | null };
 
 export type Entry = {
   id: string;
@@ -28,7 +28,7 @@ export type Entry = {
   deletedAt: number | null;
 };
 /** Une ligne de vue. `departedTo` non nul : ligne « > » d'une place quittée. */
-export type Line = Entry & { departedTo: Place | null };
+export type Line = Entry & { departedTo: Place | null; scheduled: boolean };
 
 /** `prompt` : la question du jour (prompts.ts), produite par la coquille, pas par le core. */
 export type SuggestionKind = "carry" | "plan" | "yearAgo" | "monthCarry" | "prompt";
@@ -45,6 +45,15 @@ export type DayView = { day: Day; lines: Line[]; departed: Line[]; suggestions: 
 export type WeekView = { monday: Day; days: DayView[]; notes: Line[]; departedNotes: Line[] };
 export type CalendarDay = { day: Day; count: number; headline: string | null };
 export type MonthView = { month: string; calendar: CalendarDay[]; lines: Line[]; departed: Line[]; suggestions: Suggestion[] };
+export type ReviewAction = "carry" | "schedule" | "done" | "cancel";
+export type MonthReview = {
+  tasks: Pick<Entry, "id" | "text" | "place">[];
+  carried: number;
+  scheduled: number;
+  done: number;
+  cancelled: number;
+  undo: { id: string; token: string; text: string } | null;
+};
 export type SearchHit = Entry & { ranges: [number, number][] };
 export type YearMonth = { month: string; lines: Line[]; days: number[]; moods: number[]; events: number; open: number; past: boolean; current: boolean };
 export type YearView = { year: number; months: YearMonth[] };
@@ -79,6 +88,9 @@ export interface Core {
   importV0(json: string): ImportReport;
   weekView(anyDay: Day, today: Day): WeekView;
   dayView(day: Day, today: Day, limit: number): DayView;
+  monthReview(month: string): MonthReview;
+  reviewTask(month: string, id: string, action: ReviewAction, date?: Day): void;
+  undoReview(month: string, id: string, token: string): void;
   monthView(month: string, today: Day): MonthView;
   yearView(year: number, today: Day): YearView;
   setMood(day: Day, level: number): boolean;

@@ -150,6 +150,7 @@ const SECTIONS: Section[] = [
       ["tb-explore", "Exploration tactile : texte et commandes annoncés là où ils sont affichés"],
       ["tb-state", "Changer l'état d'une tâche : l'état est annoncé en mots, pas seulement par le symbole"],
       ["tb-migrate", "Migrer une tâche se fait par un bouton, sans glisser"],
+      ["tb-review", "Faire le point du mois avec TalkBack : choisir une tâche, la planifier, entendre le total restant et annuler"],
       ["tb-input", "Saisie avec TalkBack : curseur, sélection et correction utilisables"],
       ["tb-keyboard", "Clavier physique : ordre de tabulation logique, focus toujours visible et jamais masqué"],
       ["tb-zoom", "Texte agrandi (Paramètres → Affichage → Taille de police) : le texte à l'encre reste aligné"],
@@ -164,6 +165,7 @@ const SECTIONS: Section[] = [
     checks: [
       ["int-background", "Arrière-plan une minute, puis retour : l'écriture reprend, sans trou dans la séquence"],
       ["int-kill", "Fermeture forcée (applications récentes) pendant l'écriture : retrouvé ≥ dernier affiché"],
+      ["int-review", "Fermer Carnet au milieu du point mensuel, passer hors ligne et rouvrir : la tâche sélectionnée et les décisions sont retrouvées"],
       ["int-reboot", "Téléphone redémarré, hors ligne : la page s'ouvre et retrouve la séquence"],
     ],
     extra: (host) => {

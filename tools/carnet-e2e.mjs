@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:4317/carnet.html";
 const pw = "/opt/pw-browsers";
 const exe = [process.env.PLI_CHROMIUM, ...(existsSync(pw) ? readdirSync(pw).filter((d) => /^chromium-\d+$/.test(d)).map((d) => `${pw}/${d}/chrome-linux64/chrome`) : [])].find((x) => x && existsSync(x));
-const b = await chromium.launch(exe ? { executablePath: exe } : {});
+const b = await chromium.launch({ headless: true, executablePath: exe, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] });
 let failed = 0;
 async function step(name, f) {
   const t = performance.now();
@@ -714,6 +714,77 @@ await step("artefact : le carnet se copie dans Claude, un autre appareil le retr
   await ca.close();
   await cb.close();
   ok(!(await p.locator("#cn-set-cloud").isVisible()), "section visible hors artefact");
+});
+
+await step("revue mensuelle sur téléphone : décisions, annuler et reprendre hors ligne", async () => {
+  const mobile = await b.newContext({ ...devices["Pixel 7"] });
+  try {
+    let q = await mobile.newPage();
+    const month = "2026-02";
+    const entry = new URL(url);
+    entry.search = "?vue=mois&date=2026-02-01";
+    await q.goto(entry.href);
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    const ids = await q.evaluate(async (month) => {
+      const { core, store } = window.__carnet;
+      const ids = ["Jour", "Semaine", "Mois", "Autre"].map((text, i) =>
+        core.add([{ scope: "day", day: month+"-03" }, { scope: "week:"+month+"-02", day: null },
+          { scope: "month:"+month, day: null }, { scope: "day", day: month+"-04" }][i], { kind: "task", text }));
+      store.commit();
+      await store.flush();
+      return ids;
+    }, month);
+    // Le fragment chargé à la demande doit déjà être en cache avant sa première visite.
+    await mobile.setOffline(true);
+    await q.locator(`[data-review="${month}"]`).click();
+    const dialog = () => q.getByRole("dialog", { name: /Faire le point/ });
+    const select = () => dialog().getByRole("combobox");
+    await select().selectOption(ids[0]);
+    await dialog().getByRole("button", { name: "Planifier", exact: true }).click();
+    await dialog().locator("input[type=date]").fill(month+"-13");
+    await dialog().getByRole("button", { name: "Confirmer la date" }).click();
+    await select().selectOption(ids[1]);
+    await select().press("r");
+    await dialog().getByRole("button", { name: /Annuler · Semaine/ }).click();
+    eq(await select().inputValue(), ids[1], "tâche retrouvée après annulation");
+    await select().press("r");
+    await select().selectOption(ids[3]);
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    for (const colorScheme of ["light", "dark"]) {
+      await q.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      eq(await q.evaluate(async () => (await window.axe.run(document.querySelector("dialog"), {
+        runOnly: ["wcag2a", "wcag2aa", "best-practice"],
+      })).violations.map(v => v.id)), [], `accessibilité de la revue en ${colorScheme}`);
+    }
+    ok(await dialog().evaluate(d => d.scrollWidth <= d.clientWidth), "débordement téléphone");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await q.close();
+    q = await mobile.newPage();
+    await q.goto(url);
+    await select().waitFor();
+    eq(await select().inputValue(), ids[3], "position après fermeture hors ligne");
+    eq(await select().locator("option").count(), 2, "tâches restantes");
+    await select().press("x");
+    await select().press("f");
+    await dialog().getByRole("button", { name: /Ouvrir le mois suivant/ }).click();
+    await q.waitForFunction(() => window.__carnet.ctx.cur === "2026-03-01");
+    const states = await q.evaluate(ids => ids.map(id => window.__carnet.core.get(id)), ids);
+    eq(states.map(s => s.state), ["open","open","done","cancelled"], "états finaux");
+    eq(states[0].place.day, month+"-13", "date planifiée");
+    eq(states[1].place.scope, "month:2026-03", "report");
+    await q.clock.setFixedTime(new Date(2027, 0, 3, 12));
+    await q.locator("#cn-tab [data-view=day]").click();
+    await q.locator("#today").click();
+    await q.locator('[data-review="2026-12"]').click();
+    await dialog().getByRole("button", { name: "Fermer" }).click();
+    await q.locator('[data-dismiss-review="2026-12"]').click();
+    eq(await q.locator('.cn-review-reminder').count(), 0, "invitation écartée");
+    await q.tap("#cn-more-open");
+    await q.tap('#cn-more [data-proxy="cn-settings-open"]');
+    await q.click("#cn-review-open");
+    await dialog().getByRole("heading", { name: /décembre 2026/ }).waitFor();
+    await dialog().getByRole("button", { name: "Fermer" }).click();
+  } finally { await mobile.close(); }
 });
 
 await b.close();

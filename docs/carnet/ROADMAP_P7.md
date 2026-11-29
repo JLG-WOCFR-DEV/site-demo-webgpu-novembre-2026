@@ -86,7 +86,7 @@ properties » TypeScript ; la cible wasm se construit avec `RUSTC_BOOTSTRAP=1 -Z
 
 ## 2. Lots
 
-Ordre d'exécution : **L0 → L1 → L2 → L3 → L4 → L5 → L6 → L7 → L8 → L9**. L0 débloque tout le reste.
+Après J1 (L0–L2), L6.1 passe en premier. La recette téléphone, puis un cycle de 30 jours, orientent le choix du lot suivant ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
 Charge indicative en sessions de travail d'agent (une session ≈ un lot moyen).
 
 ### L0 — Socle : préférences dans le carnet (0,5 session)
@@ -385,17 +385,24 @@ banc `tools/carnet-bench-core.ts` : vue Mois < 5 ms sur un an de données.
 
 ### L6 — Rituels du bullet journal (1,5 session)
 
-**L6.1 Migration mensuelle** (nouveau `src/carnet/review.ts`, chargé à la demande ; core : rien, ou une
-fonction de lecture `open_tasks(month)` si `all()` filtré côté JS dépasse 5 ms au banc)
-- [ ] Déclencheur : du 28 au 5, une suggestion au crayon en tête de la page du jour : « Faire le point
-      du mois » (écartable, comme la question du jour — même mécanisme `dismiss`). Aussi : Réglages et
-      la page du mois (« Faire le point »).
-- [ ] Écran en double page : à gauche, les tâches encore ouvertes du mois (groupées par semaine) ; pour
-      chacune quatre gestes : **Reporter au mois suivant** (migre vers `month:<suivant>`), **Planifier**
-      (choisir un jour), **Faite**, **Barrer** (annulée). Clavier : `r`, `p`, `f`, `x`, flèches.
-- [ ] À droite : le compteur (« 12 faites, 3 reportées, 2 barrées »), puis le bilan (L6.2).
-- [ ] Chaque geste s'anime (L4.2, L4.3) et la ligne se range ; tout est annulable (toast).
-- [ ] Fin : « Mois rangé. » et retour à la page du mois suivant.
+**L6.1 Faire le point du mois — premier jalon après J1**
+
+- [x] Ouvrir depuis la page du mois ou les Réglages. Du 28 au 5, proposer aussi la revue sur la page
+      d’aujourd’hui. Du 1er au 5, l’invitation concerne le mois précédent et peut être écartée.
+- [x] Inclure toutes les tâches ouvertes des jours, semaines et pages du mois. Une semaine appartient
+      au mois de son lundi. Les tâches des collections restent dans leur collection.
+- [x] Reporter au mois suivant, choisir un jour, marquer faite ou barrer. Chaque geste met à jour
+      le compteur correspondant. Le geste de planification laisse `<` sur la page quittée, le report `>`.
+- [x] Annuler depuis la revue, y compris après réouverture. Une modification ultérieure de la tâche
+      protège sa nouvelle place. Une tâche planifiée dans le mois reste traitée pour cette revue.
+- [x] Reprendre à la tâche sélectionnée après fermeture. Les décisions passent par le journal IndexedDB
+      et voyagent avec la sauvegarde du carnet. Après la dernière tâche, ouvrir le mois suivant.
+- [ ] Recette sur le téléphone de référence avec Gboard, TalkBack et réouverture hors ligne.
+
+Le parcours automatisé Pixel 7 couvre les quatre décisions, l’annulation, la première ouverture
+hors ligne, la fermeture de l’onglet et la reprise de la sélection. Il vérifie aussi la revue avec
+axe en clair et en sombre. Sur le Mac de développement, la lecture du modèle de revue prend
+0,10 ms en médiane sur le [carnet de référence de 2 952 entrées](bench-core.json).
 
 **L6.2 Bilan du mois** (lecture seule, calculé)
 - [ ] Sur la page du mois, section « Bilan » (repliée tant que le mois n'est pas fini) : tâches faites /
@@ -474,16 +481,9 @@ recharger) ; axe.
 
 ## 3. Dépendances, jalons, risques
 
-```
-L0 ──► L1 ──► L2 ──► L3 ──► L4 ──► L5 ──► L6 ──► L7 ──► L8 ──► L9
-        │      │             ▲      ▲
-        │      └─ thèmes ────┴──────┘ (L3, L5, L7 lisent les couleurs de L2)
-        └─ Réglages (L2, L3, L5, L8 y ajoutent leurs choix)
-```
-
-Jalons : **J1 = L0–L2** (le carnet a une identité par mois, l'interface est rangée) ;
-**J2 = L3–L4** (il se décore et il bouge) ; **J3 = L5–L7** (les vues et les rituels) ; **J4 = L8–L9**.
-S'arrêter et rendre compte à chaque jalon.
+J1 (L0–L2) fournit les réglages et les thèmes. L6.1 utilise le modèle d’entrée existant et peut
+être livré dès J1. Les thèmes alimenteront L3, L5 et L7. La priorité des lots restants suit la
+recette terrain et les observations du premier cycle mensuel.
 
 | Risque | Parade |
 | --- | --- |

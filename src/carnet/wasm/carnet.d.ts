@@ -55,6 +55,7 @@ export class Carnet {
      */
     keep(key: string, on: string): string;
     migrate(id: string, to: any): void;
+    monthReview(month: string): any;
     monthView(month: string, today: string): any;
     /**
      * Humeur d'un jour (0 : pas notée).
@@ -78,6 +79,7 @@ export class Carnet {
     restoreCollection(id: string): void;
     restoreTracker(id: string): void;
     restore(id: string): void;
+    reviewTask(month: string, id: string, action: string, date?: string | null): void;
     /**
      * Schéma qui a écrit ce carnet, et celui que ce module sait écrire.
      */
@@ -118,6 +120,7 @@ export class Carnet {
     takeUpdates(): Array<any>;
     toggleTracker(id: string, on: string): boolean;
     trackers(month: string): any;
+    undoReview(month: string, id: string, token: string): void;
     weather(from: string, to: string): any;
     weekView(any_day: string, today: string): any;
     writable(): boolean;
@@ -179,6 +182,7 @@ export interface InitOutput {
     readonly carnet_isDismissed: (a: number, b: number, c: number) => number;
     readonly carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly carnet_migrate: (a: number, b: number, c: number, d: any) => [number, number];
+    readonly carnet_monthReview: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_mood: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_new: () => number;
@@ -190,6 +194,7 @@ export interface InitOutput {
     readonly carnet_restore: (a: number, b: number, c: number) => [number, number];
     readonly carnet_restoreCollection: (a: number, b: number, c: number) => [number, number];
     readonly carnet_restoreTracker: (a: number, b: number, c: number) => [number, number];
+    readonly carnet_reviewTask: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly carnet_schema: (a: number) => number;
     readonly carnet_search: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly carnet_setMarks: (a: number, b: number, c: number, d: number, e: number) => [number, number];
@@ -206,6 +211,7 @@ export interface InitOutput {
     readonly carnet_takeUpdates: (a: number) => any;
     readonly carnet_toggleTracker: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_trackers: (a: number, b: number, c: number) => [number, number, number];
+    readonly carnet_undoReview: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_weather: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_weekView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_writable: (a: number) => number;

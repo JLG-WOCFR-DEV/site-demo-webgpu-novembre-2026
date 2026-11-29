@@ -182,6 +182,39 @@ impl Carnet {
         self.nb.migrate(id, place(to)?).map_err(err)
     }
 
+    #[wasm_bindgen(js_name = monthReview)]
+    pub fn month_review(&self, month: &str) -> Result<JsValue, JsError> {
+        to_js(&self.nb.month_review(month.parse().map_err(err)?))
+    }
+
+    #[wasm_bindgen(js_name = reviewTask)]
+    pub fn review_task(
+        &mut self,
+        month: &str,
+        id: &str,
+        action: &str,
+        date: Option<String>,
+    ) -> Result<(), JsError> {
+        use carnet_core::notebook::review::Decision;
+        let decision = match action {
+            "carry" => Decision::Carry,
+            "schedule" => Decision::Schedule(day(date.as_deref().unwrap_or(""))?),
+            "done" => Decision::Done,
+            "cancel" => Decision::Cancel,
+            _ => return Err(err("Décision inconnue")),
+        };
+        self.nb
+            .review_task(month.parse().map_err(err)?, id, decision)
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = undoReview)]
+    pub fn undo_review(&mut self, month: &str, id: &str, token: &str) -> Result<(), JsError> {
+        self.nb
+            .undo_review(month.parse().map_err(err)?, id, token)
+            .map_err(err)
+    }
+
     pub fn delete(&mut self, id: &str) -> Result<(), JsError> {
         self.nb.delete(id).map_err(err)
     }

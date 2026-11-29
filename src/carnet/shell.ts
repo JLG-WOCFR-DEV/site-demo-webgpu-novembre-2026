@@ -20,7 +20,7 @@ export type ShellHooks = {
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 /** Les panneaux posés par-dessus les Réglages (Versions, Météo, phrase secrète…). */
-const OVER = ".cn-move, .cn-phrasepanel, .cn-toast, .cn-sheet, #cn-settings-open, #cn-more-open";
+const OVER = ".cn-review, .cn-move, .cn-phrasepanel, .cn-toast, .cn-sheet, #cn-settings-open, #cn-more-open";
 
 const SAMPLE_KEY = "carnet.exemple.masque";
 export function sampleBannerHidden() {
@@ -103,7 +103,7 @@ export function initShell(h: ShellHooks) {
   addEventListener(
     "keydown",
     (ev) => {
-      if (ev.key !== "Escape" || document.querySelector(".cn-move, .cn-phrasepanel")) return;
+      if (ev.key !== "Escape" || document.querySelector(".cn-move, .cn-phrasepanel, .cn-review")) return;
       if (!sheet.hidden) closeSheet();
       else if (!settings.hidden) closeSettings();
     },

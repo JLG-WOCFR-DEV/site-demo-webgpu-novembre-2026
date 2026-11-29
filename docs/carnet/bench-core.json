@@ -1,34 +1,35 @@
 {
   "format": "carnet-bench-core/1",
-  "at": "2026-11-09T12:38:34.336Z",
-  "machine": "linux x64, Node v22.23.4",
+  "at": "2026-11-29T22:52:54.631Z",
+  "machine": "darwin arm64, Node v26.12.1",
   "notebook": {
     "entries": 2952,
     "commands": 5859,
-    "buildMs": 270
+    "buildMs": 220
   },
   "sizes": {
-    "checkpointBytes": 825575,
-    "journalBytes": 932219,
-    "perCommandBytes": 159
+    "checkpointBytes": 837386,
+    "journalBytes": 944030,
+    "perCommandBytes": 161
   },
   "openMs": {
-    "fromCheckpoint": 65.18,
-    "fromJournal": 116,
+    "fromCheckpoint": 36.88,
+    "fromJournal": 70,
     "sameAfterJournal": true
   },
   "viewMs": {
-    "week": 5.75,
-    "day": 3.48,
-    "month": 4.69,
-    "year": 2.33,
-    "searchCommon": 8.15,
-    "searchTwo": 7.75,
-    "all": 11.37
+    "week": 3.08,
+    "day": 1.33,
+    "monthReview": 0.1,
+    "month": 2.38,
+    "year": 2.54,
+    "searchCommon": 3.27,
+    "searchTwo": 2.95,
+    "all": 8.59
   },
   "commandMs": {
-    "addThenTake": 0.03,
-    "splice": 0.01,
-    "encodeState": 7.05
+    "addThenTake": 0.01,
+    "splice": 0,
+    "encodeState": 5.65
   }
 }

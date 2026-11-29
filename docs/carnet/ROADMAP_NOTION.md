@@ -34,8 +34,9 @@ Si « NHS » voulait dire autre chose, seule la partie § 3 change.
 4. **NHS comme norme, pas comme habillage.** On reprend sa méthode : composants documentés avec « quand
    l'utiliser / quand ne pas l'utiliser », rédaction en langage clair, messages d'erreur qui disent quoi
    faire, WCAG 2.2 AA vérifié à chaque lot, et un **manuel de Carnet** (design system publié).
-5. **Ordre** : l'éditeur de blocs (P8) passe avant le reste de P7, parce qu'il change le modèle d'une entrée
-   (le surlignage de L3.2 devient une marque de texte, les titres dessinés un style de bloc).
+5. **Ordre révisé le 29 novembre.** Livrer la revue mensuelle (L6.1), puis observer un cycle
+   d’usage sur téléphone. Les blocs riches restent un chantier distinct. Les conditions de décision
+   et la recette du premier jalon figurent au § 12.
 
 ---
 
@@ -244,7 +245,7 @@ nouvelle version publiée de GPUI.
 
 ---
 
-## 9. P13 — Tes appareils (synchro chiffrée) — 3 sessions
+## 9. P13 — Tes appareils (sous condition de réouverture de D10)
 
 - [ ] Reprendre P6 (spec `docs/carnet/sync.md` v2, crate `carnet-sync` testée) : relais minimal, chiffrement
       de bout en bout, clé de récupération. La **copie dans Claude** reste un mode simple pour l'artefact,
@@ -278,32 +279,29 @@ nouvelle version publiée de GPUI.
 | L3.3 washi | inchangé, après P8b |
 | L4 mouvement | L4.1–L4.5 en DOM après P8b ; L4.6 pli GPU dans P11 |
 | L5 mois en grille, année | vues de base (P10) : le calendrier du mois **est** une vue Calendrier |
-| L6 rituels | migration mensuelle = vue filtrée « tâches ouvertes du mois » (P10) + écran dédié |
+| L6 rituels | L6.1 en premier, sur les entrées existantes. Bilan, gratitude, clé et rubans restent à évaluer après le cycle d’usage. |
 | L7 suivis dessinés | formes de la vue « suivi » d'une base (P10) |
 | L8 fonds, encres | inchangé |
 | L9 écriture, couverture | P11 |
 
 ---
 
-## 12. Ordre, jalons, charge
+## 12. Ordre et critères de sortie (révision du 29 novembre 2026)
 
-```
-P8a manuel ─┬─► P8b éditeur de blocs ─► P9 pages/liens ─► P10 bases & vues ─┬─► P12 GPUI bureau
-            │                                                              ├─► P12 essai GPUI web (porte)
-            └─► (P7 restant, intercalé) ─────────────► P11 WebGPU étendu ───┘
-                                                     P13 synchro ─► P14 import, rappels, Android
-```
+| Étape | Livrable et vérification |
+| --- | --- |
+| Premier jalon · Faire le point du mois | Depuis le mois, retrouver toutes les tâches ouvertes des jours, semaines et pages du mois. Reporter, planifier, terminer ou barrer. Annuler une décision. Fermer au milieu de la revue, rouvrir hors ligne et retrouver la sélection et les tâches restantes. Détails dans [P7 L6.1](ROADMAP_P7.md). |
+| Recette terrain · en parallèle de l’hébergement HTTPS | Sur le téléphone de référence, saisir avec Gboard, traiter une tâche avec TalkBack, fermer puis rouvrir hors ligne. Noter le modèle du téléphone, les résultats et tout obstacle dans la recette. |
+| Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
+| Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone précède l’engagement de l’éditeur riche. |
 
-| Jalon | Contenu | Sessions | Critère de sortie |
-| --- | --- | --- | --- |
-| N1 | P8a + P8b | 6 | écrire une page riche au clavier seul, coller depuis Notion, Ctrl+Z partout ; recette NVDA |
-| N2 | P9 | 2 | palette, liens, rétroliens, modèles ; 10 000 entrées sous les budgets |
-| N3 | P10 | 4 | suivis et humeur migrés en bases ; 4 vues ; banc requêtes |
-| N4 | P11 | 3 | traits/autocollants GPU, page qui tourne au GPU, budget 8 ms tenu |
-| N5 | P12 | 4 + essai | Carnet bureau sur les trois systèmes ; décision écrite sur GPUI web |
-| N6 | P13 + P14 | 6 | deux appareils réels synchronisés ; import Notion d'un vrai export |
+Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
+dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. Les blocs, les marques
+de texte et l’annulation générale de la frappe pourront évoluer avec leurs propres tests de compatibilité.
 
-Total indicatif : **25 sessions d'agent**, plus les recettes sur appareils (Jérôme).
+Les lots P8 à P14 décrivent les options à plus long terme. Les bases, le bureau GPUI et les imports
+seront arbitrés séparément. D10 maintient la sauvegarde locale. Un besoin établi sur plusieurs appareils
+peut amener Jérôme à rouvrir la décision sur la synchro.
 
 ## 13. Risques
 
