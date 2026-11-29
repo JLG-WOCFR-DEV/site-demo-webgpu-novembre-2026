@@ -747,8 +747,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   addEventListener(PAUSE_EVENT, onHold);
   // Vrai si la dernière boucle n'a rien rendu : la suivante repart d'un pas d'image normal, pas de toute la pause.
   let idle = false;
-  // Images réellement rendues (recette : __presse.moteur()).
+  // Images réellement rendues, et rappels de requestAnimationFrame (recette et mesure du repos : __presse.moteur()).
   let rendered = 0;
+  let rappels = 0;
   let lastDt = 0;
   let needLayout = true;
   let fpsCount = 0;
@@ -854,6 +855,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const frame = (rafT?: number) => {
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
+    rappels++;
     if (rafT !== undefined) beginFrame(rafT);
     // En pause, rien n'est demandé au canvas (getCurrentTexture) : il garde sa dernière image, il ne se vide pas.
     // Une capture en cours n'est pas suspendue (son horloge n'avance qu'avec les images rendues).
@@ -1621,7 +1623,18 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // Recette : combien d'images le moteur a rendues, et s'il dort (et pour qui).
   {
     const w = window as unknown as { __presse?: Record<string, unknown> };
-    w.__presse = Object.assign(w.__presse ?? {}, { moteur: () => ({ images: rendered, dt: lastDt, pause: paused, pour: [...holds] }) });
+    w.__presse = Object.assign(w.__presse ?? {}, {
+      moteur: () => ({
+        images: rendered,
+        rappels,
+        dt: lastDt,
+        pause: paused,
+        pour: [...holds],
+        // Moyennes glissantes par image (ms) ; gpu : null sans timestamp-query.
+        cpu: cpuAvg,
+        gpu: canTime ? avg.reduce((x, y) => x + y, 0) : null,
+      }),
+    });
   }
 
   return {
