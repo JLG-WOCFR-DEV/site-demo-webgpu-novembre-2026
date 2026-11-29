@@ -97,6 +97,21 @@ const SECTIONS: Section[] = [
     title: "1. Installation et stockage",
     lede: "Ouvre cette page depuis l'icône de Carnet installé. La protection du stockage est demandée ici ; Chrome l'accorde en général aux applications installées.",
     auto: true,
+    extra: (host) => {
+      const label = el("label", "rc-label", "Modèle du téléphone testé");
+      const model = el("input", "rc-note");
+      model.id = "device-model";
+      model.maxLength = 100;
+      try {
+        model.value = localStorage.getItem("carnet.recette.modele") ?? "";
+      } catch { /* stockage indisponible */ }
+      model.addEventListener("input", () => {
+        try { localStorage.setItem("carnet.recette.modele", model.value); }
+        catch { /* le modèle reste disponible pour l’export de cette session */ }
+      });
+      label.append(model);
+      host.append(label);
+    },
     checks: [
       ["install-icon", "Carnet s'installe depuis Chrome et son icône apparaît sur l'écran d'accueil"],
       ["install-offline", "En mode avion, Carnet installé s'ouvre quand même (après une première visite en ligne)"],
@@ -165,7 +180,7 @@ const SECTIONS: Section[] = [
     checks: [
       ["int-background", "Arrière-plan une minute, puis retour : l'écriture reprend, sans trou dans la séquence"],
       ["int-kill", "Fermeture forcée (applications récentes) pendant l'écriture : retrouvé ≥ dernier affiché"],
-      ["int-review", "Fermer Carnet au milieu du point mensuel, passer hors ligne et rouvrir : la tâche sélectionnée et les décisions sont retrouvées"],
+      ["int-review", "Dans la revue, traiter une tâche puis en sélectionner une autre. Fermer l’application, activer le mode avion et rouvrir depuis son icône. Vérifier la sélection, le nombre de tâches restantes et la dernière décision."],
       ["int-reboot", "Téléphone redémarré, hors ligne : la page s'ouvre et retrouve la séquence"],
     ],
     extra: (host) => {
@@ -392,7 +407,7 @@ $("#copy").addEventListener("click", () => {
   const out = {
     format: "carnet-terrain/1",
     at: new Date().toISOString(),
-    device: { ua: navigator.userAgent, screen: [screen.width, screen.height], dpr: devicePixelRatio, lang: navigator.language },
+    device: { model: $<HTMLInputElement>("#device-model").value.trim() || null, ua: navigator.userAgent, screen: [screen.width, screen.height], dpr: devicePixelRatio, lang: navigator.language },
     auto,
     manual,
   };

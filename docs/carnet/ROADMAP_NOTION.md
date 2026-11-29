@@ -291,7 +291,7 @@ nouvelle version publiée de GPUI.
 | Étape | Livrable et vérification |
 | --- | --- |
 | Premier jalon · Faire le point du mois | Depuis le mois, retrouver toutes les tâches ouvertes des jours, semaines et pages du mois. Reporter, planifier, terminer ou barrer. Annuler une décision. Fermer au milieu de la revue, rouvrir hors ligne et retrouver la sélection et les tâches restantes. Détails dans [P7 L6.1](ROADMAP_P7.md). |
-| Recette terrain · en parallèle de l’hébergement HTTPS | Sur le téléphone de référence, fermer puis rouvrir hors ligne. La recette manuelle Gboard et TalkBack est reportée. Noter le modèle du téléphone, les résultats et tout obstacle dans la recette. |
+| Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone précède l’engagement de l’éditeur riche. |
 

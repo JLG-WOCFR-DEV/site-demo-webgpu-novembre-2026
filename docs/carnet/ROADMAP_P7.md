@@ -399,8 +399,11 @@ banc `tools/carnet-bench-core.ts` : vue Mois < 5 ms sur un an de données.
       et voyagent avec la sauvegarde du carnet. Après la dernière tâche, ouvrir le mois suivant.
 - [ ] Vérifier la réouverture hors ligne sur le téléphone de référence. La recette manuelle Gboard et TalkBack est reportée.
 
-Le parcours automatisé Pixel 7 couvre les quatre décisions, l’annulation, la première ouverture
-hors ligne, la fermeture de l’onglet et la reprise de la sélection. Il vérifie aussi la revue avec
+Le 30 novembre, le parcours automatisé a été vérifié sous HTTPS local avec le profil Pixel 7 de
+Chrome. Il couvre les quatre décisions, l’annulation et la première ouverture de la revue hors ligne.
+Après arrêt complet du navigateur, un nouveau processus lancé hors ligne avec le même profil reçoit
+la page du service worker et retrouve la tâche sélectionnée, les décisions et le nombre de tâches restantes.
+Il vérifie aussi la revue avec
 axe en clair et en sombre. Sur le Mac de développement, la lecture du modèle de revue prend
 0,10 ms en médiane sur le [carnet de référence de 2 952 entrées](bench-core.json).
 

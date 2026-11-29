@@ -9,12 +9,16 @@
  * Sortie : une ligne par étape, code 1 au premier échec.
  */
 import { chromium, devices } from "playwright";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:4317/carnet.html";
 const pw = "/opt/pw-browsers";
 const exe = [process.env.PLI_CHROMIUM, ...(existsSync(pw) ? readdirSync(pw).filter((d) => /^chromium-\d+$/.test(d)).map((d) => `${pw}/${d}/chrome-linux64/chrome`) : [])].find((x) => x && existsSync(x));
-const b = await chromium.launch({ headless: true, executablePath: exe, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] });
+const launch = { headless: true, executablePath: exe, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] };
+const b = await chromium.launch(launch);
 let failed = 0;
 async function step(name, f) {
   const t = performance.now();
@@ -723,8 +727,11 @@ await step("artefact : le carnet se copie dans Claude, un autre appareil le retr
 });
 
 await step("revue mensuelle sur téléphone : décisions, annuler et reprendre hors ligne", async () => {
-  const mobile = await b.newContext({ ...devices["Pixel 7"] });
+  const profile = mkdtempSync(join(tmpdir(), "carnet-reprise-"));
+  const start = (offline) => chromium.launchPersistentContext(profile, { ...launch, ...devices["Pixel 7"], offline });
+  let mobile;
   try {
+    mobile = await start(false);
     let q = await mobile.newPage();
     const month = "2026-02";
     const entry = new URL(url);
@@ -764,9 +771,12 @@ await step("revue mensuelle sur téléphone : décisions, annuler et reprendre h
     }
     ok(await dialog().evaluate(d => d.scrollWidth <= d.clientWidth), "débordement téléphone");
     await q.evaluate(() => window.__carnet.store.flush());
-    await q.close();
+    await mobile.close();
+    mobile = await start(true);
     q = await mobile.newPage();
-    await q.goto(url);
+    const response = await q.goto(url);
+    ok(response?.fromServiceWorker(), "le service worker a servi le carnet après redémarrage");
+    eq(await q.evaluate(() => navigator.onLine), false, "reprise hors ligne");
     await select().waitFor();
     eq(await select().inputValue(), ids[3], "position après fermeture hors ligne");
     eq(await select().locator("option").count(), 2, "tâches restantes");
@@ -790,7 +800,10 @@ await step("revue mensuelle sur téléphone : décisions, annuler et reprendre h
     await q.click("#cn-review-open");
     await dialog().getByRole("heading", { name: /décembre 2026/ }).waitFor();
     await dialog().getByRole("button", { name: "Fermer" }).click();
-  } finally { await mobile.close(); }
+  } finally {
+    await mobile?.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
 });
 
 await b.close();
