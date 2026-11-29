@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cadence, Empreinte, CALME, FILM, GRACE_MS } from "./cadence.ts";
+
+const IMAGE = 1000 / 165;
+
+/** Fait tourner la cadence `n` rappels à 165 Hz ; renvoie les décisions. `sig` donne l'empreinte de chaque image. */
+function tourner(c: ReturnType<typeof cadence>, depart: number, n: number, o: { temps?: boolean; sig?: (i: number) => number; agite?: boolean } = {}) {
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const now = depart + i * IMAGE;
+    const t = now / 1000;
+    const d = c.debut(now, { force: false, temps: o.temps ?? true, t });
+    out.push(d);
+    if (d === "rendre") c.fin(o.sig?.(i) ?? 42, { agite: o.agite ?? false, t });
+  }
+  return out;
+}
+const compter = (l: string[], d: string) => l.filter((x) => x === d).length;
+
+test("en mouvement : chaque image est rendue", () => {
+  const c = cadence();
+  c.reveiller(0);
+  const l = tourner(c, 0, 100);
+  assert.equal(compter(l, "rendre"), 100);
+});
+
+test("des données qui changent : chaque image, même après la grâce", () => {
+  const c = cadence();
+  const l = tourner(c, 5000, 400, { sig: (i) => i });
+  assert.equal(compter(l, "rendre"), 400);
+});
+
+test("une simulation (agite) : chaque image, même aux données identiques", () => {
+  const c = cadence();
+  const l = tourner(c, 5000, 400, { agite: true });
+  assert.equal(compter(l, "rendre"), 400);
+});
+
+test("au calme, l'heure comptant : cadence film, une image par tranche du grain", () => {
+  const c = cadence();
+  c.reveiller(0);
+  // Après la grâce et CALME images identiques, deux secondes de calme.
+  tourner(c, 0, Math.ceil(GRACE_MS / IMAGE) + CALME + 5);
+  const l = tourner(c, 2000, 330);
+  const rendues = compter(l, "rendre");
+  assert.ok(Math.abs(rendues - 2 * FILM) <= 2, `${rendues} images pour 2 s`);
+  assert.equal(compter(l, "dormir"), 0);
+});
+
+test("au calme, sans l'heure (mouvement réduit) : le moteur dort", () => {
+  const c = cadence();
+  c.reveiller(0);
+  const l = tourner(c, 0, 400, { temps: false });
+  assert.equal(l.at(-1), "dormir");
+  assert.ok(c.calme);
+});
+
+test("réveil : retour à chaque image pendant la grâce", () => {
+  const c = cadence();
+  tourner(c, 0, 400, { temps: false });
+  c.reveiller(10_000);
+  const l = tourner(c, 10_000, Math.floor(GRACE_MS / IMAGE) - 1, { temps: false });
+  assert.equal(compter(l, "rendre"), l.length);
+});
+
+test("contrôle : une image, puis de nouveau le sommeil si rien n'a changé", () => {
+  const c = cadence();
+  tourner(c, 0, 400, { temps: false });
+  c.controler();
+  const l = tourner(c, 20_000, 2, { temps: false });
+  assert.deepEqual(l, ["rendre", "dormir"]);
+});
+
+test("contrôle qui trouve un changement : retour à chaque image", () => {
+  const c = cadence();
+  tourner(c, 0, 400, { temps: false });
+  c.controler();
+  const l = tourner(c, 20_000, 10, { temps: false, sig: (i) => 1000 + i });
+  assert.equal(compter(l, "rendre"), 10);
+});
+
+test("forcé : rendu même au calme", () => {
+  const c = cadence();
+  tourner(c, 0, 400, { temps: false });
+  assert.equal(c.debut(30_000, { force: true, temps: false, t: 30 }), "rendre");
+});
+
+test("empreinte : quantifiée au 1/256, l'heure masquée, les entiers au bit près", () => {
+  const e = new Empreinte();
+  const h = (f: (e: Empreinte) => void) => {
+    e.debut();
+    f(e);
+    return e.valeur;
+  };
+  const a = new Float32Array([1, 2, 3, 4]);
+  const b = new Float32Array([1, 2, 3, 4.0001]);
+  assert.equal(h((x) => x.ajouter(1, 0, a)), h((x) => x.ajouter(1, 0, b)));
+  assert.notEqual(h((x) => x.ajouter(1, 0, a)), h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 3, 5]))));
+  // L'heure (indice 3) masquée : deux heures différentes, même empreinte.
+  assert.equal(h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 3, 10]), 0, undefined, 3)), h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 3, 99]), 0, undefined, 3)));
+  // Même données, autre tampon : autre empreinte.
+  assert.notEqual(h((x) => x.ajouter(1, 0, a)), h((x) => x.ajouter(2, 0, a)));
+  // Couleurs tassées en Uint32 (des NaN si on les lisait en flottants) : chaque bit compte.
+  assert.notEqual(h((x) => x.ajouter(1, 0, new Uint32Array([0xff121212]))), h((x) => x.ajouter(1, 0, new Uint32Array([0xff121213]))));
+  // Plage : seuls les éléments envoyés comptent.
+  assert.equal(h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 7, 7]), 0, 2)), h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 9, 9]), 0, 2)));
+});

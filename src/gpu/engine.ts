@@ -11,6 +11,8 @@ import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedA
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
+import { cadence, CONTROLE_MS, Empreinte } from "./cadence.ts";
+import { EVENTS_REVEIL } from "./sommeil.ts";
 import { SlideTransitionPass, type VagueOptions } from "./slide-transition.ts";
 
 export type Timings = { ms: number[]; total: number; gpu: boolean; cpu: number; fps: number };
@@ -742,7 +744,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     if (!d) return;
     const by = d.by ?? "?";
     if (d.on) holds.add(by);
-    else holds.delete(by);
+    else {
+      holds.delete(by);
+      // Fin de pause : la page a pu changer (une visionneuse refermée) ; la cadence repart de chaque image.
+      reveiller();
+    }
   };
   addEventListener(PAUSE_EVENT, onHold);
   // Vrai si la dernière boucle n'a rien rendu : la suivante repart d'un pas d'image normal, pas de toute la pause.
@@ -750,6 +756,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // Images réellement rendues, et rappels de requestAnimationFrame (recette et mesure du repos : __presse.moteur()).
   let rendered = 0;
   let rappels = 0;
+  // Une simulation a tourné dans l'image (voir la cadence au repos).
+  let simule = false;
   let lastDt = 0;
   let needLayout = true;
   let fpsCount = 0;
@@ -852,6 +860,77 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const snapshot = new Snapshot(device, format);
   let gridCache: { gl: number; gr: number; gap: number; w: number } | null = null;
 
+  /*
+   * Cadence au repos (cadence.ts) : chaque image en mouvement ; au calme, 24 par seconde si l'heure compte, sinon le
+   * sommeil (plus de rappel). L'empreinte suit tout ce que l'image envoie au GPU par la file ; un téléversement de
+   * texture, ou un envoi hors image (une photo décodée, par exemple), compte comme mouvement et réveille le moteur.
+   */
+  const cad = cadence();
+  const empreinte = new Empreinte();
+  let enImage = false;
+  let empreintePrec = -1;
+  let televerse = false;
+  const ids = new WeakMap<GPUBuffer, number>();
+  let idSuivant = 0;
+  const idDe = (b: GPUBuffer) => {
+    let i = ids.get(b);
+    if (i === undefined) ids.set(b, (i = ++idSuivant));
+    return i;
+  };
+  // Pourquoi le moteur rend (mesure : __presse.moteur().cadence).
+  const raisons = { reveils: 0, horsImage: 0, donnees: 0, simulation: 0, televersement: 0, sautees: 0 };
+  // Endormi, le moteur ne voit plus le DOM bouger : une classe ou un style changés par une minuterie (un diaporama
+  // qui avance seul) ne donnent aucune entrée. Un observateur, branché pendant le seul sommeil, le réveille.
+  let observe = false;
+  const veille = new MutationObserver(() => reveiller());
+  const reveiller = () => {
+    if (destroyed) return;
+    raisons.reveils++;
+    cad.reveiller(performance.now());
+    if (observe) {
+      observe = false;
+      veille.disconnect();
+    }
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
+  {
+    const q = device.queue;
+    const ecrire = q.writeBuffer.bind(q);
+    const texture = q.writeTexture.bind(q);
+    const externe = q.copyExternalImageToTexture.bind(q);
+    q.writeBuffer = ((b: GPUBuffer, off: number, data: BufferSource, debut?: number, taille?: number) => {
+      // L'heure de l'image (frameData[3], postData[3]) n'entre pas dans l'empreinte : la cadence film la gère.
+      if (enImage) empreinte.ajouter(idDe(b), off, data, debut ?? 0, taille, data === frameData || data === postData ? 3 : -1);
+      else {
+        raisons.horsImage++;
+        televerse = true;
+        reveiller();
+      }
+      return ecrire(b, off, data, debut, taille);
+    }) as GPUQueue["writeBuffer"];
+    q.writeTexture = ((...a: Parameters<GPUQueue["writeTexture"]>) => {
+      televerse = true;
+      if (!enImage) reveiller();
+      return texture(...a);
+    }) as GPUQueue["writeTexture"];
+    q.copyExternalImageToTexture = ((...a: Parameters<GPUQueue["copyExternalImageToTexture"]>) => {
+      televerse = true;
+      if (!enImage) reveiller();
+      return externe(...a);
+    }) as GPUQueue["copyExternalImageToTexture"];
+  }
+  // Ce qui peut tout changer sans passer par la file : une entrée, un défilement, la visibilité, le mouvement réduit.
+  for (const e of EVENTS_REVEIL) addEventListener(e, reveiller, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", reveiller);
+  const mqReduit = matchMedia("(prefers-reduced-motion: reduce)");
+  mqReduit.addEventListener("change", reveiller);
+  // Le passage de contrôle : endormi, une image toutes les CONTROLE_MS ; identique, le moteur se rendort aussitôt.
+  const controle = setInterval(() => {
+    if (raf || destroyed || document.hidden) return;
+    cad.controler();
+    raf = requestAnimationFrame(frame);
+  }, CONTROLE_MS);
+
   const frame = (rafT?: number) => {
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
@@ -874,6 +953,29 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const nextDpr = Math.min(window.devicePixelRatio || 1, 2) * renderScale();
     const w = Math.round(cssW * nextDpr);
     const h = Math.round(cssH * nextDpr);
+    // Au calme : ce rappel est sauté (cadence film), ou le moteur s'endort. Le gouverneur a déjà compté l'image
+    // (renderScale) : il voit la cadence de l'écran, pas celle du film, et ne baisse pas la netteté pour si peu.
+    const decision = cad.debut(performance.now(), {
+      force: needLayout || recorder !== null || snapshot.busy || canvas.width !== w || canvas.height !== h || nextDpr !== dpr,
+      temps: !motion.reduced,
+      t: (clockNow() - t0) / 1000,
+    });
+    if (decision !== "rendre") {
+      raisons.sautees++;
+      idle = true;
+      if (decision === "dormir") {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        if (!observe) {
+          observe = true;
+          veille.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+        }
+      }
+      return;
+    }
+    empreinte.debut();
+    enImage = true;
+    televerse = false;
     if (canvas.width !== w || canvas.height !== h || nextDpr !== dpr) {
       canvas.width = w;
       canvas.height = h;
@@ -1137,6 +1239,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       // haut de l'écran, pas du haut du chapitre, sinon l'écran reste vierge.
       if (st.target > -r.top) st.shown = Math.max(st.shown, -r.top - cssH * P.width);
       st.shown = Math.max(st.shown, st.shown + (st.target - st.shown) * printEase);
+      // Fin de l'approche : à moins d'un demi-pixel, le front est arrivé. Sans ce pas, l'exponentielle avance encore de
+      // quelques centièmes de pixel par image pendant des secondes, et le moteur ne trouve jamais le calme (cadence.ts).
+      if (st.target - st.shown < 0.5) st.shown = Math.max(st.shown, st.target);
       if (nch < MAX_CHAPTERS && r.bottom > 0 && r.top < cssH) {
         postData.set([r.top * dpr, r.bottom * dpr, st.shown * dpr, 0], PRINT_AT + 4 + nch * 4);
         nch++;
@@ -1345,6 +1450,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const inkEl = document.querySelector<HTMLElement>('[data-gl-stage="ink"]');
     const inkBox = inkEl?.getBoundingClientRect();
     const inkOn = !menuOpen && !!inkBox && inkBox.width > 0 && inkBox.bottom > 0 && inkBox.top < cssH;
+    // Une simulation fait avancer un état qui vit sur le GPU : l'empreinte des données ne le voit pas, c'est un mouvement.
+    simule = heroOn || (inkOn && (!reduced || !inkPrerolled)) || !!fluidPlate;
     if (heroOn || inkOn || fluidPlate) {
       const cp = enc.beginComputePass({ label: "calcul", timestampWrites: ts(0, "both") });
       if (heroOn && heroBox) {
@@ -1561,6 +1668,12 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     recorder?.copy(enc, outTex);
     snapshot.copy(enc, outTex);
     device.queue.submit([enc.finish()]);
+    enImage = false;
+    if (televerse) raisons.televersement++;
+    else if (simule || traceOn) raisons.simulation++;
+    else if (empreinte.valeur !== empreintePrec) raisons.donnees++;
+    empreintePrec = empreinte.valeur;
+    cad.fin(empreinte.valeur, { agite: televerse || simule || traceOn, t: time });
     snapshot.after();
     if (recorder) {
       recorder.afterSubmit();
@@ -1633,6 +1746,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         // Moyennes glissantes par image (ms) ; gpu : null sans timestamp-query.
         cpu: cpuAvg,
         gpu: canTime ? avg.reduce((x, y) => x + y, 0) : null,
+        cadence: { ...raisons, calme: cad.calme, dort: !raf },
       }),
     });
   }
@@ -1642,12 +1756,17 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     canTime,
     relayout: () => {
       needLayout = true;
+      reveiller();
     },
     /** Diaporama : garde l'image en cours, puis la fait partir par-dessus la suivante (style, durée en s). Changez le
      *  DOM quand la promesse est tenue. */
-    slideTransition: (style: string, dur: number, opts?: VagueOptions) => slideTr.request(style, dur, opts),
+    slideTransition: (style: string, dur: number, opts?: VagueOptions) => {
+      reveiller();
+      return slideTr.request(style, dur, opts);
+    },
     pause: (v: boolean) => {
       paused = v;
+      reveiller();
     },
     /**
      * Capture vidéo du canvas à pas fixe (WebCodecs, VP9 en WebM). Pendant la
@@ -1658,11 +1777,15 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     record: (o: RecordOptions) => {
       if (recorder) return false;
       recorder = new Recorder(device, canvas, format, performance.now(), o);
+      reveiller();
       return true;
     },
     stopRecording: () => recorder?.stop(),
     /** Instantané PNG de l'image suivante. */
-    snapshot: (cb: (png: Blob | null) => void) => snapshot.request(cb),
+    snapshot: (cb: (png: Blob | null) => void) => {
+      snapshot.request(cb);
+      reveiller();
+    },
     get recording() {
       return recorder !== null;
     },
@@ -1670,10 +1793,16 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     replayPrint: () => {
       for (const ch of document.querySelectorAll(".chapter, .colophon, [data-gl-print]")) printDepth.set(ch, { shown: 0, target: 0 });
       for (const el of document.querySelectorAll(".is-printed")) el.classList.remove("is-printed");
+      reveiller();
     },
     destroy: () => {
       destroyed = true;
       cancelAnimationFrame(raf);
+      clearInterval(controle);
+      veille.disconnect();
+      for (const e of EVENTS_REVEIL) removeEventListener(e, reveiller, { capture: true });
+      document.removeEventListener("visibilitychange", reveiller);
+      mqReduit.removeEventListener("change", reveiller);
       removeEventListener(PAUSE_EVENT, onHold);
       slideTr.destroy();
       removeEventListener("focusin", onFocus);

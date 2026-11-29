@@ -14,7 +14,7 @@
  * mutation du composant ; et un passage de contrôle toutes les 3 s rattrape ce qui aurait échappé (un décodage d'image
  * qui finit, par exemple) — un tiers d'image par seconde au lieu de soixante.
  */
-const EVENTS = ["pointerdown", "pointermove", "pointerup", "pointercancel", "click", "input", "change", "wheel", "keydown", "keyup", "resize", "scroll", "popstate", "hashchange", "dragover", "drop", "focusin"];
+export const EVENTS_REVEIL = ["pointerdown", "pointermove", "pointerup", "pointercancel", "click", "input", "change", "wheel", "keydown", "keyup", "resize", "scroll", "popstate", "hashchange", "dragover", "drop", "focusin"];
 const REST_FRAMES = 30;
 const SAFETY_MS = 3000;
 
@@ -67,7 +67,7 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     same = 0;
     if (!raf && !stopped) rouse();
   };
-  for (const e of EVENTS) addEventListener(e, wake, { capture: true, passive: true });
+  for (const e of EVENTS_REVEIL) addEventListener(e, wake, { capture: true, passive: true });
   document.addEventListener("visibilitychange", wake);
   const mo = root ? new MutationObserver(wake) : null;
   mo?.observe(root!, { attributes: true, childList: true, subtree: true, characterData: true });
@@ -99,7 +99,7 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     stop() {
       stopped = true;
       cancelAnimationFrame(raf);
-      for (const e of EVENTS) removeEventListener(e, wake, { capture: true });
+      for (const e of EVENTS_REVEIL) removeEventListener(e, wake, { capture: true });
       document.removeEventListener("visibilitychange", wake);
       mo?.disconnect();
       clearInterval(safety);

@@ -1,0 +1,114 @@
+/**
+ * La cadence du moteur de page au repos (mesure : tools/mesurer-repos.mjs).
+ *
+ * Le moteur rendait une image à chaque rappel requestAnimationFrame, même quand rien ne bougeait. Désormais :
+ *   - en mouvement (une entrée, un défilement, une mutation, une simulation, un téléversement, des données qui
+ *     changent d'une image à l'autre) : chaque image, comme avant ;
+ *   - au calme (GRACE après la dernière entrée, et CALME images aux données identiques, l'heure mise à part) :
+ *       · si l'heure compte (mouvement permis : grain, vague, plaques procédurales, effets Canvas UI…), cadence film :
+ *         une image par 24e de seconde, calée sur les tranches du grain (`floor(t × 24)` dans le shader) — le grain
+ *         est identique, les autres animations de fond passent à 24 images par seconde ;
+ *       · sinon (mouvement réduit : l'heure vaut 0 dans les shaders), le moteur dort : plus aucun rappel, jusqu'au
+ *         réveil (une entrée, une relance) ou au passage de contrôle (une image toutes les CONTROLE_MS).
+ *
+ * L'empreinte des données (`Empreinte`) suit les envois de l'image au GPU. Une donnée qui changerait sans être vue ici
+ * laisserait le moteur au calme : c'est pourquoi tout ce qui échappe à l'empreinte (simulations, textures) compte
+ * comme mouvement. Ce qui change ailleurs que dans les données, et sans entrée, est rattrapé à la tranche suivante
+ * (film) ou au contrôle (sommeil).
+ *
+ * Module sans DOM ni GPU : testé sous node.
+ */
+export const FILM = 24;
+export const GRACE_MS = 1000;
+export const CALME = 30;
+export const CONTROLE_MS = 3000;
+
+export type Decision = "rendre" | "sauter" | "dormir";
+
+/**
+ * Empreinte FNV-1a des envois d'une image. Les flottants sont quantifiés au 1/256 : une inertie qui s'éteint en
+ * exponentielle déplace encore les choses d'un milliardième de pixel pendant des secondes (voir sommeil.ts).
+ */
+export class Empreinte {
+  private h = 2166136261;
+  debut() {
+    this.h = 2166136261;
+  }
+  private mot(v: number) {
+    this.h = Math.imul(this.h ^ (v | 0), 16777619);
+  }
+  /**
+   * Ajoute un envoi : `cible` distingue les tampons, `masque` est l'indice d'un flottant à ignorer (l'heure), en
+   * éléments depuis le début de `data`.
+   */
+  ajouter(cible: number, decalage: number, data: ArrayBufferLike | ArrayBufferView, debut = 0, taille?: number, masque = -1) {
+    this.mot(cible);
+    this.mot(decalage);
+    if (data instanceof Float32Array || data instanceof Float64Array) {
+      const fin = taille === undefined ? data.length : debut + taille;
+      for (let i = debut; i < fin; i++) this.mot(i === masque ? 0 : Math.round(data[i]! * 256));
+      return;
+    }
+    const octets = ArrayBuffer.isView(data)
+      ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+      : new Uint8Array(data as ArrayBufferLike);
+    const e = ArrayBuffer.isView(data) && "BYTES_PER_ELEMENT" in data ? (data as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT : 1;
+    const a = debut * e;
+    const b = taille === undefined ? octets.length : a + taille * e;
+    for (let i = a; i < b; i++) this.mot(octets[i]!);
+  }
+  get valeur() {
+    return this.h >>> 0;
+  }
+}
+
+export type EtatDebut = {
+  /** Rendre quoi qu'il arrive (taille changée, mise en page, capture, instantané). */
+  force: boolean;
+  /** L'heure compte-t-elle pour l'image (mouvement permis) ? */
+  temps: boolean;
+  /** L'heure de l'image, en secondes (celle que lisent les shaders). */
+  t: number;
+};
+
+export function cadence(o: { film?: number; grace?: number; calme?: number } = {}) {
+  const film = o.film ?? FILM;
+  const grace = o.grace ?? GRACE_MS;
+  const seuil = o.calme ?? CALME;
+  let mouvement = Number.NEGATIVE_INFINITY;
+  let memes = 0;
+  let sig = -1;
+  let tranche = Number.NaN;
+  let controle = false;
+  return {
+    /** Une entrée ou une demande : retour à chaque image, pour GRACE au moins. */
+    reveiller(now: number) {
+      mouvement = now;
+      memes = 0;
+    },
+    /** Le passage de contrôle : la prochaine image est rendue, sans quitter le calme. */
+    controler() {
+      controle = true;
+    },
+    /** En tête d'image : rendre, sauter ce rappel (cadence film), ou dormir (plus de rappel). */
+    debut(now: number, e: EtatDebut): Decision {
+      if (e.force || controle) {
+        controle = false;
+        return "rendre";
+      }
+      if (now - mouvement < grace || memes < seuil) return "rendre";
+      if (!e.temps) return "dormir";
+      return Math.floor(e.t * film) === tranche ? "sauter" : "rendre";
+    },
+    /** Après l'envoi d'une image : son empreinte, et si elle a bougé autrement (simulation, texture). */
+    fin(empreinte: number, e: { agite: boolean; t: number }) {
+      tranche = Math.floor(e.t * film);
+      if (e.agite || empreinte !== sig) memes = 0;
+      else memes++;
+      sig = empreinte;
+    },
+    get calme() {
+      return memes >= seuil;
+    },
+  };
+}

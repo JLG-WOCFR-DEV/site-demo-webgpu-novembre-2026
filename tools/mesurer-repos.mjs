@@ -4,7 +4,9 @@
  *
  *   npm run build && node tools/mesurer-repos.mjs [--logiciel] [--duree 5] [--json sortie.json] [--only regex]
  *
- * Pour chaque page (et variante), après chargement et 4 s de calme, sans aucune entrée, pendant `--duree` secondes :
+ * Pour chaque page (et variante), après chargement, on attend que le moteur trouve le calme (cadence au repos,
+ * src/gpu/cadence.ts : `calme` dans __presse.moteur().cadence), 20 s au plus, puis 1 s ; « calme » dit après combien de
+ * secondes (les transitions d'impression finissent en 8 à 10 s). Puis, sans aucune entrée, pendant `--duree` secondes :
  *   rappels/s   rappels requestAnimationFrame du moteur (__presse.moteur().rappels)
  *   images/s    images rendues, donc soumises au GPU (__presse.moteur().images)
  *   raf/s       tous les rappels requestAnimationFrame de la page (moteur, composants, modules)
@@ -116,7 +118,14 @@ for (const P of PAGES) {
     await ctx.close();
     continue;
   }
-  await p.waitForTimeout(4000);
+  // Le calme : le moteur ne voit plus bouger ses données (sans simulation) ; 20 s au plus (une page qui simule n'y
+  // arrive jamais : c'est une mesure en soi).
+  const t0Calme = Date.now();
+  const calme = await p
+    .waitForFunction(() => window.__presse.moteur().cadence?.calme === true, null, { timeout: 20000, polling: 100 })
+    .then(() => (Date.now() - t0Calme) / 1000)
+    .catch(() => null);
+  await p.waitForTimeout(1000);
   const cdp = await ctx.newCDPSession(p);
   await cdp.send("Performance.enable");
   const tache = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration")?.value ?? 0;
@@ -176,6 +185,9 @@ for (const P of PAGES) {
     zone,
     pile,
     pause: m1.pause ? m1.pour.join(",") || "oui" : "",
+    calme,
+    // Pourquoi le moteur a rendu pendant la fenêtre (compteurs de la cadence au repos, src/gpu/cadence.ts).
+    cadence: m1.cadence && m0.cadence ? Object.fromEntries(Object.entries(m1.cadence).map(([k, v]) => [k, typeof v === "number" ? v - (m0.cadence[k] ?? 0) : v])) : null,
   });
   await ctx.close();
 }
@@ -185,8 +197,8 @@ await serveur.close();
 const f = (v, d = 1) => (v === null || v === undefined ? "—" : v.toFixed(d));
 console.log(`Navigateur : ${canal} ${version}`);
 console.log(`Adaptateur : ${adaptateur}${logiciel ? " (SwiftShader : temps non représentatifs)" : ""}`);
-console.log(`Fenêtre : ${duree} s sans entrée, après 4 s de calme ; 1440 × 900, dpr 1.\n`);
-console.log(["page".padEnd(30), "rappels/s", "images/s", "raf/s", "cpu ms/im", "gpu ms/im", "fil ms/s", "image"].join("  "));
+console.log(`Fenêtre : ${duree} s sans entrée, une fois le moteur au calme (20 s au plus) ; 1440 × 900, dpr 1.\n`);
+console.log(["page".padEnd(30), "rappels/s", "images/s", "raf/s", "cpu ms/im", "gpu ms/im", "fil ms/s", " calme", "image"].join("  "));
 for (const l of lignes) {
   if (l.erreur) {
     console.log(`${l.nom.padEnd(30)}  ${l.erreur}`);
@@ -201,6 +213,7 @@ for (const l of lignes) {
       f(l.cpu, 2).padStart(9),
       f(l.gpu, 2).padStart(9),
       f(l.fil).padStart(8),
+      (l.calme === null ? "jamais" : `${l.calme.toFixed(1)} s`).padStart(6),
       (l.change ? "change" : "fixe") + (l.pause ? ` (pause : ${l.pause})` : ""),
     ].join("  "),
   );
@@ -210,7 +223,8 @@ for (const l of lignes) {
   if (l.erreur) continue;
   const z = l.zone ? `${(l.zone.part * 100).toFixed(2)} % des pixels, boîte ${l.zone.boite.join("×")}, au centre ${l.zone.centre}` : "rien";
   const q = Object.entries(l.pile ?? {}).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(", ");
-  console.log(`  ${l.nom}\n    change : ${z}\n    boucles : ${q}`);
+  const k = l.cadence ? Object.entries(l.cadence).map(([n, v]) => `${n} ${v}`).join(", ") : "—";
+  console.log(`  ${l.nom}\n    change : ${z}\n    boucles : ${q}\n    cadence : ${k}`);
 }
 const sortie = opt("json", "");
 if (sortie) writeFileSync(sortie, `${JSON.stringify({ adaptateur, logiciel, duree, lignes }, null, 2)}\n`);

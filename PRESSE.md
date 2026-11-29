@@ -30,6 +30,15 @@ p.replay();                  // rejouer l'impression des sections
 p.destroy();                 // démonter : la page revient à son HTML (les composants restent) ; presse() se rappelle
 ```
 
+**Au repos**, le moteur ne rend plus chaque image (`src/gpu/cadence.ts`). En mouvement (entrée, défilement, mutation,
+simulation, image chargée, données qui changent), chaque image ; une seconde après la dernière entrée et 30 images aux
+données identiques, la **cadence film** : 24 images par seconde, calées sur le grain (qui ne change que 24 fois par
+seconde) — le grain reste le même, les autres animations de fond (vague des lettres, plaques procédurales, effets
+Canvas UI) passent à 24 images par seconde. En mouvement réduit, l'heure ne compte plus : le moteur **dort** (aucun
+rappel), réveillé par une entrée, une mutation du DOM ou `relayout()`, avec une image de contrôle toutes les 3 s.
+Mesure : `npm run build && node tools/mesurer-repos.mjs` (images par seconde, temps du fil principal, délai avant le
+calme ; compteurs dans `__presse.moteur().cadence`).
+
 ## Attributs
 
 | Attribut | Sur | Effet |
