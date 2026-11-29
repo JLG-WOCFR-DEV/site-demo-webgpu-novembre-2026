@@ -27,6 +27,7 @@ import { presse } from "./src/presse/index.ts";
 const p = await presse({ transition: "pli", effects: ["bloom", "grain"], motion: "sobre", debug: true });
 p.settings.chain.rgb = true; // réglages à chaud
 p.replay();                  // rejouer l'impression des sections
+p.destroy();                 // démonter : la page revient à son HTML (les composants restent) ; presse() se rappelle
 ```
 
 ## Attributs

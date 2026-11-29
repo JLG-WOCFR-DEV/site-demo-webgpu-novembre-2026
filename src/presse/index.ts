@@ -4,7 +4,7 @@ import { createEngine, type Engine } from "../gpu/engine.ts";
 import { setMotionLevel, type MotionLevel } from "../motion-scale.ts";
 import { CUI_EFFECTS, type CuiEffect } from "../gpu/cui.ts";
 import { mountComponents } from "./components.ts";
-import { repriseApresPerte } from "./perte-gpu.ts";
+import { cycleMoteur } from "./cycle-moteur.ts";
 import { settings, TRANSITIONS } from "../state.ts";
 
 /**
@@ -45,6 +45,12 @@ export type Presse = {
   relayout: () => void;
   /** Rejouer l'impression des sections. */
   replay: () => void;
+  /**
+   * Démonter le moteur : la page revient à son HTML, le canvas créé par Presse est retiré, observateurs et écouteurs
+   * sont défaits. Les composants (<x-liquide>…) restent montés. Sans effet au second appel ; presse() peut être
+   * rappelé ensuite.
+   */
+  destroy: () => void;
 };
 
 const EFFECT_KEYS: Record<Effect, keyof typeof settings.chain> = { loupe: "distort", rvb: "rgb", trame: "trame", bloom: "bloom", grain: "grain", courbure: "bend" };
@@ -68,57 +74,81 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
   // repli sans WebGPU : ils démarrent quoi qu'il arrive au moteur.
   void mountComponents();
 
-  const api: Presse = { engine: null, settings, relayout: () => {}, replay: () => {} };
+  // Ce que cette instance installe, défait par destroy() (les composants restent : ils ont leur propre cycle).
+  const nettoyages: (() => void)[] = [];
+  let cycle: ReturnType<typeof cycleMoteur<Engine>> | null = null;
+  const api: Presse = {
+    engine: null,
+    settings,
+    relayout: () => {},
+    replay: () => {},
+    destroy: () => {
+      cycle?.detruire();
+      for (const fn of nettoyages.splice(0).reverse()) fn();
+    },
+  };
   if (!navigator.gpu) return api;
 
   let canvas = o.canvas;
   if (!canvas) {
-    canvas = document.createElement("canvas");
-    canvas.className = "presse-canvas";
-    canvas.setAttribute("aria-hidden", "true");
-    document.body.prepend(canvas);
+    const cree = (canvas = document.createElement("canvas"));
+    cree.className = "presse-canvas";
+    cree.setAttribute("aria-hidden", "true");
+    document.body.prepend(cree);
+    nettoyages.push(() => cree.remove());
   }
   const cv = canvas;
-  // Perte du GPU : la page revient aussitôt à son HTML, puis une relance (voir perte-gpu.ts).
-  const reprise = repriseApresPerte({
-    replier: () => {
-      root.classList.remove("gl-on");
-      const perdu = api.engine;
-      api.engine = null;
-      perdu?.destroy();
+  // Perte du GPU : la page revient aussitôt à son HTML, puis une relance (voir perte-gpu.ts et cycle-moteur.ts).
+  const c = (cycle = cycleMoteur<Engine>({
+    creer: (perdu) => createEngine(cv, { onLost: perdu }),
+    allumer: (engine) => {
+      api.engine = engine;
+      root.classList.add("gl-on");
     },
-    relancer: () => void demarrer().catch((e) => console.warn("[presse] relance après perte du GPU", e)),
-    abandonner: (raison) => console.warn("[presse] GPU perdu, la page reste au HTML :", raison),
-  });
-  const demarrer = async () => {
-    const engine = await createEngine(cv, { onLost: (raison) => reprise.perdu(raison) });
-    api.engine = engine;
-    root.classList.add("gl-on");
-  };
+    eteindre: () => {
+      api.engine = null;
+      root.classList.remove("gl-on");
+    },
+  }));
   try {
     await Promise.all((o.fonts ?? []).map((f) => document.fonts.load(f))).catch(() => undefined);
     await document.fonts.ready;
-    await demarrer();
+    // null : le cycle a été détruit entre-temps, rien à brancher.
+    if (!(await c.demarrer())) return api;
     // Ce qui suit vise le moteur courant (api.engine) : il change après une reprise.
     let pending = 0;
-    api.relayout = () => {
+    const relayout = () => {
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(() => api.engine?.relayout());
     };
+    api.relayout = relayout;
     api.replay = () => api.engine?.replayPrint();
-    new ResizeObserver(api.relayout).observe(document.body);
-    document.fonts.addEventListener("loadingdone", api.relayout);
-    addEventListener("pli:relayout", api.relayout);
+    const resize = new ResizeObserver(relayout);
+    resize.observe(document.body);
+    document.fonts.addEventListener("loadingdone", relayout);
+    addEventListener("pli:relayout", relayout);
     // Une transition à deux images demandée par un module de la page (la vague entre deux vues, src/presse/vague.ts) :
     // le moteur garde l'image en cours ; le module change le DOM quand la promesse rendue dans le détail est tenue.
     // Sans moteur (GPU perdu), pas de promesse : le module fait son fondu HTML.
-    addEventListener("presse:transition", (e) => {
+    const onTransition = (e: Event) => {
       const d = (e as CustomEvent<{ style: string; dur: number; opts?: unknown; promise?: Promise<void> }>).detail;
       const engine = api.engine;
       if (engine) d.promise = engine.slideTransition(d.style, d.dur, d.opts as Parameters<typeof engine.slideTransition>[2]);
-    });
+    };
+    addEventListener("presse:transition", onTransition);
     // Le contenu change (CMS, script) : on relit le DOM.
-    new MutationObserver(api.relayout).observe(document.body, { subtree: true, childList: true, characterData: true });
+    const mutations = new MutationObserver(relayout);
+    mutations.observe(document.body, { subtree: true, childList: true, characterData: true });
+    nettoyages.push(() => {
+      cancelAnimationFrame(pending);
+      resize.disconnect();
+      mutations.disconnect();
+      document.fonts.removeEventListener("loadingdone", relayout);
+      removeEventListener("pli:relayout", relayout);
+      removeEventListener("presse:transition", onTransition);
+      api.relayout = () => {};
+      api.replay = () => {};
+    });
     setDebugCaps({
       wire: (on) => (settings.debug.wire = on),
       grid: (g) => {
@@ -131,8 +161,7 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
     });
   } catch (e) {
     console.warn("[presse]", e);
-    reprise.arreter();
-    root.classList.remove("gl-on");
+    c.detruire();
   }
   return api;
 }
