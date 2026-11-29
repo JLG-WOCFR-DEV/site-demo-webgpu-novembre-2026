@@ -4,6 +4,7 @@ import { createEngine, type Engine } from "../gpu/engine.ts";
 import { setMotionLevel, type MotionLevel } from "../motion-scale.ts";
 import { CUI_EFFECTS, type CuiEffect } from "../gpu/cui.ts";
 import { mountComponents } from "./components.ts";
+import { repriseApresPerte } from "./perte-gpu.ts";
 import { settings, TRANSITIONS } from "../state.ts";
 
 /**
@@ -77,26 +78,44 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
     canvas.setAttribute("aria-hidden", "true");
     document.body.prepend(canvas);
   }
+  const cv = canvas;
+  // Perte du GPU : la page revient aussitôt à son HTML, puis une relance (voir perte-gpu.ts).
+  const reprise = repriseApresPerte({
+    replier: () => {
+      root.classList.remove("gl-on");
+      const perdu = api.engine;
+      api.engine = null;
+      perdu?.destroy();
+    },
+    relancer: () => void demarrer().catch((e) => console.warn("[presse] relance après perte du GPU", e)),
+    abandonner: (raison) => console.warn("[presse] GPU perdu, la page reste au HTML :", raison),
+  });
+  const demarrer = async () => {
+    const engine = await createEngine(cv, { onLost: (raison) => reprise.perdu(raison) });
+    api.engine = engine;
+    root.classList.add("gl-on");
+  };
   try {
     await Promise.all((o.fonts ?? []).map((f) => document.fonts.load(f))).catch(() => undefined);
     await document.fonts.ready;
-    const engine = await createEngine(canvas);
-    api.engine = engine;
-    root.classList.add("gl-on");
+    await demarrer();
+    // Ce qui suit vise le moteur courant (api.engine) : il change après une reprise.
     let pending = 0;
     api.relayout = () => {
       cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(() => engine.relayout());
+      pending = requestAnimationFrame(() => api.engine?.relayout());
     };
-    api.replay = () => engine.replayPrint();
+    api.replay = () => api.engine?.replayPrint();
     new ResizeObserver(api.relayout).observe(document.body);
     document.fonts.addEventListener("loadingdone", api.relayout);
     addEventListener("pli:relayout", api.relayout);
     // Une transition à deux images demandée par un module de la page (la vague entre deux vues, src/presse/vague.ts) :
     // le moteur garde l'image en cours ; le module change le DOM quand la promesse rendue dans le détail est tenue.
+    // Sans moteur (GPU perdu), pas de promesse : le module fait son fondu HTML.
     addEventListener("presse:transition", (e) => {
       const d = (e as CustomEvent<{ style: string; dur: number; opts?: unknown; promise?: Promise<void> }>).detail;
-      d.promise = engine.slideTransition(d.style, d.dur, d.opts as Parameters<typeof engine.slideTransition>[2]);
+      const engine = api.engine;
+      if (engine) d.promise = engine.slideTransition(d.style, d.dur, d.opts as Parameters<typeof engine.slideTransition>[2]);
     });
     // Le contenu change (CMS, script) : on relit le DOM.
     new MutationObserver(api.relayout).observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -106,12 +125,13 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
         Object.assign(settings.debug, g);
         return true;
       },
-      record: (r) => engine.record(r),
-      stopRecord: () => engine.stopRecording(),
-      snapshot: (cb) => engine.snapshot(cb),
+      record: (r) => api.engine?.record(r) ?? false,
+      stopRecord: () => api.engine?.stopRecording(),
+      snapshot: (cb) => (api.engine ? api.engine.snapshot(cb) : cb(null)),
     });
   } catch (e) {
     console.warn("[presse]", e);
+    reprise.arreter();
     root.classList.remove("gl-on");
   }
   return api;
