@@ -1241,7 +1241,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       st.shown = Math.max(st.shown, st.shown + (st.target - st.shown) * printEase);
       // Fin de l'approche : à moins d'un demi-pixel, le front est arrivé. Sans ce pas, l'exponentielle avance encore de
       // quelques centièmes de pixel par image pendant des secondes, et le moteur ne trouve jamais le calme (cadence.ts).
-      if (st.target - st.shown < 0.5) st.shown = Math.max(st.shown, st.target);
+      // Sans transition (mouvement réduit, style « aucun », impression coupée), le shader montre tout imprimé : la
+      // profondeur rejoint sa cible d'un coup, sans approche qui ferait encore bouger les données (cadence.ts).
+      if (!printOn || st.target - st.shown < 0.5) st.shown = Math.max(st.shown, st.target);
       if (nch < MAX_CHAPTERS && r.bottom > 0 && r.top < cssH) {
         postData.set([r.top * dpr, r.bottom * dpr, st.shown * dpr, 0], PRINT_AT + 4 + nch * 4);
         nch++;
