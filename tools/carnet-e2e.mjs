@@ -246,6 +246,12 @@ await step("stylet : écrire sur la page sans le mode Dessin ; souris et tape in
   const s = (await strokes()).at(-1);
   const pr = s.points.filter((_, i) => i % 3 === 2);
   ok(Math.max(...pr) - Math.min(...pr) > 0.3, `pression non lue : ${pr.slice(0, 5)}`);
+  await openSettings(p);
+  await p.getByText("Sépia", { exact: true }).click();
+  eq(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim()), "#59391f", "nouvelle encre");
+  eq((await strokes()).at(-1).color, s.color, "un trait existant garde son encre");
+  await p.getByText("Nuit", { exact: true }).click();
+  await p.click("#cn-settings-close");
   // La souris, hors du mode Dessin, ne dessine pas.
   await pen([[free[0], free[1] - 4], [free[0] + 60, free[1] - 4]], { pointerType: "mouse" });
   eq((await strokes()).length, n0 + 1, "la souris a dessiné");
@@ -1210,6 +1216,67 @@ await step("modèles de collections : amorces, compteur, note longue et reprise 
     eq(await prose.textContent(), "Une pensée\nUne autre, revue", "note longue hors ligne");
     ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "aucun débordement horizontal");
   } finally { await mobile.close(); }
+});
+
+await step("fonds et encres : aperçu, contraste en clair et sombre, reprise hors ligne", async () => {
+  const c = await b.newContext({ ...devices["Pixel 7"], colorScheme:"light", reducedMotion:"reduce" });
+  try {
+    const q = await c.newPage();
+    await q.goto(url + "?vue=jour");
+    await q.waitForFunction(() => window.__carnet?.presse && navigator.serviceWorker.controller);
+    const gpu = await q.evaluate(() => {
+      const r = window.__carnet.presse;
+      if (!r.engine || !r.relayout) return false;
+      const relayout = r.relayout;
+      window.paperLayouts = 0;
+      r.relayout = () => { window.paperLayouts++; relayout(); };
+      return true;
+    });
+    const appearance = q.locator("#cn-appearance");
+    const choose = label => appearance.getByText(label, { exact: true }).click();
+    const open = async () => {
+      await q.tap("#cn-more-open");
+      await q.tap('#cn-more [data-proxy="cn-settings-open"]');
+      await appearance.waitFor();
+    };
+    const read = () => q.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const spread = getComputedStyle(document.querySelector("#spread"));
+      const preview = getComputedStyle(document.querySelector(".cn-paper-preview"));
+      return { paper:root.getPropertyValue("--paper").trim(), ink:root.getPropertyValue("--ink").trim(),
+        pattern:spread.backgroundImage, previewPattern:preview.backgroundImage, previewColor:preview.color };
+    });
+    await open();
+    await choose("Lignes");
+    const lines = await read();
+    ok(lines.pattern.startsWith("linear-gradient") && lines.previewPattern === lines.pattern, "réglure d’aperçu");
+    await choose("Carreaux");
+    eq((await read()).pattern.match(/linear-gradient/g).length, 2, "deux axes de carreaux");
+    await choose("Blanc");
+    eq((await read()).paper, "#fffdf8", "papier blanc");
+    await choose("Kraft");
+    await choose("Prune");
+    const light = await read();
+    eq([light.paper,light.ink,light.pattern,light.previewColor], ["#e9d7b9","#50354e","none","rgb(80, 53, 78)"], "papier kraft avec encre prune");
+    if (gpu) ok(await q.evaluate(() => window.paperLayouts >= 5), "le moteur GPU relit les couleurs");
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    for (const colorScheme of ["light","dark"]) {
+      await q.emulateMedia({colorScheme});
+      eq(await q.evaluate(async () => (await window.axe.run(document.querySelector("#cn-appearance"), {
+        runOnly: ["wcag2a", "wcag2aa", "best-practice"],
+      })).violations.map(v => v.id)), [], "accessibilité des réglages " + colorScheme);
+    }
+    const dark = await read();
+    eq([dark.paper,dark.ink], ["#1d1c1a","#dcbedb"], "palette en mode sombre");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await c.setOffline(true);
+    await q.reload();
+    await q.waitForFunction(() => document.documentElement.dataset.encre === "prune");
+    await open();
+    eq(await appearance.getByRole("radio", {name:"Prune"}).isChecked(), true, "encre conservée hors ligne");
+    eq(await appearance.getByRole("radio", {name:"Kraft"}).isChecked(), true, "fond conservé hors ligne");
+    ok(await appearance.evaluate(e => e.scrollWidth <= e.clientWidth), "pas de débordement");
+  } finally { await c.close(); }
 });
 
 await b.close();

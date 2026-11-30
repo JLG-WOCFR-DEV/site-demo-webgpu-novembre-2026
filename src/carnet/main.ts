@@ -50,7 +50,8 @@ import { addMonths, monthOf, reviewMonthFor, render, titleFor, type RenderCtx, t
 import { flyBetween } from "./flight.ts";
 import { initShell, sampleBannerHidden, showSampleBanner } from "./shell.ts";
 import { seedDecor } from "./sample-decor.ts";
-import { choice, monthTheme, signature } from "./prefs.ts";
+import { buildPaperControls, inks, papers, syncPaperControls } from "./paper.ts";
+import { choice, monthTheme } from "./prefs.ts";
 import { accents, borderMask, pageMonth, THEMES, themeFor, type Theme } from "./themes.ts";
 import { ago, connectCloud, deviceId, type Cloud, type CloudMeta } from "./cloud.ts";
 import { initEntryDrag, type DropTarget } from "./drag-entry.ts";
@@ -79,14 +80,15 @@ let decor: Decor | null = null;
 let ctx: RenderCtx;
 let sugIndex = new Map<string, Suggestion>();
 /** Ce que la coquille demande au rendu, quel qu'il soit. */
-type Renderer = { engine: { readonly asleep: boolean } | null; wake(ms?: number): void; settings?: { paperLight: PaperLight } };
+type Renderer = { engine: { readonly asleep: boolean } | null; wake(ms?: number): void; relayout?(): void; settings?: { paperLight: PaperLight } };
 let engine: Renderer | null = null;
 
 function draw() {
   ctx.core = core;
   ctx.now = today();
   ctx.theme = ctx.view === "year" ? null : themeFor(themeMonth(), monthTheme(core, themeMonth()));
-  applyTheme(ctx.theme);
+  applyAppearance();
+  applyTheme(ctx.theme, papers[choice(core, "fond")].color);
   sugIndex = render(spread, ctx);
   showRibbons(core, ribbonPage(ctx.view, ctx.cur, ctx.col), page => {
     if (page.vue === "collections") ctx.col = page.collection;
@@ -119,15 +121,7 @@ function draw() {
   helpCard();
   entryDrag.bindRows();
   reviewPanel?.refresh();
-  // Préférences du carnet (P7) : l'apparence ne se réapplique que si elles ont changé (ici, dans un
-  // autre onglet, ou par une restauration).
-  const sig = signature(core);
-  if (sig !== prefSig) {
-    prefSig = sig;
-    applyAppearance();
-  }
 }
-let prefSig: string | null = null;
 
 /** Le mois dont la page prend le thème : celui de la page (jeudi de la semaine), ou ce mois-ci. */
 function themeMonth() {
@@ -135,16 +129,17 @@ function themeMonth() {
 }
 /** Le thème du mois sur la double page : accent lisible (clair et sombre), trois couleurs, bordure. */
 let themeOn: string | null = "";
-function applyTheme(t: Theme | null) {
-  if ((t?.id ?? null) === themeOn) return;
-  themeOn = t?.id ?? null;
+function applyTheme(t: Theme | null, paper: string) {
+  const key = t ? `${t.id}:${paper}` : null;
+  if (key === themeOn) return;
+  themeOn = key;
   const st = spread.style;
   if (!t) {
     delete spread.dataset.monthTheme;
     for (const k of ["--th-l", "--th-d", "--theme-1", "--theme-2", "--theme-3", "--th-border"]) st.removeProperty(k);
     return;
   }
-  const a = accents(t);
+  const a = accents(t, paper);
   spread.dataset.monthTheme = t.id;
   st.setProperty("--th-l", a.light);
   st.setProperty("--th-d", a.dark);
@@ -162,6 +157,10 @@ function buildAppearance() {
   const chosen = monthTheme(core, month);
   const name = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(parseDay(`${month}-01`));
   host.replaceChildren();
+  buildPaperControls(host, choice(core, "fond"), choice(core, "encre"), (key, value) => {
+    act(() => core.setPref(key, value));
+    syncPaperControls(host, choice(core, "fond"), choice(core, "encre"));
+  });
   const label = document.createElement("p");
   label.className = "cn-set-note";
   label.id = "cn-theme-label";
@@ -196,7 +195,18 @@ function buildAppearance() {
 }
 /** L'apparence qui dépend des préférences du carnet (thème du mois, L2 ; fond, encre, L8). */
 function applyAppearance() {
-  /* rempli par les lots suivants */
+  const root = document.documentElement;
+  const paper = choice(core, "fond");
+  const ink = choice(core, "encre");
+  if (root.dataset.fond === paper && root.dataset.encre === ink) return;
+  root.dataset.fond = paper;
+  root.dataset.encre = ink;
+  spread.dataset.papier = paper;
+  root.style.setProperty("--paper-light", papers[paper].color);
+  root.style.setProperty("--ink-light", inks[ink].light);
+  root.style.setProperty("--ink-dark", inks[ink].dark);
+  syncPaperControls($("#cn-appearance"), paper, ink);
+  engine?.relayout?.();
 }
 
 /** Carnet vide, première ouverture : trois lignes au crayon pour démarrer (écartables). */

@@ -238,8 +238,8 @@ function readable(color: string, bg: string, to: string, ratio: number) {
   return to;
 }
 /** L'accent lisible (texte, 4,5:1) d'un thème, sur le papier clair et sur le sombre. */
-export function accents(t: Theme) {
-  return { light: readable(t.a, PAPER_LIGHT, "#000000", 4.6), dark: readable(t.a, PAPER_DARK, "#ffffff", 4.6) };
+export function accents(t: Theme, paper = PAPER_LIGHT) {
+  return { light: readable(t.a, paper, "#000000", 4.6), dark: readable(t.a, PAPER_DARK, "#ffffff", 4.6) };
 }
 
 /* ───── Rendu ───── */

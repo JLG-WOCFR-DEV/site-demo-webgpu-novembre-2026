@@ -449,6 +449,8 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       avec l’une des trois couleurs du thème du mois.
 - [x] **Modèles de collections L7.2**. Neuf modèles à la création, avec motifs au trait, amorces au crayon
       et compteur des tâches. « Vider sa tête » ouvre une page dédiée à une note longue.
+- [x] **Fonds et encres L8**. Cinq fonds et cinq encres avec aperçu dans Réglages.
+      Les encres de texte atteignent un contraste de 7:1 sur chaque fond.
 - [ ] Valider la reprise sur téléphone et observer un cycle de 30 jours pour orienter la suite.
       La recette manuelle Gboard et TalkBack est reportée.
 

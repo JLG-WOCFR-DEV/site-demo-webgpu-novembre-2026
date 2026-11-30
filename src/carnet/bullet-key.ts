@@ -1,3 +1,4 @@
+import { papers } from "./paper.ts";
 import type { Core } from "./core.ts";
 import { el } from "./dom.ts";
 import { json } from "./prefs.ts";
@@ -12,7 +13,7 @@ const legend = [
   ["★", "Priorité"], ["!", "Idée"],
 ] as const;
 const reserved = new Set<string>([...legend.map(([g]) => g), ".", "*", "-", "—", "o", "O"]);
-const colors = new Map(THEMES.map(theme => [theme.id, accents(theme)]));
+const colors = new Map(THEMES.map(theme => [theme.id, accents(theme, papers.kraft.color)]));
 const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("fr", { granularity: "grapheme" }) : null;
 
 function validSign(s: Sign) {

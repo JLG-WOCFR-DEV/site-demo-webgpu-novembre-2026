@@ -1,3 +1,4 @@
+import { papers } from "./paper.ts";
 import type { Core } from "./core.ts";
 import { el } from "./dom.ts";
 import { parseDay, dayKey, weekStart } from "./model.ts";
@@ -83,7 +84,7 @@ export function showRibbons(core: Core, current: Page, visit: (page: Page) => vo
     old.delete(r.couleur);
     b.type = "button";
     b.dataset.color = r.couleur;
-    const ink = accents(THEMES.find(t => t.id === r.couleur)!);
+    const ink = accents(THEMES.find(t => t.id === r.couleur)!, papers.kraft.color);
     b.style.setProperty("--ribbon-light", ink.light);
     b.style.setProperty("--ribbon-dark", ink.dark);
     b.title = `Ruban ${n} · ${name}`;

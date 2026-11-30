@@ -485,13 +485,17 @@ tâches terminées sur le total des tâches en cours ou terminées.
 
 ### L8 — Fonds de page et encres (0,5 session)
 
-- [ ] Préférence `fond` : `points` (actuel), `lignes`, `carreaux`, `blanc`, `kraft` (papier plus brun :
+- [x] Préférence `fond` : `points` (actuel), `lignes`, `carreaux`, `blanc`, `kraft` (papier plus brun :
       ajuste `--paper` clair seulement ; vérifier le contraste de l'encre et relire le papier côté GPU
       — `rs-host.ts` relit `--paper` à la mise en page).
-- [ ] Préférence `encre` : `nuit` (actuelle), `noire`, `sepia`, `bouteille`, `prune` ; change `--ink`
+- [x] Préférence `encre` : `nuit` (actuelle), `noire`, `sepia`, `bouteille`, `prune` ; change `--ink`
       (clair) et sa contrepartie sombre ; contraste ≥ 7:1 sur les 5 fonds (test unitaire, table).
-- [ ] Réglages → Apparence : deux rangées de pastilles avec aperçu d'une ligne écrite.
-- [ ] Les traits déjà dessinés gardent leur couleur (elle est résolue à la pose, `colorValue`).
+- [x] Réglages → Apparence : deux rangées de pastilles avec aperçu d'une ligne écrite.
+- [x] Les traits déjà dessinés gardent leur couleur (elle est résolue à la pose, `colorValue`).
+
+Les choix se retrouvent après réouverture hors ligne. Les accents de thème sont recalculés
+pour le papier clair choisi. Le test de contraste couvre les 25 associations fond et encre
+en clair et en sombre. Le parcours navigateur vérifie aussi la couleur des traits déjà posés.
 
 ### L9 — Écriture manuscrite et couverture (1 session, en dernier, sous condition)
 
