@@ -34,7 +34,7 @@ Si « NHS » voulait dire autre chose, seule la partie § 3 change.
 4. **NHS comme norme, pas comme habillage.** On reprend sa méthode : composants documentés avec « quand
    l'utiliser / quand ne pas l'utiliser », rédaction en langage clair, messages d'erreur qui disent quoi
    faire, WCAG 2.2 AA vérifié à chaque lot, et un **manuel de Carnet** (design system publié).
-5. **Ordre révisé le 30 novembre.** La revue mensuelle (L6.1), le bilan (L6.2), la gratitude (L6.3) et la clé (L6.4) sont livrés. Observer un cycle
+5. **Ordre révisé le 30 novembre.** La revue mensuelle (L6.1), le bilan (L6.2), la gratitude (L6.3), la clé (L6.4) et les rubans (L6.5) sont livrés. Observer un cycle
    d’usage sur téléphone. Les blocs riches restent un chantier distinct. Les conditions de décision
    et la recette du premier jalon figurent au § 12.
 
@@ -279,7 +279,7 @@ nouvelle version publiée de GPUI.
 | L3.3 washi | inchangé, après P8b |
 | L4 mouvement | L4.1–L4.5 en DOM après P8b ; L4.6 pli GPU dans P11 |
 | L5 mois en grille, année | vues de base (P10) : le calendrier du mois **est** une vue Calendrier |
-| L6 rituels | Revue, bilan, gratitude et clé livrés. Les rubans restent à évaluer après le cycle d’usage. |
+| L6 rituels | Revue, bilan, gratitude, clé et rubans livrés. |
 | L7 suivis dessinés | formes de la vue « suivi » d'une base (P10) |
 | L8 fonds, encres | inchangé |
 | L9 écriture, couverture | P11 |
@@ -294,6 +294,7 @@ nouvelle version publiée de GPUI.
 | Bilan du mois · réalisé le 30 novembre | Relire les chiffres et les mots du mois, puis écrire ou corriger « Ce que je retiens », y compris hors ligne. |
 | Gratitude · réalisée le 30 novembre | Dès 18 h locales, écrire une note datée dans la collection depuis le jour ou la semaine, ou écarter la question pour la soirée. |
 | Clé des puces · réalisée | Depuis Collections, consulter la légende et définir jusqu’à six signes à saisir en début de ligne. |
+| Rubans marque-pages · réalisés | Marquer trois pages au choix, les retrouver hors ligne et restaurer leurs rubans avec le carnet. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone précède l’engagement de l’éditeur riche. |

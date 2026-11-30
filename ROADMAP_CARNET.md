@@ -443,6 +443,8 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       Le réglage des questions du jour permet de désactiver cette invitation.
 - [x] **Clé des puces L6.4**. La page Clé est épinglée dans Collections. On peut définir jusqu’à six signes
       personnels, affichés en marge des entrées et inclus dans les sauvegardes.
+- [x] **Rubans marque-pages L6.5**. Le menu de la page permet de poser jusqu’à trois rubans et de les retirer.
+      Ils suivent le carnet lors des sauvegardes et des restaurations.
 - [ ] Valider la reprise sur téléphone et observer un cycle de 30 jours pour orienter la suite.
       La recette manuelle Gboard et TalkBack est reportée.
 

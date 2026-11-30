@@ -86,7 +86,7 @@ properties » TypeScript ; la cible wasm se construit avec `RUSTC_BOOTSTRAP=1 -Z
 
 ## 2. Lots
 
-Après J1 (L0–L2), la revue L6.1, le bilan L6.2, la gratitude L6.3 et la clé L6.4 ont été réalisés. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
+Après J1 (L0–L2), la revue L6.1, le bilan L6.2, la gratitude L6.3, la clé L6.4 et les rubans L6.5 ont été réalisés. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
 Charge indicative en sessions de travail d'agent (une session ≈ un lot moyen).
 
 ### L0 — Socle : préférences dans le carnet (0,5 session)
@@ -445,10 +445,14 @@ des anciennes entrées. Le parcours automatisé vérifie l’édition, la réouv
 et la restauration de la clé depuis une version du carnet.
 
 **L6.5 Rubans marque-pages** (préférence `rubans`)
-- [ ] Jusqu'à 3 rubans (couleurs de thème) : « marquer cette page » (menu de la page) ; ils dépassent du
+- [x] Jusqu'à 3 rubans (couleurs de thème) : « marquer cette page » (menu de la page) ; ils dépassent du
       bas de la double page (ordinateur) ou du bord droit (téléphone) ; un appui y ramène.
       Stockage : `[{couleur, vue, jour | collection}]`. Animation : le ruban retombe avec un léger
       balancement (`--ease-spring`, 520 ms).
+
+Le menu de la page permet aussi de retirer chaque ruban. Une collection renommée garde son
+marque-page. Si elle est supprimée, son ruban reste retirable. La restauration d’une version
+du carnet rétablit également les rubans enregistrés dans cette version.
 
 **Tests** : e2e du point mensuel complet (dates figées après le démarrage — voir la note « Date.now »
 dans l'historique : geler **après** le boot) ; unitaires du bilan (mois vide, séries, mots vides) ;

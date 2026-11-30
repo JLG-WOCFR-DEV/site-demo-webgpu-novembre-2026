@@ -2304,3 +2304,29 @@ body.is-moving-entry * {
     min-width: 44px;
   }
 }
+
+.cn-page-head, .cn-book { max-width: 1220px; margin-inline: auto; }
+.cn-page-head { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
+.cn-page-head .cn-title { margin-inline: 0; }
+#cn-page-menu { position: relative; z-index: 12; flex: none; }
+#cn-page-menu summary { display: grid; place-items: center; list-style: none; width: 44px; height: 44px; cursor: pointer; font: bold 22px var(--mono); }
+#cn-page-menu summary::-webkit-details-marker { display: none; }
+.cn-ribbon-menu { position: absolute; right: 0; width: min(19rem, 85vw); background: var(--paper); border: 1px solid var(--line); padding: .7rem; border-radius: 4px; box-shadow: 0 3px 12px var(--shadow); }
+.cn-ribbon-menu ul { padding: 0; margin: 0; list-style: none; }
+.cn-ribbon-menu li { display: flex; align-items: center; justify-content: space-between; gap: .6em; overflow-wrap: anywhere; }
+.cn-ribbon-menu button { min-height: 44px; }
+#cn-ribbons { display: flex; gap: 2px; justify-content: flex-end; padding-inline-end: 5%; }
+.cn-ribbon { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; position: relative; isolation: isolate; color: var(--paper); font: 600 13px var(--mono); cursor: pointer; }
+.cn-ribbon::before { transform-origin: top center; animation: cn-ribbon-fall 520ms var(--ease-spring, ease-out); content: ""; position: absolute; z-index: -1; inset: 0 9px; background: light-dark(var(--ribbon-light), var(--ribbon-dark)); clip-path: polygon(0 0,100% 0,100% 100%,50% 82%,0 100%); }
+.cn-ribbon:focus-visible { outline: 2px solid var(--ink); }
+@keyframes cn-ribbon-fall { from { transform: scaleY(.4) rotate(-10deg); } 65% { transform: rotate(5deg); } to { transform: none; } }
+@media (max-width: 760px) {
+  .cn-book:has(#cn-ribbons:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: start; }
+  .cn-book .cn-spread { width: 100%; }
+  #cn-ribbons { position: sticky; top: 10vh; margin-top: 1em; flex-direction: column; padding: 0; }
+  .cn-ribbon::before { transform-origin: left center; }
+  .cn-ribbon::before { inset: 6px 0; clip-path: polygon(0 0,100% 0,82% 50%,100% 100%,0 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .cn-ribbon::before { animation: none; } }
+
+.cn-book:has(> [data-view="day"]) { max-width: 760px; }

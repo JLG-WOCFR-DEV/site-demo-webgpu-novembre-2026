@@ -29,6 +29,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
+import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
 import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
@@ -55,6 +56,17 @@ import { arrowGroup } from "./arrows.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const spread = $("#spread");
+const pageMenu = $<HTMLDetailsElement>("#cn-page-menu");
+pageMenu.addEventListener("keydown", ev => {
+  if (ev.key === "Escape") {
+    pageMenu.open = false;
+    pageMenu.querySelector("summary")?.focus();
+    ev.stopPropagation();
+  }
+});
+document.addEventListener("pointerdown", ev => {
+  if (pageMenu.open && !pageMenu.contains(ev.target as Node)) pageMenu.open = false;
+});
 const title = $("#cn-title");
 const fLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
 
@@ -74,6 +86,25 @@ function draw() {
   ctx.theme = ctx.view === "year" ? null : themeFor(themeMonth(), monthTheme(core, themeMonth()));
   applyTheme(ctx.theme);
   sugIndex = render(spread, ctx);
+  showRibbons(core, ribbonPage(ctx.view, ctx.cur, ctx.col), page => {
+    if (page.vue === "collections") ctx.col = page.collection;
+    if (page.vue === "collections" && ctx.view === "collections") draw();
+    else void openView(page.vue, "jour" in page ? page.jour : ctx.cur);
+    title.scrollIntoView({ block: "start" });
+  }, (page, remove) => {
+    const notebook = core;
+    const write = async () => {
+      await store.load();
+      if (core !== notebook) return;
+      if (act(() => { changeRibbon(core, page, remove); return true; })) {
+        pageMenu.open = false;
+        $("#cn-page-menu summary").focus();
+        await store.flush();
+      }
+    };
+    void (navigator.locks ? navigator.locks.request("carnet:rubans", write) : write())
+      .catch(e => toast(String(e)));
+  });
   decor?.sync();
   title.textContent = titleFor(ctx.view, ctx.cur);
   for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === ctx.view));

@@ -145,6 +145,7 @@ await step("version, tout effacer, revenir à la version", async () => {
   await p.evaluate(key => {
     window.__carnet.core.setPref("titres", "banniere");
     window.__carnet.core.setPref("cle", key);
+    window.__carnet.core.setPref("rubans", JSON.stringify([{ couleur: "camelia", vue: "year", jour: "2034-01-01" }]));
     window.__carnet.store.commit();
   }, key);
   // Le démarrage a pu créer une première version. La suivante est autorisée après deux heures.
@@ -162,6 +163,7 @@ await step("version, tout effacer, revenir à la version", async () => {
     for (const e of c.all()) c.delete(e.id);
     c.setPref("titres", null);
     c.setPref("cle", null);
+    c.setPref("rubans", null);
     window.__carnet.store.commit();
   });
   eq((await live()).length, 0, "effacement");
@@ -174,6 +176,7 @@ await step("version, tout effacer, revenir à la version", async () => {
   eq((await live()).sort(), before, "contenu après retour");
   eq(await p.evaluate(() => window.__carnet.core.pref("titres")), "banniere", "préférence après retour");
   eq(await p.evaluate(() => window.__carnet.core.pref("cle")), key, "clé des puces après retour");
+  await p.getByRole("button", { name: "Ruban 1 · 2034", exact: true }).waitFor();
 });
 
 await step("exporter", async () => {
@@ -1030,6 +1033,52 @@ await step("clé des puces : créer un signe, écrire en marge et le retrouver h
     await panel.locator(".cn-key-list li").waitFor({ state: "detached" });
     await q.locator("#cn-tab [data-view=day]").click();
     eq(await saved.locator(".cn-text").textContent(), "♧ Planter les tulipes", "note intacte après retrait du signe");
+  } finally { await c.close(); }
+});
+
+await step("rubans : trois pages, retour hors ligne, retrait et mouvement réduit", async () => {
+  const c = await b.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  try {
+    const q = await c.newPage();
+    const menu = q.locator("#cn-page-menu");
+    const nav = q.getByRole("navigation", { name: "Rubans marque-pages" });
+    const mark = async () => {
+      await menu.locator("summary").click();
+      await menu.getByRole("button", { name: "Marquer cette page" }).click();
+      await q.waitForFunction(() => !document.querySelector("#cn-page-menu").open);
+    };
+    await q.goto(url + "?vue=jour&date=2034-03-17");
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await mark();
+    await q.locator("#cn-tab [data-view=week]").click();
+    await mark();
+    await q.tap("#cn-more-open");
+    await q.tap("#cn-more [data-view=collections]");
+    await q.locator("[data-key-page]").click();
+    await mark();
+    eq(await nav.locator("button").count(), 3, "trois rubans");
+    eq(await nav.locator("button").first().evaluate(b => getComputedStyle(b, "::before").animationName), "none", "mouvement réduit");
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "débordement sur téléphone");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await c.setOffline(true);
+    await q.reload();
+    await nav.getByRole("button", { name: /Clé/ }).click();
+    await q.locator(".cn-key-page").waitFor();
+    await nav.getByRole("button", { name: /Ruban 1/ }).click();
+    await q.waitForFunction(() => window.__carnet.ctx.view === "day" && window.__carnet.ctx.cur === "2034-03-17");
+    await q.click("#next");
+    await menu.locator("summary").click();
+    ok(await menu.getByRole("button", { name: "Marquer cette page" }).isDisabled(), "limite de trois");
+    await menu.getByRole("button", { name: /Retirer le ruban 2/ }).click();
+    await q.waitForFunction(() => document.querySelectorAll("#cn-ribbons button").length === 2);
+    await mark();
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    await menu.locator("summary").click();
+    for (const colorScheme of ["light","dark"]) {
+      await q.emulateMedia({colorScheme});
+      eq(await q.evaluate(async () => (await window.axe.run({include:["#cn-page-menu","#cn-ribbons"]},
+        {runOnly:["wcag2a","wcag2aa","best-practice"]})).violations.map(v => v.id)), [], "accessibilité des rubans " + colorScheme);
+    }
   } finally { await c.close(); }
 });
 

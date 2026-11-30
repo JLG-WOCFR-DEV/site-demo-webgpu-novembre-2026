@@ -41,7 +41,12 @@
       <button class="cn-btn" id="cn-reload" type="button">Recharger</button>
     </div>
 
+    <div class="cn-page-head">
     <h1 class="cn-title" id="cn-title" data-gl-text data-gl-morph>Semaine</h1>
+    <details id="cn-page-menu" data-gl-ignore>
+      <summary aria-label="Menu de la page" title="Menu de la page">···</summary>
+      <div class="cn-ribbon-menu"><button type="button" class="cn-btn">Marquer cette page</button><ul></ul></div>
+    </details></div>
 
     <div class="cn-sample" id="cn-sample" hidden>
       <span>Carnet d'exemple<span class="cn-wide"> : les entrées et l'agenda sont fictifs</span>.</span>
@@ -49,10 +54,11 @@
       <button class="cn-btn cn-icon" id="cn-sample-close" type="button" aria-label="Masquer ce bandeau" title="Masquer ce bandeau">×</button>
     </div>
 
-    <div class="cn-spread" id="spread" data-view="week">
+    <div class="cn-book"><div class="cn-spread" id="spread" data-view="week">
       <section class="cn-page cn-left" aria-label="Page de gauche"></section>
       <section class="cn-page cn-right" aria-label="Page de droite"></section>
     </div>
+    <nav id="cn-ribbons" aria-label="Rubans marque-pages" hidden data-gl-ignore></nav></div>
     </main>
 
     <footer class="cn-foot">
