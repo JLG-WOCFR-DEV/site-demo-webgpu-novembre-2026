@@ -1,0 +1,44 @@
+.cn-manual { font-size: max(1rem, var(--cn-text-body)); }
+.cn-manual a { color: var(--accent); text-underline-offset: .18em; }
+.cn-manual :is(h1, h2, h3, p, dd, a, label, button, summary) { overflow-wrap: anywhere; }
+.manual-header, .manual-footer, .cn-manual main { max-width: 65rem; margin-inline: auto; }
+.manual-header, .manual-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--cn-space-medium); align-items: center; padding-block: var(--cn-space-medium); border-block-end: 1px solid var(--line); }
+.manual-header fieldset { display: flex; flex-wrap: wrap; gap: 0 var(--cn-space-medium); }
+.manual-header label { display: flex; align-items: center; min-height: var(--cn-target); }
+.manual-header legend, .manual-guide dt { font-family: var(--mono); font-size: .8em; }
+.manual-intro { padding-block: clamp(2rem, 6vw, 4.5rem) 1.5rem; }
+.manual-intro h1 { font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 500; line-height: 1; margin: 0; }
+.manual-intro p { max-width: 36rem; color: var(--ink-soft); }
+#manuel-index ul { display: flex; flex-wrap: wrap; gap: 0 var(--cn-space-medium); padding: 0; list-style: none; }
+#manuel-index a { display: inline-flex; align-items: center; min-height: var(--cn-target); }
+.manual-component { padding-block: var(--cn-space-medium); border-block-start: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--cn-space-medium); }
+.manual-component h3 { grid-column: 1 / -1; font-size: 1.25em; font-weight: 550; margin: 0; }
+.manual-demo { background: var(--hover); border: 1px solid var(--line); border-radius: var(--cn-radius-medium); padding: var(--cn-space-medium); min-width: 0; }
+.manual-demo :is(button, summary, input:not([type=radio], [type=checkbox])) { min-height: var(--cn-target); }
+.manual-demo :is(button, summary, label, input, textarea) { font-size: inherit; }
+.manual-demo :is(input, textarea, fieldset) { max-width: 100%; min-width: 0; }
+.manual-demo :is(input[type=text], input:not([type]), textarea) { padding: .45em; background: var(--paper); color: var(--ink); border: 1px solid var(--ink-soft); border-radius: var(--cn-radius-small); }
+.manual-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--cn-space-small); }
+.manual-demo .cn-btn.manual-primary, .manual-demo button[aria-pressed=true]:not(.cn-set-row), .manual-demo [role=tab][aria-selected=true] { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.manual-field { display: grid; gap: .3em; }
+.manual-choice, .manual-demo [role=tabpanel] { display: block; padding-block: var(--cn-space-small); }
+.manual-guide, .manual-guide dd { margin: 0; }
+.manual-guide > div + div { margin-top: .45em; }
+.manual-guide dt { color: var(--ink-soft); }
+.manual-guide dd { line-height: 1.35; }
+.manual-status { grid-column: 1 / -1; margin: 0; }
+.manual-status:empty { display: none; }
+.manual-inset, .manual-errors { border-inline-start: 4px solid var(--accent); padding: var(--cn-space-small); margin: 0 0 var(--cn-space-small); }
+.manual-errors { color: light-dark(var(--cn-error-light), var(--cn-error-dark)); border-color: currentColor; }
+.manual-errors a, .manual-field-error { color: light-dark(var(--cn-error-light), var(--cn-error-dark)); }
+.manual-toast { padding-block: var(--cn-space-small); }
+.manual-sheet { margin: auto auto 0; border-radius: var(--cn-radius-medium) var(--cn-radius-medium) 0 0; }
+.manual-dot { display: inline-block; width: .75em; aspect-ratio: 1; border: 1px solid currentColor; border-radius: 50%; background: var(--cn-ink-light); }
+.manual-dot.sepia { background: var(--cn-ink-sepia-light); }
+.manual-skip { position: absolute; top: .5rem; left: 1rem; z-index: 2; padding: .65rem; background: var(--paper); transform: translateY(-200%); }
+.manual-skip:focus { transform: none; }
+@media (max-width: 44em) { .manual-component { grid-template-columns: minmax(0,1fr); } }
+@media (forced-colors: active) {
+  .manual-demo { border-color: CanvasText; }
+  .manual-demo :is(button[aria-pressed=true], [role=tab][aria-selected=true]) { outline: 2px solid Highlight; outline-offset: -3px; }
+}

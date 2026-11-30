@@ -1351,6 +1351,58 @@ await step("écriture et couverture : ouverture quotidienne, saisie, mouvement r
   } finally { await c.close(); }
 });
 
+await step("manuel : composants, erreurs, contraste renforcé et texte à 200 %", async () => {
+  const c = await b.newContext({ ...devices["Pixel 7"], colorScheme:"light", reducedMotion:"reduce" });
+  try {
+    const q = await c.newPage();
+    await q.goto(url);
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await q.tap("#cn-more-open");
+    await q.tap('#cn-more [data-proxy="cn-settings-open"]');
+    await q.getByText("Accessibilité", {exact:true}).click();
+    await q.getByRole("link", {name:"Lire la déclaration et signaler un problème"}).click();
+    await q.getByRole("heading", {name:"Déclaration d’accessibilité"}).waitFor();
+    const article = q.locator(".manual-component");
+    await article.first().waitFor();
+    eq(await article.count(), 18, "familles de composants");
+    const errors = q.locator("#erreurs");
+    await errors.getByRole("button", {name:"Enregistrer le nom"}).click();
+    const summary = errors.getByRole("region", {name:"Résumé d’erreurs"});
+    ok(await summary.evaluate(e => document.activeElement === e), "focus sur le résumé");
+    await summary.getByRole("link").click();
+    ok(await errors.getByRole("textbox").evaluate(e => document.activeElement === e), "le résumé mène au champ");
+    await errors.getByRole("textbox").fill("Livres");
+    await errors.getByRole("button").click();
+    ok(await summary.isHidden(), "erreur corrigée");
+    const panel = q.locator("#panneau");
+    const open = panel.getByRole("button", {name:"Ouvrir les réglages"});
+    await open.click();
+    await panel.getByRole("dialog").waitFor();
+    await q.keyboard.press("Escape");
+    ok(await open.evaluate(e => document.activeElement === e), "le dialogue rend le focus");
+    await q.getByRole("tab", {name:"Notes"}).press("ArrowRight");
+    ok(await q.getByRole("tabpanel", {name:"Tâches"}).isVisible(), "navigation entre les onglets");
+    const axe = readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
+    await q.addScriptTag({content:axe});
+    for (const mode of ["Clair","Sombre"]) {
+      await q.getByText(mode,{exact:true}).click();
+      eq(await q.evaluate(async () => (await window.axe.run(document, {
+        runOnly:["wcag2a","wcag2aa","wcag21aa","wcag22aa","best-practice"],
+      })).violations.map(v => ({id:v.id,nodes:v.nodes.map(n=>n.target)}))), [], "accessibilité " + mode);
+    }
+    await q.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "lisible à 200 % sans défilement horizontal");
+    await q.emulateMedia({forcedColors:"active"});
+    ok(await q.evaluate(() => matchMedia("(forced-colors: active)").matches), "contraste système");
+    await q.getByRole("tab", {name:"Tâches"}).press("Home");
+    ok(await q.getByRole("tabpanel", {name:"Notes"}).isVisible(), "onglets en contraste renforcé");
+    await c.setOffline(true);
+    await q.reload();
+    await article.first().waitFor();
+    eq(await article.count(), 18, "manuel disponible hors ligne");
+  } finally { await c.close(); }
+});
+
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

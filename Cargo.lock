@@ -213,6 +213,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "carnet-theme"
+version = "0.1.0"
+
+[[package]]
 name = "carnet-vault"
 version = "0.1.0"
 dependencies = [

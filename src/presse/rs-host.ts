@@ -1,3 +1,4 @@
+import { tokens } from "../carnet/tokens.generated.ts";
 /**
  * Presse sur presse-rs (roadmap P3a) : le même texte, peint par le module Rust (wgpu → WebGPU).
  *
@@ -30,9 +31,8 @@ export type PresseRs = {
 
 function readPaper(): [number, number, number] {
   const v = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim();
-  const m = v.match(/^#([0-9a-f]{6})$/i);
-  if (!m) return [0.96, 0.95, 0.93];
-  const n = Number.parseInt(m[1]!, 16);
+  const color = /^#[0-9a-f]{6}$/i.test(v) ? v : tokens["paper-light"];
+  const n = Number.parseInt(color.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 

@@ -1,0 +1,8 @@
+[package]
+name = "carnet-theme"
+version = "0.1.0"
+description = "Jetons visuels de Carnet pour les hôtes Rust"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false

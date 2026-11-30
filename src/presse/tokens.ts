@@ -8,15 +8,17 @@
  * En JavaScript : EASE (les mêmes chaînes), DUR (ms), spring(t) et ease(t).
  */
 
+import { motionTokens } from "../carnet/tokens.generated.ts";
+
 export const EASE = {
   /** Sortie franche, arrivée très douce : la courbe par défaut. */
-  out: "cubic-bezier(0.16, 1, 0.3, 1)",
+  out: motionTokens["ease-out"],
   /** Aller-retour, transitions de page. */
-  inOut: "cubic-bezier(0.65, 0, 0.35, 1)",
+  inOut: motionTokens["ease-in-out"],
   /** Un ressort amorti (dépassement ≈ 4 %), échantillonné. */
   spring: "",
 };
-export const DUR = { 1: 240, 2: 520, 3: 900, 4: 1400 };
+export const DUR = { 1: motionTokens["dur-1"], 2: motionTokens["dur-2"], 3: motionTokens["dur-3"], 4: motionTokens["dur-4"] };
 
 /**
  * Les ressorts de la maison : raideur k (1/s²) et amortissement ζ. Tous les
@@ -40,7 +42,7 @@ export function springStep(x: number, v: number, target: number, dt: number, s: 
 }
 
 /** Ressort amorti normalisé (0 → 1, léger dépassement), le même que les composants. */
-export function spring(t: number, zeta = 0.62, omega = 11) {
+export function spring(t: number, zeta: number = motionTokens["spring-zeta"], omega: number = motionTokens["spring-omega"]) {
   if (t >= 1) return 1;
   const wd = omega * Math.sqrt(1 - zeta * zeta);
   return 1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t));

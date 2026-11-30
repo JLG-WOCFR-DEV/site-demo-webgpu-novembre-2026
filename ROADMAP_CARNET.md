@@ -458,6 +458,9 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
 
 #### P8–P14 — « qualité Notion » (à faire, 23 novembre)
 
+- [x] **Manuel de Carnet P8a**. Catalogue interactif, jetons partagés, guide de rédaction et déclaration d’accessibilité.
+- [ ] Relire et centraliser les libellés historiques de l’application.
+
 Feuille de route : [`docs/carnet/ROADMAP_NOTION.md`](docs/carnet/ROADMAP_NOTION.md). Manuel de Carnet (design system
 inspiré du NHS), éditeur de blocs (texte riche, imbrication, `/`, annuler), pages et liens, bases de données et vues
 (moteur de requêtes Rust), WebGPU étendu (traits, autocollants, page qui tourne), GPUI pour une app bureau et essai

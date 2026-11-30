@@ -1,24 +1,25 @@
+import { tokens } from "./tokens.generated.ts";
 import { el } from "./dom.ts";
 import type { Choice } from "./prefs.ts";
 
 type Paper = Choice<"fond">;
 type Ink = Choice<"encre">;
 
-export const darkPaper = "#1d1c1a";
+export const darkPaper = tokens["paper-dark"];
 export const papers = {
-  points: { label: "Points", color: "#f5f3ee" },
-  lignes: { label: "Lignes", color: "#f5f3ee" },
-  carreaux: { label: "Carreaux", color: "#f5f3ee" },
-  blanc: { label: "Blanc", color: "#fffdf8" },
-  kraft: { label: "Kraft", color: "#e9d7b9" },
+  points: { label: "Points", color: tokens["paper-light"] },
+  lignes: { label: "Lignes", color: tokens["paper-light"] },
+  carreaux: { label: "Carreaux", color: tokens["paper-light"] },
+  blanc: { label: "Blanc", color: tokens["paper-white"] },
+  kraft: { label: "Kraft", color: tokens["paper-kraft"] },
 } satisfies Record<Paper, { label: string; color: string }>;
 
 export const inks = {
-  nuit: { label: "Nuit", light: "#1d2840", dark: "#dcd8ce" },
-  noire: { label: "Noire", light: "#23211e", dark: "#ebe8e3" },
-  sepia: { label: "Sépia", light: "#59391f", dark: "#e7c7a1" },
-  bouteille: { label: "Bouteille", light: "#234638", dark: "#abd3bc" },
-  prune: { label: "Prune", light: "#50354e", dark: "#dcbedb" },
+  nuit: { label: "Nuit", light: tokens["ink-light"], dark: tokens["ink-dark"] },
+  noire: { label: "Noire", light: tokens["ink-noire-light"], dark: tokens["ink-noire-dark"] },
+  sepia: { label: "Sépia", light: tokens["ink-sepia-light"], dark: tokens["ink-sepia-dark"] },
+  bouteille: { label: "Bouteille", light: tokens["ink-bouteille-light"], dark: tokens["ink-bouteille-dark"] },
+  prune: { label: "Prune", light: tokens["ink-prune-light"], dark: tokens["ink-prune-dark"] },
 } satisfies Record<Ink, { label: string; light: string; dark: string }>;
 
 type ChoiceHandler = (key: "fond" | "encre", value: string) => void;

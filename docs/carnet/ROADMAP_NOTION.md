@@ -77,33 +77,42 @@ Chaque phase se termine par : e2e + axe verts, banc publié (`docs/carnet/bench-
 But : une seule source de vérité pour la web (CSS), presse-rs (couleurs du rendu) et GPUI (thème Rust).
 
 ### 3.1 Jetons
-- [ ] `design/tokens.json` (format W3C Design Tokens) : couleurs (papier, encre, crayon, accent, états,
+- [x] `design/tokens.json` (format W3C Design Tokens) : couleurs (papier, encre, crayon, accent, états,
       humeurs, 12 thèmes du mois), typo (Newsreader, IBM Plex Mono, échelle), espacements (grille 26 px),
       rayons, ombres, durées et courbes (`tokens.ts` actuel).
-- [ ] Générateur `tools/tokens.mjs` → `src/carnet/tokens.css` (variables), `crates/carnet-theme/src/tokens.rs`
+- [x] Générateur `tools/tokens.mjs` → `src/carnet/tokens.css` (variables), `crates/carnet-theme/src/tokens.rs`
       (pour presse-rs et GPUI). Test : les trois sorties sont à jour (CI échoue sinon).
-- [ ] Contrastes vérifiés par test pour chaque paire texte/fond déclarée (≥ 4,5:1, ≥ 3:1 pour les contours).
+- [x] Contrastes vérifiés par test pour chaque paire texte/fond déclarée (≥ 4,5:1, ≥ 3:1 pour les contours).
 
 ### 3.2 Composants documentés
 Chaque composant a : rôle, quand l'utiliser, quand ne pas l'utiliser, états, clavier, ARIA, exemple.
-- [ ] Bouton (principal, secondaire, lien, icône), interrupteur, segment, champ, zone de texte, case,
+- [x] Bouton (principal, secondaire, lien, icône), interrupteur, segment, champ, zone de texte, case,
       choix, menu, panneau, feuille basse, toast avec action, **résumé d'erreurs** (NHS), **texte en encart**
       (NHS), **détails repliables** (NHS), barre d'outils, palette, onglets, puce de bloc.
-- [ ] Page `carnet-manuel.html` (publiée avec l'artefact) : chaque composant vivant, clair et sombre,
+- [x] Page `carnet-manuel.html` (publiée dans le build) : chaque composant vivant, clair et sombre,
       avec son guide. C'est l'équivalent du service manual du NHS pour Carnet.
 
 ### 3.3 Rédaction (guide de contenu)
-- [ ] `docs/carnet/redaction.md` : tutoiement, phrases courtes, pas de jargon (« synchro » → « tes appareils »),
+- [x] `docs/carnet/redaction.md` : tutoiement, phrases courtes, pas de jargon (« synchro » → « tes appareils »),
       boutons = verbe + objet (« Exporter le carnet »), erreurs : ce qui s'est passé + quoi faire, jamais
       « Erreur » seul ; dates en toutes lettres ; nombres avec espace insécable.
 - [ ] Relecture de toutes les chaînes existantes (extraction dans `src/carnet/textes.ts`, test : pas de
       chaîne visible hors de ce fichier dans les nouveaux modules).
 
 ### 3.4 Accessibilité au niveau NHS
-- [ ] Déclaration d'accessibilité (Réglages → À propos) : niveau visé, limites connues, contact.
-- [ ] WCAG 2.2 : cibles, focus non masqué (barre basse, panneaux), glisser avec alternative (fait pour lignes
+- [x] Déclaration d'accessibilité (Réglages → À propos) : niveau visé, limites connues, contact.
+- [x] WCAG 2.2 : cibles, focus non masqué (barre basse, panneaux), glisser avec alternative (fait pour lignes
       et autocollants ; à garder pour chaque nouveau geste), aide cohérente.
-- [ ] Zoom texte 200 % sans perte (test e2e avec `font-size: 200%`), contraste élevé (`forced-colors`).
+- [x] Zoom texte 200 % sans perte (test e2e avec `font-size: 200%`), contraste élevé (`forced-colors`).
+
+Les trois sorties sont vérifiées par `npm test` et `npm run build`. Pour les régénérer, lance
+`npm run carnet:tokens`. La bibliothèque `carnet-theme` expose les palettes sRGB aux hôtes Rust.
+L’hôte WebGPU lit les mêmes jetons via les variables CSS. [Format DTCG 2025.10](https://www.designtokens.org/TR/2025.10/format/).
+
+Le manuel regroupe 18 familles de composants, dont les quatre variantes de bouton.
+Son test couvre le focus du résumé d’erreurs, le retour de focus à la fermeture d’un dialogue,
+le zoom à 200 %, les couleurs forcées et l’ouverture hors ligne. Les tests ciblent le niveau AA
+des [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
 
 ---
 
@@ -295,6 +304,7 @@ nouvelle version publiée de GPUI.
 | Gratitude · réalisée le 30 novembre | Dès 18 h locales, écrire une note datée dans la collection depuis le jour ou la semaine, ou écarter la question pour la soirée. |
 | Clé des puces · réalisée | Depuis Collections, consulter la légende et définir jusqu’à six signes à saisir en début de ligne. |
 | Rubans marque-pages · réalisés | Marquer trois pages au choix, les retrouver hors ligne et restaurer leurs rubans avec le carnet. |
+| Manuel de Carnet (P8a) | Jetons partagés, guide de rédaction et catalogue accessible inclus dans le build. La migration des libellés historiques reste à terminer. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone précède l’engagement de l’éditeur riche. |

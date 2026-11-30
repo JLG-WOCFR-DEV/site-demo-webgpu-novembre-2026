@@ -4,51 +4,53 @@
  * grille pointée, les puces, les heures et les commandes. Aucun fond opaque
  * au-dessus du canvas : il masquerait l'encre.
  */
+@import "./tokens.css";
+
 :root {
-  --mood-1: #5d74a6;
-  --mood-2: #8fa9c9;
-  --mood-3: #c9c1ae;
-  --mood-4: #e2b65a;
-  --mood-5: #d9792f;
-  --paper: var(--paper-light, #f5f3ee);
-  --ink: var(--ink-light, #1d2840);
-  --ink-soft: var(--ink-soft-light, #5b6378);
-  --pencil: var(--pencil-light, #8b8e95);
-  --accent: var(--accent-light, #2c6a56);
-  --line: rgba(29, 40, 64, 0.18);
-  --dot: rgba(29, 40, 64, 0.26);
-  --hover: rgba(29, 40, 64, 0.06);
+  --mood-1: var(--cn-mood-1);
+  --mood-2: var(--cn-mood-2);
+  --mood-3: var(--cn-mood-3);
+  --mood-4: var(--cn-mood-4);
+  --mood-5: var(--cn-mood-5);
+  --paper: var(--paper-light, var(--cn-paper-light));
+  --ink: var(--ink-light, var(--cn-ink-light));
+  --ink-soft: var(--ink-soft-light, var(--cn-ink-soft-light));
+  --pencil: var(--pencil-light, var(--cn-pencil-light));
+  --accent: var(--accent-light, var(--cn-accent-light));
+  --line: var(--cn-line-light);
+  --dot: var(--cn-dot-light);
+  --hover: var(--cn-hover-light);
   --shadow: rgba(20, 24, 34, 0.3);
-  --serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --g: 26px;
+  --serif: var(--cn-serif);
+  --mono: var(--cn-mono);
+  --g: var(--cn-grid);
   /* Presse rend le body transparent au-dessus du canvas. Le document garde la couleur du papier. */
   background-color: var(--paper);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #1d1c1a;
-    --ink: var(--ink-dark, #dcd8ce);
-    --ink-soft: #9d998f;
-    --pencil: #7c7a74;
-    --accent: #7fc0a6;
-    --line: rgba(220, 216, 206, 0.16);
-    --dot: rgba(220, 216, 206, 0.2);
-    --hover: rgba(220, 216, 206, 0.07);
+    --paper: var(--cn-paper-dark);
+    --ink: var(--ink-dark, var(--cn-ink-dark));
+    --ink-soft: var(--cn-ink-soft-dark);
+    --pencil: var(--cn-pencil-dark);
+    --accent: var(--cn-accent-dark);
+    --line: var(--cn-line-dark);
+    --dot: var(--cn-dot-dark);
+    --hover: var(--cn-hover-dark);
     --shadow: rgba(0, 0, 0, 0.7);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --paper: #1d1c1a;
-  --ink: var(--ink-dark, #dcd8ce);
-  --ink-soft: #9d998f;
-  --pencil: #7c7a74;
-  --accent: #7fc0a6;
-  --line: rgba(220, 216, 206, 0.16);
-  --dot: rgba(220, 216, 206, 0.2);
-  --hover: rgba(220, 216, 206, 0.07);
+  --paper: var(--cn-paper-dark);
+  --ink: var(--ink-dark, var(--cn-ink-dark));
+  --ink-soft: var(--cn-ink-soft-dark);
+  --pencil: var(--cn-pencil-dark);
+  --accent: var(--cn-accent-dark);
+  --line: var(--cn-line-dark);
+  --dot: var(--cn-dot-dark);
+  --hover: var(--cn-hover-dark);
   --shadow: rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }
@@ -2370,9 +2372,9 @@ body.is-moving-entry * {
 [data-papier="blanc"], [data-papier="kraft"] { background-image: none; }
 
 :root[data-fond="kraft"] {
-  --ink-soft-light: #4d4d4b;
-  --pencil-light: #615749;
-  --accent-light: #265747;
+  --ink-soft-light: var(--cn-kraft-ink-soft);
+  --pencil-light: var(--cn-kraft-pencil);
+  --accent-light: var(--cn-kraft-accent);
 }
 
 .cn-paper-group { border: 0; padding: 0; margin: 0 0 .45rem; min-width: 0; }
@@ -2418,7 +2420,7 @@ body.is-moving-entry * {
 
 .cn-opening-cover {
   position: fixed; z-index: 28; inset: 0; pointer-events: none;
-  perspective: 1400px; animation: cn-cover-reveal 600ms var(--ease-in-out, ease-in-out) both;
+  perspective: 1400px; animation: cn-cover-reveal var(--cn-dur-cover) var(--ease-in-out, ease-in-out) both;
 }
 .cn-opening-face {
   position: absolute; inset: 0;
@@ -2427,7 +2429,7 @@ body.is-moving-entry * {
   border: 1px solid color-mix(in srgb, var(--paper) 38%, transparent);
   box-shadow: inset 10px 0 0 color-mix(in srgb, var(--paper) 12%, transparent);
   transform-origin: left center; backface-visibility: hidden;
-  animation: cn-cover-open 600ms var(--ease-in-out, ease-in-out) both;
+  animation: cn-cover-open var(--cn-dur-cover) var(--ease-in-out, ease-in-out) both;
 }
 .cn-opening-face::after {
   content: ""; position: absolute; inset: 0 clamp(24px, 12vw, 150px) 0 auto;
@@ -2449,7 +2451,7 @@ body.is-moving-entry * {
   left: var(--x);
   width: 17px; opacity: 0;
   will-change: transform;
-  animation: cn-season-drift 2.4s ease-out both;
+  animation: cn-season-drift var(--cn-dur-season) ease-out both;
 }
 .cn-season-opening svg { display: block; width: 100%; }
 @keyframes cn-season-drift {
@@ -2459,4 +2461,16 @@ body.is-moving-entry * {
 }
 @media (prefers-reduced-motion: reduce) {
   .cn-opening-cover, .cn-season-opening { display: none; }
+}
+
+/* Le focus doit rester au-dessus de la barre basse. */
+@media (max-width: 760px) {
+  html { scroll-padding-block-end: calc(80px + env(safe-area-inset-bottom)); }
+}
+@media (forced-colors: active) {
+  html.gl-on .presse-canvas { visibility: hidden; }
+  html.gl-on [data-gl-text]:not([data-gl-dom]) { color: CanvasText; }
+  :focus-visible { outline-color: Highlight; }
+  .cn-bullet, .cn-trk-cell { border-color: ButtonText; }
+  .cn-trk-cell[aria-pressed=true], .cn-mood[data-level]:not([data-level="0"]) { outline: 2px solid Highlight; outline-offset: -3px; }
 }

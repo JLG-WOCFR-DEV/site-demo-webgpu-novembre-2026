@@ -7,8 +7,8 @@
  *   fermées, pour ne jamais faire tourner une page ouverte avec un worker plus récent qu'elle
  *   (roadmap § 3.3). La page propose de recharger quand une version attend.
  */
-const VERSION = "carnet-ouverture-1";
-const SHELL = ["./carnet.html", "./carnet-recette.html", "./carnet-banc.html", "./carnet/manifest.webmanifest", "./carnet/icon-192.png", "./sdf/text.json", "./sdf/text.png", "./msdf/display.json", "./msdf/display.png"];
+const VERSION = "carnet-manuel-1";
+const SHELL = ["./carnet.html", "./carnet-manuel.html", "./carnet-recette.html", "./carnet-banc.html", "./carnet/manifest.webmanifest", "./carnet/icon-192.png", "./sdf/text.json", "./sdf/text.png", "./msdf/display.json", "./msdf/display.png"];
 
 // Les noms des fichiers construits changent à chaque build : on les lit dans les pages, puis dans leurs
 // feuilles de style (polices), pour que Carnet s'ouvre hors ligne dès la première installation.
