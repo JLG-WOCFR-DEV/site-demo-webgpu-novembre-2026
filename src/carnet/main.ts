@@ -26,7 +26,7 @@ import "./style.css";
 import { registerPwa } from "./pwa.ts";
 import { setMotionLevel } from "../motion-scale.ts";
 import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./light.ts";
-import { promptFor, promptKey, promptsOn, setPromptsOn } from "./prompts.ts";
+import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type Place, type Suggestion } from "./core.ts";
@@ -345,6 +345,7 @@ spread.addEventListener("submit", (ev) => {
 
 /* ───── Actions sur les lignes ───── */
 function keepSuggestion(s: Suggestion) {
+  if (s.kind === "gratitude") return void writeGratitude(s);
   if (s.kind === "prompt") return writePrompt(s);
   const day = spread.querySelector<HTMLElement>(`.cn-ghost[data-sug="${CSS.escape(s.key)}"]`)?.closest<HTMLElement>(".cn-day")?.dataset.day ?? ctx.now;
   // Le crayon devient encre : les lettres de la ligne partent de la suggestion.
@@ -361,11 +362,37 @@ function writePrompt(s: Suggestion) {
     ctx.fresh?.add(id);
     return id;
   });
-  if (!id) return;
+  if (id) editAnswer(id);
+}
+function editAnswer(id: string) {
   requestAnimationFrame(() => {
     const t = spread.querySelector<HTMLElement>(`li[data-id="${CSS.escape(id)}"] [data-act="edit"]`);
-    if (t) startEdit(t, "\n");
+    if (!t) return;
+    t.scrollIntoView({ block: "nearest" });
+    startEdit(t, "\n");
   });
+}
+
+async function writeGratitude(s: Suggestion) {
+  const day = s.from.day!;
+  const notebook = core;
+  const write = async () => {
+    // Deux onglets peuvent accepter la même invitation avant de recevoir leur diffusion mutuelle.
+    await store.load();
+    if (notebook !== core || !sugIndex.has(s.key) || day !== today() || !promptsOn()) return;
+    const note = act(() => addGratitude(core, day));
+    if (!note) return;
+    ctx.col = note.col;
+    await openView("collections", day);
+    editAnswer(note.id);
+    await store.flush();
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request("carnet:gratitude", write);
+    else await write();
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err));
+  }
 }
 function dropSuggestion(s: Suggestion) {
   act(() => core.dismiss(s.key));
@@ -855,19 +882,38 @@ $<HTMLInputElement>("#cn-ics-file").addEventListener("change", async (ev) => {
 });
 
 /* ───── Question du jour ───── */
-function promptOf(day: Day): Suggestion | null {
-  if (readOnly || day !== ctx.now || !promptsOn() || core.isDismissed(promptKey(day))) return null;
-  return { key: promptKey(day), kind: "prompt", entryId: "", text: promptFor(day), entryKind: "note", time: null, from: dayPlace(day) };
+function questionsOf(day: Day): Suggestion[] {
+  if (readOnly || day !== ctx.now || !promptsOn()) return [];
+  return dailyQuestions(core, day, new Date().getHours());
+}
+function watchQuestionClock() {
+  let timer = 0;
+  let next = nextQuestionBoundary(new Date()).getTime();
+  const update = () => {
+    const boundary = nextQuestionBoundary(new Date()).getTime();
+    if (boundary !== next) draw();
+    next = boundary;
+    clearTimeout(timer);
+    timer = window.setTimeout(update, Math.max(1, next - Date.now()));
+  };
+  update();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
+  window.addEventListener("pageshow", update);
 }
 {
   const b = $<HTMLButtonElement>("#cn-prompts");
   const sync = () => b.setAttribute("aria-pressed", String(promptsOn()));
   sync();
+  window.addEventListener("storage", (ev) => {
+    if (ev.key !== "carnet.questions" && ev.key !== null) return;
+    sync();
+    if (ctx) draw();
+  });
   b.addEventListener("click", () => {
     setPromptsOn(!promptsOn());
     sync();
     draw();
-    toast(promptsOn() ? "Une question au crayon chaque jour, pour écrire un peu plus" : "Questions du jour désactivées");
+    toast(promptsOn() ? "Questions du jour activées" : "Questions du jour désactivées");
   });
 }
 
@@ -1500,7 +1546,7 @@ async function boot() {
   // ?date=AAAA-MM-JJ : ouvrir une autre page que celle d'aujourd'hui (captures, recette).
   const asked = new URLSearchParams(location.search).get("date");
   const cur0 = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(parseDay(asked).getTime()) ? asked : today();
-  ctx = { core, view: start, cur: cur0, now: today(), from: new Map(), fresh: new Set(), col: null, weather: (d) => weatherOf(d), prompt: promptOf };
+  ctx = { core, view: start, cur: cur0, now: today(), from: new Map(), fresh: new Set(), col: null, weather: (d) => weatherOf(d), questions: questionsOf };
   let seeded = false;
   if (opened.empty) {
     let v0: string | null = null;
@@ -1554,6 +1600,7 @@ async function boot() {
     if (document.hidden) void store.flush();
   });
   draw();
+  watchQuestionClock();
   const cursor = lsGet(reviewCursor)?.match(/^(\d{4}-(?:0[1-9]|1[0-2])):([\s\S]*)$/);
   if (cursor) void openReview(cursor[1]!, cursor[2]);
   if (seeded) decorateSample();

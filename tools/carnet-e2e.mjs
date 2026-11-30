@@ -874,6 +874,89 @@ await step("bilan du mois : compteurs, humeur, note modifiable et reprise hors l
   }
 });
 
+await step("gratitude du soir : écrire hors ligne une fois par jour, même depuis deux onglets", async () => {
+  const c = await b.newContext({ ...devices["Pixel 7"], timezoneId: "Europe/Paris", reducedMotion: "reduce" });
+  try {
+    const q = await c.newPage();
+    const entry = url + "?vue=jour&date=2034-03-17";
+    await q.goto(entry);
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await q.clock.install({ time: new Date("2034-03-17T17:59:00+01:00") });
+    await q.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    const ghost = q.locator('.cn-ghost[data-sug^="gratitude:"]');
+    const ordinary = q.locator(".cn-ghost.is-prompt");
+    await ordinary.waitFor();
+    eq(await ghost.count(), 0, "absente avant 18 h");
+    await q.clock.fastForward(60000);
+    await ghost.getByRole("button", { name: "Écrire" }).waitFor();
+    eq(await q.evaluate(() => window.__carnet.core.collections().filter(c => c.name === "Gratitude").length), 0, "aucune collection à l’affichage");
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    for (const colorScheme of ["light", "dark"]) {
+      await q.emulateMedia({ colorScheme });
+      eq(await q.evaluate(async () => (await window.axe.run(document.querySelector('[data-sug^="gratitude:"]'), {
+        runOnly: ["wcag2a", "wcag2aa", "best-practice"],
+      })).violations.map(v => v.id)), [], "accessibilité de la gratitude " + colorScheme);
+    }
+    await q.tap("#cn-more-open");
+    await q.tap('#cn-more [data-proxy="cn-settings-open"]');
+    await q.click("#cn-prompts");
+    eq(await ghost.count() + await ordinary.count(), 0, "questions désactivées ensemble");
+    await q.click("#cn-prompts");
+    await q.click("#cn-settings-close");
+    await ghost.getByRole("button", { name: "Écarter" }).click();
+    await ordinary.waitFor();
+    await q.evaluate(() => window.__carnet.store.flush());
+    await c.setOffline(true);
+    await q.reload();
+    await ordinary.waitFor();
+    eq(await ghost.count(), 0, "question écartée après réouverture");
+    await q.clock.fastForward(6 * 3600000);
+    await q.click("#today");
+    eq(await ghost.count(), 0, "absente après minuit");
+    await q.clock.fastForward(18 * 3600000);
+    await ghost.waitFor();
+    await q.locator("#cn-tab [data-view=week]").click();
+    await ghost.waitFor();
+    eq(await ghost.count(), 1, "une seule proposition dans la semaine");
+
+    const other = await c.newPage();
+    await other.goto(url + "?vue=jour&date=2034-03-18");
+    const otherGhost = other.locator('.cn-ghost[data-sug^="gratitude:"]');
+    await otherGhost.waitFor();
+    // Les deux onglets ont accepté avant que l’un d’eux puisse enregistrer.
+    await q.evaluate(() => new Promise(ready => {
+      void navigator.locks.request("carnet:gratitude", () => new Promise(release => {
+        window.releaseGratitude = release;
+        ready();
+      }));
+    }));
+    await Promise.all([ghost.press("Enter"), otherGhost.press("Enter")]);
+    await q.evaluate(() => window.releaseGratitude());
+    const pages = [q, other];
+    const editor = await Promise.race(pages.map(async page => { await page.locator("textarea.cn-edit").waitFor(); return page; }));
+    const field = editor.locator("textarea.cn-edit");
+    eq(await field.inputValue(), "18 mars 2034\n", "note datée prête à écrire");
+    await field.press("End");
+    await editor.keyboard.insertText("Le dîner partagé");
+    await field.press("Control+Enter");
+    await editor.evaluate(() => window.__carnet.store.flush());
+    await editor.reload();
+    await editor.waitForFunction(() => window.__carnet?.core);
+    const result = await editor.evaluate(() => {
+      const {core} = window.__carnet;
+      return core.collections().filter(c => c.name === "Gratitude").map(c =>
+        core.collectionView(c.id).lines.map(e => [e.kind, e.text]));
+    });
+    eq(result, [[["note", "18 mars 2034\nLe dîner partagé"]]], "une seule collection et une seule réponse hors ligne");
+    await editor.locator("#cn-tab [data-view=day]").click();
+    await editor.click("#today");
+    eq(await editor.locator('.cn-ghost[data-sug^="gratitude:"]').count(), 0, "pas de seconde invitation");
+    await editor.locator(".cn-ghost.is-prompt").waitFor();
+  } finally {
+    await c.close();
+  }
+});
+
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

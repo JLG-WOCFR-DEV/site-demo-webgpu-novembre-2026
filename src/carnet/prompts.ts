@@ -1,3 +1,6 @@
+import { collectionPlace, dayPlace, type Core, type Day, type Suggestion } from "./core.ts";
+import { parseDay } from "./model.ts";
+
 /**
  * Carnet — la question du jour : une invitation à écrire, au crayon, comme les suggestions.
  *
@@ -66,6 +69,45 @@ export function promptFor(day: string): string {
 }
 
 export const promptKey = (day: string) => `prompt:${day}`;
+
+const gratitudeKey = (day: Day) => `gratitude:${day}`;
+const eveningHour = 18;
+const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
+
+/** Deux invitations indépendantes, sur la page d’aujourd’hui uniquement. */
+export function dailyQuestions(core: Core, day: Day, hour: number): Suggestion[] {
+  const questions: Suggestion[] = [];
+  const note = { entryId: "", entryKind: "note", time: null, from: dayPlace(day) } as const;
+  if (!core.isDismissed(promptKey(day))) {
+    questions.push({ ...note, key: promptKey(day), kind: "prompt", text: promptFor(day) });
+  }
+  if (hour >= eveningHour && !core.isDismissed(gratitudeKey(day))) {
+    questions.push({ ...note, key: gratitudeKey(day), kind: "gratitude", text: "Une chose bien aujourd’hui ?" });
+  }
+  return questions;
+}
+
+/** Une page restée ouverte traverse 18 h et minuit sans scruter l’horloge en continu. */
+export function nextQuestionBoundary(now: Date) {
+  const boundary = new Date(now);
+  boundary.setHours(now.getHours() < eveningHour ? eveningHour : 24, 0, 0, 0);
+  return boundary;
+}
+
+/** Le lien par identifiant suit un renommage. Un carnet existant peut déjà contenir « Gratitude ». */
+export function addGratitude(core: Core, day: Day) {
+  if (core.isDismissed(gratitudeKey(day))) return null;
+  const pref = "gratitude.collection";
+  const remembered = core.pref(pref);
+  const collections = core.collections();
+  const collection = collections.find(c => c.id === remembered)
+    ?? collections.find(c => c.name.trim().toLocaleLowerCase("fr") === "gratitude");
+  const col = collection?.id ?? core.createCollection("Gratitude");
+  const id = core.add(collectionPlace(col), { kind: "note", text: dateFormat.format(parseDay(day)) });
+  core.setPref(pref, col);
+  core.dismiss(gratitudeKey(day));
+  return { col, id };
+}
 
 const KEY = "carnet.questions";
 export function promptsOn(): boolean {

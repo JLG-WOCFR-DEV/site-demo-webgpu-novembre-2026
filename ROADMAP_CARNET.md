@@ -439,6 +439,8 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       depuis « Faire le point du mois ». Les décisions et leur annulation survivent à la réouverture.
 - [x] **Bilan du mois L6.2, 30 novembre**. La page Mois rassemble les compteurs, l’humeur, les séries
       de suivi et les mots fréquents. « Ce que je retiens » enregistre une note mensuelle modifiable hors ligne.
+- [x] **Gratitude L6.3, 30 novembre**. Dès 18 h, « Écrire » ouvre la collection de gratitude sur une note datée.
+      Le réglage des questions du jour permet de désactiver cette invitation.
 - [ ] Valider la reprise sur téléphone et observer un cycle de 30 jours pour orienter la suite.
       La recette manuelle Gboard et TalkBack est reportée.
 

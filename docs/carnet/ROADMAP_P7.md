@@ -86,7 +86,7 @@ properties » TypeScript ; la cible wasm se construit avec `RUSTC_BOOTSTRAP=1 -Z
 
 ## 2. Lots
 
-Après J1 (L0–L2), la revue L6.1 et le bilan L6.2 ont été réalisés dans cet ordre. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
+Après J1 (L0–L2), la revue L6.1, le bilan L6.2 puis la gratitude L6.3 ont été réalisés. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
 Charge indicative en sessions de travail d'agent (une session ≈ un lot moyen).
 
 ### L0 — Socle : préférences dans le carnet (0,5 session)
@@ -422,10 +422,16 @@ La note de bilan se modifie et se retrouve par la recherche comme les autres not
 Le parcours automatisé ouvre le bilan hors ligne, modifie la note et la retrouve après
 rechargement. Axe vérifie la section dépliée en clair et en sombre.
 
-**L6.3 Gratitude** (sans changement du core)
-- [ ] Une collection spéciale créée à la demande (« Gratitude »), une ligne par jour proposée au crayon
+**L6.3 Gratitude** (30 novembre 2026)
+- [x] Une collection spéciale créée à la demande (« Gratitude »), une ligne par jour proposée au crayon
       le soir (après 18 h locale) : « Une chose bien aujourd'hui ? » ; « Écrire » ajoute la note dans la
       collection, datée dans le texte. Désactivable avec les questions du jour.
+
+Dans les vues Jour et Semaine, l’invitation apparaît à 18 h sur la page d’aujourd’hui.
+« Écrire » ouvre la collection à la note datée, prête à recevoir la réponse.
+« Écarter » la range pour la soirée. La collection reste liée au rituel si son nom change.
+Le parcours automatisé couvre le passage de 18 h, celui de minuit et la réouverture hors ligne.
+Deux onglets qui acceptent en même temps retrouvent une seule note.
 
 **L6.4 Clé des puces** (préférence `cle`)
 - [ ] Page « Clé » (dans Collections, épinglée en tête) : la légende des signes (• × > ○ – ★ !), et
