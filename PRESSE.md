@@ -36,6 +36,9 @@ données identiques, la **cadence film** : 24 images par seconde, calées sur le
 seconde) — le grain reste le même, les autres animations de fond (vague des lettres, plaques procédurales, effets
 Canvas UI) passent à 24 images par seconde. En mouvement réduit, l'heure ne compte plus : le moteur **dort** (aucun
 rappel), réveillé par une entrée, une mutation du DOM ou `relayout()`, avec une image de contrôle toutes les 3 s.
+Pour qu'il dorme, les simulations s'arrêtent en mouvement réduit : fluide, lettres de l'ouverture, papier froissé
+(déjà), encre (après un premier étalement), et les matières à traces (`nuages`, `toile`, `gouttes`, `givre`) répondent
+encore au pointeur — le geste efface la brume ou le givre — mais ne se reforment plus seules.
 Mesure : `npm run build && node tools/mesurer-repos.mjs` (images par seconde, temps du fil principal, délai avant le
 calme ; compteurs dans `__presse.moteur().cadence`).
 

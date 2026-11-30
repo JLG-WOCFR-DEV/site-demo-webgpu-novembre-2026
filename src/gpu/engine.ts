@@ -1163,7 +1163,10 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         if (layer >= 0) {
           traceData.set([pvx / r.width, pvy / r.height, r.width / r.height, 0.09], o + 4);
           traceData.set(rates, o + 8);
-          traceOn = traceOn || rates[0] > 0;
+          // Mouvement réduit : la matière répond encore à la main (le geste efface la brume, la buée, le givre), mais
+          // ne se reforme plus seule : la simulation ne tourne que sous le pointeur, ou pour poser une couche neuve.
+          // Hors geste, les traces restent telles quelles et le moteur peut dormir (cadence.ts).
+          traceOn = traceOn || (rates[0] > 0 && (!reduced || inside || fresh.has(layer)));
         }
         if ((kind === 4 || kind === 8) && fires < MAX_FIRES) {
           const o2 = (fires * PLANE_STRIDE) / 4;
