@@ -1,0 +1,219 @@
+use crate::store::{BOOK, Store, checkpoint, fresh_book, fresh_page, load_book, load_page};
+use anyhow::{Context, Result, ensure};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use rusqlite::{TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs::File,
+    io::{Cursor, Read, Seek, Write},
+    path::Path,
+};
+use tempfile::NamedTempFile;
+use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+
+// Même alphabet que encodeURIComponent, utilisé par la PWA.
+const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'!')
+    .remove(b'~')
+    .remove(b'*')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')');
+pub fn page_name(key: &str) -> String {
+    format!("pages/{}.yrs", utf8_percent_encode(key, COMPONENT))
+}
+pub fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+#[derive(Deserialize, Serialize)]
+struct Record {
+    size: u64,
+    sha256: String,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Manifest {
+    format: String,
+    version: u32,
+    created_at: String,
+    app: String,
+    entries: usize,
+    files: BTreeMap<String, Record>,
+}
+const FILE_LIMIT: u64 = 512 * 1024 * 1024;
+fn read_file<R: Read + Seek>(zip: &mut ZipArchive<R>, key: &str, size: u64) -> Result<Vec<u8>> {
+    let mut entry = zip.by_name(key)?;
+    ensure!(entry.size() <= size, "Fichier trop volumineux : {key}");
+    let mut bytes = Vec::new();
+    (&mut entry).take(size + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() as u64 <= size, "Taille invalide : {key}");
+    Ok(bytes)
+}
+impl Store {
+    pub fn import_archive(&mut self, path: &Path) -> Result<()> {
+        self.merge_zip(File::open(path)?)
+    }
+    pub fn merge_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
+        let mut zip = ZipArchive::new(reader)?;
+        let m: Manifest =
+            serde_json::from_slice(&read_file(&mut zip, "manifest.json", 8 * 1024 * 1024)?)?;
+        ensure!(
+            m.format == "carnet" && (1..=3).contains(&m.version),
+            "Version d’archive inconnue"
+        );
+        ensure!(m.files.contains_key(BOOK), "Document du carnet absent");
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut book = load_book(&tx)?;
+        ensure!(book.writable(), "Carnet local de version plus récente");
+        for (name, meta) in m.files {
+            ensure!(meta.size <= FILE_LIMIT, "Fichier trop volumineux : {name}");
+            let bytes = read_file(&mut zip, &name, meta.size)?;
+            ensure!(
+                bytes.len() as u64 == meta.size && digest(&bytes) == meta.sha256,
+                "Empreinte invalide : {name}"
+            );
+            if name == BOOK {
+                let mut incoming = fresh_book();
+                incoming.apply_update(&bytes)?;
+                ensure!(
+                    incoming.writable() && !incoming.has_pending(),
+                    "Document incompatible ou incomplet"
+                );
+                book.apply_update(&bytes)?;
+            } else if let Some(encoded) = name
+                .strip_prefix("pages/")
+                .and_then(|p| p.strip_suffix(".yrs"))
+            {
+                let key = page_name(&percent_decode_str(encoded).decode_utf8()?);
+                let mut incoming = fresh_page();
+                incoming.apply_update(&bytes)?;
+                ensure!(!incoming.has_pending(), "Page incomplète");
+                let mut page = load_page(&tx, &key)?;
+                page.apply_update(&bytes)?;
+                checkpoint(&tx, &key, page.encode_state())?;
+            } else if let Some(sha) = name.strip_prefix("media/") {
+                ensure!(sha == meta.sha256, "Nom de média incohérent");
+                tx.execute(
+                    "INSERT OR IGNORE INTO media VALUES(?,?)",
+                    params![sha, bytes],
+                )?;
+            } else {
+                anyhow::bail!("Fichier inattendu : {name}");
+            }
+        }
+        book.migrate_databases()?;
+        checkpoint(&tx, BOOK, book.encode_state())?;
+        tx.commit()?;
+        self.book = book;
+        Ok(())
+    }
+    pub fn export_archive(&mut self, path: &Path) -> Result<()> {
+        let temp = self.write_zip(temp_at(path)?)?;
+        finish(temp, path)
+    }
+    pub fn archive_bytes(&mut self) -> Result<Vec<u8>> {
+        Ok(self.write_zip(Cursor::new(Vec::new()))?.into_inner())
+    }
+    fn write_zip<W: Write + Seek>(&mut self, out: W) -> Result<W> {
+        let mut zip = ZipWriter::new(out);
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let tx = self.db.transaction()?;
+        let book = load_book(&tx)?;
+        let mut m = Manifest {
+            format: "carnet".into(),
+            version: 3,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            app: "carnet-desktop".into(),
+            entries: book.all().len(),
+            files: BTreeMap::new(),
+        };
+        let mut put = |key: String, bytes: Vec<u8>| -> Result<()> {
+            zip.start_file(&key, options)?;
+            zip.write_all(&bytes)?;
+            m.files.insert(
+                key,
+                Record {
+                    size: bytes.len() as u64,
+                    sha256: digest(&bytes),
+                },
+            );
+            Ok(())
+        };
+        put(BOOK.into(), book.encode_state())?;
+        for key in tx
+            .prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?
+            .query_map([BOOK], |r| r.get::<_, String>(0))?
+        {
+            let key = key?;
+            put(key.clone(), load_page(&tx, &key)?.encode_state())?;
+        }
+        for row in tx
+            .prepare("SELECT sha,bytes FROM media ORDER BY sha")?
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?))
+            })?
+        {
+            let (sha, bytes) = row?;
+            put(format!("media/{sha}"), bytes)?;
+        }
+        tx.commit()?;
+        zip.start_file("manifest.json", options)?;
+        serde_json::to_writer(&mut zip, &m)?;
+        Ok(zip.finish()?)
+    }
+}
+fn temp_at(path: &Path) -> Result<NamedTempFile> {
+    Ok(NamedTempFile::new_in(
+        path.parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new(".")),
+    )?)
+}
+fn finish(temp: NamedTempFile, path: &Path) -> Result<()> {
+    temp.as_file().sync_all()?;
+    temp.persist(path)
+        .context("Enregistrement du fichier .carnet")?;
+    Ok(())
+}
+pub fn save_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut temp = temp_at(path)?;
+    temp.write_all(bytes)?;
+    finish(temp, path)
+}
+/// Un export de l’artefact peut envelopper le fichier chiffré dans un ZIP.
+pub fn sealed_payload(path: &Path) -> Result<Option<Vec<u8>>> {
+    let mut file = File::open(path)?;
+    let mut magic = [0; 3];
+    if file.read(&mut magic)? == 3 && &magic == carnet_sync::vault::MAGIC {
+        file.rewind()?;
+        let mut data = Vec::new();
+        file.read_to_end(&mut data)?;
+        return Ok(Some(data));
+    }
+    if magic.starts_with(b"PK") {
+        file.rewind()?;
+        let mut zip = ZipArchive::new(file)?;
+        if zip.len() == 1 {
+            let name = zip
+                .file_names()
+                .next()
+                .context("Archive vide")??
+                .into_owned();
+            if name.ends_with(".carnet") {
+                let bytes = read_file(&mut zip, &name, FILE_LIMIT)?;
+                if carnet_sync::vault::is_sealed(&bytes) {
+                    return Ok(Some(bytes));
+                }
+            }
+        }
+    }
+    Ok(None)
+}

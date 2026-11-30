@@ -1,5 +1,7 @@
 # PLI
 
+[Carnet sur le bureau](docs/carnet/bureau.md) · application GPUI pour macOS, Windows et Linux.
+
 Démo et guide d'un site rendu en **WebGPU natif**, en direction « éditorial imprimé ».
 
 Le principe : **le DOM compose, le GPU imprime.** La page est du HTML sémantique, mis en page par le navigateur, lisible, sélectionnable, navigable au clavier. Le moteur relit chaque boîte, chaque lettre (via `Range`) et chaque photo, puis repeint tout dans un seul canvas avec une chaîne d'effets d'imprimerie. Sans WebGPU, la page reste son HTML.

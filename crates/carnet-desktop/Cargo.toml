@@ -1,0 +1,35 @@
+[package]
+name = "carnet-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license.workspace = true
+publish = false
+
+[dependencies]
+gpui-kit = "=0.9.1"
+carnet-sync = { path = "../carnet-sync" }
+carnet-core = { path = "../carnet-core" }
+carnet-theme = { path = "../carnet-theme" }
+presse-rs = { path = "../presse-rs" }
+anyhow = "1"
+chrono = "0.4"
+dirs = "6"
+rand = "0.9"
+rusqlite = { version = "0.40", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
+percent-encoding = "2"
+imagesize = "0.14"
+chrono-tz = "0.10"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSEvent", "NSWindow", "NSView", "NSAccessibilityProtocols"] }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_Pointer","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_UI_Controls","Win32_Graphics_Gdi"] }

@@ -1,6 +1,18 @@
 [workspace]
 resolver = "2"
-members = ["crates/carnet-core", "crates/carnet-theme", "crates/carnet-sync", "crates/carnet-vault", "crates/carnet-wasm", "crates/presse-rs", "crates/presse-web"]
+members = [
+    "crates/carnet-core",
+    "crates/carnet-desktop",
+    "crates/carnet-sync",
+    "crates/carnet-table-web",
+    "crates/carnet-theme",
+    "crates/carnet-vault",
+    "crates/carnet-wasm",
+    "crates/presse-rs",
+    "crates/presse-web",
+]
+# Le carnet web conserve sa chaîne Rust. Les cibles GPUI utilisent leurs outils dédiés.
+default-members = ["crates/carnet-core", "crates/carnet-theme", "crates/carnet-sync", "crates/carnet-vault", "crates/carnet-wasm", "crates/presse-rs", "crates/presse-web"]
 
 [workspace.package]
 edition = "2021"

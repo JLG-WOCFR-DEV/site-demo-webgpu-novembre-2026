@@ -261,32 +261,27 @@ Le budget de 8 ms reste à vérifier sur le téléphone de référence. [Mesures
 ## 8. P12 — GPUI : bureau natif d'abord, web à l'essai — 4 sessions + essai
 
 ### 8.1 Carnet pour le bureau (GPUI natif)
-- [ ] Crate `carnet-desktop` : GPUI + **gpui-component** (plus complet aujourd'hui : éditeur, tableaux,
-      arbres, thèmes) ; évaluer **gpuikit** en parallèle (plus jeune, même auteur que le design de Zed, tourne
-      aussi sur le web). Choix tranché par un comparatif d'une journée (composants manquants, licences —
-      éviter les crates GPL de Zed —, API, accessibilité AccessKit).
-- [ ] Même `carnet-core` (sans wasm), stockage natif : journal yrs en fichiers (SQLite si besoin d'index),
-      sauvegarde `.carnet` identique à la web (import/export croisés testés).
-- [ ] Thème depuis `design/tokens.json` (§ 3.1). Raccourcis système, menus natifs, plusieurs fenêtres
-      (un jour, une base), glisser-déposer de fichiers (photos, .ics, .md).
-- [ ] Stylet et tablette graphique (Wacom, Surface) avec pression via la plateforme ; rendu des traits
-      partagé avec presse-rs (§ 7).
-- [ ] Accessibilité : AccessKit (dès qu'une version de GPUI le publie), recette VoiceOver et NVDA.
-- [ ] Liaison avec la web par la synchro (P13), sinon par fichiers.
-- [ ] Épingler une révision de GPUI (pas de version publiée depuis octobre 2025), patches au minimum,
-      CI de compilation sur les trois systèmes.
+
+- [x] Application native avec GPUI Kit et gpui-component 0.9.1, gpui-pre 0.3.12 (Zed `d2a4fb6`). Choix des composants, licences et commandes de compilation dans le [guide du bureau](bureau.md).
+- [x] `carnet-core` natif, journal yrs dans SQLite et médias locaux. L’aller-retour avec le navigateur couvre les sauvegardes ordinaires et chiffrées.
+- [x] Thème issu des jetons communs, menus et raccourcis, fenêtres Jour et Base partageant le carnet, import par dépôt de photos, de Markdown et de rendez-vous iCalendar.
+- [x] Capture de pression AppKit et Windows Ink, maillage des traits partagé avec presse-rs.
+- [x] Composants AccessKit et recettes de lecture et d’édition écrites.
+- [ ] Exécuter les recettes avec VoiceOver et NVDA, puis vérifier la variation de pression sur Wacom et Surface.
+- [x] Échange avec le web par fichiers. La synchronisation réseau reste soumise à P13 et D10.
+- [x] Compilation locale pour macOS ARM64, Windows x64 et Linux ARM64. Test des deux fenêtres sur macOS et du stockage sur macOS et Linux.
 
 ### 8.2 Essai web : gpuikit / GPUI web (porte de décision)
-Un seul écran, dans un `<canvas>` à part : la **vue Tableau** (§ 6.2). On ne remplace pas la coquille.
+**Décision du 30 novembre 2026.** Le prototype GPUI affiche une base P10 de 1 000 lignes et répercute l’édition d’une cellule dans carnet-core. Son module wasm optimisé pèse **3 976 118 octets gzip**, au-delà du budget de 1 500 000 octets. Le tableau DOM reste en production. [Mesure et reproduction](bureau.md#essai-du-tableau-sur-le-web)
 
 | Porte | Critère pour adopter | Mesure |
 | --- | --- | --- |
-| Accessibilité | NVDA et TalkBack lisent et éditent les cellules, l'ordre de focus est juste | recette notée |
-| Saisie | Gboard (accents, correction, dictée) et IME fonctionnent dans une cellule | recette Pixel |
-| Poids | module ≤ 1,5 Mo gzip en plus de l'existant | build |
-| Fluidité | 60 i/s à 1 000 lignes sur le téléphone de référence | banc |
-| Coexistence | partage le GPUDevice de presse-rs ou cohabite sans doubler la mémoire | mesure |
-| Stabilité | révision épinglée qui compile sans patch local lourd | CI |
+| Accessibilité | NVDA et TalkBack lisent et éditent les cellules, l'ordre de focus est juste | non mesurée sur le prototype |
+| Saisie | Gboard (accents, correction, dictée) et IME fonctionnent dans une cellule | reportée |
+| Poids | module ≤ 1,5 Mo gzip en plus de l'existant | 3,98 Mo pour le wasm seul |
+| Fluidité | 60 i/s à 1 000 lignes sur le téléphone de référence | téléphone non mesuré |
+| Coexistence | partage le GPUDevice de presse-rs ou cohabite sans doubler la mémoire | non mesurée |
+| Stabilité | révision épinglée qui compile sans patch local lourd | compilation et édition vérifiées sur Chrome macOS |
 
 Toutes vertes → la vue Tableau web passe à GPUI, puis on rouvre la question pour Kanban et Calendrier.
 Une seule rouge → on garde DOM + presse-rs sur le web ; GPUI reste l'outil du bureau. Revoir à chaque
@@ -349,6 +344,7 @@ nouvelle version publiée de GPUI.
 | Éditeur de blocs (P8b) | Édition riche, classement, presse-papiers et annulation locale disponibles. La commande `/` propose aussi le bloc « Vue de base ». |
 | Bases de données et vues (P10) | Une collection devient une base éditable et consultable hors ligne, avec des vues enregistrées et intégrables. Le banc de requêtes respecte le budget de 10 ms. |
 | Rendu WebGPU (P11) | Traits et autocollants, diffusion de l’encre, pli des pages et effets de saison intégrés. Le banc mesure chaque scène. La validation sur le téléphone de référence reste ouverte. |
+| Bureau GPUI (P12) | Journal et bases en fenêtres natives, dessin et échange de sauvegardes avec le web. Vérifications avec lecteurs d’écran et tablettes physiques en attente. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |
@@ -356,8 +352,7 @@ nouvelle version publiée de GPUI.
 Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
 dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. P8b conserve ces traces et couvre les blocs, les marques et l’annulation par ses tests de compatibilité.
 
-Les lots P8 à P14 décrivent les options à plus long terme. Les bases sont disponibles. Le bureau GPUI et les imports
-seront arbitrés séparément. D10 maintient la sauvegarde locale. Un besoin établi sur plusieurs appareils
+Les lots P8 à P14 décrivent les options à plus long terme. Les bases et le bureau GPUI sont disponibles. Les imports de P14 seront arbitrés séparément. D10 maintient la sauvegarde locale. Un besoin établi sur plusieurs appareils
 peut amener Jérôme à rouvrir la décision sur la synchro.
 
 ## 13. Risques

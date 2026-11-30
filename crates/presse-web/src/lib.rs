@@ -7,6 +7,8 @@
 //! Perte de l'appareil : `lost()` passe à vrai ; l'hôte jette l'objet, en crée un neuf sur le même
 //! canvas et lui rend ce qu'il a gardé (atlas, glyphes). Rien n'est perdu côté données.
 
+#![cfg(target_arch = "wasm32")]
+
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
