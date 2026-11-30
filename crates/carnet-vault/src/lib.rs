@@ -47,3 +47,102 @@ pub fn is_sealed(bytes: &[u8]) -> bool {
 pub fn phrase_bits(p: &str) -> f64 {
     carnet_sync::keys::phrase_bits(p)
 }
+
+use carnet_sync::{
+    device::hex,
+    envelope,
+    keys::{self, Keybox, RootKey, KDF_P1},
+};
+use serde_json::json;
+
+fn array<const N: usize>(bytes: &[u8]) -> Result<[u8; N], JsError> {
+    bytes.try_into().map_err(|_| err("longueur incorrecte"))
+}
+
+#[wasm_bindgen(js_name = createLink)]
+pub fn create_link(nb: &[u8], phrase: &str, random: &[u8]) -> Result<String, JsError> {
+    if keys::phrase_bits(phrase) < 60. || random.len() < 256 {
+        return Err(err("phrase ou aléa insuffisant"));
+    }
+    let id = array(nb)?;
+    let (b, root, recovery, token) =
+        Keybox::create(id, phrase, KDF_P1, &mut Given(random, 0)).map_err(err)?;
+    Ok(json!({"root":hex(root.bytes()),"box":hex(&b.encode()),"params":hex(&b.encode_params()),
+        "recovery":keys::recovery_display(&recovery),"admin":hex(&keys::admin_token(&id,&recovery)),"boxToken":hex(&token)}).to_string())
+}
+
+#[wasm_bindgen(js_name = joinToken)]
+pub fn join_token(params: &[u8], phrase: &str) -> Result<String, JsError> {
+    let (profile, salt) = Keybox::decode_params(params).map_err(err)?;
+    if profile != KDF_P1.id {
+        return Err(err("profil inconnu"));
+    }
+    Ok(hex(&keys::derive_phrase(KDF_P1, phrase, &salt)
+        .map_err(err)?
+        .1))
+}
+#[wasm_bindgen(js_name = recoveryToken)]
+pub fn recovery_token(nb: &[u8], secret: &str) -> Result<String, JsError> {
+    Ok(hex(&keys::admin_token(
+        &array(nb)?,
+        &keys::recovery_parse(secret).map_err(err)?,
+    )))
+}
+#[wasm_bindgen(js_name = unlockLink)]
+pub fn unlock_link(
+    nb: &[u8],
+    bytes: &[u8],
+    secret: &str,
+    recover: bool,
+) -> Result<Vec<u8>, JsError> {
+    let b = Keybox::decode(bytes).map_err(err)?;
+    if b.nb != array(nb)? || b.kdf != KDF_P1.id || b.gen != 1 {
+        return Err(err("coffre incompatible"));
+    }
+    let opened = if recover {
+        b.open_with_recovery(&keys::recovery_parse(secret).map_err(err)?)
+    } else {
+        b.open_with_phrase(secret)
+    }
+    .map_err(err)?;
+    Ok(opened
+        .keys
+        .first()
+        .ok_or_else(|| err("coffre vide"))?
+        .bytes()
+        .to_vec())
+}
+#[wasm_bindgen(js_name = dataToken)]
+pub fn data_token(nb: &[u8], root: &[u8]) -> Result<String, JsError> {
+    Ok(hex(
+        &RootKey::from_bytes(&array(nb)?, 1, array(root)?).relay_token()
+    ))
+}
+#[wasm_bindgen(js_name = syncArchive)]
+pub fn sync_archive(
+    nb: &[u8],
+    root: &[u8],
+    path: &str,
+    bytes: &[u8],
+    nonce: &[u8],
+    encrypt: bool,
+) -> Result<Vec<u8>, JsError> {
+    let id = array(nb)?;
+    let key = RootKey::from_bytes(&id, 1, array(root)?);
+    let ctx = format!("carnet/archive/v1/{path}");
+    if encrypt {
+        if nonce.len() != 24 {
+            return Err(err("nonce incorrect"));
+        }
+        Ok(envelope::seal(
+            &key,
+            envelope::Kind::Snapshot,
+            &id,
+            ctx.as_bytes(),
+            bytes,
+            &mut Given(nonce, 0),
+        ))
+    } else {
+        envelope::open(&[key], envelope::Kind::Snapshot, &id, ctx.as_bytes(), bytes).map_err(err)
+    }
+}

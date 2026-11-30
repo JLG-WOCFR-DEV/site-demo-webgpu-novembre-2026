@@ -12,6 +12,8 @@ carnet-sync = { path = "../carnet-sync" }
 carnet-core = { path = "../carnet-core" }
 carnet-theme = { path = "../carnet-theme" }
 presse-rs = { path = "../presse-rs" }
+ureq = { version = "3", features = ["json"] }
+url = "2"
 anyhow = "1"
 chrono = "0.4"
 dirs = "6"

@@ -17,7 +17,7 @@ Le journal et les médias sont enregistrés après validation. La base SQLite co
 
 Déposer une photo PNG, JPEG, GIF ou WebP sur la fenêtre pour l’attacher au jour affiché. Un fichier Markdown devient une note et un calendrier iCalendar ajoute ses rendez-vous à leurs dates. Le bilan d’import indique les événements écartés, notamment les séries récurrentes. Réimporter le même rendez-vous conserve une seule entrée.
 
-Pour passer d’un appareil à l’autre, exporter un fichier `.carnet` puis l’importer dans Carnet sur l’autre appareil. Les documents fusionnent par identifiant. Le navigateur et le bureau savent aussi échanger une sauvegarde chiffrée avec la même phrase secrète. Sur le bureau, choisir **Exporter chiffré…**. Le chiffrement porte sur le fichier exporté. Les versions, les pages et les décors que le bureau ne propose pas d’éditer restent présents dans la sauvegarde. La synchronisation réseau relève de la décision P13.
+Pour passer d’un appareil à l’autre, exporter un fichier `.carnet` puis l’importer dans Carnet sur l’autre appareil. Les documents fusionnent par identifiant. Le navigateur et le bureau savent aussi échanger une sauvegarde chiffrée avec la même phrase secrète. Sur le bureau, choisir **Exporter chiffré…**. Le chiffrement porte sur le fichier exporté. Les versions, les pages et les décors que le bureau ne propose pas d’éditer restent présents dans la sauvegarde. Pour recevoir les changements automatiquement, choisir **Relier cet appareil…**. [Synchronisation entre appareils](appareils.md)
 
 ## Choix de la pile graphique
 

@@ -1,0 +1,48 @@
+# Synchroniser ses appareils
+
+Dans le navigateur, ouvrir **Sauvegardes → Synchroniser ce carnet** depuis un carnet personnel. Saisir le code de création du relais, choisir une phrase et conserver le code du carnet avec sa clé de récupération. Carnet demande de recopier deux groupes de la clé avant l’activation. Les entrées déjà présentes sur chaque appareil sont fusionnées.
+
+Sur un deuxième navigateur du même site, choisir **Rejoindre un carnet**. Dans l’application de bureau, choisir **Relier cet appareil…** et saisir aussi l’origine HTTPS du site. La phrase ou la clé de récupération ouvre le coffre. Le client conserve la clé du carnet dans le profil local pour les échanges suivants. Utiliser **Déconnecter cet appareil** pour arrêter ses échanges et conserver sa copie. La déconnexion locale laisse valides les clés déjà détenues par cet appareil.
+
+Le navigateur vérifie le relais chaque minute au premier plan, à la reconnexion et au retour dans l’onglet. Le bureau vérifie chaque minute pendant que l’application est ouverte. **Synchroniser maintenant** lance une vérification immédiate. Les entrées hors ligne restent dans le journal local. Conserver des sauvegardes indépendantes pour pouvoir revenir sur une suppression synchronisée.
+
+Depuis le jour ou une collection, **Partager cette page** crée une copie en lecture seule des lignes et du décor de la page. Toute personne possédant le lien complet peut lire cette copie figée. La clé de lecture est dans le fragment du lien. Le destinataire ouvre une page autonome qui ne reçoit aucune clé du carnet. Les vues de bases intégrées ne deviennent pas des bases interactives chez le lecteur.
+
+## Héberger le relais personnel
+
+Le processus utilise Node avec `node:sqlite` (testé avec Node 26). Il écoute sur la boucle locale et crée un fichier SQLite dans le dossier indiqué. Exemple pour un nouvel hébergement personnel :
+
+```sh
+umask 077
+mkdir -p "$HOME/.local/share/carnet-relay"
+export CARNET_RELAY_CREATE="$(openssl rand -hex 32)"
+npm run carnet:relais -- "$HOME/.local/share/carnet-relay/relay.sqlite3"
+```
+
+Conserver le code de création dans les secrets du service et le fournir aux personnes autorisées à créer un carnet. Il est indépendant des phrases et des clés de récupération. Le serveur lit le port dans `PORT` (8787 par défaut). Servir le répertoire `dist/` de `npm run build` et transmettre les requêtes `/sync/*` au relais sous **la même origine HTTPS**. Exemple de configuration Caddy pour un domaine déjà configuré :
+
+```caddyfile
+carnet.example.org {
+    handle /sync/* {
+        reverse_proxy 127.0.0.1:8787
+    }
+    handle {
+        root * /srv/carnet/dist
+        file_server
+    }
+}
+```
+
+Le relais accepte au plus 64 Mio par objet et 512 Mio par carnet, corbeille incluse. Une nouvelle version remplace la précédente de son flux dans la liste active. Les objets retirés restent récupérables par leur chemin et le jeton d’administration pendant 30 jours. Sauvegarder la base via l’outil de sauvegarde SQLite.
+
+## Ce qui circule
+
+Chaque appareil possède un flux aléatoire. Une publication crée une enveloppe immuable sous `archive/<flux>/<numéro>` avec création conditionnelle. Chaque enveloppe contient un fichier `.carnet` complet, photos comprises. Le contexte authentifié est `carnet/archive/v1/<chemin>` sous la nature Snapshot de carnet-sync. Le client vérifie et fusionne les nouvelles têtes avant de publier. Les numéros connus permettent de signaler la disparition d’un flux ou son retour en arrière. Un accusé de réception perdu ou un profil cloné est repris en fusionnant la dernière tête et, si nécessaire, en changeant de flux.
+
+Le coffre de première génération utilise Argon2id P1 et des clés distinctes pour le contenu, le relais et la récupération. Le relais conserve les vérificateurs des jetons, les enveloppes, leurs tailles et les horaires. La copie dans Claude reste une option séparée. **Chiffrer ou déverrouiller la copie** demande une phrase qui reste en mémoire pour la session.
+
+Ce transport convient à un relais personnel. La publication retransmet tout le carnet à chaque changement. Le protocole incrémental, l’appairage QR, le changement de phrase et la révocation cryptographique d’un appareil sont décrits dans [la spécification P6](sync.md). Les clients P13 utilisent la génération 1 du coffre. Une contre-revue et des mesures sur téléphone restent à effectuer avant une ouverture publique.
+
+## CI locale
+
+Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et deux profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Les bases temporaires sont supprimées à la fin.

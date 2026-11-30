@@ -1,8 +1,6 @@
 # Carnet — synchro chiffrée (P6) : spécification
 
-Statut : **en attente** (décision D10 du 8 novembre : sauvegarde locale seulement pour l'instant). **v2**, amendée après une relecture indépendante (annexe B : 25 constats, 9 bloquants, tous traités). La
-contre-revue habituelle (Codex) reste à faire avant la mise en service. Le cœur du protocole est implémenté et testé
-sans réseau dans `crates/carnet-sync` (annexe A). Les choix marqués **[produit]** attendent Jérôme.
+Statut au 30 novembre 2026. **Cette spécification décrit le protocole incrémental P6.** Le premier transport P13 en service local utilise le coffre et les enveloppes de cette crate avec des instantanés complets par appareil. Le [guide P13](appareils.md) décrit le format réellement échangé et les limites de cette version. La contre-revue du protocole et de son implémentation reste ouverte avant un service public.
 
 Conventions : entiers **petit-boutistes** partout ; identifiants et numéros dans les chemins en **hexadécimal
 minuscule de longueur fixe** (32 et 16 caractères), tout autre nom est ignoré ; mises à jour yrs en **encodage v1**.

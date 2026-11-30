@@ -1,3 +1,4 @@
+import { appareils } from "./textes.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
@@ -964,6 +965,7 @@ document.addEventListener("keydown", (ev) => {
   else if (ev.key === "/") (ev.preventDefault(), openSearch($("#cn-search")));
 });
 async function freshCore(sample: boolean) {
+  if(localStorage.getItem("carnet.sync.v1")) await (await import("./device-sync.ts")).disconnect();
   editing?.close();
   await store.flush().catch(() => undefined);
   core.free();
@@ -1334,7 +1336,7 @@ function referencedMedia(pageDocuments: Iterable<{ media(): string[] }>) {
   return refs;
 }
 /** Le carnet complet au format `.carnet` ; avec les photos pour un export, sans pour une version (elles restent dans l'OPFS). */
-async function makeBackup(withMedia: boolean) {
+async function makeBackup(withMedia: boolean, requireMedia = false) {
   await store.flush().catch(() => undefined);
   await store.flushPages();
   const all = await pages.all();
@@ -1343,6 +1345,7 @@ async function makeBackup(withMedia: boolean) {
     for (const sha of referencedMedia(all.values())) {
       const b = await getMedia(sha);
       if (b) media.set(sha, b);
+      else if(requireMedia) throw Error("Une photo du carnet manque sur cet appareil.");
     }
   }
   return backup(core, all, media);
@@ -1499,6 +1502,54 @@ control?.addEventListener("message", (ev) => ev.data === "remplacé" && location
 const fLongYear = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const fHour = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 const sizeLabel = (n: number) => (n < 1024 * 1024 ? sauvegardes.kiloOctets(Math.max(1, Math.round(n / 1024))) : sauvegardes.megaOctets(n / 1024 / 1024));
+let exchanging = false;
+let syncStatus = "";
+async function exchangeDevices(manual = false) {
+  if (
+    exchanging ||
+    readOnly ||
+    isSample() ||
+    !localStorage.getItem("carnet.sync.v1")
+  )
+    return;
+  exchanging = true;
+  try {
+    const { exchange } = await import("./device-sync.ts");
+    const count = await exchange(
+      async () => {
+        await store.flush();
+        return makeBackup(true, true);
+      },
+      async (bytes) => {
+        const probe = await createCore();
+        try {
+          const { media } = await restore(probe, bytes);
+          if (!probe.writable())
+            throw Error("Ce carnet nécessite une version plus récente.");
+          for (const [sha, b] of media)
+            if (!(await restoreMedia(sha, b)))
+              throw Error("Photo distante invalide.");
+        } finally {
+          probe.free();
+        }
+        await mergeBytes(bytes);
+        await store.flush();
+        await store.flushPages();
+      },
+    );
+    syncStatus =
+      appareils.synchroniseA + new Date().toLocaleTimeString("fr-FR");
+    if (count) syncStatus += appareils.recu;
+    if (manual || count) toast(syncStatus);
+  } catch (e) {
+    syncStatus = navigator.onLine ? String(e) : appareils.horsLigne;
+    if (manual) toast(syncStatus);
+  } finally {
+    exchanging = false;
+    const label=document.getElementById("cn-devices-status");
+    if(label) label.textContent=syncStatus;
+  }
+}
 async function openBackupPanel(anchor: HTMLElement) {
   document.querySelector(".cn-bkpanel")?.remove();
   const panel = document.createElement("div");
@@ -1542,6 +1593,101 @@ async function openBackupPanel(anchor: HTMLElement) {
     })();
   });
   panel.append(first, sealed);
+  const devices = async (action: string) => {
+    close();
+    const d = await import("./device-sync.ts");
+    if (action === "quit") {
+      if (confirm(appareils.deconnecterQuestion)) await d.disconnect();
+      return;
+    }
+    if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
+    if (action === "share") {
+      const collection = ctx.view === "collections" ? ctx.col : null;
+      const title = collection
+        ? core.collections().find((p) => p.id === collection)?.name || "Page"
+        : ctx.cur;
+      const entries = collection
+        ? core.collectionView(collection)?.lines || []
+        : core.dayView(ctx.cur, ctx.now, 0).lines;
+      const lines = entries.map(
+        (e) =>
+          (e.state === "done" ? "✓ " : "") +
+          (e.time ? e.time + " " : "") +
+          e.text,
+      );
+      await store.flushPages();
+      const page = (await pages.all()).get(
+        collection ? "collection:" + collection : "day:" + ctx.cur,
+      );
+      const art = page
+        ? await (await import("./shared-art.ts")).sharedArt(page.items())
+        : "";
+      const url = await d.sharePage(title, lines, art);
+      prompt(appareils.lienLecture, url);
+      return;
+    }
+    if (action === "create") {
+      const provision = await askPhrase(anchor, {
+        title: appareils.creerRelais,
+        intro: appareils.codeRelais,
+        create: false,
+        action: "Continuer",
+      });
+      if (!provision) return;
+      const phrase = await askPhrase(anchor, {
+        title: appareils.synchroniser,
+        intro: appareils.choisirPhrase,
+        create: true,
+        action: "Créer",
+      });
+      if (!phrase) return;
+      const created = await d.createDevice(provision.trim(), phrase, (sheet) => {
+        const words = sheet.split("\n")[1]!.split("-");
+        return (
+          prompt(appareils.confirmerCle + sheet)
+            ?.trim()
+            .toUpperCase() === words.slice(-2).join("-")
+        );
+      });
+      if (!created) return;
+    } else if (action === "join" || action === "recover") {
+      const id = prompt(appareils.codeCarnet)?.trim();
+      if (!id) return;
+      const secret = await askPhrase(anchor, {
+        title: appareils.relier,
+        intro:
+          action === "recover" ? appareils.saisirCle : appareils.saisirPhrase,
+        create: false,
+        action: "Relier",
+      });
+      if (!secret) return;
+      await d.joinDevice(id, secret, action === "recover");
+    }
+    await exchangeDevices(true);
+  };
+  const linked = Boolean(localStorage.getItem("carnet.sync.v1"));
+  const actions = linked
+    ? [
+        ["now", appareils.maintenant],
+        ["quit", appareils.deconnecter],
+      ]
+    : [
+        ["create", appareils.synchroniser],
+        ["join", appareils.rejoindre],
+        ["recover", appareils.recuperer],
+      ];
+  if (linked && (ctx.view === "day" || (ctx.view === "collections" && ctx.col)))
+    actions.push(["share", appareils.partager]);
+  for (const [action, label] of actions)
+    panel.append(
+      btn(label!, () => void devices(action!).catch((e) => toast(String(e)))),
+    );
+  if (linked) {
+    const status=p("cn-wx-intro",navigator.onLine ? syncStatus || appareils.appareilRelie : appareils.horsLigne);
+    status.id="cn-devices-status";
+    status.setAttribute("role","status");
+    panel.append(status);
+  }
   if (folderAvailable()) {
     const dir = await savedFolder();
     if (!dir) panel.append(btn(sauvegardes.choisirUnDossierDeSauvegardeAutomatique, () => void pickFolder().then(() => (close(), lsSet("carnet.dossier", ""), void autoVersion().then(() => toast(sauvegardes.frequence))), () => undefined)));
@@ -1676,12 +1822,28 @@ async function mergeBytes(bytes: Uint8Array) {
 }
 
 /** Relit la copie : elle remplace un carnet d'exemple ou vide ; sinon elle s'y fusionne. */
+let cloudPhrase = "";
 async function pullCloud(force = false) {
   if (!cloud) return;
   const m = await cloud.meta();
   cloudLast = m;
   if (!m || (!force && m.savedAt <= cloudSeen)) return renderCloud();
-  const bytes = await cloud.read(m);
+  let bytes = await cloud.read(m);
+  if (m.sealed || isSealed(bytes)) {
+    lsSet("carnet.copie.chiffree", "oui");
+    if (!cloudPhrase) {
+      if (!force) return renderCloud(appareils.lireCopie);
+      const entered = await askPhrase($("#cn-cloud-take"), {
+        title: appareils.copie,
+        intro: appareils.phraseCopie,
+        create: false,
+        action: "Déverrouiller",
+      });
+      if (!entered) return;
+      bytes = await openBackup(bytes, entered);
+      cloudPhrase = entered;
+    } else bytes = await openBackup(bytes, cloudPhrase);
+  }
   const when = ago(m.savedAt);
   if (isSample() || !core.all().some((e) => !e.deletedAt)) {
     await replaceWith(bytes, "", copies.copieRetrouvee(when));
@@ -1710,11 +1872,14 @@ async function pushCloud(force = false) {
   // Un autre appareil a écrit depuis notre dernière lecture : on fusionne d'abord, pour ne rien écraser.
   const m = await cloud.meta();
   if (m && m.savedAt > cloudSeen && m.device !== deviceId()) {
+    if(m.sealed && !cloudPhrase && !force)return renderCloud(appareils.verrouillee);
     await pullCloud(true);
     return scheduleCloud(400);
   }
   renderCloud(copies.copieEnCours);
-  const w = await cloud.write(bytes, hash, deviceId());
+  const sealed = m?.sealed || lsGet("carnet.copie.chiffree")==="oui";
+  if(sealed && !cloudPhrase) return renderCloud(appareils.verrouillee);
+  const w = await cloud.write(sealed ? await sealBackup(bytes,cloudPhrase) : bytes, sealed ? "" : hash, deviceId(),sealed);
   cloudHash = hash;
   cloudSeen = w.savedAt;
   cloudLast = w;
@@ -1732,12 +1897,38 @@ async function startCloud() {
     renderCloud();
     if (cloudOn()) scheduleCloud(200);
   });
+  const encryptCopy = document.createElement("button");
+  encryptCopy.type = "button";
+  encryptCopy.className = "cn-set-row";
+  encryptCopy.textContent = appareils.chiffrerOuOuvrir;
+  $("#cn-cloud-now").after(encryptCopy);
+  encryptCopy.onclick = () =>
+    void (async () => {
+      const m = await cloud!.meta();
+      if (m?.sealed) {
+        cloudPhrase = "";
+        await pullCloud(true);
+        return;
+      }
+      const phrase = await askPhrase(encryptCopy, {
+        title: appareils.chiffrerCopie,
+        intro: appareils.choisirPhraseCopie,
+        create: true,
+        action: "Chiffrer",
+      });
+      if (!phrase) return;
+      cloudPhrase = phrase;
+      lsSet("carnet.copie.chiffree", "oui");
+      lsSet("carnet.copie", "oui");
+      await pushCloud(true);
+    })().catch((e) => toast(String(e)));
   $("#cn-cloud-now").addEventListener("click", () => void pushCloud(true).catch((e) => renderCloud(copies.copieImpossible(e?.message ?? e?.code ?? e))));
   $("#cn-cloud-take").addEventListener("click", () => void pullCloud(true).catch((e) => toast(e instanceof Error ? e.message : String(e))));
   $("#cn-cloud-erase").addEventListener("click", () =>
     void cloud!.erase().then(
       () => {
         cloudLast = null;
+        cloudPhrase = ""; lsSet("carnet.copie.chiffree","");
         cloudHash = "";
         renderCloud();
         toast(copies.copieEffacee);
@@ -1845,6 +2036,11 @@ async function boot() {
   }
   if (seeded) decorateSample();
   void startCloud();
+  const pollDevices = () => { if (!document.hidden && navigator.onLine) void exchangeDevices(); };
+  pollDevices();
+  window.addEventListener("online",pollDevices);
+  document.addEventListener("visibilitychange",pollDevices);
+  setInterval(pollDevices,60000);
   void refreshWeather();
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void refreshWeather();

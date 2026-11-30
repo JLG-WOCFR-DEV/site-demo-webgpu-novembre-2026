@@ -11,7 +11,7 @@ export const isSealed = (b: Uint8Array) => b.length > 21 && MAGIC.every((m, i) =
 
 type Vault = typeof import("./vault/vault.js");
 let vault: Promise<Vault> | null = null;
-async function load(): Promise<Vault> {
+export async function loadVault(): Promise<Vault> {
   vault ??= import("./vault/vault.js").then(async (m) => {
     await m.default();
     return m;
@@ -22,12 +22,12 @@ async function load(): Promise<Vault> {
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 export async function sealBackup(zip: Uint8Array, phrase: string): Promise<Uint8Array> {
-  const v = await load();
+  const v = await loadVault();
   await frame();
   return v.sealBackup(zip, phrase, crypto.getRandomValues(new Uint8Array(40)));
 }
 export async function openBackup(bytes: Uint8Array, phrase: string): Promise<Uint8Array> {
-  const v = await load();
+  const v = await loadVault();
   await frame();
   try {
     return v.openBackup(bytes, phrase);
@@ -37,7 +37,7 @@ export async function openBackup(bytes: Uint8Array, phrase: string): Promise<Uin
   }
 }
 export async function phraseBits(p: string): Promise<number> {
-  return (await load()).phraseBits(p);
+  return (await loadVault()).phraseBits(p);
 }
 
 /** Phrase générée : 20 octets aléatoires en base32 de Crockford, par groupes de 4 (160 bits). */

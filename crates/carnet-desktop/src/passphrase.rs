@@ -20,7 +20,7 @@ struct Prompt {
     message: String,
     busy: bool,
 }
-struct Random;
+pub(crate) struct Random;
 impl carnet_sync::keys::Rng for Random {
     fn fill(&mut self, out: &mut [u8]) {
         rand::RngCore::fill_bytes(&mut rand::rng(), out)

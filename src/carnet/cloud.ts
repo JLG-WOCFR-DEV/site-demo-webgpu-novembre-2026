@@ -34,7 +34,7 @@ type Db = { doc(p: string): DocRef };
 type User = { id(): Promise<string | null> };
 type ClaudeHost = { use(name: string): Promise<unknown> };
 
-export type CloudMeta = { v: 1; gen: string; parts: number; size: number; hash: string; savedAt: number; device: string };
+export type CloudMeta = { sealed?: boolean; v: 1; gen: string; parts: number; size: number; hash: string; savedAt: number; device: string };
 
 const b64 = (bytes: Uint8Array) => {
   let s = "";
@@ -96,14 +96,15 @@ export class Cloud {
   }
 
   /** Écrit une nouvelle copie ; une seule écriture à la fois. Rend la tête écrite. */
-  write(bytes: Uint8Array, hash: string, device: string): Promise<CloudMeta> {
+  write(bytes: Uint8Array, hash: string, device: string, sealed = false): Promise<CloudMeta> {
     const run = async () => {
       const before = await this.meta();
-      const gen = Date.now().toString(36);
+      if (before?.sealed && !sealed) throw Error("Déverrouille la copie chiffrée avant de la modifier.");
+      const gen = crypto.randomUUID();
       const s = b64(bytes);
       const parts = Math.max(1, Math.ceil(s.length / CHUNK));
       for (let k = 0; k < parts; k++) await this.parts.doc(`${gen}-${k}`).set({ b64: s.slice(k * CHUNK, (k + 1) * CHUNK) });
-      const m: CloudMeta = { v: 1, gen, parts, size: bytes.length, hash, savedAt: Date.now(), device };
+      const m: CloudMeta = { v: 1, ...(sealed ? {sealed:true} : {}), gen, parts, size: bytes.length, hash, savedAt: Date.now(), device };
       await this.head.set(m);
       if (before) for (let k = 0; k < before.parts; k++) await this.parts.doc(`${before.gen}-${k}`).delete().catch(() => undefined);
       return m;

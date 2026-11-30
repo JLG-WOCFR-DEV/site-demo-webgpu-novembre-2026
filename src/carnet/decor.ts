@@ -99,7 +99,7 @@ function pressureOf(e: PointerEvent, tool: Tool) {
 }
 
 /** Contour d'un trait (perfect-freehand), en chemin SVG. */
-function strokePath(item: StrokeItem, s: number) {
+export function strokePath(item: StrokeItem, s: number) {
   const pts: [number, number, number][] = [];
   for (let i = 0; i + 2 < item.points.length; i += 3) pts.push([item.points[i]! * s, item.points[i + 1]! * s, item.points[i + 2]!]);
   return outline(pts, item.tool as Tool, item.width * s);

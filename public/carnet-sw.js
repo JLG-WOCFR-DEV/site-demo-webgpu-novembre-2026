@@ -7,7 +7,7 @@
  *   fermées, pour ne jamais faire tourner une page ouverte avec un worker plus récent qu'elle
  *   (roadmap § 3.3). La page propose de recharger quand une version attend.
  */
-const VERSION = "carnet-papier-gpu-1";
+const VERSION = "carnet-appareils-1";
 const SHELL = ["./carnet.html", "./carnet-manuel.html", "./carnet-recette.html", "./carnet-banc.html", "./carnet/manifest.webmanifest", "./carnet/icon-192.png", "./sdf/text.json", "./sdf/text.png", "./sdf/stickers.png", "./msdf/display.json", "./msdf/display.png"];
 
 // Les noms des fichiers construits changent à chaque build : on les lit dans les pages, puis dans leurs
@@ -80,7 +80,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/sync/")) return;
 
   if (req.mode === "navigate") {
     event.respondWith(

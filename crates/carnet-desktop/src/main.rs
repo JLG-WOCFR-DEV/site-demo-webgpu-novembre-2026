@@ -3,8 +3,10 @@ extern crate gpui_kit as gpui;
 mod archive;
 mod files;
 mod ink;
+mod join;
 mod passphrase;
 mod store;
+mod sync;
 mod ui;
 #[cfg(windows)]
 mod windows_pen;
@@ -48,6 +50,30 @@ fn main() -> Result<()> {
         Some(d) => d.path().join("test.sqlite3"),
         None => database_path()?,
     })?;
+    if let [op] = args.as_slice()
+        && op == "--sync"
+    {
+        println!(
+            "{} version(s) distante(s) reçue(s)",
+            sync::run(&database_path()?)?
+        );
+        return Ok(());
+    }
+    if let [op, origin, id] = args.as_slice()
+        && (op == "--sync-join" || op == "--sync-recover")
+    {
+        let mut secret = String::new();
+        std::io::stdin().read_line(&mut secret)?;
+        sync::join(
+            &store,
+            &origin.to_string_lossy(),
+            &id.to_string_lossy(),
+            secret.trim_end_matches(['\r', '\n']),
+            op == "--sync-recover",
+        )?;
+        sync::run(&database_path()?)?;
+        return Ok(());
+    }
     if let [op, path, flag] = args.as_slice()
         && flag == "--phrase-stdin"
         && (op == "--import" || op == "--export")
@@ -112,6 +138,38 @@ fn main() -> Result<()> {
         };
         let (handle, view) =
             ui::open(store.clone(), None, options, cx).expect("ouverture du carnet");
+        if !smoke {
+            let notebook = store.clone();
+            let primary = view.downgrade();
+            let executor = cx.background_executor().clone();
+            cx.spawn(async move |cx| {
+                loop {
+                    executor.timer(std::time::Duration::from_secs(60)).await;
+                    let connected = notebook.read_with(cx, |s, _| sync::linked(s));
+                    if !connected {
+                        continue;
+                    }
+                    let result = executor.spawn(async { sync::run(&database_path()?) }).await;
+                    if !matches!(result, Ok(0)) {
+                        let message = match result {
+                            Ok(n) => format!("Synchronisé · {n} version(s) distante(s) reçue(s)"),
+                            Err(e) => format!("Synchronisation en attente · {e}"),
+                        };
+                        let _ = primary.update(cx, |v, cx| {
+                            v.message = message;
+                            cx.notify();
+                        });
+                        // Un autre flux peut avoir été fusionné avant une coupure du réseau.
+                        notebook.update(cx, |s, cx| {
+                            if s.edit(|_| Ok(())).is_ok() {
+                                cx.notify();
+                            }
+                        });
+                    }
+                }
+            })
+            .detach();
+        }
         if smoke {
             // Les deux fenêtres passent par le même circuit d'édition et par le vrai peintre Metal.
             let (other, second) = ui::open(

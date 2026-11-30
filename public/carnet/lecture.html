@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta name="referrer" content="no-referrer" /><title>
+    Page partagée · Carnet
+  </title>
+  <style>
+    body {
+      max-width: 42rem;
+      margin: 3rem auto;
+      padding: 0 1rem;
+      color: #242939;
+      background: #faf7ed;
+      font: 18px/1.6 system-ui;
+    }
+    li {
+      white-space: pre-wrap;
+    }
+  </style>
+  <main>
+    <h1>Page partagée</h1>
+    <p role="status">Ouverture…</p>
+    <ul></ul>
+  </main>
+  <script type="module">
+    const status = document.querySelector("[role=status]");
+    try {
+      const match = /^#([a-f0-9]{32})\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(
+        location.hash,
+      );
+      if (!match) throw Error();
+      const [, book, page, secret] = match;
+      const r = await fetch("/sync/" + book + "/share/" + page, {
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+      });
+      if (!r.ok) throw Error();
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      const key = await crypto.subtle.importKey(
+        "raw",
+        Uint8Array.from(secret.match(/../g), (n) => parseInt(n, 16)),
+        "AES-GCM",
+        false,
+        ["decrypt"],
+      );
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: bytes.slice(0, 12) },
+        key,
+        bytes.slice(12),
+      );
+      const data = JSON.parse(new TextDecoder().decode(plain));
+      document.querySelector("h1").textContent = data.title;
+      for (const text of data.lines) {
+        const li = document.createElement("li");
+        li.textContent = text;
+        document.querySelector("ul").append(li);
+      }
+      if (
+        typeof data.art === "string" &&
+        data.art.startsWith("data:image/png;base64,")
+      ) {
+        const img = document.createElement("img");
+        img.alt = "Décor et photos de la page";
+        img.style.maxWidth = "100%";
+        img.src = data.art;
+        document.querySelector("main").append(img);
+      }
+      status.textContent = "Copie en lecture seule";
+    } catch {
+      status.textContent = "Lien incomplet ou page indisponible.";
+    }
+  </script>
+</html>

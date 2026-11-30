@@ -268,7 +268,7 @@ Le budget de 8 ms reste à vérifier sur le téléphone de référence. [Mesures
 - [x] Capture de pression AppKit et Windows Ink, maillage des traits partagé avec presse-rs.
 - [x] Composants AccessKit et recettes de lecture et d’édition écrites.
 - [ ] Exécuter les recettes avec VoiceOver et NVDA, puis vérifier la variation de pression sur Wacom et Surface.
-- [x] Échange avec le web par fichiers. La synchronisation réseau reste soumise à P13 et D10.
+- [x] Échange avec le web par fichiers. La synchronisation facultative est livrée en P13.
 - [x] Compilation locale pour macOS ARM64, Windows x64 et Linux ARM64. Test des deux fenêtres sur macOS et du stockage sur macOS et Linux.
 
 ### 8.2 Essai web : gpuikit / GPUI web (porte de décision)
@@ -289,14 +289,14 @@ nouvelle version publiée de GPUI.
 
 ---
 
-## 9. P13 — Tes appareils (sous condition de réouverture de D10)
+## 9. P13 — Tes appareils
 
-- [ ] Reprendre P6 (spec `docs/carnet/sync.md` v2, crate `carnet-sync` testée) : relais minimal, chiffrement
-      de bout en bout, clé de récupération. La **copie dans Claude** reste un mode simple pour l'artefact,
-      avec option de chiffrement par phrase (code existant de `carnet-vault`).
-- [ ] Pages graphiques, bases et vues synchronisées ; conflits impossibles par construction (CRDT) ;
-      présentation claire de « ce qui vient d'un autre appareil ».
-- [ ] Partage d'une page en lecture seule (lien, contenu déchiffré côté lecteur) — après la synchro, pas avant.
+- [x] Relais personnel et synchronisation volontaire entre navigateurs et bureau GPUI. Coffre Argon2id, enveloppes XChaCha20-Poly1305 et récupération par clé. La copie dans Claude dispose aussi d’une option de chiffrement par phrase.
+- [x] Fusion yrs des entrées, pages graphiques, bases et vues. Les photos accompagnent les documents. Le navigateur et le bureau indiquent la réception d’une version distante.
+- [x] Partage d’une copie figée d’un jour ou d’une collection, avec lecture et déchiffrement côté destinataire.
+- Le premier transport envoie des instantanés complets. Le journal réseau incrémental, l’appairage QR et la rotation après retrait décrits dans la spécification P6 restent à intégrer. La mise en service publique et la mesure sur téléphone restent ouvertes.
+
+[Utilisation, hébergement et vérifications](appareils.md)
 
 ---
 
@@ -345,6 +345,7 @@ nouvelle version publiée de GPUI.
 | Bases de données et vues (P10) | Une collection devient une base éditable et consultable hors ligne, avec des vues enregistrées et intégrables. Le banc de requêtes respecte le budget de 10 ms. |
 | Rendu WebGPU (P11) | Traits et autocollants, diffusion de l’encre, pli des pages et effets de saison intégrés. Le banc mesure chaque scène. La validation sur le téléphone de référence reste ouverte. |
 | Bureau GPUI (P12) | Journal et bases en fenêtres natives, dessin et échange de sauvegardes avec le web. Vérifications avec lecteurs d’écran et tablettes physiques en attente. |
+| Tes appareils (P13) | Synchronisation chiffrée facultative par relais personnel, récupération et liens de lecture. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |
@@ -352,8 +353,7 @@ nouvelle version publiée de GPUI.
 Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
 dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. P8b conserve ces traces et couvre les blocs, les marques et l’annulation par ses tests de compatibilité.
 
-Les lots P8 à P14 décrivent les options à plus long terme. Les bases et le bureau GPUI sont disponibles. Les imports de P14 seront arbitrés séparément. D10 maintient la sauvegarde locale. Un besoin établi sur plusieurs appareils
-peut amener Jérôme à rouvrir la décision sur la synchro.
+Les lots P8 à P14 décrivent les options à plus long terme. Les bases et le bureau GPUI sont disponibles. Les imports de P14 seront arbitrés séparément. Les sauvegardes locales restent disponibles indépendamment de la synchronisation P13.
 
 ## 13. Risques
 

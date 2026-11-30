@@ -94,6 +94,7 @@ impl Store {
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
             CREATE TABLE IF NOT EXISTS journal(seq INTEGER PRIMARY KEY,doc TEXT NOT NULL,bytes BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS device_link(id INTEGER PRIMARY KEY,state BLOB NOT NULL);
             CREATE INDEX IF NOT EXISTS doc_seq ON journal(doc,seq);
             CREATE TABLE IF NOT EXISTS media(sha TEXT PRIMARY KEY,bytes BLOB NOT NULL);")?;
         let mut store = Self {

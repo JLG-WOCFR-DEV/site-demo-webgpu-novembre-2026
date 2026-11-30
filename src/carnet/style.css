@@ -2613,3 +2613,8 @@ body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan
   .cn-paper-art { display:none !important; }
   .cn-ink path[data-id], .cn-sticker svg { visibility:visible !important; }
 }
+
+.cn-bkpanel {
+  max-height: 80dvh;
+  overflow-y: auto;
+}

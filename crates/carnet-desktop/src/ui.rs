@@ -620,6 +620,57 @@ impl Render for Desk {
             .child(self.button("export", "Exporter…", cx, |v, _, cx| {
                 v.choose(true, false, cx)
             }));
+        if crate::sync::linked(self.store.read(cx)) {
+            side = side.child(
+                self.button("synchro", "Synchroniser maintenant", cx, |v, _, cx| {
+                    v.message = "Synchronisation en cours…".into();
+                    cx.notify();
+                    let task = cx
+                        .background_executor()
+                        .spawn(async { crate::sync::run(&crate::database_path()?) });
+                    cx.spawn(async move |this, cx| {
+                        let result = task.await;
+                        let _ = this.update(cx, |v, cx| {
+                            let r = result.and_then(|n| {
+                                v.store.update(cx, |s, cx| {
+                                    s.edit(|_| Ok(()))?;
+                                    cx.notify();
+                                    Ok::<_, anyhow::Error>(())
+                                })?;
+                                Ok(Some(format!(
+                                    "Synchronisé · {n} version(s) distante(s) reçue(s)"
+                                )))
+                            });
+                            v.report(r, cx);
+                        });
+                    })
+                    .detach();
+                }),
+            );
+            side = side.child(self.button(
+                "deconnecter",
+                "Déconnecter cet appareil",
+                cx,
+                |v, _, cx| {
+                    let r = v.store.update(cx, |s, cx| {
+                        crate::sync::disconnect(&crate::database_path()?, s)?;
+                        cx.notify();
+                        Ok(Some(
+                            "Appareil déconnecté. Le carnet reste disponible ici.".into(),
+                        ))
+                    });
+                    v.report(r, cx);
+                },
+            ));
+        } else {
+            side = side.child(
+                self.button("relier", "Relier cet appareil…", cx, |v, _, cx| {
+                    if let Err(e) = crate::join::open(v.store.clone(), cx) {
+                        v.report(Err(e), cx)
+                    }
+                }),
+            );
+        }
         side = side.child(
             self.button("export-scelle", "Exporter chiffré…", cx, |v, _, cx| {
                 v.choose(true, true, cx)
