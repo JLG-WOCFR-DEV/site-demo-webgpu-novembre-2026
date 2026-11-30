@@ -8,6 +8,8 @@
 //! Couleurs : valeurs sRGB telles qu'en CSS, écrites sans conversion dans une cible non sRGB, comme
 //! le moteur TypeScript (la parité se mesure à l'image).
 
+pub mod art;
+pub mod mesh;
 use std::num::NonZeroU64;
 
 use bytemuck::Zeroable;
@@ -80,6 +82,7 @@ struct FrameU {
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct PostU {
+    effects: [f32; 4],
     res: [f32; 4],
     paper: [f32; 4],
     opts: [f32; 4],
@@ -124,7 +127,20 @@ impl Storage {
     }
 }
 
+pub fn stamps(
+    q: Option<&wgpu::QuerySet>,
+    begin: Option<u32>,
+    end: Option<u32>,
+) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
+    q.map(|query_set| wgpu::RenderPassTimestampWrites {
+        query_set,
+        beginning_of_pass_write_index: begin,
+        end_of_pass_write_index: end,
+    })
+}
 pub struct Renderer {
+    pub timing: Option<wgpu::QuerySet>,
+    pub effects: [f32; 4],
     format: wgpu::TextureFormat,
     text_pipe: wgpu::RenderPipeline,
     post_pipe: wgpu::RenderPipeline,
@@ -376,6 +392,8 @@ impl Renderer {
             ..Default::default()
         });
         Renderer {
+            timing: None,
+            effects: [0.; 4],
             format,
             text_pipe,
             post_pipe,
@@ -552,6 +570,7 @@ impl Renderer {
         };
         queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&fu));
         let pu = PostU {
+            effects: if f.reduced { [0.; 4] } else { self.effects },
             res: [w as f32, h as f32, f.dpr, f.time],
             paper: [f.paper[0], f.paper[1], f.paper[2], 0.0],
             opts: [f.grain, if f.reduced { 1.0 } else { 0.0 }, 0.0, 0.0],
@@ -582,7 +601,7 @@ impl Renderer {
                     },
                 })],
                 depth_stencil_attachment: None,
-                timestamp_writes: None,
+                timestamp_writes: stamps(self.timing.as_ref(), Some(2), None),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -606,7 +625,7 @@ impl Renderer {
                     },
                 })],
                 depth_stencil_attachment: None,
-                timestamp_writes: None,
+                timestamp_writes: stamps(self.timing.as_ref(), None, Some(3)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -635,6 +654,7 @@ mod tests {
 
     #[test]
     fn shaders_validate() {
+        validate(art::SHADER);
         validate(TEXT_WGSL);
         validate(POST_WGSL);
     }
@@ -642,7 +662,7 @@ mod tests {
     #[test]
     fn struct_sizes_match_wgsl() {
         assert_eq!(std::mem::size_of::<FrameU>(), 80);
-        assert_eq!(std::mem::size_of::<PostU>(), 80);
+        assert_eq!(std::mem::size_of::<PostU>(), 96);
         // Glyph : 4 × vec2/vec4 + 6 scalaires = 64 octets, comme GLYPH_STRIDE côté TypeScript.
         assert_eq!(GLYPH_STRIDE, 64);
         assert_eq!(ELEM_FLOATS * 4, 48); // ELEM_STRIDE côté TypeScript

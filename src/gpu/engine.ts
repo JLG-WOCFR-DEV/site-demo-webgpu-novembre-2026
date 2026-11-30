@@ -89,7 +89,7 @@ const TRACE_RATES: [number, number, number, number][] = [
 export const WRAP_PAD = 112;
 const BODY_STRIDE = 32;
 const DROP_STRIDE = 32;
-const POST_VEC4 = 7 + MAX_STAGES + MAX_STAGES / 4 + 1 + MAX_CHAPTERS + 1 + 1 + 16 + 1 + 1 + 3 + MAX_TEARS + 2 + 2 + MAX_RIPPLES + 2;
+const POST_VEC4 = 7 + MAX_STAGES + MAX_STAGES / 4 + 1 + MAX_CHAPTERS + 1 + 1 + 16 + 1 + 1 + 3 + MAX_TEARS + 2 + 2 + MAX_RIPPLES + 3;
 const PRINT_AT = 4 * (7 + MAX_STAGES + MAX_STAGES / 4);
 const A11Y_AT = PRINT_AT + 4 + MAX_CHAPTERS * 4;
 const CASSE_AT = A11Y_AT + 4;
@@ -1185,6 +1185,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
 
     postData.set(settings.paperLight.light, PLIGHT_AT);
     postData.set(settings.paperLight.lamp, PLIGHT_AT + 4);
+    postData.set(settings.pageTurn, PLIGHT_AT + 8);
 
     // Effets d'après Canvas UI : pointeur amorti (celui de la lentille) et ondes des clics.
     const cu = settings.cui;

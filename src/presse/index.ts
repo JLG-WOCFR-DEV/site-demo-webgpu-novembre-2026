@@ -41,6 +41,7 @@ export type PresseOptions = {
   onTimings?: EngineHooks["onTimings"];
 };
 export type Presse = {
+  fold(progress:number,anchor:number):void;
   engine: Engine | null;
   /** Réglages du moteur, modifiables à chaud. */
   settings: typeof settings;
@@ -73,7 +74,7 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
   // repli sans WebGPU : ils démarrent quoi qu'il arrive au moteur.
   void mountComponents();
 
-  const api: Presse = { engine: null, settings, relayout: () => {}, replay: () => {}, wake: () => {} };
+  const api: Presse = { fold:(progress,anchor)=>{settings.pageTurn=[progress,anchor,0,0];api.wake();}, engine: null, settings, relayout: () => {}, replay: () => {}, wake: () => {} };
   if (!navigator.gpu) return api;
 
   let canvas = o.canvas;

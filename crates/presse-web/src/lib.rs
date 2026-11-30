@@ -20,6 +20,9 @@ fn err(e: impl std::fmt::Display) -> JsError {
 
 #[wasm_bindgen]
 pub struct PresseWeb {
+    timer: RefCell<Option<Timer>>,
+    instance: wgpu::Instance,
+    art: RefCell<Option<presse_rs::art::Art>>,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -55,7 +58,7 @@ impl PresseWeb {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("presse"),
-                required_features: wgpu::Features::empty(),
+                required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
                 // Les limites par défaut de WebGPU (et pas celles de l'adaptateur) : ce qui tourne ici
                 // tourne sur le téléphone de référence.
                 required_limits: wgpu::Limits::defaults(),
@@ -88,6 +91,9 @@ impl PresseWeb {
         surface.configure(&device, &config);
         let renderer = Renderer::new(&device, format);
         Ok(PresseWeb {
+            timer: RefCell::default(),
+            instance,
+            art: RefCell::default(),
             surface,
             device,
             queue,
@@ -100,6 +106,15 @@ impl PresseWeb {
         })
     }
 
+    #[wasm_bindgen(js_name=setPaperEffects)]
+    pub fn set_paper_effects(&self, fold: f32, season: u32, progress: f32, anchor: f32) {
+        self.renderer.borrow_mut().effects = [
+            fold.clamp(-1., 1.),
+            season.min(4) as f32,
+            progress.clamp(0., 1.),
+            anchor.clamp(0., 1.),
+        ];
+    }
     /// Taille du canvas en pixels physiques.
     pub fn resize(&self, w: u32, h: u32) {
         let mut c = self.config.borrow_mut();
@@ -232,5 +247,185 @@ impl PresseWeb {
     #[wasm_bindgen(js_name = glyphCount)]
     pub fn glyph_count(&self) -> u32 {
         self.renderer.borrow().glyph_count()
+    }
+}
+
+/// Coordonnées des triangles dans le repère du trait. La page conserve sa pression et son ancre.
+#[wasm_bindgen(js_name=strokeMesh)]
+pub fn stroke_mesh(points: &[f32], width: f32, tool: u8) -> Vec<f32> {
+    presse_rs::mesh::stroke(points, width, tool)
+}
+
+#[wasm_bindgen]
+pub struct PaperPage {
+    surface: wgpu::Surface<'static>,
+    page: presse_rs::art::ArtPage,
+    config: wgpu::SurfaceConfiguration,
+}
+
+#[wasm_bindgen]
+impl PresseWeb {
+    #[wasm_bindgen(js_name=setStickerAtlas)]
+    pub fn set_sticker_atlas(&self, w: u32, h: u32, rgba: &[u8]) -> Result<(), JsError> {
+        if w == 0 || h == 0 || w > 4096 || h > 4096 || rgba.len() != w as usize * h as usize * 4 {
+            return Err(err("atlas invalide"));
+        }
+        self.art.replace(Some(presse_rs::art::Art::new(
+            &self.device,
+            &self.queue,
+            self.config.borrow().format,
+            w,
+            h,
+            rgba,
+        )));
+        Ok(())
+    }
+    #[wasm_bindgen(js_name=paperPage)]
+    pub fn paper_page(
+        &self,
+        canvas: web_sys::HtmlCanvasElement,
+        vertices: &[f32],
+        split: u32,
+    ) -> Result<PaperPage, JsError> {
+        let (w, h) = (canvas.width(), canvas.height());
+        if w == 0
+            || h == 0
+            || w > 4096
+            || h > 4096
+            || w.saturating_mul(h) > 2_100_000
+            || vertices.is_empty()
+            || vertices.len() % 24 != 0
+            || split as usize > vertices.len() / 8
+            || split % 3 != 0
+        {
+            return Err(err("surface de page invalide"));
+        }
+        let art = self.art.borrow();
+        let art = art.as_ref().ok_or_else(|| err("atlas absent"))?;
+        let surface = self
+            .instance
+            .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
+            .map_err(err)?;
+        let mut config = self.config.borrow().clone();
+        config.width = w;
+        config.height = h;
+        config.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
+        surface.configure(&self.device, &config);
+        Ok(PaperPage {
+            surface,
+            page: presse_rs::art::ArtPage::new(&self.device, art, w, h, vertices, split),
+            config,
+        })
+    }
+    #[wasm_bindgen(js_name=startTiming)]
+    pub fn start_timing(&self) -> bool {
+        if !self
+            .device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY)
+        {
+            return false;
+        }
+        let mut timer = self.timer.borrow_mut();
+        let t = timer.get_or_insert_with(|| Timer::new(&self.device));
+        self.renderer.borrow_mut().timing = Some(t.query.clone());
+        true
+    }
+    #[wasm_bindgen(js_name=endTiming)]
+    pub async fn end_timing(&self) -> Result<f64, JsError> {
+        self.renderer.borrow_mut().timing = None;
+        let buffer = {
+            let t = self.timer.borrow();
+            let t = t.as_ref().ok_or_else(|| err("mesure inactive"))?;
+            let mut e = self.device.create_command_encoder(&Default::default());
+            e.resolve_query_set(&t.query, 0..4, &t.result, 0);
+            e.copy_buffer_to_buffer(&t.result, 0, &t.read, 0, 32);
+            self.queue.submit([e.finish()]);
+            t.read.clone()
+        };
+        let (send, recv) = futures_channel::oneshot::channel();
+        let sl = buffer.slice(..);
+        sl.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = send.send(r);
+        });
+        recv.await.map_err(err)?.map_err(err)?;
+        let result = sl.get_mapped_range().map_err(err)?;
+        let ns: Vec<_> = result
+            .chunks_exact(8)
+            .map(|p| u64::from_le_bytes(p.try_into().unwrap()))
+            .collect();
+        drop(result);
+        buffer.unmap();
+        Ok(
+            (ns[1].saturating_sub(ns[0]) + ns[3].saturating_sub(ns[2])) as f64
+                * self.queue.get_timestamp_period() as f64
+                / 1e6,
+        )
+    }
+    /// Attend la fin du travail soumis sur cette file (mesure borne supérieure au GPU).
+    #[wasm_bindgen(js_name=workDone)]
+    pub async fn work_done(&self) -> Result<(), JsError> {
+        let (send, recv) = futures_channel::oneshot::channel();
+        self.queue.on_submitted_work_done(move || {
+            let _ = send.send(());
+        });
+        recv.await.map_err(err)
+    }
+}
+#[wasm_bindgen]
+impl PaperPage {
+    pub fn draw(&mut self, p: &PresseWeb, reraster: bool, animate: bool) -> Result<bool, JsError> {
+        let tex = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(t)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&p.device, &self.config);
+                return Ok(false);
+            }
+            _ => return Err(err("surface du décor indisponible")),
+        };
+        let art = p.art.borrow();
+        let art = art.as_ref().ok_or_else(|| err("atlas absent"))?;
+        self.page.render(
+            &p.device,
+            &p.queue,
+            art,
+            &tex.texture.create_view(&Default::default()),
+            reraster,
+            animate,
+            p.renderer.borrow().timing.as_ref(),
+        );
+        p.queue.present(tex);
+        Ok(true)
+    }
+    pub fn dry(&self) -> bool {
+        self.page.dry()
+    }
+}
+
+struct Timer {
+    query: wgpu::QuerySet,
+    result: wgpu::Buffer,
+    read: wgpu::Buffer,
+}
+impl Timer {
+    fn new(d: &wgpu::Device) -> Self {
+        let buffer = |usage| {
+            d.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("chronomètre papier"),
+                size: 32,
+                usage,
+                mapped_at_creation: false,
+            })
+        };
+        Self {
+            query: d.create_query_set(&wgpu::QuerySetDescriptor {
+                label: None,
+                ty: wgpu::QueryType::Timestamp,
+                count: 4,
+            }),
+            result: buffer(wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC),
+            read: buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST),
+        }
     }
 }

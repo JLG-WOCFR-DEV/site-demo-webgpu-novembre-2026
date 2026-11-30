@@ -14,9 +14,9 @@
 //   - coût : matières, deux bruits de valeur par fragment de lettre ; lumière, sept bruits par pixel
 //     d'écran, une fois par image peinte (le moteur dort entre deux changements).
 //
-// Version de l'algorithme : 2 (graphite argenté sur papier sombre ; changer les formules = changer ce numéro, roadmap § 3.6).
+// Version 3 : le pli utilise la même projection et la même ombre dans les deux moteurs.
 
-const CFX_VERSION: u32 = 2u;
+const CFX_VERSION: u32 = 3u;
 const CFX_GRAPHITE: vec3f = vec3f(0.36, 0.37, 0.40);
 
 fn cfx_hash(p: vec2f) -> f32 {
@@ -109,4 +109,24 @@ fn cfx_paper_light(col: vec3f, px: vec2f, uv: vec2f, aspect: f32, dpr: f32, ligh
   let cool = vec3f(0.975, 0.99, 1.025);
   let tint = mix(vec3f(1.0), select(cool, warm, lamp.x > 0.0), abs(lamp.x) * mix(0.5, 1.0, paperish));
   return col * k * tint;
+}
+
+// Pli cylindrique. xy donne le point du papier, z son ombre, w la part du verso.
+fn cfx_page_turn(pos:vec2f,progress:f32,anchor:f32)->vec4f {
+  var uv=pos;
+  let fold=abs(progress);
+  var shade=1.; var back=0.;
+  if (fold>0.) {
+    let edge=select(uv.x,1.-uv.x,progress>0.);
+    let crease=fold*(1.-0.16*abs(uv.y-anchor));
+    let delta=edge-crease;
+    let radius=max(0.003,0.10*sin(fold*3.14159));
+    shade-=0.28*exp(-abs(delta)/radius)*smoothstep(0.,0.06,fold);
+    if(delta<0.) {
+      let reflected=crease+radius*sin(-delta/radius);
+      uv.x=select(reflected,1.-reflected,progress>0.);
+      back=smoothstep(0.,radius,-delta)*0.84;
+    }
+  }
+  return vec4f(uv,shade,back);
 }

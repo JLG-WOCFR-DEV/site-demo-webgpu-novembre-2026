@@ -10,6 +10,8 @@ publish = false
 [dependencies]
 wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "webgpu"] }
 bytemuck = { version = "1", features = ["derive"] }
+freedraw = "1.0.4"
+lyon_tessellation = "1.0.23"
 
 [dev-dependencies]
 naga = { version = "30", features = ["wgsl-in"] }

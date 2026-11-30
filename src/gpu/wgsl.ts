@@ -1669,6 +1669,7 @@ struct Post {
   ripples: array<vec4f, ${MAX_RIPPLES}>, // clics : x, y (px), départ (s), force
   plight: vec4f,   // Carnet, papier éclairé : direction vers la lumière (écran), relief (0 éteint), 0
   lamp: vec4f,     // Carnet : chaleur (−1…1), flaque de lampe (0…1), centre de la flaque (uv)
+  turn: vec4f,     // progression signée, hauteur de la prise
 };
 
 @group(0) @binding(0) var<uniform> u: Post;
@@ -2569,6 +2570,10 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   // Effets d'après Canvas UI : d'abord la déviation de la lecture.
   lens += cui_offset(px);
   var col = source(px, lens);
+  if(u.turn.x!=0. && u.pointer.w<0.5){
+    let crease=cfx_page_turn(in.uv,u.turn.x,u.turn.y);
+    col=mix(source(crease.xy*u.res.xy,lens),u.paper.rgb,crease.w)*crease.z;
+  }
 
   if (kind > 2.5 && kind < 3.5) {
     col = image_filter(px, stage);

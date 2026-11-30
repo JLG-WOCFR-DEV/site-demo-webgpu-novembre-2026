@@ -2,6 +2,7 @@
 // Formules reprises de l'étape 5 de src/gpu/wgsl.ts (POST), seules passes que Carnet active.
 
 struct Post {
+  effects: vec4f, // pli signé, saison, progression du passage, hauteur du geste
   res: vec4f,    // largeur, hauteur (px physiques), dpr, temps (s)
   paper: vec4f,  // couleur du papier (sRGB), 0
   opts: vec4f,   // amplitude du grain (0 coupé), mouvement réduit (0/1), 0, 0
@@ -46,7 +47,24 @@ fn vnoise(p: vec2f) -> f32 {
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4f {
   let px = in.uv * u.res.xy;
-  var col = textureSampleLevel(scene, samp, in.uv, 0.0).rgb;
+  let crease=cfx_page_turn(in.uv,u.effects.x,u.effects.w);
+  var col=mix(textureSampleLevel(scene,samp,crease.xy,0.).rgb,u.paper.rgb,crease.w)*crease.z;
+  // Six particules analytiques dans la marge. Aucune allocation entre deux images.
+  if(u.effects.y>0. && in.uv.x>0.80){
+    let t=u.effects.z;
+    let css=px/u.res.z;
+    let size=u.res.xy/u.res.z;
+    let tint=select(select(vec3f(0.91,0.65,0.22),vec3f(0.72,0.34,0.15),u.effects.y==3.),select(vec3f(0.50,0.68,0.86),vec3f(0.84,0.51,0.62),u.effects.y==1.),u.effects.y==4. || u.effects.y==1.);
+    for(var i=0u;i<6u;i++){
+      let k=f32(i);let center=vec2f(size.x-max(23.,(size.x-1190.)*0.5)-10.*sin(k+5.*t),size.y*0.16+17.*k+68.*t);
+      let v=(css-center)/6.;let a=atan2(v.y,v.x)+2.*t+k;
+      var radius=0.67+0.20*cos(5.*a);
+      if(u.effects.y==4.){radius=0.40+0.50*pow(abs(cos(3.*a)),5.);}
+      if(u.effects.y==3.){radius=0.73+0.28*cos(2.*a);}
+      if(u.effects.y==2.){radius=0.64+0.17*cos(8.*a);}
+      col=mix(col,tint,(1.-smoothstep(radius-0.09,radius+0.09,length(v)))*sin(3.14159*t)*0.78);
+    }
+  }
   if (u.plight.z > 0.0) {
     // Carnet : la feuille sous la lumière de l'heure (carnet-fx.wgsl), avant le grain.
     let pp = 1.0 - smoothstep(0.02, 0.2, distance(col, u.paper.rgb));
