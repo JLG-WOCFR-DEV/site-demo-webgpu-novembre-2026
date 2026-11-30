@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { readAttributes } from "../../presse/build/catalog.ts";
 import { EFFETS } from "../../src/registre/effets.ts";
 import { PREREGLAGES } from "../../src/registre/mouvement/courbes.ts";
 import { auditerMouvement } from "../valider/mouvement-statique.ts";
@@ -29,6 +30,19 @@ const echoue = async (f: () => unknown, code: c.CodeErreur, motif?: RegExp) => {
   }
   assert.fail(`une erreur « ${code} » était attendue`);
 };
+
+test("catalogue : mêmes attributs avec les fins de ligne Windows et Unix", t => {
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "presse-attributs-"));
+  t.after(() => fs.rmSync(dossier, { recursive: true, force: true }));
+  const lignes = ["## Attributs", "| `data-folio` | conteneur | Collection. |", "| `data-folio-piste` | enfant | Tirages. |"];
+  for (const fin of ["\n", "\r\n"]) {
+    fs.writeFileSync(path.join(dossier, "PRESSE.md"), lignes.join(fin));
+    assert.deepEqual(readAttributes(dossier), [
+      { name: "data-folio", on: "conteneur", text: "Collection." },
+      { name: "data-folio-piste", on: "enfant", text: "Tirages." },
+    ]);
+  }
+});
 
 test("listerEffets : tout le registre, dans son ordre, avec son lien Studio et son coût", () => {
   const l = c.listerEffets();

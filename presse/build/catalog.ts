@@ -23,7 +23,7 @@ export function readAttributes(root: string): Attr[] {
   const start = md.indexOf("## Attributs");
   const end = md.indexOf("\n## ", start + 5);
   const out: Attr[] = [];
-  for (const line of md.slice(start, end).split("\n")) {
+  for (const line of md.slice(start, end < 0 ? undefined : end).split(/\r?\n/)) {
     const m = line.match(/^\| (`[^|]+`(?:, `[^|]+`)*) \| ([^|]+) \| (.+) \|$/);
     if (!m) continue;
     const plain = (s: string) => s.replace(/`/g, "").trim();

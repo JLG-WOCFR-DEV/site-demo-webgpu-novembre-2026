@@ -263,6 +263,8 @@ arguments invalides : erreur JSON-RPC -32602. Ressources : `presse://skill/press
 
 ### Folio et les transitions de collection
 
+Un appui sur la bande en mouvement la freine. On peut repartir dans l’autre sens ou relâcher sur place. Le tirage le plus proche devient alors la sélection. Entre la bande et la grille, chaque carte rejoint sa nouvelle position. Un second filtre reprend les positions et les opacités déjà à l’écran. Si la sélection disparaît, le prochain tirage encore visible prend le relais, ou le dernier s’il n’y en a plus après. Dans l’index de l’album, ↑ et ↓ déplacent ensemble le focus et la sélection.
+
 Folio reprend trois séquences de la [démonstration des diaporamas d’Aristide Benoist](https://x.com/AristideBenoist/status/2127457640179523885/video/1) : les colonnes de largeurs différentes (15–16 s), le changement de filtre qui recompose la bande (30–31 s) et l’album avec notice et index latéral (41–44 s). Le passage de la grille à l’œuvre et la trouée du diaporama s’inspirent de la [seconde démonstration](https://x.com/AristideBenoist/status/2127119185272598666/video/1), à 3–4 s et 16–17 s. Les images et les textes de la démo Presse viennent du dépôt.
 
 ## Mouvement : le Gate, les valeurs, le vocabulaire

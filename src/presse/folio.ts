@@ -34,7 +34,9 @@ function monter(racine: HTMLElement) {
   const mouvements = new Map<Element, Animation>();
   const ressort = new Ressort(0, REGLAGES.doux);
   let rappel = 0, finMolette = 0;
-  let sortante: HTMLImageElement | null = null;
+  const sortantes = new Set<HTMLImageElement>();
+  let geste: { id: number; x: number; y: number; depart: number; tenu: boolean; frein: boolean } | null = null;
+  let bloquerClic = false;
 
   const barre = document.createElement("div");
   barre.className = "folio-barre";
@@ -45,7 +47,11 @@ function monter(racine: HTMLElement) {
   const filtres = document.createElement("div");
   filtres.className = "folio-filtres";
   const choixFamilles = ["", ...new Set(categories.filter(Boolean))].map(valeur => {
-    const b = bouton(valeur || "Tout", anime => { famille = valeur; filtrer(anime); });
+    const b = bouton(valeur || "Tout", anime => {
+      if (famille === valeur) return;
+      famille = valeur;
+      filtrer(anime);
+    });
     filtres.append(b);
     return { valeur, b };
   });
@@ -84,15 +90,27 @@ function monter(racine: HTMLElement) {
   racine.append(index, navigation);
   racine.classList.add("folio-pret");
 
-  function annuler() {
+  function libererGeste() {
+    if (!geste) return;
+    const { id, tenu, frein } = geste;
+    geste = null;
+    if (tenu || frein) bloquerClic = true;
+    figures[courant]?.style.removeProperty("translate");
+    if (piste!.hasPointerCapture(id)) piste!.releasePointerCapture(id);
+  }
+
+  function annuler(garderFondu = false) {
+    libererGeste();
     clearTimeout(finMolette);
     finMolette = 0;
     cancelAnimationFrame(rappel);
     rappel = 0;
     for (const a of mouvements.values()) a.cancel();
     mouvements.clear();
-    sortante?.remove();
-    sortante = null;
+    if (!garderFondu) {
+      for (const copie of sortantes) copie.remove();
+      sortantes.clear();
+    }
   }
 
   function jouer(el: Element, images: Keyframe[], duree: number, delai = 0) {
@@ -114,8 +132,11 @@ function monter(racine: HTMLElement) {
     index.hidden = vue !== "album" || !visibles.length;
     const rang = visibles.indexOf(courant);
     compteur.textContent = rang < 0 ? "Aucune image" : `${numero(rang + 1)} / ${numero(visibles.length)}`;
+    const focus = document.activeElement;
     precedent.disabled = rang <= 0;
     suivant.disabled = rang < 0 || rang === visibles.length - 1;
+    if (focus === suivant && suivant.disabled && !precedent.disabled) precedent.focus({ preventScroll: true });
+    if (focus === precedent && precedent.disabled && !suivant.disabled) suivant.focus({ preventScroll: true });
     boutonsVue.forEach((b, i) => b.setAttribute("aria-pressed", String(vues[i] === vue)));
     choixFamilles.forEach(({ b, valeur }) => b.setAttribute("aria-pressed", String(valeur === famille)));
     const vignette = vignettes[courant];
@@ -167,10 +188,12 @@ function monter(racine: HTMLElement) {
 
   function choisir(i: number, anime: boolean, vitesse = 0) {
     if (!visibles.includes(i)) return;
-    annuler();
     const change = courant !== i;
     const ancienne = photos[courant];
-    if (change && anime && !reduit.matches && vue === "album" && ancienne?.complete && ancienne.naturalWidth) {
+    const fondre = change && anime && !reduit.matches && vue === "album";
+    // Le tirage peut encore entrer quand on choisit le suivant. Relever son opacité et sa pose
+    // avant d'interrompre ses animations, et laisser finir la couche déjà en train de sortir.
+    if (fondre && ancienne?.complete && ancienne.naturalWidth) {
       // Uniquement les pixels du tirage précédent. La notice et les commandes gardent leur place.
       const boite = ancienne.getBoundingClientRect(), zone = piste!.getBoundingClientRect();
       const copie = new Image();
@@ -179,11 +202,13 @@ function monter(racine: HTMLElement) {
       copie.className = "folio-sortante";
       copie.src = ancienne.currentSrc || ancienne.src;
       Object.assign(copie.style, { left: boite.left - zone.left + "px", top: boite.top - zone.top + "px", width: boite.width + "px", height: boite.height + "px" });
-      piste!.append(copie);
-      sortante = copie;
-      const retrait = copie.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: sortie });
-      retrait.onfinish = () => { copie.remove(); if (sortante === copie) sortante = null; };
+      const opacite = getComputedStyle(ancienne).opacity;
+      piste!.insertBefore(copie, piste!.querySelector(":scope > .folio-sortante"));
+      sortantes.add(copie);
+      const retrait = copie.animate([{ opacity: opacite }, { opacity: 0 }], { duration: 180, easing: sortie });
+      retrait.onfinish = () => { copie.remove(); sortantes.delete(copie); };
     }
+    annuler(fondre);
     courant = i;
     afficher();
     caler(anime, vitesse);
@@ -194,38 +219,77 @@ function monter(racine: HTMLElement) {
     const i = visibles[visibles.indexOf(courant) + sens];
     if (i !== undefined) choisir(i, anime);
   }
+  // Relever les positions peintes avant d'interrompre le mouvement. Une deuxième demande peut
+  // arriver pendant le déplacement ou pendant l'apparition d'une nouvelle carte.
+  function releverCartes(anime: boolean) {
+    return anime ? figures.map(f => f.hidden ? null : {
+      boite: f.getBoundingClientRect(),
+      opacite: Number(getComputedStyle(f).opacity),
+    }) : [];
+  }
+
+  function deplacerCartes(avant: ReturnType<typeof releverCartes>) {
+    if (!avant.length) return;
+    // Toutes les mesures précèdent la première animation.
+    const arrivees = visibles.map(i => figures[i]!.getBoundingClientRect());
+    visibles.forEach((i, rang) => {
+      const origine = avant[i], fin = arrivees[rang]!;
+      const dx = origine ? origine.boite.left - fin.left : 0;
+      const dy = origine ? origine.boite.top - fin.top : 6;
+      const opacite = origine?.opacite ?? 0;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && opacite === 1) return;
+      if (reduit.matches && opacite === 1) return;
+      const depart = reduit.matches ? "none" : `translate(${dx}px,${dy}px)`;
+      jouer(figures[i]!, [{ transform: depart, opacity: opacite }, { transform: "none", opacity: 1 }], reduit.matches ? 100 : 250);
+    });
+  }
+
   function montrerVue(v: Vue, anime: boolean) {
     if (vue === v) return;
+    const entreCollections = vue !== "album" && v !== "album";
+    const avant = releverCartes(anime && entreCollections);
     const origine = photos[courant]?.getBoundingClientRect();
     annuler();
     vue = v;
     afficher();
     if (vue !== "bande") piste!.scrollLeft = 0;
     caler(false);
-    entrer(anime, origine);
+    if (entreCollections) deplacerCartes(avant);
+    else entrer(anime, origine);
     signaler();
   }
   function filtrer(anime: boolean) {
     const requete = normaliser(recherche.value);
-    const avant = figures.map(f => f.hidden ? null : f.getBoundingClientRect());
-    annuler();
+    const avant = releverCartes(anime && vue !== "album");
     visibles = figures.flatMap((_, i) => (!famille || categories[i] === famille) && textes[i]!.includes(requete) ? [i] : []);
-    if (!visibles.includes(courant)) courant = visibles[0] ?? -1;
+    if (!visibles.includes(courant)) {
+      // Garder le voisin dans le sens de lecture, y compris si le filtre élimine la dernière photo.
+      const voisin = visibles.find(i => i >= courant) ?? visibles.at(-1) ?? -1;
+      if (vue === "album" && voisin >= 0) { choisir(voisin, anime); return; }
+      libererGeste();
+      courant = voisin;
+    }
+    annuler();
     afficher();
     caler(false);
-    if (anime) for (const i of visibles) {
-      const f = figures[i]!;
-      if (f.hidden) continue;
-      const origine = avant[i], fin = f.getBoundingClientRect();
-      const translation = origine && !reduit.matches ? `translate(${origine.left - fin.left}px,${origine.top - fin.top}px)` : "none";
-      jouer(f, [{ opacity: 0.35, transform: translation }, { opacity: 1, transform: "none" }], reduit.matches ? 100 : 240);
-    }
+    deplacerCartes(avant);
     signaler();
   }
   recherche.addEventListener("input", () => filtrer(false));
   racine.addEventListener("keydown", e => {
     if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest("input,textarea,select,[contenteditable]")) return;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    const surVignette = index.contains(e.target as Node);
+    if (surVignette && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+      e.preventDefault();
+      const rang = visibles.indexOf(vignettes.indexOf(e.target as HTMLButtonElement));
+      const sens = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
+      const cible = e.key === "Home" ? 0 : e.key === "End" ? visibles.length - 1 : Math.max(0, Math.min(visibles.length - 1, rang + sens));
+      const i = visibles[cible];
+      if (i !== undefined) {
+        choisir(i, false);
+        vignettes[i]!.focus({ preventScroll: true });
+      }
+    } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
       avancer(e.key === "ArrowRight" ? 1 : -1, false);
     } else if (visibles.length && (e.key === "Home" || e.key === "End")) {
@@ -236,14 +300,14 @@ function monter(racine: HTMLElement) {
 
   // Le déplacement suit la main. Au lâcher, le même échantillonnage temporel sert au rail et à l'album.
   const vitesse = new Vitesse();
-  let geste: { id: number; x: number; y: number; depart: number; tenu: boolean } | null = null;
-  let bloquerClic = false;
   piste.addEventListener("dragstart", e => e.preventDefault());
   piste.addEventListener("pointerdown", e => {
-    if (vue === "grille" || !visibles.length || !e.isPrimary || e.button !== 0 || (e.target as Element).closest("a,button,input")) return;
-    annuler();
+    if (!e.isPrimary || e.button !== 0) return;
     bloquerClic = false;
-    geste = { id: e.pointerId, x: e.clientX, y: e.clientY, depart: piste.scrollLeft, tenu: false };
+    if (vue === "grille" || !visibles.length || (e.target as Element).closest("a,button,input")) return;
+    const frein = vue === "bande" && (finMolette !== 0 || (rappel !== 0 && Math.abs(ressort.cible - piste.scrollLeft) > 1));
+    if (vue === "bande") annuler();
+    geste = { id: e.pointerId, x: e.clientX, y: e.clientY, depart: piste.scrollLeft, tenu: false, frein };
     vitesse.reset();
     vitesse.add(e.timeStamp, e.clientX);
   });
@@ -256,20 +320,40 @@ function monter(racine: HTMLElement) {
       geste.tenu = true;
       piste.setPointerCapture(e.pointerId);
     }
+    for (const point of e.getCoalescedEvents?.() ?? []) vitesse.add(point.timeStamp, point.clientX);
     vitesse.add(e.timeStamp, e.clientX);
     if (vue === "bande") piste.scrollLeft = geste.depart - dx;
     else if (!reduit.matches) figures[courant]!.style.translate = `${Math.tanh(dx / 180) * 28}px 0`;
   });
   function proche(position: number) {
-    return visibles.reduce((a, b) => Math.abs(ancre(b) - position) < Math.abs(ancre(a) - position) ? b : a, courant);
+    const largeur = piste!.clientWidth, limite = piste!.scrollWidth - largeur;
+    if (limite <= 0) return courant;
+    if (position <= 0) return visibles[0]!;
+    if (position >= limite) return visibles[visibles.length - 1]!;
+    const centre = position + largeur / 2;
+    let choix = courant, ecart = Infinity;
+    for (const i of visibles) {
+      const f = figures[i]!;
+      const distance = Math.abs(f.offsetLeft + f.offsetWidth / 2 - centre);
+      if (distance < ecart) { choix = i; ecart = distance; }
+    }
+    return choix;
   }
   function terminer(e: PointerEvent) {
     if (!geste || geste.id !== e.pointerId) return;
-    const { tenu, x } = geste;
-    geste = null;
-    if (!tenu) return;
-    figures[courant]?.style.removeProperty("translate");
-    bloquerClic = true;
+    const { tenu, x, frein } = geste;
+    libererGeste();
+    if (!tenu) {
+      if (frein) {
+        const i = proche(piste!.scrollLeft);
+        if (i !== courant) {
+          courant = i;
+          afficher();
+          signaler();
+        }
+      }
+      return;
+    }
     if (e.type !== "pointerup") { caler(false); return; }
     const v = -vitesse.get(e.timeStamp);
     if (vue === "bande") choisir(proche(projette(piste!.scrollLeft, v)), true, v);
