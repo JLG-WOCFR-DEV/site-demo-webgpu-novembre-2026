@@ -15,7 +15,9 @@
  * suggestion gardée, vol entre les vues) reçoit une fois data-gl-morph-from :
  * ses lettres partent de la source.
  */
-import { commun, nombreFr, pages } from "./textes.ts";
+import { richFragment } from "./block-text.ts";
+import { paintBlock } from "./block-actions.ts";
+import { blocs, commun, nombreFr, pages } from "./textes.ts";
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
 import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
@@ -142,6 +144,8 @@ function marginText(mark: HTMLElement, text: string, signs: Sign[], native = "")
   return custom.text;
 }
 
+const printedContent = new WeakMap<HTMLElement, string>();
+
 function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
   // Une trace « > » est une autre ligne que l'entrée vivante : sa propre clé, son propre morphing.
   const key = e.departedTo ? `d:${e.id}:${ctx.placeKey}` : `e:${e.id}`;
@@ -161,7 +165,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       const t = el("span", "cn-text");
       t.dataset.glText = "";
       t.dataset.glMorphId = key;
-      // Un appui ouvre l'éditeur (un <textarea>, edit.ts) ; au clavier, Entrée ou Espace.
+      // Un appui ouvre l'éditeur (edit.ts) ; au clavier, Entrée ou Espace.
       t.tabIndex = 0;
       t.dataset.act = "edit";
       t.setAttribute("role", "button");
@@ -177,7 +181,11 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       del.dataset.act = "delete";
       del.title = pages.supprimer;
       del.setAttribute("aria-label", pages.supprimerLentree);
-      ops.append(mig, del);
+      const handle = el("button", "cn-op cn-handle", "⠿");
+      handle.type = "button";
+      handle.setAttribute("aria-label", blocs.menu);
+      handle.title = blocs.menu;
+      ops.append(mig, del, handle);
       li.append(mark, b, time, body, ops);
       if (e.departedTo) {
         // La trace d'une migration : lisible, pas éditable ; le texte reste celui, vivant, de l'entrée.
@@ -198,7 +206,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       return li;
     },
     update: (li) => {
-      li.className = `cn-row kind-${e.kind} state-${stateClass(e)}`;
+      li.className = `cn-row kind-${e.kind} state-${stateClass(e)}${li.classList.contains("is-block-selected") ? " is-block-selected" : ""}`;
       const [mark, b, time, body, ops] = [...li.children] as HTMLElement[];
       const text = marginText(mark!, e.text, ctx.signs, e.priority ? "★" : e.idea ? "!" : "");
       b!.textContent = glyphOf(e);
@@ -210,9 +218,15 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       time!.textContent = dated && e.place.day ? `${Number(e.place.day.slice(8))}${e.time ? ` · ${e.time}` : ""}` : (e.time ?? "");
       const t = body!.firstElementChild as HTMLElement;
       // Pendant l'édition, le champ fait foi : le texte imprimé se met à jour à la fermeture.
-      if (!t.hidden && t.firstChild?.textContent !== text) {
-        t.replaceChildren(document.createTextNode(text));
+      const signature = JSON.stringify([text, e.spans, e.block]);
+      if (!t.hidden && printedContent.get(t) !== signature) {
+        t.replaceChildren(e.block === "table" ? blocs.table : richFragment(e.text, e.spans ?? [], e.text.length - text.length, !e.departedTo));
+        if (!text && e.block && e.block !== "divider") t.textContent = blocs[e.block];
+        if (!e.departedTo) t.setAttribute("role", t.querySelector("a") ? "group" : "button");
+        printedContent.set(t, signature);
       }
+      t.dataset.glText = "";
+      paintBlock(li, body!, e, ctx.core);
       if (!e.departedTo) t.setAttribute("aria-label", pages.modifierEntree(e.text));
       const struck = !e.departedTo && e.kind === "task" && (e.state === "done" || e.state === "cancelled");
       const has = t.querySelector(".cn-strike");

@@ -1,0 +1,199 @@
+// Un jour vide dans deux onglets partageant IndexedDB et BroadcastChannel.
+export async function testBlocks(browser, url) {
+  const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 900, height: 760 } });
+  const day = "2034-03-18";
+  const path = url + "?vue=jour&date=" + day;
+  const a = await ctx.newPage();
+  const errors = [];
+  a.on("pageerror", (e) => errors.push(e.message));
+  const check = (v, why) => {
+    if (!v) throw new Error(why);
+  };
+  async function capture(page, id) {
+    return page.evaluate((id) => window.__carnet.core.get(id), id);
+  }
+  try {
+    await a.goto(path);
+    const quick = a.locator(".cn-form input").first();
+    await quick.fill("# Mars");
+    await quick.press("Enter");
+    const heading = a.locator('.cn-row[data-block-type="heading1"]', { hasText: "Mars" }).first();
+    await heading.waitFor();
+    const parent = await heading.getAttribute("data-id");
+    const title = a.locator('li[data-id="' + parent + '"]');
+    await quick.fill("- Test 🌿");
+    await quick.press("Enter");
+    const id = await a
+      .locator(".cn-row", { has: a.locator(".cn-text", { hasText: "Test 🌿" }) })
+      .first()
+      .getAttribute("data-id");
+    const row = a.locator('li[data-id="' + id + '"]');
+    await row.locator(".cn-handle").click();
+    await row.getByRole("button", { name: "Imbriquer sous le bloc précédent" }).click();
+    await a.waitForFunction(
+      ([id, p]) => document.querySelector('li[data-id="' + id + '"]').dataset.parent === p,
+      [id, parent],
+    );
+    await row.locator(".cn-text").click();
+    const field = row.getByRole("textbox");
+    await field.press("ControlOrMeta+a");
+    await field.press("Control+b");
+    check((await capture(a, id)).spans[0].marks.bold === "1", "gras en UTF-16");
+    await field.press("ArrowRight");
+    await a.keyboard.insertText(" local");
+    const b = await ctx.newPage();
+    await b.goto(path);
+    const other = b.locator('li[data-id="' + id + '"]');
+    await other.locator(".cn-text").click();
+    await other.getByRole("textbox").press("ControlOrMeta+ArrowLeft");
+    await b.keyboard.insertText("Autre ");
+    await a.waitForFunction(() => document.querySelector(".cn-edit")?.textContent?.startsWith("Autre "));
+    await field.press("Control+z");
+    await b.waitForFunction((id) => window.__carnet.core.get(id).text === "Autre Test 🌿", id);
+    await field.press("Control+Shift+z");
+    await b.waitForFunction((id) => window.__carnet.core.get(id).text === "Autre Test 🌿 local", id);
+    await other.getByRole("textbox").press("Escape");
+    await field.press("ControlOrMeta+a");
+    await a.keyboard.insertText("/cit");
+    await field.press("Enter");
+    check((await capture(a, id)).block === "quote", "commande de citation");
+    await field.evaluate((node) => {
+      const data = new DataTransfer();
+      data.setData("text/html", "<h2>Une <em>idée</em></h2><p>Deux <strong>choses</strong></p>");
+      node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await field.press("Escape");
+    const pasted = await capture(a, id);
+    check(
+      pasted.text === "Une idée" && pasted.block === "heading2" && pasted.spans.some((s) => s.marks.italic),
+      "titre collé avec italique",
+    );
+    await b.waitForFunction(() =>
+      window.__carnet.core.all().some((e) => e.text === "Deux choses" && e.spans?.some((s) => s.marks.bold)),
+    );
+    await row.locator(".cn-text").click();
+    await field.press("ControlOrMeta+a");
+    const clipboard = await field.evaluate((node) => {
+      const data = new DataTransfer();
+      node.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+      return [data.getData("text/html"), data.getData("text/markdown")];
+    });
+    check(clipboard[0].includes("<em>idée</em>") && clipboard[1].includes("*idée*"), "copie HTML et Markdown");
+    await field.press("ArrowRight");
+    await field.evaluate((node) => {
+      node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      node.append("東京");
+      node.dispatchEvent(
+        new InputEvent("input", { bubbles: true, isComposing: true, data: "東京", inputType: "insertCompositionText" }),
+      );
+    });
+    check((await capture(a, id)).text === "Une idée", "composition provisoire");
+    await field.evaluate((node) =>
+      node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "東京" })),
+    );
+    check((await capture(a, id)).text === "Une idée東京", "composition validée");
+    await field.press("Escape");
+    await title.locator(".cn-handle").click();
+    await title.getByLabel("Type de bloc").selectOption("toggle");
+    await title.getByRole("button", { name: "Replier le bloc" }).click();
+    check(await row.isHidden(), "enfants repliés");
+    await title.getByRole("button", { name: "Déplier le bloc" }).click();
+    check(await row.isVisible(), "enfants dépliés");
+
+    // La commande de déplacement doit fonctionner quand la ligne est au bord de la liste.
+    await row.locator(".cn-handle").click();
+    await row.getByRole("button", { name: "Sortir du bloc parent" }).click();
+    await a.waitForFunction((id) => document.querySelector('li[data-id="' + id + '"]').dataset.parent === "", id);
+    const handle = row.locator(".cn-handle");
+    const titleHandle = title.locator(".cn-handle");
+    await handle.scrollIntoViewIfNeeded();
+    const from = await handle.boundingBox();
+    const dest = await title.boundingBox();
+    await a.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await a.mouse.down();
+    await a.mouse.move(from.x + from.width / 2, dest.y + 1, { steps: 14 });
+    await a.mouse.up();
+    await a.waitForFunction(
+      ([id, parent]) => {
+        const list = [...document.querySelectorAll("li.cn-row[data-place]")].map((r) => r.dataset.id);
+        return list.indexOf(id) < list.indexOf(parent);
+      },
+      [id, parent],
+    );
+    await handle.focus();
+    await handle.press("Shift+ArrowDown");
+    check((await a.locator(".is-block-selected").count()) === 2, "sélection de deux blocs au clavier");
+    await titleHandle.click();
+    await title.getByLabel("Type de bloc").selectOption("callout");
+    check(
+      (await capture(a, id)).block === "callout" && (await capture(a, parent)).block === "callout",
+      "type des deux blocs",
+    );
+    await handle.click({ modifiers: ["Shift"] });
+    await titleHandle.click({ modifiers: ["Shift"] });
+    check((await a.locator(".is-block-selected").count()) === 0, "désélection au clic");
+    const start = await row.locator(".cn-text").boundingBox();
+    const end = await title.locator(".cn-text").boundingBox();
+    await a.keyboard.down("Shift");
+    await a.mouse.move(start.x + 3, start.y + start.height / 2);
+    await a.mouse.down();
+    await a.mouse.move(end.x + 26, end.y + end.height / 2, { steps: 10 });
+    await a.mouse.up();
+    await a.keyboard.up("Shift");
+    check((await a.locator(".is-block-selected").count()) === 2, "sélection de deux blocs au lasso");
+
+    await quick.fill("Plans de semis");
+    await quick.press("Enter");
+    const mediaRow = a.locator(".cn-row", { has: a.locator(".cn-text", { hasText: "Plans de semis" }) });
+    await mediaRow.locator(".cn-handle").click();
+    await mediaRow.getByLabel("Type de bloc").selectOption("image");
+    await mediaRow.locator(".cn-handle").click();
+    await mediaRow.locator('input[type="file"]').setInputFiles({
+      name: "semis.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4AWP8DwQMQMDEAAUAPfgEADYYS7QAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await mediaRow.locator("img[src]").waitFor();
+    await a.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
+    await row.locator(".cn-text").click();
+    await field.press("ControlOrMeta+a");
+    const issues = await a.evaluate(async () =>
+      (
+        await window.axe.run(document.querySelector(".cn-block-editor"), {
+          runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+        })
+      ).violations.map((v) => v.id),
+    );
+    check(!issues.length, "accessibilité de l’éditeur : " + issues.join(", "));
+    await field.press("Escape");
+    await a.evaluate(() => window.__carnet.store.flush());
+    await a.evaluate(async () => {
+      if ("serviceWorker" in navigator) await navigator.serviceWorker.ready;
+    });
+    await ctx.setOffline(true);
+    await a.reload();
+    await a.locator('li[data-id="' + id + '"] .cn-rich-italic').waitFor();
+    await mediaRow.locator("img[src]").waitFor();
+    check((await capture(a, id)).text === "Une idée東京" && errors.length === 0, errors.join(", ") || "relecture");
+  } finally {
+    await ctx.close();
+  }
+}
+
+if (process.argv[1]?.endsWith("/carnet-e2e-blocs.mjs")) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLI_CHROMIUM,
+    args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+  });
+  try {
+    await testBlocks(browser, process.argv[2]);
+    console.log("ok   éditeur de blocs");
+  } finally {
+    await browser.close();
+  }
+}

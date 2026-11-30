@@ -2474,3 +2474,61 @@ body.is-moving-entry * {
   .cn-bullet, .cn-trk-cell { border-color: ButtonText; }
   .cn-trk-cell[aria-pressed=true], .cn-mood[data-level]:not([data-level="0"]) { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+
+/* Les blocs gardent la grille et les puces du carnet. */
+.cn-row[data-block-type] { padding-inline-start: min(calc(var(--depth, 0) * 1.1rem), 25%); }
+.cn-row[hidden], .cn-text[hidden], .cn-slash[hidden] { display: none; }
+.cn-block-editor { display: block; min-width: 0; }
+.cn-edit { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-format, .cn-slash, .cn-block-panel { display: flex; gap: .3em; flex-wrap: wrap; margin-block: .45em; align-items: center; }
+.cn-format button, .cn-format select, .cn-slash button, .cn-block-panel :is(button,select), .cn-block-control {
+  font: inherit; font-size: .82em; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: .3em; padding: .25em .45em;
+}
+.cn-slash [aria-selected="true"], .is-block-selected { background: var(--hover); }
+.cn-block-panel { grid-column: 1 / -1; }
+.cn-handle { touch-action: none; cursor: grab; }
+.cn-drop-before { box-shadow: inset 0 2px var(--accent); }
+.cn-drop-inside { outline: 2px solid var(--accent); }
+.cn-rich-bold { font-weight: 700; }
+.cn-rich-italic { font-style: italic; }
+.cn-rich-strike { text-decoration: line-through; }
+.cn-rich-code, [data-block-type="code"] .cn-text { font-family: "IBM Plex Mono", monospace; white-space: pre-wrap; }
+.cn-body [data-link], .cn-body [data-date], .cn-body [data-page] { text-decoration: underline; }
+.cn-body [data-highlight="yellow"], [data-block-type="callout"][data-color="yellow"] { background-color: #e1bd5055; }
+.cn-body [data-highlight="green"], [data-block-type="callout"][data-color="green"] { background-color: #72b88055; }
+.cn-body [data-highlight="blue"], [data-block-type="callout"][data-color="blue"] { background-color: #79abcc55; }
+.cn-body [data-highlight="pink"], [data-block-type="callout"][data-color="pink"] { background-color: #db8aab55; }
+.cn-body [data-highlight="purple"], [data-block-type="callout"][data-color="purple"] { background-color: #a189cb55; }
+[data-block-type^="heading"] .cn-text { line-height: 1.2; font-weight: 650; }
+[data-block-type="heading1"] .cn-text { font-size: 1.65em; }
+[data-block-type="heading2"] .cn-text { font-size: 1.4em; }
+[data-block-type="heading3"] .cn-text { font-size: 1.18em; }
+[data-block-type="quote"] .cn-body { border-inline-start: 2px solid var(--accent); padding-inline-start: .7em; font-style: italic; }
+[data-block-type="divider"] .cn-body { border-bottom: 1px solid var(--ink-soft); min-height: 1em; }
+[data-block-type="divider"] .cn-text:empty { display: block; min-height: 1em; }
+.cn-block-detail { display: flex; align-items: start; flex-wrap: wrap; gap: .4em; }
+.cn-block-detail img { max-width: 100%; max-height: 28rem; object-fit: contain; }
+.cn-block-detail table { border-collapse: collapse; }
+.cn-block-detail td { padding: .15em .5em; border: 1px solid var(--ink-soft); }
+html.gl-on .cn-text[data-gl-text]:not([data-gl-dom]) [data-highlight] { background-color: transparent; }
+html.gl-on .cn-text[data-gl-text]:not([data-gl-dom]) :is([data-link],[data-date],[data-page],.cn-rich-strike) { text-decoration: none; }
+.cn-edit::selection, html.gl-on .cn-edit::selection, html.gl-on .cn-edit *::selection {
+  color: HighlightText; background: Highlight;
+}
+ol:has(> .cn-block-lasso) { position:relative; }
+.cn-block-lasso { border: 1px solid var(--accent); background: var(--hover); z-index: 2; }
+.cn-table-tools, .cn-format-marks { display: none; }
+.cn-block-editor[data-selection] .cn-format-marks,
+.cn-block-editor[data-type="table"] .cn-table-tools { display: contents; }
+.cn-row[data-block-type="numberedList"] .cn-bullet { font-size: .8em; }
+.cn-text a[data-gl-inline-link] { color: inherit; }
+html.gl-on .cn-text[data-gl-text]:not([data-gl-dom]) a[data-gl-inline-link] { color: transparent; }
+.cn-format :is(button,select), .cn-slash button, .cn-block-panel :is(button,select), .cn-block-control { min-height: 24px; }
+@media (pointer: coarse) {
+  .cn-format :is(button,select), .cn-slash button, .cn-block-panel :is(button,select), .cn-block-control, .cn-handle { min-height: 44px; }
+}
+
+.cn-format, .cn-slash, .cn-block-panel { font-family: var(--serif); font-style: normal; font-weight: normal; line-height: 1.2; }
+.cn-format :is(select,button), .cn-block-panel select { max-width: 100%; }
+.cn-format .cn-format-icon { min-width: 2.2em; font: 500 1em var(--mono); }
+.cn-format :disabled { opacity: .55; }

@@ -34,13 +34,15 @@ import { createTemplatedCollection } from "./templates.ts";
 import { setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
 import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
-import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type Place, type Suggestion } from "./core.ts";
+import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type MarkType, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { addDays, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
 import { Store, type SaveState } from "./store.ts";
 import { backup, backupName, restore, unzip, zip } from "./backup.ts";
 import { folderAvailable, folderPermission, forgetFolder, pickFolder, savedFolder, writeToFolder } from "./folder.ts";
 import { ageLabel, lastExport, listVersions, markExported, prune, readVersion, safetyName, shouldNudge, VERSION_EVERY_MS, versionName, versionsAvailable, writeVersion, type VersionInfo } from "./versions.ts";
+import { markdownBlock } from "./block-text.ts";
+import { applyBlockFolds, installBlockActions } from "./block-actions.ts";
 import { openEditor } from "./edit.ts";
 import { Pages } from "./pages.ts";
 import { Decor } from "./decor.ts";
@@ -93,6 +95,8 @@ function draw() {
   applyAppearance();
   applyTheme(ctx.theme, papers[choice(core, "fond")].color);
   sugIndex = render(spread, ctx);
+  applyBlockFolds(spread);
+  if (editing && !editing.connected()) editing.close(false);
   showRibbons(core, ribbonPage(ctx.view, ctx.cur, ctx.col), page => {
     if (page.vue === "collections") ctx.col = page.collection;
     if (page.vue === "collections" && ctx.view === "collections") draw();
@@ -453,10 +457,17 @@ spread.addEventListener("submit", (ev) => {
     place = monthPlace(f.dataset.month, m && n >= 1 && n <= last ? `${f.dataset.month}-${String(n).padStart(2, "0")}` : null);
   } else if (f.dataset.col) place = collectionPlace(f.dataset.col);
   else place = f.dataset.day ? dayPlace(f.dataset.day) : weekPlace(f.dataset.week!);
-  const p = parseLine(raw);
-  if (!p.text) return;
+  const block = raw.trim() === "---" ? { kind: "divider" as const, text: "" } :
+    raw.startsWith("- ") ? null : markdownBlock(raw);
+  const p = parseLine(block ? "" : raw.replace(/^\[\] /, ". "));
+  if (block) p.text = block.text;
+  if (!p.text && block?.kind !== "divider") return;
   const id = act(() => {
-    const id = core.add(place, { kind: p.kind, text: p.text, time: p.time || null, priority: p.marks.includes("priority"), idea: p.marks.includes("idea") });
+    const rich = /[*~`\[]/.test(p.text) ? core.readClipboard(p.text, false)[0] : undefined;
+    const id = core.add(place, { kind: p.kind, text: rich?.spans?.length ? rich.text : p.text, time: p.time || null, priority: p.marks.includes("priority"), idea: p.marks.includes("idea") });
+    if (block) core.setBlockType(id, block.kind);
+    for (const s of rich?.spans ?? []) for (const [key, value] of Object.entries(s.marks))
+      core.formatText(id, s.start, s.len, key as MarkType, value);
     ctx.fresh?.add(id);
     return id;
   });
@@ -697,36 +708,35 @@ spread.addEventListener("keydown", (ev) => {
   }
 });
 
-// Édition : un <textarea> à la place du texte imprimé, chaque changement envoyé au core comme une
-// opération Y.Text (edit.ts). Un texte vidé met l'entrée à la corbeille.
-let editing: { id: string; close: () => void } | null = null;
+let editing: (ReturnType<typeof openEditor> & { id: string }) | null = null;
 function startEdit(t: HTMLElement, append?: string) {
   const id = t.closest<HTMLElement>(".cn-row")?.dataset.id ?? "";
   const e = core.get(id);
-  if (!e || editing?.id === id) return;
+  if (!e || e.deletedAt != null || editing?.id === id) return;
   if (readOnly) return void toast(readOnly);
   editing?.close();
-  const close = openEditor(t, e.text, {
-    splice: (start, del, ins) => {
-      try {
-        core.spliceText(id, start, del, ins);
-        store.commit();
-      } catch (err) {
-        console.warn("[carnet] édition", err);
-      }
-    },
-    done: (text) => {
+  const editor = openEditor(t, core, id, {
+    commit: () => store.commit(),
+    notify: toast,
+    stickers: () => decor?.toggleTray(true),
+    done: empty => {
       editing = null;
-      if (!text) {
+      if (empty && !readOnly && core.get(id)?.deletedAt == null) {
         act(() => core.delete(id));
         toast(edition.entreeMiseALaCorbeille, { label: commun.annuler, run: () => act(() => core.restore(id)) });
       } else draw();
-      t.focus({ preventScroll: true });
+      if (document.activeElement === document.body) t.focus({ preventScroll: true });
     },
-  }, { multiline: e.kind === "note", append });
-  editing = { id, close };
+  }, append);
+  editing = { id, ...editor };
 }
+installBlockActions(spread, {
+  core: () => core, writable: () => !readOnly, change: fn => act(fn), notify: toast,
+  openPage: id => { ctx.col = id; void openView("collections", ctx.cur); draw(); },
+  openDay: day => void openView("day", day),
+});
 spread.addEventListener("click", (ev) => {
+  if ((ev.target as HTMLElement).closest("a")) return;
   const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-act="edit"]');
   if (t) startEdit(t);
 });
@@ -856,6 +866,7 @@ document.addEventListener("keydown", (ev) => {
   else if (ev.key === "/") (ev.preventDefault(), openSearch($("#cn-search")));
 });
 async function freshCore(sample: boolean) {
+  editing?.close();
   await store.flush().catch(() => undefined);
   core.free();
   core = await createCore();
@@ -863,6 +874,7 @@ async function freshCore(sample: boolean) {
   pages.reset(store);
   setSample(sample);
   if (sample) seed(core);
+  core.clearHistory();
   store.commit();
   ctx.from.clear();
   draw();
@@ -1298,7 +1310,10 @@ async function makeBackup(withMedia: boolean) {
   const all = await pages.all();
   const media = new Map<string, Uint8Array>();
   if (withMedia) {
-    for (const p of all.values()) for (const sha of p.media()) if (!media.has(sha)) {
+    const refs = new Set<string>();
+    for (const p of all.values()) for (const sha of p.media()) refs.add(sha);
+    for (const e of core.all()) if (e.options?.image) refs.add(e.options.image);
+    for (const sha of refs) {
       const b = await getMedia(sha);
       if (b) media.set(sha, b);
     }
@@ -1413,6 +1428,7 @@ async function autoVersion() {
 /** Revenir à une version : copie de l'état actuel d'abord, puis remplacement (pas une fusion). */
 async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
   if (readOnly) return void toast(readOnly);
+  editing?.close();
   const safety = safetyName();
   if (versionsAvailable()) await writeVersion(safety, (await makeBackup(false)).bytes);
   await store.flush().catch(() => undefined);
@@ -1708,7 +1724,11 @@ async function boot() {
   core = await createCore();
   $("#cn-reload").addEventListener("click", () => location.reload());
   const opened = await Store.open(core, {
-    onRemote: () => draw(),
+    onRemote: () => {
+      if (!core.writable()) setReadOnly(carnet.versionPlusRecente(core.schema()));
+      editing?.refresh();
+      draw();
+    },
     onState: showSave,
     onVersionChange: () => setReadOnly(carnet.rechargerOnglet),
     onRemotePage: (key, updates) => pages?.remote(key, updates),
@@ -1730,6 +1750,8 @@ async function boot() {
   const asked = new URLSearchParams(location.search).get("date");
   const cur0 = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(parseDay(asked).getTime()) ? asked : today();
   ctx = { core, view: start, cur: cur0, now: today(), from: new Map(), fresh: new Set(), signs: [], col: null, weather: (d) => weatherOf(d), questions: questionsOf };
+  const linkedCollection = new URLSearchParams(location.search).get("collection");
+  if (start === "collections" && linkedCollection && core.collections().some(c => c.id === linkedCollection)) ctx.col = linkedCollection;
   let seeded = false;
   if (opened.empty) {
     let v0: string | null = null;
@@ -1771,10 +1793,11 @@ async function boot() {
   // Schéma (§ 3.3, vers l'avant seulement) : un carnet écrit par une version plus récente se lit
   // mais ne s'écrit plus ici ; sinon, on le marque du schéma de ce code.
   if (!core.writable()) setReadOnly(carnet.versionPlusRecente(core.schema()));
-  else if (core.schema() < core.supportedSchema()) {
+  else if (core.schema() === 0) {
     core.stampSchema();
     store.commit();
   }
+  core.clearHistory();
   // Protection contre l'éviction (§ 3.3). Chrome l'accorde sans demander à une application installée
   // ou souvent utilisée ; ce n'est pas une sauvegarde.
   void navigator.storage?.persist?.().catch(() => false);
@@ -1804,6 +1827,7 @@ async function boot() {
       try {
         const refs = new Set<string>();
         for (const p of (await pages.all()).values()) for (const sha of p.media()) refs.add(sha);
+        for (const e of core.all()) if (e.options?.image) refs.add(e.options.image);
         const r = await sweep(refs);
         (window as unknown as { __carnetMedia: object }).__carnetMedia = r;
         if (r.missing.length) console.warn(`[carnet] ${r.missing.length} photo(s) référencée(s) sans fichier`);

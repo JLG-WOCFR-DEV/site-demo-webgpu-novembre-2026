@@ -1044,3 +1044,25 @@ export const pageRecette = {
   rechargerMaintenant: "Recharger maintenant",
   uneNouvelleVersionEstPrete: "Une nouvelle version est prête.",
 } as const;
+
+export const blocs = {
+  paragraph: "Paragraphe", heading1: "Titre 1", heading2: "Titre 2", heading3: "Titre 3",
+  bulletList: "Liste à puces", numberedList: "Liste numérotée", quote: "Citation",
+  callout: "Encadré", divider: "Séparateur", toggle: "Bascule", code: "Code", image: "Image",
+  table: "Tableau", pageLink: "Lien vers une collection", databaseView: "Vue de base",
+  bold: "Gras", italic: "Italique", strike: "Barré", highlight: "Surlignage", link: "Lien",
+  date: "Date", page: "Collection", type: "Type de bloc", format: "Mise en forme du bloc",
+  undo: "Annuler la modification", redo: "Rétablir la modification", menu: "Actions du bloc",
+  up: "Monter le bloc", down: "Descendre le bloc", indent: "Imbriquer sous le bloc précédent",
+  outdent: "Sortir du bloc parent", url: "Adresse du lien (https://…)", apply: "Appliquer",
+  none: "Effacer le surlignage", yellow: "Jaune", green: "Vert", blue: "Bleu", pink: "Rose", purple: "Violet",
+  invalidLink: "Saisis une adresse commençant par https:// ou http://.",
+  selectText: "Sélectionne le texte à mettre en forme.", commands: "Insérer un bloc",
+  edit: "Modifier le bloc", cell: "Insérer une cellule", row: "Insérer une ligne", icon: "Icône de l’encadré", tomorrow: "Demain", sticker: "Autocollant", selected: "Sélectionner le bloc",
+  copy: "Copier les blocs", remove: "Mettre les blocs à la corbeille", move: "Déplacer les blocs",
+  expand: "Déplier le bloc", collapse: "Replier le bloc", openLink: "Ouvrir le lien",
+  trashed: (n: number) => n === 1 ? "Bloc mis à la corbeille" : `${n} blocs mis à la corbeille`,
+  selectionCount: (n: number) => n === 1 ? "Un bloc sélectionné" : `${n} blocs sélectionnés`,
+  treeMessage: (name: string, level: number, pos: number, total: number) => `${name}, niveau ${level}, position ${pos} sur ${total}`,
+  openPage: "Ouvrir la collection", openDay: "Ouvrir le jour", finish: "Terminer l’écriture",
+} as const;

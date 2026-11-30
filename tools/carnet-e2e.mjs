@@ -8,6 +8,7 @@
  * l'application doit fonctionner à l'identique, la page reste son HTML.
  * Sortie : une ligne par étape, code 1 au premier échec.
  */
+import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { chromium, devices } from "playwright";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 
@@ -74,12 +75,12 @@ await step("question du jour : écrire une note longue", async () => {
   const g = p.locator(".cn-ghost.is-prompt");
   ok(await g.count(), "pas de question du jour");
   await g.locator(".cn-keep").click();
-  await p.waitForSelector("textarea.cn-edit.is-multiline");
+  await p.waitForSelector("[contenteditable].cn-edit.is-multiline");
   await p.keyboard.type("Première ligne de réponse");
   await p.keyboard.press("Enter");
   await p.keyboard.type("Seconde ligne");
   await p.keyboard.press("Control+Enter");
-  await p.waitForSelector("textarea.cn-edit", { state: "detached" });
+  await p.waitForSelector("[contenteditable].cn-edit", { state: "detached" });
   const t = await p.evaluate(() => window.__carnet.core.all().find((e) => e.text.includes("Seconde ligne"))?.text);
   ok(t && t.split("\n").length === 3, `note : ${JSON.stringify(t)}`);
   eq(await g.count(), 0, "question encore affichée");
@@ -258,7 +259,7 @@ await step("stylet : écrire sur la page sans le mode Dessin ; souris et tape in
   // Une tape du stylet sur une ligne l'ouvre, comme le doigt.
   const t = await p.locator('#spread [data-block] .cn-text[data-act="edit"]').first().boundingBox();
   await pen([[t.x + 6, t.y + t.height / 2]]);
-  await p.waitForSelector("textarea.cn-edit");
+  await p.waitForSelector("[contenteditable].cn-edit");
   await p.keyboard.press("Escape");
   eq((await strokes()).length, n0 + 1, "la tape a laissé un trait");
 });
@@ -615,7 +616,7 @@ await step("glisser une ligne vers un autre jour (souris, doigt) : elle migre", 
   eq(await q.evaluate(() => [document.body.classList.contains("is-moving-entry"), !!document.querySelector("[data-drag-preview]")]), [false, false], "nettoyé");
   // Un simple clic ouvre toujours la ligne.
   await q.locator(`[data-block="day:${other}"] .cn-text`, { hasText: "Finir le brief" }).click();
-  await q.waitForSelector("textarea.cn-edit");
+  await q.waitForSelector("[contenteditable].cn-edit");
   await q.keyboard.press("Escape");
   // Échap pendant le glisser : rien ne bouge.
   const r2 = await q.locator(`[data-block="day:${other}"] .cn-text`, { hasText: "Finir le brief" }).boundingBox();
@@ -958,9 +959,9 @@ await step("gratitude du soir : écrire hors ligne une fois par jour, même depu
     await Promise.all([ghost.press("Enter"), otherGhost.press("Enter")]);
     await q.evaluate(() => window.releaseGratitude());
     const pages = [q, other];
-    const editor = await Promise.race(pages.map(async page => { await page.locator("textarea.cn-edit").waitFor(); return page; }));
-    const field = editor.locator("textarea.cn-edit");
-    eq(await field.inputValue(), "18 mars 2034\n", "note datée prête à écrire");
+    const editor = await Promise.race(pages.map(async page => { await page.locator("[contenteditable].cn-edit").waitFor(); return page; }));
+    const field = editor.locator("[contenteditable].cn-edit");
+    eq(await field.textContent(), "18 mars 2034\n", "note datée prête à écrire");
     await field.press("End");
     await editor.keyboard.insertText("Le dîner partagé");
     await field.press("Control+Enter");
@@ -1021,8 +1022,8 @@ await step("clé des puces : créer un signe, écrire en marge et le retrouver h
     eq(await row.locator(".cn-mark").textContent(), "♧", "signe en marge");
     eq(await row.locator(".cn-text").textContent(), "Planter des bulbes", "texte sans préfixe");
     await row.locator(".cn-text").click();
-    eq(await row.locator("textarea").inputValue(), "♧ Planter des bulbes", "préfixe dans l’éditeur");
-    await row.locator("textarea").fill("♧ Planter les tulipes");
+    eq(await row.locator(".cn-edit").textContent(), "♧ Planter des bulbes", "préfixe dans l’éditeur");
+    await row.locator(".cn-edit").fill("♧ Planter les tulipes");
     await q.keyboard.press("Control+Enter");
     await q.evaluate(() => window.__carnet.store.flush());
     await c.setOffline(true);
@@ -1403,6 +1404,7 @@ await step("manuel : composants, erreurs, contraste renforcé et texte à 200 %"
   } finally { await c.close(); }
 });
 
+await step("blocs : clavier, imbrication, deux onglets, annuler, collage riche et reprise", () => testBlocks(b, url));
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

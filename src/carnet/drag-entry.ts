@@ -31,7 +31,7 @@ const ROW = "li.cn-row:not(.cn-ghost)";
 
 /** Une ligne qu'on peut prendre : une entrée vivante (pas une trace « > », pas une suggestion). */
 function draggable(row: Element | null): row is HTMLElement {
-  return !!row && row instanceof HTMLElement && !!row.dataset.id && !!row.querySelector('.cn-text[data-act="edit"]') && !row.querySelector("textarea, input");
+  return !!row && row instanceof HTMLElement && !!row.dataset.id && !!row.querySelector('.cn-text[data-act="edit"]') && !row.querySelector("textarea, [contenteditable], input");
 }
 
 export function initEntryDrag(root: HTMLElement, h: EntryDragHooks) {
@@ -100,7 +100,7 @@ export function initEntryDrag(root: HTMLElement, h: EntryDragHooks) {
   root.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "touch" || e.button !== 0 || active || !h.enabled()) return;
     const t = e.target as HTMLElement;
-    if (t.closest("input, textarea, .cn-op, .cn-sticker, a")) return;
+    if (t.closest("input, textarea, [contenteditable], .cn-block-panel, .cn-op, .cn-sticker, a")) return;
     const row = t.closest(ROW);
     if (!draggable(row)) return;
     // Pas de sélection de texte qui démarre sous la souris : le geste est à la ligne.
@@ -117,7 +117,7 @@ export function initEntryDrag(root: HTMLElement, h: EntryDragHooks) {
       bindHold(row, {
         delay: 380,
         keys: [],
-        onPress: (d) => d.input === "touch" && !active && h.enabled() && draggable(row) && !(d.event.target as HTMLElement).closest("input, textarea, .cn-op, .cn-sticker"),
+        onPress: (d) => d.input === "touch" && !active && h.enabled() && draggable(row) && !(d.event.target as HTMLElement).closest("input, textarea, [contenteditable], .cn-block-panel, .cn-op, .cn-sticker"),
         onHold: (d) => {
           start(row, d.event as PointerEvent, 0);
           return false;
