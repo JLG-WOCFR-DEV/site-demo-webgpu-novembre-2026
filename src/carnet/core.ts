@@ -32,7 +32,7 @@ export type Entry = {
 export type Line = Entry & { departedTo: Place | null; scheduled: boolean };
 
 /** Les questions (prompt, gratitude) viennent de la coquille. */
-export type SuggestionKind = "carry" | "plan" | "yearAgo" | "monthCarry" | "prompt" | "gratitude";
+export type SuggestionKind = "carry" | "plan" | "yearAgo" | "monthCarry" | "prompt" | "gratitude" | "starter";
 export type Suggestion = {
   key: string;
   kind: SuggestionKind;

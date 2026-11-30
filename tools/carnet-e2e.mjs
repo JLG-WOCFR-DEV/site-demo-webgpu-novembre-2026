@@ -1140,6 +1140,78 @@ await step("formes de suivi : cocher au clavier, changer de couleur et rouvrir h
   } finally { await mobile.close(); }
 });
 
+await step("modèles de collections : amorces, compteur, note longue et reprise hors ligne", async () => {
+  const mobile = await b.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  try {
+    const q = await mobile.newPage();
+    await q.goto(url + "?vue=collections");
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    const index = q.locator(".cn-colidx");
+    const page = q.locator(".cn-colpage");
+    const create = async (model, name) => {
+      await index.getByText("Nouvelle collection", { exact: true }).click();
+      const select = index.getByLabel("Modèle", { exact: true });
+      eq(await select.locator("option").count(), 9, "neuf modèles");
+      await select.selectOption(model);
+      if (name) await index.getByLabel("Nom (facultatif)").fill(name);
+      await index.getByRole("button", { name: "Créer la collection" }).click();
+    };
+    await create("voyage", "Bretagne");
+    const ghosts = page.locator(".cn-ghost");
+    const inCollection = () => q.evaluate(() => {
+      const {core, ctx} = window.__carnet;
+      return core.collectionView(ctx.col).lines.length;
+    });
+    eq(await ghosts.count(), 3, "avant, pendant et après");
+    eq(await inCollection(), 0, "les amorces ne sont pas des entrées");
+    await page.locator(".cn-collection-cover svg").waitFor();
+    await ghosts.first().press("Enter");
+    await page.getByRole("button", { name: /Modifier.*Avant le départ/ }).waitFor();
+    await ghosts.last().getByRole("button", { name: "Écarter" }).click();
+    eq(await ghosts.count(), 1, "une amorce restante");
+    eq(await inCollection(), 1, "seule l’amorce gardée devient une note");
+    const field = page.locator("#in-col");
+    for (const task of [". Réserver le train", ". Choisir une promenade"]) {
+      await field.fill(task);
+      await field.press("Enter");
+    }
+    await page.locator(".cn-row", {hasText: "Réserver le train"}).locator("[data-act=cycle]").tap();
+    eq(await page.locator(".cn-col-progress").textContent(), "1 sur 2 tâches terminées", "compteur de tâches");
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    await index.getByText("Nouvelle collection", { exact: true }).click();
+    for (const colorScheme of ["light","dark"]) {
+      await q.emulateMedia({colorScheme});
+      eq(await q.evaluate(async () => (await window.axe.run({include:[".cn-col-create",".cn-colpage"]},
+        {runOnly:["wcag2a","wcag2aa","best-practice"]})).violations.map(v => v.id)), [], "accessibilité " + colorScheme);
+    }
+    await index.getByText("Nouvelle collection", { exact: true }).click();
+    await create("vidage");
+    const note = page.getByRole("textbox", { name: "Ta note" });
+    eq(await note.evaluate(e => document.activeElement === e), true, "focus sur la note longue");
+    eq(await inCollection(), 0, "la page commence vide");
+    await note.fill("Une pensée\nPuis une autre");
+    await page.getByRole("button", { name: "Enregistrer la note" }).tap();
+    const prose = page.locator(".kind-note .cn-text");
+    await prose.waitFor();
+    eq(await prose.textContent(), "Une pensée\nPuis une autre", "les retours à la ligne sont conservés");
+    ok(await page.locator(".kind-note .cn-bullet").isHidden(), "page sans puces");
+    ok(await note.isHidden(), "une seule note");
+    await prose.press("Enter");
+    await page.locator(".cn-edit").fill("Une pensée\nUne autre, revue");
+    await q.keyboard.press("Control+Enter");
+    eq(await inCollection(), 1, "édition de la même note");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await mobile.setOffline(true);
+    await q.reload();
+    await index.getByRole("button", { name: /^Bretagne,/ }).tap();
+    eq(await ghosts.count(), 1, "état des amorces après rechargement");
+    eq(await page.locator(".cn-col-progress").textContent(), "1 sur 2 tâches terminées", "compteur hors ligne");
+    await index.getByRole("button", { name: /^Vider sa tête,/ }).tap();
+    eq(await prose.textContent(), "Une pensée\nUne autre, revue", "note longue hors ligne");
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "aucun débordement horizontal");
+  } finally { await mobile.close(); }
+});
+
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

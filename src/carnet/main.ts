@@ -29,6 +29,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
+import { createTemplatedCollection } from "./templates.ts";
 import { setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
 import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
@@ -346,6 +347,28 @@ spread.addEventListener("submit", (ev) => {
     void saveKey(original, next, f);
     return;
   }
+  if (f.dataset.collectionProse !== undefined) {
+    ev.preventDefault();
+    const input = f.querySelector("textarea")!;
+    const text = input.value.trim();
+    const col = f.dataset.col!;
+    if (!text || f.hidden) return;
+    void writeCollection(() => {
+      const collection = core.collectionView(col);
+      if (!f.isConnected || f.dataset.col !== col || !collection) return;
+      if (collection.lines.some(line => line.kind === "note")) {
+        draw();
+        toast("La collection contient déjà une note.");
+        return;
+      }
+      const id = act(() => core.add(collectionPlace(col), { kind: "note", text }));
+      if (id) {
+        input.value = "";
+        focusCollectionEntry(id);
+      }
+    });
+    return;
+  }
   if (!f.classList.contains("cn-form")) return;
   ev.preventDefault();
   const input = f.querySelector("input")!;
@@ -358,15 +381,16 @@ spread.addEventListener("submit", (ev) => {
     return;
   }
   if (f.dataset.newcol !== undefined) {
-    // Nouvelle collection : elle s'ouvre aussitôt, prête à recevoir ses lignes.
-    const name = input.value.trim();
-    if (!name) return;
-    const id = act(() => core.createCollection(name));
-    if (id === undefined) return;
-    input.value = "";
-    ctx.col = id;
-    draw();
-    focusById("in-col");
+    const model = f.querySelector("select")!.value;
+    const id = act(() => {
+      ctx.col = createTemplatedCollection(core, model, input.value);
+      return ctx.col;
+    });
+    if (!id) return;
+    f.reset();
+    f.closest("details")!.open = false;
+    const target = spread.querySelector<HTMLElement>(model === "vidage" ? "#in-col-prose" : "#in-col");
+    target?.focus();
     return;
   }
   let raw = input.value;
@@ -411,12 +435,47 @@ spread.addEventListener("submit", (ev) => {
 /* ───── Actions sur les lignes ───── */
 function keepSuggestion(s: Suggestion) {
   if (s.kind === "gratitude") return void writeGratitude(s);
+  if (s.kind === "starter") return void keepStarter(s);
   if (s.kind === "prompt") return writePrompt(s);
   const day = spread.querySelector<HTMLElement>(`.cn-ghost[data-sug="${CSS.escape(s.key)}"]`)?.closest<HTMLElement>(".cn-day")?.dataset.day ?? ctx.now;
   // Le crayon devient encre : les lettres de la ligne partent de la suggestion.
   ctx.from.set(`e:${s.entryId}`, `g:${s.key}`);
   act(() => core.keep(s.key, day));
   focusNextGhost();
+}
+/** Relit les écritures des autres onglets avant de conserver une amorce ou d’ouvrir une note. */
+async function writeCollection(action: () => void) {
+  const notebook = core;
+  const write = async () => {
+    await store.load();
+    if (notebook !== core) return;
+    action();
+    await store.flush();
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request("carnet:modele", write);
+    else await write();
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function focusCollectionEntry(id: string) {
+  spread.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] [data-act="edit"]`)?.focus();
+}
+
+function keepStarter(s: Suggestion) {
+  void writeCollection(() => {
+    if (!sugIndex.has(s.key)) return;
+    if (core.isDismissed(s.key)) { draw(); return; }
+    const id = act(() => {
+      const id = core.add(s.from, { kind: s.entryKind, text: s.text });
+      core.dismiss(s.key);
+      ctx.from.set(`e:${id}`, `g:${s.key}`);
+      return id;
+    });
+    if (id) focusCollectionEntry(id);
+  });
 }
 /** La question du jour devient une note longue : la question, puis ta réponse en dessous, curseur prêt. */
 function writePrompt(s: Suggestion) {
@@ -461,7 +520,8 @@ async function writeGratitude(s: Suggestion) {
 }
 function dropSuggestion(s: Suggestion) {
   act(() => core.dismiss(s.key));
-  focusNextGhost();
+  if (s.kind === "starter" && !spread.querySelector(".cn-ghost")) focusById("in-col");
+  else focusNextGhost();
 }
 function focusNextGhost() {
   spread.querySelector<HTMLElement>(".cn-ghost")?.focus({ preventScroll: true });

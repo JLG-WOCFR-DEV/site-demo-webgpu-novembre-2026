@@ -2332,3 +2332,25 @@ body.is-moving-entry * {
 @media (prefers-reduced-motion: reduce) { .cn-ribbon::before { animation: none; } }
 
 .cn-book:has(> [data-view="day"]) { max-width: 760px; }
+
+/* Modèles et en-têtes des collections */
+.cn-col-create { margin-block-start: .65rem; }
+.cn-col-create summary { cursor: pointer; padding-block: .5rem; min-height: 44px; align-content: center; }
+.cn-template-form, .cn-prose-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; padding-block: .4rem; justify-items: start; }
+.cn-template-field { display: grid; gap: .25rem; width: min(100%, 19rem); }
+.cn-template-form input, .cn-template-form select, .cn-prose-form textarea {
+  min-width: 0; width: 100%; min-height: 44px; padding: .4rem .55rem;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--ink-soft);
+  border-radius: 4px; font: 16px var(--serif);
+}
+.cn-template-form input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cn-template-form button, .cn-prose-form button { min-height: 44px; }
+.cn-prose-form textarea { resize: vertical; line-height: 1.5; }
+.cn-collection-cover { width: min(100%, 220px); margin: 0 0 .3rem; }
+.cn-collection-cover svg { display: block; width: 100%; height: auto; }
+.cn-col-progress { margin: 0 0 .65rem; color: var(--ink-soft); font: 12px var(--mono); }
+.cn-colpage.is-prose .kind-note { grid-template-columns: minmax(0, 1fr) auto; }
+.cn-colpage.is-prose .kind-note > :is(.cn-bullet, .cn-time, .cn-mark) { display: none; }
+@media (pointer: coarse) {
+  .cn-colpage .cn-ghost [data-gact] { height: 44px; }
+}

@@ -472,14 +472,16 @@ Le cercle propose des cases agrandies, activées par défaut sur les écrans tac
 Le parcours navigateur vérifie la forme, la couleur et les coches après réouverture hors ligne.
 
 **L7.2 Modèles de collections** (`src/carnet/templates.ts`)
-- [ ] « Nouvelle collection » propose : Vide, Livres à lire, Films et séries, Liste de souhaits, Voyage
+- [x] « Nouvelle collection » propose : Vide, Livres à lire, Films et séries, Liste de souhaits, Voyage
       (avant / pendant / après), Objectifs de l'année, Courses, Idées, Vider sa tête (page sans puces,
       une note longue). Un modèle = un nom, un autocollant d'en-tête, 0 à 5 lignes d'amorce au crayon
       (suggestions à garder ou écarter, pas de fausses données).
-- [ ] En-tête de collection : illustration au trait (réutilise les motifs de L2), compteur « 3 sur 7 ».
+- [x] En-tête de collection : illustration au trait (réutilise les motifs de L2), compteur « 3 sur 7 ».
 
 **Tests** : unitaires (géométrie des formes : 28, 29, 30, 31 jours) ; e2e (changer de forme, cocher,
-recharger) ; axe.
+recharger) ; axe. Les modèles sont aussi vérifiés hors ligne, de la création à la note
+longue, avec conservation des amorces gardées ou écartées. Le compteur d’en-tête indique les
+tâches terminées sur le total des tâches en cours ou terminées.
 
 ### L8 — Fonds de page et encres (0,5 session)
 

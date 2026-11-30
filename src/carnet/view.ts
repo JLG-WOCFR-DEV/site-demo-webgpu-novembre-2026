@@ -22,7 +22,8 @@ import type { TrackerRow, CollectionView, Core, DayView, Line, MonthView, Sugges
 import { moodName, yearMode } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
 import { describe, skyIcon } from "./weather.ts";
-import { headerSvg, type Theme } from "./themes.ts";
+import { collectionStarters, templateOf, templates } from "./templates.ts";
+import { headerSvg, THEMES, type Theme } from "./themes.ts";
 
 export type View = "week" | "day" | "month" | "year" | "collections";
 export type RenderCtx = {
@@ -227,6 +228,7 @@ const placeLabel = (day: Day | null) => (day ? fLong.format(parseDay(day)) : "un
 function sourceOf(s: Suggestion, day: Day) {
   if (s.kind === "prompt") return "question du jour";
   if (s.kind === "gratitude") return "gratitude";
+  if (s.kind === "starter") return "amorce";
   if (s.kind === "plan") return "prévu ce mois";
   if (s.kind === "yearAgo") return "il y a un an";
   if (s.kind === "monthCarry") return "mois dernier";
@@ -716,21 +718,34 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
     const head = el("div", "cn-dhead");
     head.append(el("span", "cn-label", "Index"));
     const ol = el("ol", "cn-log");
-    const f = el("form", "cn-form");
+    const creation = el("details", "cn-col-create");
+    const f = el("form", "cn-form cn-template-form");
     f.autocomplete = "off";
     f.dataset.newcol = "";
-    const p = el("span", "cn-prompt", "+");
-    p.setAttribute("aria-hidden", "true");
-    const i = el("input");
-    i.type = "text";
-    i.id = "in-newcol";
-    i.placeholder = "nouvelle collection";
-    i.setAttribute("aria-label", "Nouvelle collection");
-    f.append(p, i);
+    const model = el("select");
+    model.id = "in-col-template";
+    model.name = "modele";
+    for (const template of templates) model.add(new Option(template.name, template.id));
+    const modelLabel = el("label", "", "Modèle");
+    modelLabel.htmlFor = model.id;
+    const modelField = el("div", "cn-template-field");
+    modelField.append(modelLabel, model);
+    const name = el("input");
+    name.id = "in-newcol";
+    name.type = "text";
+    name.maxLength = 80;
+    const nameLabel = el("label", "", "Nom (facultatif)");
+    nameLabel.htmlFor = name.id;
+    const nameField = el("div", "cn-template-field");
+    nameField.append(nameLabel, name);
+    const create = el("button", "cn-btn", "Créer la collection");
+    create.type = "submit";
+    f.append(modelField, nameField, create);
+    creation.append(el("summary", "cn-link", "Nouvelle collection"), f);
     const pinned = el("button", "cn-col-open", "Clé");
     pinned.type = "button";
     pinned.dataset.keyPage = "";
-    sec.append(head, pinned, ol, f);
+    sec.append(head, pinned, ol, creation);
     host.append(sec);
   }
   sec.querySelector("[data-key-page]")!.setAttribute("aria-current", String(ctx.col === KEY_PAGE));
@@ -761,7 +776,7 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
   );
 }
 
-function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: RenderCtx) {
+function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: RenderCtx, sugIndex: Map<string, Suggestion>) {
   let sec = host.querySelector<HTMLElement>(":scope > .cn-colpage");
   if (!sec) {
     sec = el("section", "cn-day cn-colpage is-big");
@@ -773,6 +788,19 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     const del = el("button", "cn-link cn-coldel", "Mettre à la corbeille");
     del.type = "button";
     head.append(name, del);
+    const cover = el("div", "cn-collection-cover");
+    const progress = el("p", "cn-col-progress");
+    const prose = el("form", "cn-prose-form");
+    prose.dataset.collectionProse = "";
+    const note = el("textarea");
+    note.id = "in-col-prose";
+    note.rows = 6;
+    note.required = true;
+    const label = el("label", "", "Ta note");
+    label.htmlFor = note.id;
+    const save = el("button", "cn-btn", "Enregistrer la note");
+    save.type = "submit";
+    prose.append(label, note, save);
     const ol = el("ol", "cn-log");
     const f = el("form", "cn-form");
     f.autocomplete = "off";
@@ -784,10 +812,10 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     i.placeholder = "« . à voir » · « - une note »";
     f.append(p, i);
     const empty = el("p", "cn-empty");
-    sec.append(head, ol, f, empty);
+    sec.append(head, cover, progress, ol, f, prose, empty);
     host.append(sec);
   }
-  const [head, ol, form, empty] = [...sec.children] as HTMLElement[];
+  const [head, cover, progress, ol, form, prose, empty] = [...sec.children] as HTMLElement[];
   const has = !!cv;
   head!.hidden = !has;
   ol!.hidden = !has;
@@ -795,9 +823,30 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
   empty!.hidden = has;
   empty!.textContent = "Une collection rassemble ce qui ne dépend pas d’un jour : livres, films et séries, recettes, idées. Crée-la dans l’index.";
   if (!cv) {
+    cover!.hidden = progress!.hidden = prose!.hidden = true;
     delete sec.dataset.block;
     return syncList(ol!, []);
   }
+  const template = templateOf(ctx.core, cv.collection.id);
+  const motif = THEMES.find(theme => theme.month === template.motif)!;
+  cover!.hidden = false;
+  if (cover!.dataset.motif !== motif.id) {
+    cover!.dataset.motif = motif.id;
+    cover!.style.setProperty("--theme-1", motif.a);
+    cover!.style.setProperty("--theme-2", motif.b);
+    cover!.style.setProperty("--theme-3", motif.c);
+    cover!.innerHTML = headerSvg(motif);
+  }
+  const tasks = cv.lines.filter(line => line.kind === "task" && line.state !== "cancelled");
+  const done = tasks.filter(line => line.state === "done").length;
+  progress!.hidden = !tasks.length;
+  progress!.textContent = `${done} sur ${tasks.length} tâches terminées`;
+  const longNote = template.id === "vidage";
+  sec.classList.toggle("is-prose", longNote);
+  form!.hidden = longNote;
+  prose!.hidden = !longNote || cv.lines.some(line => line.kind === "note");
+  if (prose!.dataset.col !== cv.collection.id) prose!.querySelector("textarea")!.value = "";
+  prose!.dataset.col = cv.collection.id;
   sec.dataset.block = `collection:${cv.collection.id}`;
   const name = head!.querySelector("input")!;
   if (document.activeElement !== name) name.value = cv.collection.name;
@@ -806,7 +855,12 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
   (form as HTMLFormElement).dataset.col = cv.collection.id;
   form!.querySelector("input")!.setAttribute("aria-label", `Nouvelle entrée dans ${cv.collection.name}`);
   ctx.placeKey = `collection:${cv.collection.id}`;
-  syncList(ol!, [...cv.departed, ...cv.lines].map((e) => entrySpec(e, ctx)));
+  const starters = collectionStarters(ctx.core, cv.collection.id, template);
+  for (const starter of starters) sugIndex.set(starter.key, starter);
+  syncList(ol!, [
+    ...starters.map(s => ghostSpec(s, ctx.now, ctx.signs)),
+    ...[...cv.departed, ...cv.lines].map(e => entrySpec(e, ctx)),
+  ]);
 }
 
 /** Rend la double page. Renvoie l'index des suggestions visibles. */
@@ -860,7 +914,7 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
       keyPage(right, ctx.signs);
     } else {
       right.querySelector(".cn-key-page")?.remove();
-      collectionPage(right, ctx.col ? ctx.core.collectionView(ctx.col) : null, ctx);
+      collectionPage(right, ctx.col ? ctx.core.collectionView(ctx.col) : null, ctx, sugIndex);
     }
   }
   ctx.from.clear();

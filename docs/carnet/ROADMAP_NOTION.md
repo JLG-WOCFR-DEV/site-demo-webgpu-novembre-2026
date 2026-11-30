@@ -280,7 +280,7 @@ nouvelle version publiée de GPUI.
 | L4 mouvement | L4.1–L4.5 en DOM après P8b ; L4.6 pli GPU dans P11 |
 | L5 mois en grille, année | vues de base (P10) : le calendrier du mois **est** une vue Calendrier |
 | L6 rituels | Revue, bilan, gratitude, clé et rubans livrés. |
-| L7 suivis dessinés | Les cinq formes de suivi du mois sont livrées (L7.1). La vue « suivi » d’une base reste en P10. |
+| L7 suivis dessinés | Les formes de suivi (L7.1) et les modèles de collections (L7.2) sont livrés. La vue « suivi » d’une base reste en P10. |
 | L8 fonds, encres | inchangé |
 | L9 écriture, couverture | P11 |
 
