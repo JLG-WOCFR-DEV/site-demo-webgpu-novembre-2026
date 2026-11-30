@@ -451,6 +451,8 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       et compteur des tâches. « Vider sa tête » ouvre une page dédiée à une note longue.
 - [x] **Fonds et encres L8**. Cinq fonds et cinq encres avec aperçu dans Réglages.
       Les encres de texte atteignent un contraste de 7:1 sur chaque fond.
+- [x] **Écriture manuscrite et couverture L9**. Caveat pour les titres, couverture quotidienne réglable
+      et animation saisonnière en marge.
 - [ ] Valider la reprise sur téléphone et observer un cycle de 30 jours pour orienter la suite.
       La recette manuelle Gboard et TalkBack est reportée.
 

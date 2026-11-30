@@ -50,6 +50,7 @@ import { addMonths, monthOf, reviewMonthFor, render, titleFor, type RenderCtx, t
 import { flyBetween } from "./flight.ts";
 import { initShell, sampleBannerHidden, showSampleBanner } from "./shell.ts";
 import { seedDecor } from "./sample-decor.ts";
+import { dailyOpening } from "./daily-opening.ts";
 import { buildPaperControls, inks, papers, syncPaperControls } from "./paper.ts";
 import { choice, monthTheme } from "./prefs.ts";
 import { accents, borderMask, pageMonth, THEMES, themeFor, type Theme } from "./themes.ts";
@@ -71,6 +72,7 @@ document.addEventListener("pointerdown", ev => {
   if (pageMenu.open && !pageMenu.contains(ev.target as Node)) pageMenu.open = false;
 });
 const title = $("#cn-title");
+const opening = dailyOpening();
 const fLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
 
 let core: Core;
@@ -161,6 +163,17 @@ function buildAppearance() {
     act(() => core.setPref(key, value));
     syncPaperControls(host, choice(core, "fond"), choice(core, "encre"));
   });
+  for (const [key, name] of [["ecriture", "Titres manuscrits"], ["couverture", "Couverture à l’ouverture"]] as const) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cn-set-row";
+    button.textContent = name;
+    button.dataset.appearanceToggle = key;
+    button.setAttribute("aria-label", name);
+    button.setAttribute("aria-pressed", String(choice(core, key) === "oui"));
+    button.addEventListener("click", () => act(() => core.setPref(key, choice(core, key) === "oui" ? "non" : "oui")));
+    host.append(button);
+  }
   const label = document.createElement("p");
   label.className = "cn-set-note";
   label.id = "cn-theme-label";
@@ -186,7 +199,7 @@ function buildAppearance() {
       act(() => core.setPref(`theme:${month}`, v));
       draw();
       buildAppearance();
-      $("#cn-appearance").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+      $("#cn-appearance").querySelector<HTMLElement>('.cn-theme[aria-pressed="true"]')?.focus();
     });
     grid.append(b);
   }
@@ -198,14 +211,23 @@ function applyAppearance() {
   const root = document.documentElement;
   const paper = choice(core, "fond");
   const ink = choice(core, "encre");
-  if (root.dataset.fond === paper && root.dataset.encre === ink) return;
+  const handwriting = choice(core, "ecriture");
+  const cover = choice(core, "couverture");
+  const host = $("#cn-appearance");
+  for (const [key, value] of [["ecriture", handwriting], ["couverture", cover]]) {
+    host.querySelector(`[data-appearance-toggle="${key}"]`)?.setAttribute("aria-pressed", String(value === "oui"));
+  }
+  if (root.dataset.fond === paper && root.dataset.encre === ink && root.dataset.ecriture === handwriting) return;
+  root.dataset.ecriture = handwriting;
+  // L’atlas Caveat excède le budget. Le titre manuscrit reste dessiné par le navigateur.
+  title.toggleAttribute("data-gl-text", handwriting === "non");
   root.dataset.fond = paper;
   root.dataset.encre = ink;
   spread.dataset.papier = paper;
   root.style.setProperty("--paper-light", papers[paper].color);
   root.style.setProperty("--ink-light", inks[ink].light);
   root.style.setProperty("--ink-dark", inks[ink].dark);
-  syncPaperControls($("#cn-appearance"), paper, ink);
+  syncPaperControls(host, paper, ink);
   engine?.relayout?.();
 }
 
@@ -779,6 +801,7 @@ spread.addEventListener("change", (ev) => {
 /* ───── Navigation ───── */
 async function openView(view: View, cur: Day) {
   if (view === ctx.view && cur === ctx.cur) return;
+  opening.stop();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Le bloc du jour (semaine → jour) ou la page du jour (jour → semaine) : d'où l'on part.
   const fromBlock = spread.querySelector<HTMLElement>(`.cn-day[data-day="${view === "day" ? cur : ctx.cur}"]`);
@@ -796,7 +819,14 @@ async function openView(view: View, cur: Day) {
   if (toYear) spread.querySelector<HTMLElement>(".cn-ymonth.is-current")?.scrollIntoView({ block: "center" });
   const toBlock = spread.querySelector<HTMLElement>(`.cn-day[data-day="${flyDay}"]`);
   if (first && toBlock && !reduced) flyBetween(first, toBlock);
+  showSeason();
   engine?.wake();
+}
+
+function showSeason() {
+  if (!ctx.theme || !spread.querySelector(`.cn-day[data-day="${ctx.now}"]`)) return;
+  const theme = themeFor(monthOf(ctx.now), monthTheme(core, monthOf(ctx.now)));
+  if (theme) opening.season(ctx.now, theme);
 }
 
 function step(n: number) {
@@ -1754,6 +1784,12 @@ async function boot() {
   watchQuestionClock();
   const cursor = lsGet(reviewCursor)?.match(/^(\d{4}-(?:0[1-9]|1[0-2])):([\s\S]*)$/);
   if (cursor) void openReview(cursor[1]!, cursor[2]);
+  else {
+    if (cur0 === ctx.now && (start === "day" || start === "week") && choice(core, "couverture") === "oui") {
+      opening.cover(ctx.now);
+    }
+    showSeason();
+  }
   if (seeded) decorateSample();
   void startCloud();
   void refreshWeather();

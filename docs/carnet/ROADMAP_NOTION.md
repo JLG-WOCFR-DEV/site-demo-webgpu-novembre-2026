@@ -282,7 +282,7 @@ nouvelle version publiée de GPUI.
 | L6 rituels | Revue, bilan, gratitude, clé et rubans livrés. |
 | L7 suivis dessinés | Les formes de suivi (L7.1) et les modèles de collections (L7.2) sont livrés. La vue « suivi » d’une base reste en P10. |
 | L8 fonds, encres | Livré dans Réglages → Apparence. |
-| L9 écriture, couverture | P11 |
+| L9 écriture, couverture | Titres manuscrits, couverture et saison livrés dans Carnet. |
 
 ---
 

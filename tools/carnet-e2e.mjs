@@ -1279,6 +1279,78 @@ await step("fonds et encres : aperçu, contraste en clair et sombre, reprise hor
   } finally { await c.close(); }
 });
 
+await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
+  const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });
+  try {
+    await c.addInitScript(() => {
+      window.openingEffects = [];
+      new MutationObserver(records => {
+        for (const {addedNodes} of records) for (const node of addedNodes) {
+          if (node instanceof HTMLElement && node.matches(".cn-opening-cover,.cn-season-opening")) {
+            window.openingEffects.push({type:node.className, count:node.children.length,
+              duration:getComputedStyle(node.firstElementChild).animationDuration,
+              hidden:node.getAttribute("aria-hidden")});
+          }
+        }
+      }).observe(document, {subtree:true,childList:true});
+    });
+    const q = await c.newPage();
+    const effects = () => q.evaluate(() => window.openingEffects.sort((a,b) => a.type.localeCompare(b.type)));
+    const opening = url + "?vue=jour";
+    await q.goto(opening);
+    await q.waitForFunction(() => window.openingEffects.length === 2);
+    eq(await effects(), [
+      {type:"cn-opening-cover", count:1, duration:"0.6s", hidden:"true"},
+      {type:"cn-season-opening", count:6, duration:"2.4s", hidden:"true"},
+    ], "effets de la première ouverture");
+    await q.locator(".cn-opening-cover").waitFor({state:"detached"});
+    await q.locator("form[data-day] input").focus();
+    await q.locator(".cn-season-opening").waitFor({state:"detached"});
+    await q.locator("form[data-day] input").blur();
+    await q.evaluate(() => {
+      Object.defineProperty(document, "hidden", {configurable:true, value:true});
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    eq((await effects()).length, 2, "aucun effet au retour au premier plan");
+    await q.reload();
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await openSettings(q);
+    const handwriting = q.getByRole("button", {name:"Titres manuscrits",exact:true});
+    const cover = q.getByRole("button", {name:"Couverture à l’ouverture",exact:true});
+    eq(await effects(), [], "aucun doublon le même jour");
+    await handwriting.click();
+    eq(await handwriting.getAttribute("aria-pressed"), "true", "préférence manuscrite");
+    await q.evaluate(() => document.fonts.load("500 32px Caveat", "Écrire à Noël"));
+    eq(await q.locator("#cn-title").getAttribute("data-gl-text"), null, "titre manuscrit visible dans le DOM");
+    ok(await q.locator("#cn-title").evaluate(e => getComputedStyle(e).fontFamily.includes("Caveat")), "police du titre");
+    ok(await q.locator(".cn-day[data-day] .cn-dname").first().evaluate(e => getComputedStyle(e).fontFamily.includes("Caveat")), "police du nom du jour");
+    ok(await q.locator(".cn-log .cn-text").first().evaluate(e => !getComputedStyle(e).fontFamily.includes("Caveat")), "police des entrées");
+    await cover.click();
+    await q.evaluate(async () => {
+      await window.__carnet.store.flush();
+      for (const key of ["couverture","saison"]) localStorage.removeItem(`carnet.ouverture.${key}`);
+    });
+    await c.setOffline(true);
+    await q.reload();
+    await q.waitForFunction(() => window.openingEffects.length === 1);
+    eq((await effects()).map(e => e.type), ["cn-season-opening"], "couverture désactivée");
+    ok(await q.evaluate(async () => (await document.fonts.load("500 32px Caveat", "Écrire à Noël")).length > 0), "police disponible hors ligne");
+    await q.emulateMedia({reducedMotion:"reduce"});
+    await q.evaluate(async () => {
+      const {core,store} = window.__carnet;
+      core.setPref("couverture","oui");
+      store.commit();
+      await store.flush();
+      for (const key of ["couverture","saison"]) localStorage.removeItem(`carnet.ouverture.${key}`);
+    });
+    await q.reload();
+    await q.waitForFunction(() => window.__carnet?.core && window.__carnet?.presse);
+    eq(await effects(), [], "mouvement réduit");
+  } finally { await c.close(); }
+});
+
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

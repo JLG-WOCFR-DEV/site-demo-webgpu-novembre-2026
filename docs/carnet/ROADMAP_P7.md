@@ -499,18 +499,26 @@ en clair et en sombre. Le parcours navigateur vérifie aussi la couleur des trai
 
 ### L9 — Écriture manuscrite et couverture (1 session, en dernier, sous condition)
 
-- [ ] **Écriture manuscrite pour les titres** (préférence `ecriture`) : une police manuscrite **sous
+- [x] **Écriture manuscrite pour les titres** (préférence `ecriture`) : une police manuscrite **sous
       licence libre vérifiée (OFL)**, embarquée en sous-ensemble latin, pour le `h1` et les noms de jour
       seulement. Le `h1` est rendu par le GPU (`data-gl-text`, atlas MSDF « display » cuit par
       `tools/msdf.py`) : cuire un second atlas et le déclarer (`presseRs({ fonts })`) ; si le poids
       dépasse 150 Ko ou si la cuisson échoue, retirer `data-gl-text` du titre quand l'écriture est
       activée (titre en DOM) plutôt que d'insister.
-- [ ] **Couverture** : à l'ouverture à froid, 600 ms : une couverture (couleur de l'encre choisie, titre
+- [x] **Couverture** : à l'ouverture à froid, 600 ms : une couverture (couleur de l'encre choisie, titre
       « Carnet », année, élastique) qui s'ouvre comme L4.1 sur la page du jour. Une fois par jour au
       plus ; jamais au retour d'arrière-plan ; pas en mouvement réduit ; désactivable.
-- [ ] **Saison vivante** : à la première ouverture du jour, 5 à 8 éléments du thème (feuilles, flocons,
+- [x] **Saison vivante** : à la première ouverture du jour, 5 à 8 éléments du thème (feuilles, flocons,
       pétales) traversent la marge en 2,4 s puis disparaissent. DOM, `will-change: transform`, pas de
       boucle, pas pendant la saisie.
+
+Caveat 500 est embarquée en latin (50 964 octets). L’essai avec l’outil de cuisson des titres
+a produit un PNG de 379 113 octets, au-delà du seuil de 150 Ko. Le titre manuscrit passe donc
+par le navigateur quand l’option est active. [Licence SIL OFL 1.1](https://raw.githubusercontent.com/google/fonts/main/ofl/caveat/OFL.txt).
+
+La couverture dévoile le jour d’aujourd’hui dans la vue de démarrage. Les liens vers d’autres
+dates ou d’autres vues gardent leur destination. La couverture et les six motifs de saison ont
+chacun un passage par date locale. Un geste ou l’entrée dans un champ interrompt l’animation.
 
 ---
 

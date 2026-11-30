@@ -16,6 +16,7 @@ export const CHOICES = {
   fond: ["points", "lignes", "carreaux", "blanc", "kraft"],
   encre: ["nuit", "noire", "sepia", "bouteille", "prune"],
   ecriture: ["non", "oui"],
+  couverture: ["oui", "non"],
   "mois.vue": ["auto", "grille", "liste"],
   "annee.vue": ["auto", "activite", "humeur"],
   "nav.aide": ["oui", "non"],
