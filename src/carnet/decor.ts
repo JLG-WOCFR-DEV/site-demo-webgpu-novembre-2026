@@ -180,8 +180,25 @@ export class Decor {
   /* ───── Rendu : une couche par bloc ───── */
 
   /** Après chaque rendu des vues : synchronise les couches de tous les blocs visibles. */
+  // Une police chargée ou une vue de base intégrée peut redimensionner le papier
+  // après le premier dessin. Le repère SVG doit alors suivre la taille réelle.
+  private observed = new Set<HTMLElement>();
+  private sizes = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const block = entry.target as HTMLElement;
+      if (this.observed.has(block)) this.syncBlock(block);
+    }
+    this.placeTools();
+  });
+
   sync() {
-    for (const block of this.root.querySelectorAll<HTMLElement>("[data-block]")) this.syncBlock(block);
+    const current = new Set(this.root.querySelectorAll<HTMLElement>("[data-block]"));
+    for (const block of this.observed) if (!current.has(block)) this.sizes.unobserve(block);
+    for (const block of current) {
+      if (!this.observed.has(block)) this.sizes.observe(block);
+      this.syncBlock(block);
+    }
+    this.observed = current;
     this.placeTools();
   }
 

@@ -164,7 +164,7 @@ But : écrire comme dans Notion, sans perdre la saisie rapide du bullet journal.
   · [Capture Presse Rust](parite-blocs-rs.png) · [Capture Presse TypeScript](parite-blocs-ts.png)
   · [Éditeur sur Pixel 7 simulé, thème sombre](editeur-blocs-mobile.png).
 
-L’intégration d’une vue de base dans un bloc et sa commande `/` dépendent du moteur de vues de **P10 (§ 6)**.
+Le bloc « Vue de base » et sa commande `/` sont disponibles depuis **P10 (§ 6)**.
 La recette manuelle sur téléphone avec Gboard et TalkBack est reportée à la demande de Jérôme.
 
 ---
@@ -197,32 +197,42 @@ Dans Chromium, la palette s’ouvre en 1,4 ms au p95. La recherche et la mise en
 
 ---
 
-## 6. P10 — Bases de données et vues — 4 sessions
+## 6. P10 — Bases de données et vues — réalisé le 30 novembre
 
 Le bullet journal y gagne le plus : suivis, lectures, budget, objectifs deviennent des bases.
 
 ### 6.1 Modèle (Rust)
-- [ ] Une collection a un **schéma** : propriétés texte, nombre, case, date (avec heure, plage), choix,
+- [x] Une collection a un **schéma** : propriétés texte, nombre, case, date (avec heure, plage), choix,
       multi-choix, personne (réservé), lien vers une page, relation (vers une autre base), formule simple
       (somme, compte, % fait), date de création/modification.
-- [ ] Chaque entrée de la collection porte ses valeurs (`Y.Map`), fusion CRDT par propriété.
-- [ ] **Moteur de requêtes** en Rust : filtres (et/ou, imbriqués), tris multiples, regroupement, agrégats ;
+- [x] Chaque entrée de la collection porte ses valeurs (`Y.Map`), fusion CRDT par propriété.
+- [x] **Moteur de requêtes** en Rust : filtres (et/ou, imbriqués), tris multiples, regroupement, agrégats ;
       index par propriété maintenus au fil des mises à jour. Banc : 10 000 lignes, filtre + tri + groupe < 10 ms.
-- [ ] Les **suivis** (tracker) deviennent une base « une ligne par jour » ; l'humeur aussi : leurs vues
+- [x] Les **suivis** (tracker) deviennent une base « une ligne par jour » ; l'humeur aussi : leurs vues
       actuelles (grille du mois, année en pixels) sont des vues de base. Migration de schéma testée.
 
 ### 6.2 Vues (coquille + presse-rs)
-- [ ] Tableau (colonnes redimensionnables ui-sdk `createResize`, cellules éditables, clavier en grille
+- [x] Tableau (colonnes redimensionnables ui-sdk `createResize`, cellules éditables, clavier en grille
       `createGridFocus`), Tableau Kanban (glisser entre colonnes `createTransfer`), Calendrier (mois, semaine ;
       glisser une carte change sa date), Galerie (couverture = photo ou autocollant), Liste, Chronologie
       (`createSpans`).
-- [ ] Vues enregistrées par base (filtres, tris, propriétés visibles), et **intégrées** dans un jour ou une
+- [x] Vues enregistrées par base (filtres, tris, propriétés visibles), et **intégrées** dans un jour ou une
       page (bloc « vue »).
-- [ ] Défilement virtualisé (`createVirtualizer`) au-delà de 200 lignes.
+- [x] Défilement virtualisé (`createVirtualizer`) au-delà de 200 lignes.
 
 ### 6.3 Rendu GPU des vues
-- [ ] Tableau et calendrier peints par presse-rs (texte, grilles, pastilles) avec le DOM pour la saisie et
+- [x] Tableau et calendrier peints par presse-rs (texte, grilles, pastilles) avec le DOM pour la saisie et
       l'accessibilité (même modèle que les entrées). C'est la vue candidate pour l'essai gpuikit (§ 8.2).
+
+Dans **Collections**, « Ouvrir en base de données » reprend les lignes existantes. « Nouvelle vue »
+enregistre une autre présentation des mêmes lignes. Le bloc « Vue de base » permet de choisir cette
+vue dans une page ou dans un jour. Une modification depuis le bloc se retrouve dans la collection.
+
+Le schéma 3 conserve les identifiants des collections et réutilise les valeurs quotidiennes des suivis
+et de l’humeur. Le test de migration part d’un carnet du schéma 2 contenant le 29 février.
+Le banc WASM, lancé avec `npm run carnet:bench:bases`, mesure 100 filtres distincts après échauffement
+des index, avec deux clés de tri, un regroupement, une somme et le transfert de 48 lignes.
+Sur 10 000 lignes, le p95 est de **2,282 ms** sur Mac ARM64 pour un budget de 10 ms. [Mesure locale](bench-bases.json)
 
 ---
 
@@ -311,7 +321,7 @@ nouvelle version publiée de GPUI.
 | L4 mouvement | L4.1–L4.5 en DOM après P8b ; L4.6 pli GPU dans P11 |
 | L5 mois en grille, année | vues de base (P10) : le calendrier du mois **est** une vue Calendrier |
 | L6 rituels | Revue, bilan, gratitude, clé et rubans livrés. |
-| L7 suivis dessinés | Les formes de suivi (L7.1) et les modèles de collections (L7.2) sont livrés. La vue « suivi » d’une base reste en P10. |
+| L7 suivis dessinés | Les formes de suivi (L7.1) et les modèles de collections (L7.2) sont livrés. La grille mensuelle lit la base quotidienne des suivis depuis P10. |
 | L8 fonds, encres | Livré dans Réglages → Apparence. |
 | L9 écriture, couverture | Titres manuscrits, couverture et saison livrés dans Carnet. |
 
@@ -328,7 +338,8 @@ nouvelle version publiée de GPUI.
 | Rubans marque-pages · réalisés | Marquer trois pages au choix, les retrouver hors ligne et restaurer leurs rubans avec le carnet. |
 | Manuel de Carnet (P8a) | Terminé. Le manuel accessible, les jetons partagés et le catalogue des libellés historiques sont intégrés au build et vérifiés en CI locale. |
 | Pages et recherche (P9) | Arborescence, rétroliens, palette, historique et modèles de période disponibles hors ligne. |
-| Éditeur de blocs (P8b) | Édition riche, classement, presse-papiers et annulation locale disponibles. Les vues de bases intégrées suivent P10. |
+| Éditeur de blocs (P8b) | Édition riche, classement, presse-papiers et annulation locale disponibles. La commande `/` propose aussi le bloc « Vue de base ». |
+| Bases de données et vues (P10) | Une collection devient une base éditable et consultable hors ligne, avec des vues enregistrées et intégrables. Le banc de requêtes respecte le budget de 10 ms. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |
@@ -336,7 +347,7 @@ nouvelle version publiée de GPUI.
 Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
 dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. P8b conserve ces traces et couvre les blocs, les marques et l’annulation par ses tests de compatibilité.
 
-Les lots P8 à P14 décrivent les options à plus long terme. Les bases, le bureau GPUI et les imports
+Les lots P8 à P14 décrivent les options à plus long terme. Les bases sont disponibles. Le bureau GPUI et les imports
 seront arbitrés séparément. D10 maintient la sauvegarde locale. Un besoin établi sur plusieurs appareils
 peut amener Jérôme à rouvrir la décision sur la synchro.
 

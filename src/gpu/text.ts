@@ -110,7 +110,7 @@ const NEEDS_DOM =
 export const needsDom = (text: string) => NEEDS_DOM.test(text);
 const COMBINING = /^\p{M}$/u;
 
-const SKIP = "a:not([data-gl-inline-link]), button, label, input, select, textarea, pre, .sr-only, [data-gl-skip]";
+const SKIP = "a:not([data-gl-inline-link]), button:not([data-gl-cell]), label, input, select, textarea, pre, .sr-only, [data-gl-skip]";
 
 export class TextLayer {
   readonly texture: GPUTexture;
@@ -121,6 +121,7 @@ export class TextLayer {
   private measureCtx = document.createElement("canvas").getContext("2d")!;
   msdf: MsdfMeta | null = null;
   msdfGlyphs = 0;
+  databaseQuads = 0;
   glyphData = new ArrayBuffer(0);
   glyphCount = 0;
   elems: TextElem[] = [];
@@ -281,7 +282,17 @@ export class TextLayer {
 
     const containers = [...document.querySelectorAll<HTMLElement>("[data-gl-text]")].filter((el) => {
       // Rendu de secours par élément : le DOM le peint (l'attribut n'est pas observé, pas de boucle).
-      const dom = needsDom(el.textContent ?? "");
+      let dom = needsDom(el.textContent ?? "");
+      if (el.hasAttribute("data-gl-cell")) {
+        // Les parties tronquées restent dans le moteur de clipping du navigateur.
+        const cell=el.getBoundingClientRect();
+        dom ||= !cell.width || !cell.height || el.scrollWidth>el.clientWidth+1;
+        for(let parent=el.parentElement;!dom&&parent;parent=parent.parentElement) {
+          if(!parent.matches(".db-scroll,.db-window,.db-board,.db-calendar"))continue;
+          const clip=parent.getBoundingClientRect();
+          dom=cell.left<clip.left-1||cell.right>clip.right+1||cell.top<clip.top-1||cell.bottom>clip.bottom+1;
+        }
+      }
       if (dom !== el.hasAttribute("data-gl-dom")) el.toggleAttribute("data-gl-dom", dom);
       return !dom;
     });
@@ -294,6 +305,7 @@ export class TextLayer {
     const revealed = new Map(this.elems.map((e) => [e.el, e.revealStart]));
     this.elems = [];
     this.msdfGlyphs = 0;
+    this.databaseQuads=0;
     let total = 0;
     const range = document.createRange();
     const nextIds = new Map<string, { glyphs: MorphGlyph[]; x: number; y: number }>();
@@ -310,6 +322,18 @@ export class TextLayer {
       // Les glyphes sont gardés pour un morphing à venir : le sien, ou celui d'un autre élément qui partira d'ici.
       const capture = morph || !!morphId;
       const cur: MorphGlyph[] = [];
+      if (el.hasAttribute("data-gl-cell")) {
+        const cs=getComputedStyle(el);
+        const rect=(x:number,y:number,width:number,height:number,color:string)=>{
+          if(width<=0 || height<=0)return;
+          out.push(x,y,width,height,0,0,0,0,idx++,0);
+          u32.push(packColor(color),elemIndex);extra.push(0,0,0,0);total++;this.databaseQuads++;
+        };
+        if(el.hasAttribute("data-gl-chip"))rect(0,0,box.width,box.height,cs.backgroundColor);
+        const bottom=parseFloat(cs.borderBottomWidth),right=parseFloat(cs.borderRightWidth);
+        rect(0,box.height-bottom,box.width,bottom,cs.borderBottomColor);
+        rect(box.width-right,0,right,box.height,cs.borderRightColor);
+      }
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
         const parent = node.parentElement;

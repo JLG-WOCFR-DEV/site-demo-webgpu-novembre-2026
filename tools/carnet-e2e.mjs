@@ -8,6 +8,7 @@
  * l'application doit fonctionner à l'identique, la page reste son HTML.
  * Sortie : une ligne par étape, code 1 au premier échec.
  */
+import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { chromium, devices } from "playwright";
@@ -224,6 +225,10 @@ let free;
 await step("stylet : écrire sur la page sans le mode Dessin ; souris et tape inchangées", async () => {
   await p.click('[data-view="day"]');
   await p.click("#today");
+  // Le carnet d’exemple a déjà un cœur à l’encre sur la page du jour. Ses décors
+  // proviennent d’un document chargé après les lignes. Attendre son trait avant
+  // de prendre le décompte de référence et les coordonnées du papier.
+  await p.locator("#spread .cn-day.is-today .cn-ink path[data-id]").first().waitFor({ state: "attached" });
   free = await p.evaluate(() => {
     const b = document.querySelector("#spread [data-block]");
     b.scrollIntoView({ block: "start" });
@@ -1411,6 +1416,7 @@ await step("manuel : composants, erreurs, contraste renforcé et texte à 200 %"
 await step("blocs : clavier, imbrication, deux onglets, annuler, collage riche et reprise", () => testBlocks(b, url));
 await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));
 await step("budget de la palette sur 10 000 entrées", () => benchPalette(b, url));
+await step("bases : cellules, sept vues, glisser, grille virtuelle, GPU et bloc hors ligne", () => testDatabases(b,url));
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

@@ -2555,3 +2555,47 @@ html.gl-on .cn-text[data-gl-text]:not([data-gl-dom]) a[data-gl-inline-link] { co
 body > .cn-searchpanel.cn-wxpanel.cn-move { position: fixed; left: 50%; top: min(12vh, 5rem); transform: translateX(-50%); max-height: 80dvh; overflow: auto; z-index: 60; }
 @media (min-width: 1080px) { body:has(#cn-pages:not([hidden])) #cn-main { margin-inline-start: 16rem; } }
 @media (max-width: 760px) { #cn-pages { inset: .5rem .5rem auto; width: auto; max-height: 80dvh; border: 1px solid var(--line); box-shadow: 0 4px 16px var(--shadow); z-index: 40; } }
+
+/* Bases des collections et vues intégrées */
+.cn-db-page,.db-host,.db-surface,.db-scroll { min-width:0; max-width:100%; }
+.db-host { display:block; font: 1rem var(--serif); color:var(--ink); }
+.db-embed { display:block; margin-block:.6rem; width:100%; }
+.db-toolbar,.db-dialog footer,.db-condition,.db-record-field { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.db-toolbar { margin-block:.6rem; }
+.db-summary,.db-range { color:var(--ink-soft); font: .8rem var(--mono); overflow-wrap:anywhere; }
+.db-scroll,.db-board,.db-calendar { overflow:auto; }
+.db-window { max-height: min(56vh,480px); overflow:auto; overflow-anchor:none; }
+.db-grid { border:1px solid var(--line); }
+.db-grid-row { display:grid; grid-template-columns:var(--db-cols); width:max-content!important; min-width:100%; align-items:stretch; }
+.db-cell,.db-column,.db-calendar h4,.db-calendar .db-card { border:0; border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+.db-column,.db-cell { display:flex; align-items:center; gap:.25rem; padding:.3rem .5rem; min-width:0; height:40px; box-sizing:border-box; white-space:nowrap; overflow:hidden; }
+.db-column { justify-content:space-between; font-weight:bold; }
+.db-resize { border:none; border-inline-end:2px solid currentColor; width:18px; height:24px; padding:0; color:var(--ink-soft); background:transparent; cursor:col-resize; touch-action:none; }
+.db-cell[aria-readonly=false],.db-card,.db-span { cursor:pointer; }
+.db-host :focus-visible,.db-dialog :focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.db-board { display:flex; align-items:start; gap:.5rem; }
+.db-lane { min-width:0; border-inline-start:1px solid var(--line); padding:.3rem; min-height:4rem; }
+.db-board .db-lane { flex:1 0 9rem; }
+.db-lane h4 { margin:0 0 .45rem; font-size:.95rem; }
+.db-card { display:block; width:100%; background:transparent; color:var(--ink); font:inherit; border:0; border-bottom:1px solid var(--line); padding:.35rem; text-align:start; overflow:hidden; text-overflow:ellipsis; }
+.db-card small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.db-calendar { display:grid;grid-template-columns:repeat(7,minmax(4.5rem,1fr)); gap:0; }
+.db-calendar h4 { font: .78rem var(--mono); padding:.25rem; }
+.db-undated { grid-column:1/-1; }
+[data-gl-chip] { background:color-mix(in srgb,var(--ink) 9%,var(--paper)); }
+html.gl-on [data-gl-cell]:not([data-gl-dom]) { background:transparent; color:transparent; border-color:transparent; }
+.db-gallery .db-line { display:flex; gap:.5rem; }
+.db-gallery .db-card { flex:1; min-height:6rem; max-height:155px; border:1px solid var(--line); }
+.db-gallery img,.db-sticker svg { display:block; max-width:100%; height:80px; object-fit:cover; }
+.db-timeline .db-line { display:grid; grid-template-columns:minmax(5rem,30%) 1fr; align-items:center; }
+.db-track { height:1.75rem; position:relative; border-bottom:1px solid var(--line); }
+.db-span { position:absolute; border:0; background:var(--ink-soft); min-height:10px; height:50%; touch-action:none; }
+.db-dialog { color:var(--ink); background:var(--paper); border:1px solid var(--line); width:min(30rem,94vw); max-height:82dvh; padding:1rem; overflow:auto; }
+.db-dialog::backdrop { background:#31291e66; }
+.db-dialog h2 { margin:0 0 .8rem; }
+.db-fields,.db-field,.db-filter-group { display:grid; gap:.4rem; min-width:0; }
+.db-field { margin-bottom:.4rem; }
+.db-dialog footer { margin-top:1rem; justify-content:flex-end; }
+.db-dialog :is(select,input,textarea),.db-toolbar :is(select,input) { max-width:100%; font:inherit; color:var(--ink); background:var(--paper); border:1px solid var(--line); padding:.35em; }
+.db-condition { border-inline-start:1px solid var(--line); padding:.3rem; align-items:end; }
+.db-record-field { justify-content:space-between; padding:.4rem; border-bottom:1px solid var(--line); }

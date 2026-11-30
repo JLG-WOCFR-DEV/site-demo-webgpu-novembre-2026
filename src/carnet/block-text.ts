@@ -13,6 +13,7 @@ export const blockTypes: BlockType[] = [
   "toggle",
   "code",
   "table",
+  "databaseView",
   "pageLink",
   "image",
 ];

@@ -73,6 +73,10 @@ export function paintBlock(row: HTMLElement, body: HTMLElement, e: Line, core: C
   if (e.block === "pageLink" && e.options?.page) {
     pageLink(e.options.page, pageName ?? blocs.openPage);
   }
+  if (e.block === "databaseView") {
+    const host=el("span","db-host db-embed");
+    host.dataset.dbHost=e.options?.page??"";host.dataset.viewId=e.options?.view??"";host.dataset.embed=e.id;detail.append(host);
+  }
   if (detail.childNodes.length) body.append(detail);
 }
 

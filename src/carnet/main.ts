@@ -1,3 +1,5 @@
+import { syncDatabases } from "./database-ui.ts";
+import { systemBase } from "./database-types.ts";
 import { palette, rememberResult } from "./palette.ts";
 import { pageTree, pageDetails } from "./page-tree.ts";
 import { pageHistory, readRoute, validDay } from "./page-route.ts";
@@ -133,6 +135,8 @@ function draw() {
   entryDrag.bindRows();
   reviewPanel?.refresh();
   drawPageNavigation();
+  syncDatabases(spread,{core,anchor:ctx.cur,write:fn=>act(()=>{fn();return true;})===true,draw,
+    journal:id=>{ctx.journalBase=id;if(id)draw();},visit:visitPage,notify:toast});
 }
 
 /** Le mois dont la page prend le thème : celui de la page (jeudi de la semaine), ou ce mois-ci. */
@@ -757,6 +761,7 @@ installBlockActions(spread, {
 });
 spread.addEventListener("click", (ev) => {
   if ((ev.target as HTMLElement).closest("a")) return;
+  if ((ev.target as HTMLElement).closest(".db-host")) return;
   const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-act="edit"]');
   if (t) startEdit(t);
 });
@@ -831,7 +836,7 @@ spread.addEventListener("change", (ev) => {
 
 /* ───── Navigation ───── */
 function visitPage(id: string) {
-  if (id !== KEY_PAGE && !core.collections().some(p => p.id === id)) return toast(pageNav.absente);
+  if (id !== KEY_PAGE && !systemBase(id) && !core.collections().some(p => p.id === id)) return toast(pageNav.absente);
   ctx.col = id;
   if (ctx.view === "collections") draw(); else void openView("collections", ctx.cur);
 }
@@ -865,7 +870,7 @@ function drawPageNavigation() {
     const rows = core.collections(), page = rows.find(p => p.id === ctx.col);
     if (page) pageDetails(colHost.querySelector<HTMLElement>(".cn-page-meta")!, page, rows, core, fn => act(fn), createPage);
   }
-  for (const host of spread.querySelectorAll<HTMLElement>(".cn-day[data-day], .cn-colpage")) {
+  for (const host of spread.querySelectorAll<HTMLElement>(".cn-day[data-day], .cn-colpage, .cn-db-page")) {
     const id = host.dataset.day ?? ctx.col;
     if (!id) continue;
     const refs = core.backlinks(id);
@@ -964,6 +969,7 @@ async function freshCore(sample: boolean) {
   pages.reset(store);
   setSample(sample);
   if (sample) seed(core);
+  core.migrateDatabases();
   core.clearHistory();
   store.commit();
   ctx.from.clear();
@@ -1276,6 +1282,7 @@ async function reveal(e: Entry) {
   else if (sc.startsWith("month:")) await openView("month", `${sc.slice(6)}-01`);
   else if (sc.startsWith("collection:")) {
     ctx.col = sc.slice(11);
+    ctx.journalBase = ctx.col;
     if (ctx.view === "collections") draw();
     else await openView("collections", ctx.cur);
   }
@@ -1314,6 +1321,15 @@ function openSearch(anchor: HTMLElement) {
 $("#cn-search").addEventListener("click", (ev) => openSearch(ev.currentTarget as HTMLElement));
 
 /* ───── Sauvegardes (D10 : locales seulement) ───── */
+function referencedMedia(pageDocuments: Iterable<{ media(): string[] }>) {
+  const refs = new Set<string>();
+  for (const p of pageDocuments) for (const sha of p.media()) refs.add(sha);
+  for (const { options } of core.all()) {
+    if (options?.image) refs.add(options.image);
+    if (options?.cover?.startsWith("photo:")) refs.add(options.cover.slice(6));
+  }
+  return refs;
+}
 /** Le carnet complet au format `.carnet` ; avec les photos pour un export, sans pour une version (elles restent dans l'OPFS). */
 async function makeBackup(withMedia: boolean) {
   await store.flush().catch(() => undefined);
@@ -1321,10 +1337,7 @@ async function makeBackup(withMedia: boolean) {
   const all = await pages.all();
   const media = new Map<string, Uint8Array>();
   if (withMedia) {
-    const refs = new Set<string>();
-    for (const p of all.values()) for (const sha of p.media()) refs.add(sha);
-    for (const e of core.all()) if (e.options?.image) refs.add(e.options.image);
-    for (const sha of refs) {
+    for (const sha of referencedMedia(all.values())) {
       const b = await getMedia(sha);
       if (b) media.set(sha, b);
     }
@@ -1437,6 +1450,14 @@ async function autoVersion() {
 }
 
 /** Revenir à une version : copie de l'état actuel d'abord, puis remplacement (pas une fusion). */
+function updateDatabaseSchema() {
+  if (!core.writable()) setReadOnly(carnet.versionPlusRecente(core.schema()));
+  else if (core.schema() < core.supportedSchema()) {
+    core.migrateDatabases();
+    store.commit();
+  }
+}
+
 async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
   if (readOnly) return void toast(readOnly);
   editing?.close();
@@ -1458,6 +1479,7 @@ async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
   setSample(false);
   if (mediaAvailable()) for (const [sha, b] of r.media) await restoreMedia(sha, b);
   store.append([r.update]);
+  updateDatabaseSchema();
   for (const [key, u] of r.pages) pages.restore(key, u);
   await store.flush().catch(() => undefined);
   await store.flushPages();
@@ -1603,6 +1625,7 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
     // Fichiers d'abord, références ensuite (§ 3.3).
     if (mediaAvailable()) for (const [sha, b] of media) await restoreMedia(sha, b);
     store.append([update]);
+    updateDatabaseSchema();
     for (const [key, u] of restored) pages.restore(key, u);
     draw();
     const added = core.all().length - before;
@@ -1644,6 +1667,7 @@ function renderCloud(note?: string) {
 async function mergeBytes(bytes: Uint8Array) {
   const { update, pages: restored } = await restore(core, bytes);
   store.append([update]);
+  updateDatabaseSchema();
   for (const [key, u] of restored) pages.restore(key, u);
   draw();
 }
@@ -1796,11 +1820,7 @@ async function boot() {
   }
   // Schéma (§ 3.3, vers l'avant seulement) : un carnet écrit par une version plus récente se lit
   // mais ne s'écrit plus ici ; sinon, on le marque du schéma de ce code.
-  if (!core.writable()) setReadOnly(carnet.versionPlusRecente(core.schema()));
-  else if (core.schema() === 0) {
-    core.stampSchema();
-    store.commit();
-  }
+  updateDatabaseSchema();
   core.clearHistory();
   // Protection contre l'éviction (§ 3.3). Chrome l'accorde sans demander à une application installée
   // ou souvent utilisée ; ce n'est pas une sauvegarde.
@@ -1809,7 +1829,7 @@ async function boot() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) void store.flush();
   });
-  if (route.col && route.col !== KEY_PAGE && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
+  if (route.col && route.col !== KEY_PAGE && !systemBase(route.col) && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
   draw();
   watchQuestionClock();
   const cursor = lsGet(reviewCursor)?.match(/^(\d{4}-(?:0[1-9]|1[0-2])):([\s\S]*)$/);
@@ -1830,10 +1850,7 @@ async function boot() {
   if (mediaAvailable()) {
     setTimeout(async () => {
       try {
-        const refs = new Set<string>();
-        for (const p of (await pages.all()).values()) for (const sha of p.media()) refs.add(sha);
-        for (const e of core.all()) if (e.options?.image) refs.add(e.options.image);
-        const r = await sweep(refs);
+        const r = await sweep(referencedMedia((await pages.all()).values()));
         (window as unknown as { __carnetMedia: object }).__carnetMedia = r;
         if (r.missing.length) console.warn(`[carnet] ${r.missing.length} photo(s) référencée(s) sans fichier`);
       } catch (e) {

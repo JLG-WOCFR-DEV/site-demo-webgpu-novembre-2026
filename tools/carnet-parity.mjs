@@ -44,6 +44,15 @@ const results = [];
 for (const dpr of [1, 2]) {
   const ctx = await b.newContext({ viewport: { width: 1200, height: 860 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
   const page = await ctx.newPage();
+  // Initialiser une seule fois les décors et les préférences du premier lancement.
+  // Les deux moteurs relisent ensuite le même carnet enregistré.
+  await page.goto(url);
+  await page.locator(".cn-day.is-today .cn-ink path[data-id]").first().waitFor({ state: "attached" });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await window.__carnet.store.flushPages();
+    await window.__carnet.store.flush();
+  });
   const shots = {};
   for (const r of ["ts", "rs"]) {
     await page.goto(`${url}?rendu=${r}${blocks ? "&vue=jour&date=2034-03-18&lumiere=non" : ""}`);

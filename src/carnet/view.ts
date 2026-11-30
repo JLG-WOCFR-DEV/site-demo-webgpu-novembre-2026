@@ -1,3 +1,4 @@
+import { TRACKERS_DB, MOODS_DB, systemBases,systemBase } from "./database-types.ts";
 /**
  * Carnet — la vue. Le DOM est la vérité que Presse relit et repeint : le texte
  * des entrées porte data-gl-text, le GPU l'imprime à l'encre.
@@ -44,6 +45,7 @@ export type RenderCtx = {
   placeKey?: string;
   /** Collection ouverte dans la vue Collections. */
   col: string | null;
+  journalBase?: string;
   signs: Sign[];
   /** Page du mois : la colonne d'heure porte aussi le jour du rendez-vous. */
   dated?: boolean;
@@ -761,6 +763,7 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
     pinned.type = "button";
     pinned.dataset.keyPage = "";
     sec.append(head, pinned, ol, creation);
+    for(const [id,title] of systemBases){const b=el("button","cn-col-open",title);b.type="button";b.dataset.col=id;sec.append(b);}
     host.append(sec);
   }
   sec.querySelector("[data-key-page]")!.setAttribute("aria-current", String(ctx.col === KEY_PAGE));
@@ -917,18 +920,36 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
     const mv = ctx.core.monthView(monthOf(ctx.cur), ctx.now);
     monthCalendar(left, mv, ctx);
     monthPage(right, mv, ctx, sugIndex);
-    const trackers = ctx.core.trackers(mv.month);
+    const daily = ctx.core.dbQuery(TRACKERS_DB,{},mv.month,0,31).rows;
+    const trackers = ctx.core.trackers(mv.month).map(tr=>{
+      const days=daily.map(r=>r.values[tr.id]===true);
+      return {...tr,days,count:days.filter(Boolean).length};
+    });
     trackersBlock(right, mv.month, ctx.core, ctx.now, trackers);
     monthSummary(right, mv, ctx, trackers);
   } else if (ctx.view === "year") {
     const yv = ctx.core.yearView(Number(ctx.cur.slice(0, 4)), ctx.now);
     yearModeBar(left);
-    yv.months.forEach((m, i) => yearMonth(i < 6 ? left : right, m, ctx));
+    yv.months.forEach((m, i) => {
+      const moods=ctx.core.dbQuery(MOODS_DB,{},m.month,0,31).rows.map(r=>Number(r.values.mood??0));
+      yearMonth(i<6?left:right,{...m,moods},ctx);
+    });
   } else {
     const cols = ctx.core.collections();
-    if (ctx.col !== KEY_PAGE && !cols.some(c => c.id === ctx.col)) ctx.col = cols[0]?.id ?? KEY_PAGE;
+    if (ctx.col !== KEY_PAGE && !systemBase(ctx.col??"") && !cols.some(c => c.id === ctx.col)) ctx.col = cols[0]?.id ?? KEY_PAGE;
     collectionIndex(left, ctx, cols);
-    if (ctx.col === KEY_PAGE) {
+    const db = ctx.col && ctx.journalBase!==ctx.col && ctx.core.dbSpec(ctx.col);
+    let dbPage=right.querySelector<HTMLElement>(".cn-db-page");
+    if(!db)dbPage?.remove();
+    if(db && ctx.col) {
+      right.querySelector(".cn-colpage")?.remove();right.querySelector(".cn-key-page")?.remove();
+      if(!dbPage || dbPage.dataset.id!==ctx.col){
+        dbPage?.remove();dbPage=el("section","cn-db-page");dbPage.dataset.id=ctx.col;
+        const surface=el("div","db-host");surface.dataset.dbHost=ctx.col;
+        dbPage.append(el("h2","cn-label"),surface);right.append(dbPage);
+      }
+      dbPage.querySelector("h2")!.textContent=cols.find(p=>p.id===ctx.col)?.name??systemBases.find(([id])=>id===ctx.col)![1];
+    } else if (ctx.col === KEY_PAGE) {
       right.querySelector(".cn-colpage")?.remove();
       keyPage(right, ctx.signs);
     } else {

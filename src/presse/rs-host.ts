@@ -20,7 +20,7 @@ const WAKE_LAYOUT_MS = 1600;
 const WAKE_INPUT_MS = 400;
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
-export type PresseRsStats = { info: string; frames: number; glyphs: number; rebuilds: number; layoutMs: number; initMs: number; wasmBytes: number };
+export type PresseRsStats = { info: string; frames: number; glyphs: number; databaseQuads:number; rebuilds: number; layoutMs: number; initMs: number; wasmBytes: number };
 export type PresseRs = {
   engine: { readonly asleep: boolean; loseDevice(): void; stats(): PresseRsStats } | null;
   wake(ms?: number): void;
@@ -235,6 +235,7 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) wake(WAKE_LAYOUT_MS);
   });
+  document.addEventListener("scroll",ev=>{if(ev.target instanceof Element && ev.target.closest(".db-host"))relayout();},true);
   new ResizeObserver(relayout).observe(document.body);
   // Thème clair ↔ sombre : couleurs de l'encre et du papier relues (aucune mutation du DOM ne le signale).
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", relayout);
@@ -259,7 +260,7 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
       return asleep;
     },
     loseDevice: () => pw.loseDevice(),
-    stats: () => ({ info: pw.info(), frames: pw.frames(), glyphs: pw.glyphCount(), rebuilds, layoutMs: Math.round(layoutMs * 10) / 10, initMs: Math.round(initMs), wasmBytes }),
+    stats: () => ({ info: pw.info(), frames: pw.frames(), glyphs: pw.glyphCount(), databaseQuads:text.databaseQuads, rebuilds, layoutMs: Math.round(layoutMs * 10) / 10, initMs: Math.round(initMs), wasmBytes }),
   };
   return api;
 }
