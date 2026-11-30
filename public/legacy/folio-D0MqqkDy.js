@@ -222,24 +222,24 @@ function m(m) {
 			W(e, n, Math.min(440, 110 + 70 * t.length), i, "linear"), i = Math.min(260, i + 55);
 		}
 	}
-	function J(e, t, n) {
+	function J(e, t, n, r = !1) {
 		if (!e || S < 0) return;
-		let r = g[S], i = _[S];
-		if (w.matches) W(r, [{ opacity: .8 }, { opacity: 1 }], 100);
+		let i = g[S], a = _[S];
+		if (w.matches) W(i, [{ opacity: .8 }, { opacity: 1 }], 100);
 		else {
-			if (i) {
-				let e = t && l(i, b === "bande" ? h.getBoundingClientRect() : void 0);
+			if (a) {
+				let e = t && l(a, b === "bande" ? h.getBoundingClientRect() : void 0);
 				if (t && e) {
-					let n = i.getBoundingClientRect();
-					W(i, [u(t, n), u(e, n)], 420);
-				} else W(i, [{ opacity: .1 }, { opacity: 1 }], 490);
+					let n = a.getBoundingClientRect();
+					W(a, [u(t, n), u(e, n)], 420);
+				} else r || W(a, [{ opacity: .1 }, { opacity: 1 }], 490);
 			}
-			ie(r, n);
+			ie(i, n);
 		}
 	}
 	function Y(e, t, n = 0) {
 		if (!C.includes(e)) return;
-		let r = S !== e, i = _[S], a = r && t && !w.matches && b === "album";
+		let r = S !== e, i = _[S], a = r && t && !w.matches && b === "album", o;
 		if (a && i?.complete && i.naturalWidth) {
 			let e = i.getBoundingClientRect(), t = h.getBoundingClientRect(), n = new Image();
 			n.alt = "", n.setAttribute("aria-hidden", "true"), n.className = "folio-sortante", n.src = i.currentSrc || i.src, Object.assign(n.style, {
@@ -253,16 +253,25 @@ function m(m) {
 				objectFit: r.objectFit,
 				objectPosition: r.objectPosition,
 				clipPath: r.clipPath
-			}), h.insertBefore(n, h.querySelector(":scope > .folio-sortante")), k.add(n);
-			let o = n.animate([{ opacity: a }, { opacity: 0 }], {
-				duration: 180,
-				easing: c
+			}), h.insertBefore(n, h.querySelector(":scope > .folio-sortante")), k.add(n), o = n;
+			let s = n.animate([{ opacity: a }, { opacity: 0 }], {
+				duration: 420,
+				easing: "ease-in-out"
 			});
-			o.onfinish = () => {
+			s.onfinish = () => {
 				n.remove(), k.delete(n);
 			};
 		}
-		U(a), S = e, G(), q(t, n), r && b === "album" && J(t), r && K();
+		if (U(a), S = e, G(), q(t, n), r && b === "album") {
+			let n = _[e], r = n?.getBoundingClientRect(), i = o?.getBoundingClientRect();
+			J(t, void 0, void 0, !!(i && r && n?.naturalWidth && n.complete && [
+				"left",
+				"top",
+				"width",
+				"height"
+			].every((e) => Math.abs(i[e] - r[e]) < 1)));
+		}
+		r && K();
 	}
 	function X(e, t) {
 		let n = C[C.indexOf(S) + e];

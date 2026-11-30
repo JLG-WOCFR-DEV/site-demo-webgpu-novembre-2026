@@ -66,19 +66,25 @@ try {
   // Deux feuilletages rapides gardent la transparence déjà peinte de la photo intermédiaire.
   await bouton("Le pont rouge").focus();
   await page.keyboard.press("Enter");
+  await piste.locator("figure img").evaluateAll(images => Promise.all(images.map(img => img.decode())));
   const fondu = await folio.evaluate(el => {
     const suivant = el.querySelector(".folio-navigation button:last-child");
     const avancer = () => suivant.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     avancer();
     const photo = el.querySelector("figure:not([hidden]) img");
-    const animation = photo.getAnimations()[0];
+    const dessus = el.querySelector(".folio-sortante");
+    const animation = dessus.getAnimations()[0];
     animation.pause();
     animation.currentTime = 45;
-    const avant = Number(getComputedStyle(photo).opacity);
+    const fond = Number(getComputedStyle(photo).opacity);
+    const avant = Number(getComputedStyle(dessus).opacity);
     avancer();
     const copies = el.querySelectorAll(".folio-sortante");
-    return { avant, apres: Number(copies[0].getAnimations()[0].effect.getKeyframes()[0].opacity), nombre: copies.length };
+    const apres = Number(getComputedStyle(copies[1]).opacity);
+    animation.play();
+    return { avant, apres, fond, nombre: copies.length };
   });
+  assert.equal(fondu.fond, 1);
   assert.equal(fondu.nombre, 2);
   assert.ok(fondu.avant > 0 && fondu.avant < 1 && Math.abs(fondu.avant - fondu.apres) < 0.01);
   await page.waitForFunction(() => !document.querySelector(".folio-sortante"));
@@ -150,7 +156,7 @@ try {
       p.innerHTML = 'Les massifs <em>rouges</em> bordent le chemin. La maison de thé apparaît sous les pins, derrière les branches les plus basses.';
       const avant = p.innerHTML;
       el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-      const photo = f.querySelector("img").getAnimations()[0].effect;
+      const photo = el.querySelector(".folio-sortante").getAnimations()[0].effect;
       const titre = f.querySelector("h2").getAnimations()[0].effect;
       const notice = p.getAnimations()[0].effect;
       return { temps: [photo, titre, notice].map(a => a.getTiming().delay), masques: notice.getKeyframes().length, intact: avant === p.innerHTML };

@@ -258,7 +258,7 @@ function monter(racine: HTMLElement) {
     }
   }
 
-  function entrer(anime: boolean, origine?: Cadrage, titreAvant?: DOMRect) {
+  function entrer(anime: boolean, origine?: Cadrage, titreAvant?: DOMRect, fondOpaque = false) {
     if (!anime || courant < 0) return;
     const f = figures[courant]!;
     const img = photos[courant];
@@ -268,7 +268,7 @@ function monter(racine: HTMLElement) {
       if (origine && fin) {
         const cadre = img.getBoundingClientRect();
         jouer(img, [posePhoto(origine, cadre), posePhoto(fin, cadre)], 420);
-      } else jouer(img, [{ opacity: 0.10 }, { opacity: 1 }], 490);
+      } else if (!fondOpaque) jouer(img, [{ opacity: 0.10 }, { opacity: 1 }], 490);
     }
     revelerLegende(f, titreAvant);
   }
@@ -280,6 +280,7 @@ function monter(racine: HTMLElement) {
     const fondre = change && anime && !reduit.matches && vue === "album";
     // Le tirage peut encore entrer quand on choisit le suivant. Relever son opacité et sa pose
     // avant d'interrompre ses animations, et laisser finir la couche déjà en train de sortir.
+    let sortante: HTMLImageElement | undefined;
     if (fondre && ancienne?.complete && ancienne.naturalWidth) {
       // Uniquement les pixels du tirage précédent. La notice et les commandes gardent leur place.
       const boite = ancienne.getBoundingClientRect(), zone = piste!.getBoundingClientRect();
@@ -294,14 +295,25 @@ function monter(racine: HTMLElement) {
       Object.assign(copie.style, { objectFit: style.objectFit, objectPosition: style.objectPosition, clipPath: style.clipPath });
       piste!.insertBefore(copie, piste!.querySelector(":scope > .folio-sortante"));
       sortantes.add(copie);
-      const retrait = copie.animate([{ opacity: opacite }, { opacity: 0 }], { duration: 180, easing: sortie });
+      sortante = copie;
+      const retrait = copie.animate([{ opacity: opacite }, { opacity: 0 }], { duration: 420, easing: "ease-in-out" });
       retrait.onfinish = () => { copie.remove(); sortantes.delete(copie); };
     }
     annuler(fondre);
     courant = i;
     afficher();
     caler(anime, vitesse);
-    if (change && vue === "album") entrer(anime);
+    if (change && vue === "album") {
+      const nouvelle = photos[i];
+      const arrivee = nouvelle?.getBoundingClientRect();
+      const depart = sortante?.getBoundingClientRect();
+      // À cadre égal, seul le tirage du dessus se dissout. Le papier ne transparaît
+      // jamais entre les deux photos. Pour deux formats différents, adoucir aussi les bords entrants.
+      const memeCadre = depart && arrivee && nouvelle?.naturalWidth && nouvelle.complete &&
+        (["left", "top", "width", "height"] as const).every(cle =>
+          Math.abs(depart[cle] - arrivee[cle]) < 1);
+      entrer(anime, undefined, undefined, Boolean(memeCadre));
+    }
     if (change) signaler();
   }
   function avancer(sens: number, anime: boolean) {
