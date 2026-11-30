@@ -99,7 +99,40 @@ function buildChainList() {
   }
 }
 
+/** N'écrit que ce qui change : un texte réécrit à l'identique relance quand même style et mise en page. */
+const ecrire = (el: Element | null, s: string) => {
+  if (el && el.textContent !== s) el.textContent = s;
+};
+
+/*
+ * Le compteur n'est mis à jour que visible : le moteur envoie ses mesures toutes les 400 ms, même au repos et la page
+ * ailleurs ; elles réécrivaient le tableau et la jauge pour personne (style et mise en page à chaque fois). La dernière
+ * mesure attend, et s'affiche quand le compteur revient à l'écran.
+ */
+let compteurVu = true;
+let compteurSuivi = false;
+let enAttente: Timings | null = null;
+
 export function showTimings(t: Timings) {
+  if (!compteurSuivi) {
+    compteurSuivi = true;
+    const meter = document.querySelector("[data-cost-rows]")?.closest(".meter");
+    if (meter && "IntersectionObserver" in window) {
+      compteurVu = false;
+      new IntersectionObserver((e) => {
+        compteurVu = e.some((x) => x.isIntersecting);
+        if (compteurVu && enAttente) {
+          const m = enAttente;
+          enAttente = null;
+          showTimings(m);
+        }
+      }).observe(meter);
+    }
+  }
+  if (!compteurVu) {
+    enAttente = t;
+    return;
+  }
   const rows = document.querySelector("[data-cost-rows]");
   const total = document.querySelector("[data-cost-total]");
   const res = document.querySelector("[data-cost-res]");
@@ -116,16 +149,20 @@ export function showTimings(t: Timings) {
     }
   }
   [...rows.children].forEach((tr, i) => {
-    tr.children[2]!.textContent = t.gpu ? fmt(t.ms[i] ?? 0) : "—";
+    ecrire(tr.children[2]!, t.gpu ? fmt(t.ms[i] ?? 0) : "—");
   });
-  total.textContent = t.gpu ? fmt(t.total) : "—";
-  if (res) res.textContent = `${window.innerWidth} × ${window.innerHeight} @${fmt(Math.min(devicePixelRatio, 2), 1)}`;
-  if (bar) bar.style.width = `${Math.min(100, ((t.gpu ? t.total : t.cpu) / 10) * 100)}%`;
-  if (readout) {
-    readout.textContent = t.gpu
-      ? `Budget : 8 ms. CPU de la frame : ${fmt(t.cpu)} ms. ${Math.round(t.fps)} images par seconde.`
-      : `Ce navigateur n'expose pas les horodatages GPU : temps GPU non mesuré. CPU de la frame : ${fmt(t.cpu)} ms, ${Math.round(t.fps)} images par seconde.`;
+  ecrire(total, t.gpu ? fmt(t.total) : "—");
+  ecrire(res, `${window.innerWidth} × ${window.innerHeight} @${fmt(Math.min(devicePixelRatio, 2), 1)}`);
+  if (bar) {
+    const v = `scaleX(${(Math.min(100, ((t.gpu ? t.total : t.cpu) / 10) * 100) / 100).toFixed(3)})`;
+    if (bar.style.transform !== v) bar.style.transform = v;
   }
+  ecrire(
+    readout,
+    t.gpu
+      ? `Budget : 8 ms. CPU de la frame : ${fmt(t.cpu)} ms. ${Math.round(t.fps)} images par seconde.`
+      : `Ce navigateur n'expose pas les horodatages GPU : temps GPU non mesuré. CPU de la frame : ${fmt(t.cpu)} ms, ${Math.round(t.fps)} images par seconde.`,
+  );
 }
 
 export function showLayout(info: { glyphs: number; atlas: number; msdf: number; textures: number; drops: number }) {

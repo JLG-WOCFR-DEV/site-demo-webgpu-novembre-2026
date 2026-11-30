@@ -752,12 +752,15 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 1px;
   overflow: hidden;
 }
+/* La jauge s'allonge par transform (sur le compositeur) : une transition de width relançait la mise en page à chaque
+   image de l'écran, 60 % du temps (une mesure toutes les 400 ms, 250 ms de transition). */
 .budget-fill {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 0;
+  inset: 0;
   background: var(--ink);
-  transition: width 0.25s linear;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s linear;
 }
 .budget-mark {
   position: absolute;
