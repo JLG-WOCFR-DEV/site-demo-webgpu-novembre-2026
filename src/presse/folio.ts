@@ -7,6 +7,12 @@ const libelles = { bande: "Bande", grille: "Grille", album: "Album" };
 const normaliser = (texte: string) => texte.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr").trim();
 const numero = (n: number) => String(n).padStart(2, "0");
 const sortie = "cubic-bezier(0.23,1,0.32,1)";
+// Album : comme un tirage dans le révélateur. Le tirage précédent s'efface d'un coup ; le cadre du nouveau, à son
+// format, paraît d'abord en papier (PAPIER_MS au moins, le temps que l'image soit décodée), puis l'image y monte en
+// REVELATEUR_MS. Les vignettes suivent la sélection en vague, à CASCADE_MS d'écart, 8 au plus.
+const PAPIER_MS = 90;
+const REVELATEUR_MS = 520;
+const CASCADE_MS = 30;
 
 // Boîte du bitmap et partie visible. Deux cartes peuvent montrer la même photo avec des
 // cadrages différents (cover, contain, centrée ou alignée au bord).
@@ -102,7 +108,7 @@ function monter(racine: HTMLElement) {
   const mouvements = new Map<Element, Animation>();
   const ressort = new Ressort(0, REGLAGES.doux);
   let rappel = 0, finMolette = 0;
-  const sortantes = new Set<HTMLImageElement>();
+  const voiles = new Set<HTMLElement>();
   let geste: { id: number; x: number; y: number; depart: number; tenu: boolean; frein: boolean } | null = null;
   let bloquerClic = false;
 
@@ -167,7 +173,7 @@ function monter(racine: HTMLElement) {
     if (piste!.hasPointerCapture(id)) piste!.releasePointerCapture(id);
   }
 
-  function annuler(garderFondu = false) {
+  function annuler() {
     libererGeste();
     clearTimeout(finMolette);
     finMolette = 0;
@@ -175,10 +181,8 @@ function monter(racine: HTMLElement) {
     rappel = 0;
     for (const a of mouvements.values()) a.cancel();
     mouvements.clear();
-    if (!garderFondu) {
-      for (const copie of sortantes) copie.remove();
-      sortantes.clear();
-    }
+    for (const voile of voiles) voile.remove();
+    voiles.clear();
   }
 
   function jouer(el: Element, images: Keyframe[], duree: number, delai = 0, courbe = sortie) {
@@ -236,7 +240,7 @@ function monter(racine: HTMLElement) {
     rappel = requestAnimationFrame(avancerRessort);
   }
 
-  function revelerLegende(f: HTMLElement, titreAvant?: DOMRect) {
+  function revelerLegende(f: HTMLElement, titreAvant?: DOMRect, decalage = 0) {
     const titre = titreDe(f);
     if (titre) {
       const fin = titre.getBoundingClientRect();
@@ -244,21 +248,21 @@ function monter(racine: HTMLElement) {
         const depart = `translate(${titreAvant.left - fin.left}px,${titreAvant.top - fin.top}px) scale(${titreAvant.height / fin.height})`;
         jouer(titre, [{ transform: depart, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], 390);
       } else {
-        jouer(titre, [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(.28em)" }, { clipPath: "inset(0)", transform: "none" }], 235, 70);
+        jouer(titre, [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(.28em)" }, { clipPath: "inset(0)", transform: "none" }], 235, decalage + 70);
       }
     }
     const notices = [...f.querySelectorAll("figcaption p")].filter(p => p !== titre && !p.contains(titre ?? null));
-    let delai = 155;
+    let delai = decalage + 155;
     for (const notice of notices) {
       const lignes = finsDeLignes(notice);
       const images: Keyframe[] = [{ clipPath: "inset(0 0 100% 0)", easing: sortie }];
       for (const fin of lignes) images.push({ clipPath: `inset(0 0 ${100 * (1 - fin)}% 0)`, easing: sortie });
       jouer(notice, images, Math.min(440, 110 + 70 * lignes.length), delai, "linear");
-      delai = Math.min(260, delai + 55);
+      delai = Math.min(decalage + 260, delai + 55);
     }
   }
 
-  function entrer(anime: boolean, origine?: Cadrage, titreAvant?: DOMRect, fondOpaque = false) {
+  function entrer(anime: boolean, origine?: Cadrage, titreAvant?: DOMRect) {
     if (!anime || courant < 0) return;
     const f = figures[courant]!;
     const img = photos[courant];
@@ -268,53 +272,68 @@ function monter(racine: HTMLElement) {
       if (origine && fin) {
         const cadre = img.getBoundingClientRect();
         jouer(img, [posePhoto(origine, cadre), posePhoto(fin, cadre)], 420);
-      } else if (!fondOpaque) jouer(img, [{ opacity: 0.10 }, { opacity: 1 }], 490);
+      } else jouer(img, [{ opacity: 0.10 }, { opacity: 1 }], 490);
     }
     revelerLegende(f, titreAvant);
+  }
+
+  // Le cadre du nouveau tirage, à son format, en papier ; le voile se lève quand l'image est décodée (PAPIER_MS au
+  // moins, une seconde au plus) et l'image monte en densité, comme dans le révélateur. Le voile couvre l'image et
+  // elle seule : la notice et les commandes gardent leur place.
+  function developper(img: HTMLImageElement) {
+    const boite = img.getBoundingClientRect(), zone = piste!.getBoundingClientRect();
+    if (!boite.width || !boite.height) return;
+    const voile = document.createElement("div");
+    voile.className = "folio-voile";
+    voile.setAttribute("aria-hidden", "true");
+    Object.assign(voile.style, { left: boite.left - zone.left + "px", top: boite.top - zone.top + "px", width: boite.width + "px", height: boite.height + "px" });
+    piste!.append(voile);
+    voiles.add(voile);
+    const pose = performance.now();
+    const lever = () => {
+      if (!voiles.has(voile)) return;
+      const a = voile.animate([{ opacity: 1 }, { opacity: 0 }], {
+        // Linéaire : la densité monte à vitesse constante, comme dans le bain. Rempli des deux côtés : le voile levé
+        // reste transparent jusqu'à son retrait (sinon une image de papier entre la fin et onfinish).
+        duration: REVELATEUR_MS, delay: Math.max(0, PAPIER_MS - (performance.now() - pose)), easing: "linear", fill: "both",
+      });
+      a.onfinish = () => { voile.remove(); voiles.delete(voile); };
+    };
+    if (img.complete && img.naturalWidth) lever();
+    else void Promise.race([img.decode().catch(() => undefined), new Promise(r => setTimeout(r, 1000))]).then(lever);
+  }
+
+  // Les vignettes rejoignent leur place en vague : la plus proche de la sélection d'abord, les autres à CASCADE_MS
+  // d'écart. Les positions de départ sont celles déjà peintes (une vague interrompue repart d'où elle en est).
+  function releverVignettes() {
+    return new Map(visibles.map(i => [vignettes[i]!, vignettes[i]!.getBoundingClientRect().top]));
+  }
+  function vaguer(avant: Map<HTMLElement, number>) {
+    const zone = index.getBoundingClientRect(), choisi = visibles.indexOf(courant);
+    const arrivees = visibles.map(i => vignettes[i]!.getBoundingClientRect());
+    visibles.forEach((i, rang) => {
+      const b = vignettes[i]!, depart = avant.get(b), fin = arrivees[rang]!;
+      if (depart === undefined || Math.abs(depart - fin.top) < 0.5 || fin.bottom < zone.top || fin.top > zone.bottom) return;
+      jouer(b, [{ transform: `translateY(${depart - fin.top}px)` }, { transform: "none" }], 380, CASCADE_MS * Math.min(8, Math.abs(rang - choisi)));
+    });
   }
 
   function choisir(i: number, anime: boolean, vitesse = 0) {
     if (!visibles.includes(i)) return;
     const change = courant !== i;
-    const ancienne = photos[courant];
-    const fondre = change && anime && !reduit.matches && vue === "album";
-    // Le tirage peut encore entrer quand on choisit le suivant. Relever son opacité et sa pose
-    // avant d'interrompre ses animations, et laisser finir la couche déjà en train de sortir.
-    let fenetre: DOMRect | undefined;
-    if (fondre && ancienne?.complete && ancienne.naturalWidth) {
-      // Uniquement les pixels du tirage précédent. La notice et les commandes gardent leur place.
-      const boite = ancienne.getBoundingClientRect(), zone = piste!.getBoundingClientRect();
-      const copie = new Image();
-      copie.alt = "";
-      copie.setAttribute("aria-hidden", "true");
-      copie.className = "folio-sortante";
-      copie.src = ancienne.currentSrc || ancienne.src;
-      Object.assign(copie.style, { left: boite.left - zone.left + "px", top: boite.top - zone.top + "px", width: boite.width + "px", height: boite.height + "px" });
-      const style = getComputedStyle(ancienne);
-      const opacite = style.opacity;
-      Object.assign(copie.style, { objectFit: style.objectFit, objectPosition: style.objectPosition, clipPath: style.clipPath });
-      piste!.insertBefore(copie, piste!.querySelector(":scope > .folio-sortante"));
-      sortantes.add(copie);
-      const visible = cadrage(ancienne)?.visible;
-      if (visible) fenetre = new DOMRect(visible.gauche, visible.haut, visible.droite - visible.gauche, visible.bas - visible.haut);
-      const retrait = copie.animate([{ opacity: opacite }, { opacity: 0 }], { duration: 420, easing: "ease-in-out" });
-      retrait.onfinish = () => { copie.remove(); sortantes.delete(copie); };
-    }
-    annuler(fondre);
+    const developpe = change && anime && !reduit.matches && vue === "album";
+    const avantVignettes = developpe && !index.hidden ? releverVignettes() : undefined;
+    annuler();
     courant = i;
     afficher();
     caler(anime, vitesse);
     if (change && vue === "album") {
       const nouvelle = photos[i];
-      // Le nouveau tirage est opaque dans la zone commune. Seuls ses bords
-      // encore hors du cadre se découvrent pendant que l'ancien tirage se dissout.
-      const debut = fenetre && nouvelle?.complete ? cadrage(nouvelle, fenetre) : undefined;
-      const fin = debut && nouvelle ? cadrage(nouvelle) : undefined;
-      entrer(anime, undefined, undefined, Boolean(debut && fin));
-      if (nouvelle && debut && fin && debut.masque !== fin.masque) {
-        const cadre = nouvelle.getBoundingClientRect();
-        jouer(nouvelle, [posePhoto(debut, cadre), posePhoto(fin, cadre)], 420, 0, "ease-in-out");
-      }
+      if (developpe && nouvelle) {
+        developper(nouvelle);
+        revelerLegende(figures[i]!, undefined, PAPIER_MS);
+      } else entrer(anime);
+      if (avantVignettes) vaguer(avantVignettes);
     }
     if (change) signaler();
   }

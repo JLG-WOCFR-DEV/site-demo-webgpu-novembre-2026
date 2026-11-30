@@ -63,31 +63,40 @@ try {
   await page.mouse.click(cadre.x + cadre.width * .4, y);
   assert.equal(await folio.getAttribute("data-folio"), "album");
 
-  // Deux feuilletages rapides gardent la transparence déjà peinte de la photo intermédiaire.
+  // Feuilleter : le tirage précédent s'efface d'un coup, le cadre du suivant paraît en papier, puis le voile se lève.
+  // Un second feuilletage pendant le révélateur repart du papier, sans voile en trop.
   await bouton("Le pont rouge").focus();
   await page.keyboard.press("Enter");
   await piste.locator("figure img").evaluateAll(images => Promise.all(images.map(img => img.decode())));
-  const fondu = await folio.evaluate(el => {
+  const revele = await folio.evaluate(el => {
     const suivant = el.querySelector(".folio-navigation button:last-child");
     const avancer = () => suivant.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     avancer();
+    const visibles = el.querySelectorAll("figure:not([hidden])").length;
     const photo = el.querySelector("figure:not([hidden]) img");
-    const dessus = el.querySelector(".folio-sortante");
-    const animation = dessus.getAnimations()[0];
-    animation.pause();
-    animation.currentTime = 45;
-    const fond = Number(getComputedStyle(photo).opacity);
-    const avant = Number(getComputedStyle(dessus).opacity);
+    const voile = el.querySelector(".folio-voile");
+    const leve = voile.getAnimations()[0];
+    leve.pause();
+    const papier = leve.effect.getTiming().delay;
+    const densite = [0, papier + 130, papier + 260, papier + 519].map(t => {
+      leve.currentTime = t;
+      return Number(getComputedStyle(voile).opacity);
+    });
+    const a = photo.getBoundingClientRect(), b = voile.getBoundingClientRect();
+    const ecart = Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
     avancer();
-    const copies = el.querySelectorAll(".folio-sortante");
-    const apres = Number(getComputedStyle(copies[1]).opacity);
-    animation.play();
-    return { avant, apres, fond, nombre: copies.length };
+    const apres = el.querySelectorAll(".folio-voile");
+    const nouveau = Number(getComputedStyle(apres[0]).opacity);
+    return { visibles, opacitePhoto: Number(getComputedStyle(photo).opacity), papier, densite, ecart, nombre: apres.length, nouveau };
   });
-  assert.equal(fondu.fond, 1);
-  assert.equal(fondu.nombre, 2);
-  assert.ok(fondu.avant > 0 && fondu.avant < 1 && Math.abs(fondu.avant - fondu.apres) < 0.01);
-  await page.waitForFunction(() => !document.querySelector(".folio-sortante"));
+  assert.equal(revele.visibles, 1);
+  assert.equal(revele.opacitePhoto, 1);
+  assert.ok(revele.papier >= 60 && revele.ecart < 1);
+  assert.equal(revele.densite[0], 1);
+  assert.ok(revele.densite[1] > revele.densite[2] && revele.densite[2] > revele.densite[3] && revele.densite[3] < 0.05);
+  assert.equal(revele.nombre, 1);
+  assert.equal(revele.nouveau, 1);
+  await page.waitForFunction(() => !document.querySelector(".folio-voile"));
 
   await bouton("Yosemite").focus();
   await page.keyboard.press("ArrowDown");
@@ -156,7 +165,7 @@ try {
       p.innerHTML = 'Les massifs <em>rouges</em> bordent le chemin. La maison de thé apparaît sous les pins, derrière les branches les plus basses.';
       const avant = p.innerHTML;
       el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-      const photo = el.querySelector(".folio-sortante").getAnimations()[0].effect;
+      const photo = el.querySelector(".folio-voile").getAnimations()[0].effect;
       const titre = f.querySelector("h2").getAnimations()[0].effect;
       const notice = p.getAnimations()[0].effect;
       return { temps: [photo, titre, notice].map(a => a.getTiming().delay), masques: notice.getKeyframes().length, intact: avant === p.innerHTML };
@@ -164,7 +173,7 @@ try {
     assert.ok(lecture.intact && lecture.masques >= 3);
     assert.ok(lecture.temps[0] < lecture.temps[1] && lecture.temps[1] < lecture.temps[2]);
   }
-  // D'un portrait à un paysage, le centre reste opaque et les marges s'ouvrent.
+  // D'un portrait à un paysage : le papier prend d'emblée le format du paysage, le portrait a disparu.
   for (const largeur of [390, 1280]) {
     await page.setViewportSize({ width: largeur, height: 844 });
     await page.reload();
@@ -181,22 +190,28 @@ try {
       await Promise.all([portrait.decode(), paysage.decode()]);
       const ancien = portrait.getBoundingClientRect();
       el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-      const ouverture = paysage.getAnimations()[0];
-      ouverture.pause();
-      const poses = [0, 210, 419].map(t => {
-        ouverture.currentTime = t;
-        const style = getComputedStyle(paysage);
-        const valeurs = style.clipPath.match(/[\d.]+/g).map(Number);
-        return { droite: valeurs[1] ?? valeurs[0], opacite: Number(style.opacity) };
-      });
-      return { poses, largeur: paysage.getBoundingClientRect().width, ancienne: ancien.width };
+      const voile = el.querySelector(".folio-voile").getBoundingClientRect(), image = paysage.getBoundingClientRect();
+      return { ancienne: ancien.width, voile: voile.width, image: image.width, hauteur: Math.abs(voile.height - image.height), portraitCache: portrait.closest("figure").hidden };
     });
-    assert.ok(cadre.largeur > cadre.ancienne && cadre.poses.every(p => p.opacite === 1));
-    const [debut, milieu, fin] = cadre.poses;
-    assert.ok(debut.droite > milieu.droite && milieu.droite > fin.droite && fin.droite < 1);
+    assert.ok(cadre.portraitCache && cadre.voile > cadre.ancienne && Math.abs(cadre.voile - cadre.image) < 1 && cadre.hauteur < 1);
   }
+
+  // Une colonne de vignettes qui défile : elle suit la sélection en vague, la plus proche d'abord.
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.reload();
+  await folio.waitFor();
+  await bouton("Album").focus();
+  await page.keyboard.press("Enter");
+  const vague = await folio.evaluate(el => {
+    const index = el.querySelector(".folio-index");
+    for (let k = 0; k < 4; k++) el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    const choisi = [...index.children].findIndex(b => b.getAttribute("aria-pressed") === "true");
+    return { defile: index.scrollHeight > index.clientHeight, retards: [...index.children].flatMap((b, i) => b.getAnimations().map(a => [Math.abs(i - choisi), a.effect.getTiming().delay])) };
+  });
+  assert.ok(vague.defile && vague.retards.length > 1);
+  for (const [d1, r1] of vague.retards) for (const [d2, r2] of vague.retards) if (d1 < d2) assert.ok(r1 <= r2);
   assert.deepEqual(erreurs, []);
-  console.log("Folio : filtres interrompus, reprise du lancer, feuilletage rapide, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
+  console.log("Folio : filtres interrompus, reprise du lancer, révélateur, vague des vignettes, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
 } finally {
   await navigateur?.close();
   await serveur.close();

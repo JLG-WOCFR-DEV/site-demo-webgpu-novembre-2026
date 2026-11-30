@@ -31,7 +31,8 @@
 .folio-pret[data-folio=album] figcaption :is(h1,h2,h3,h4,h5,h6,strong):not(p *) { font-size: clamp(1.5rem,2.7cqi,2.5rem); font-weight: 520; line-height: 1.06; letter-spacing: -.04em; }
 .folio-pret[data-folio=album] figcaption p { margin-block-start: .65em; max-width: 32ch; color: inherit; font-size: clamp(.9375rem,1.18cqi,1.0625rem); line-height: 1.42; }
 .folio-pret[data-folio=album] figure > picture { display: block; min-width: 0; max-width: 100%; }
-.folio-sortante { position: absolute; z-index: 1; pointer-events: none; }
+/* Le papier du révélateur : le cadre du tirage suivant avant que l'image n'y monte (folio.ts, developper). */
+.folio-voile { position: absolute; z-index: 1; pointer-events: none; background: color-mix(in srgb,currentColor 7%,var(--folio-papier,#faf9f5)); }
 .folio-index { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 4px; max-height: min(60vh,36rem); overflow: auto; scrollbar-width: thin; }
 .folio-index button { flex: none; border: 0; padding: 3px; background: transparent; opacity: .58; }
 .folio-index button[aria-pressed=true] { opacity: 1; box-shadow: inset 0 0 0 1px currentColor; }
