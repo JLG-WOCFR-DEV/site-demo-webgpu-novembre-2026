@@ -118,3 +118,21 @@ test("jusquALaTranche : le temps qui reste avant l'image suivante du film", () =
   const u = 3.333;
   assert.equal(Math.floor((u + jusquALaTranche(u) / 1000 + 1e-9) * 24), Math.floor(u * 24) + 1);
 });
+
+test("attendre : après une image au calme, la suivante attend la tranche ; pas pendant la grâce ni en mouvement réduit", () => {
+  const c = cadence();
+  c.reveiller(0);
+  // Pendant la grâce, ou tant que les données n'ont pas été identiques CALME fois : chaque image.
+  for (let i = 0; i <= CALME; i++) c.fin(7, { agite: false, t: i / 100 });
+  assert.equal(c.attendre(GRACE_MS - 1, true), false);
+  assert.equal(c.attendre(GRACE_MS, true), true);
+  // Mouvement réduit : pas de film (le moteur dort, `debut` le décide).
+  assert.equal(c.attendre(GRACE_MS, false), false);
+  // Un passage de contrôle demandé : l'image suivante est rendue, sans attente.
+  c.controler();
+  assert.equal(c.attendre(GRACE_MS, true), false);
+  assert.equal(c.debut(GRACE_MS, { force: false, temps: true, t: 1 }), "rendre");
+  // Des données qui changent : retour à chaque image.
+  c.fin(8, { agite: false, t: 1 });
+  assert.equal(c.attendre(GRACE_MS, true), false);
+});

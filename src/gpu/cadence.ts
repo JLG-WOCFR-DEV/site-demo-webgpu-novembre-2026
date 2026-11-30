@@ -110,6 +110,13 @@ export function cadence(o: { film?: number; grace?: number; calme?: number } = {
       if (!e.temps) return "dormir";
       return Math.floor(e.t * film) === tranche ? "sauter" : "rendre";
     },
+    /**
+     * Après une image rendue (et `fin`) : la suivante peut-elle attendre la tranche du film ? Vrai quand `debut`
+     * sauterait les rappels jusque-là — le moteur s'épargne alors le rappel qui ne ferait que lancer l'attente.
+     */
+    attendre(now: number, temps: boolean) {
+      return temps && !controle && now - mouvement >= grace && memes >= seuil;
+    },
     /** Après l'envoi d'une image : son empreinte, et si elle a bougé autrement (simulation, texture). */
     fin(empreinte: number, e: { agite: boolean; t: number }) {
       tranche = Math.floor(e.t * film);

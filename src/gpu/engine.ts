@@ -896,6 +896,18 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // lente (gouverneur).
   let attente: ReturnType<typeof setTimeout> | 0 = 0;
   let reprise = false;
+  /** Plus de rappel jusqu'à la tranche du film qui suit l'heure `t` (s) ; une entrée l'avance (reveiller). */
+  const attendreTranche = (t: number) => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    idle = true;
+    attente = setTimeout(() => {
+      attente = 0;
+      if (destroyed || raf) return;
+      reprise = true;
+      raf = requestAnimationFrame(frame);
+    }, jusquALaTranche(t) * timeScale());
+  };
   const reveiller = () => {
     if (destroyed) return;
     raisons.reveils++;
@@ -986,17 +998,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     });
     if (decision !== "rendre") {
       raisons.sautees++;
-      idle = true;
-      cancelAnimationFrame(raf);
-      raf = 0;
-      if (decision === "sauter") {
-        attente = setTimeout(() => {
-          attente = 0;
-          if (destroyed || raf) return;
-          reprise = true;
-          raf = requestAnimationFrame(frame);
-        }, jusquALaTranche(tFilm) * timeScale());
-      } else {
+      if (decision === "sauter") attendreTranche(tFilm);
+      else {
+        idle = true;
+        cancelAnimationFrame(raf);
+        raf = 0;
         if (!observe) {
           observe = true;
           veille.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -1767,6 +1773,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       lastTimings = now;
       hooks.onTimings?.({ ms: [...avg], total: avg.reduce((a, b) => a + b, 0), gpu: canTime, cpu: cpuAvg, fps });
     }
+    // Au calme, cadence film : l'image suivante attend sa tranche dès maintenant — un seul rappel par image, celui qui
+    // la rend (sinon le rappel d'après ne servait qu'à lancer l'attente).
+    if (!needLayout && !recorder && !snapshot.busy && cad.attendre(performance.now(), !motion.reduced)) attendreTranche(time);
   };
 
   images.collect();
