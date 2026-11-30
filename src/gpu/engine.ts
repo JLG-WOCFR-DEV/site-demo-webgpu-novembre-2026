@@ -510,6 +510,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   let hero = { index: -1, first: 0, count: 0 };
   let introPending = !motion.reduced;
   let introStart = -1;
+  // Lettres de l'ouverture au repos : des ressorts amortis, sans mouvement propre (le plus lent s'éteint en
+  // exp(−1,8 t)). HERO_REPOS_MS après la dernière perturbation (l'arrivée, le pointeur qui bouge, le défilement),
+  // l'écart restant est sous le millième de pixel : la simulation s'arrête, les lettres restent posées, et le moteur
+  // peut trouver le calme (cadence.ts). Elle reprend au premier geste.
+  const HERO_REPOS_MS = 8000;
+  // L'arrivée : la dernière lettre part 1,13 s au plus après le départ (délais posés à l'initialisation).
+  const HERO_ARRIVEE_MS = 1300;
+  let heroPerturbe = Number.NEGATIVE_INFINITY;
 
   /* Calcul : encre */
   const inkCount = innerWidth < 900 ? 16384 : 65536;
@@ -1452,14 +1460,16 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const heroBox = heroEl?.getBoundingClientRect();
     const heroOn = !menuOpen && !reduced && !!heroBox && hero.count > 0 && simBind && heroBox.bottom > -200 && heroBox.top < cssH + 200;
     if (heroOn && introStart === -2) introStart = now;
+    if (heroOn && ((introStart >= 0 && now - introStart < HERO_ARRIVEE_MS) || Math.hypot(pvx, pvy) > 2 || Math.abs(velocity) > 2)) heroPerturbe = now;
+    const heroSim = heroOn && now - heroPerturbe < HERO_REPOS_MS;
     const inkEl = document.querySelector<HTMLElement>('[data-gl-stage="ink"]');
     const inkBox = inkEl?.getBoundingClientRect();
     const inkOn = !menuOpen && !!inkBox && inkBox.width > 0 && inkBox.bottom > 0 && inkBox.top < cssH;
     // Une simulation fait avancer un état qui vit sur le GPU : l'empreinte des données ne le voit pas, c'est un mouvement.
-    simule = heroOn || (inkOn && (!reduced || !inkPrerolled)) || !!fluidPlate;
-    if (heroOn || inkOn || fluidPlate) {
+    simule = heroSim || (inkOn && (!reduced || !inkPrerolled)) || !!fluidPlate;
+    if (heroSim || inkOn || fluidPlate) {
       const cp = enc.beginComputePass({ label: "calcul", timestampWrites: ts(0, "both") });
-      if (heroOn && heroBox) {
+      if (heroSim && heroBox) {
         const sub = 2;
         simData.set([dt / sub, introStart < 0 ? 99 : (now - introStart) / 1000, 0, hero.count], 0);
         simData.set([pointer.x - heroBox.left, pointer.y - heroBox.top, pointer.inside ? 1 : 0, hero.first], 4);
@@ -1712,7 +1722,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
           for (let g = 0; g < groups; g++) {
             const d = Number(v[g * 2 + 1]! - v[g * 2]!) / 1e6;
             const valid = Number.isFinite(d) && d >= 0 && d < 1000;
-            const skipped = (!c.bloom && g >= 2 && g <= 4) || (g === 0 && !heroOn && !inkOn && !fluidPlate);
+            const skipped = (!c.bloom && g >= 2 && g <= 4) || (g === 0 && !heroSim && !inkOn && !fluidPlate);
             avg[g] = skipped ? 0 : valid ? avg[g]! * 0.9 + d * 0.1 : avg[g]!;
           }
           r.buf.unmap();
