@@ -461,11 +461,15 @@ axe ; rubans conservés après restauration.
 ### L7 — Suivis dessinés et modèles de collections (1 session)
 
 **L7.1 Formes de suivi** (préférence `suivi:<id>.forme`)
-- [ ] `grille` (actuelle), `cercle` (30 pétales en anneau, SVG), `chaine` (maillons reliés quand deux
+- [x] `grille` (actuelle), `cercle` (28 à 31 pétales en anneau, SVG), `chaine` (maillons reliés quand deux
       jours se suivent), `verre` (se remplit à proportion du mois), `etagere` (une case = un livre de
       hauteur variable et stable). Chaque forme reste une liste de boutons nommés (« Lire, 12, coché »).
-- [ ] Sélecteur par suivi (menu « forme »). Couleur : une des trois du thème, au choix.
-- [ ] Sur téléphone, `cercle` et `verre` tiennent en 160 px de large ; la grille défile comme aujourd'hui.
+- [x] Sélecteur par suivi (menu « forme »). Couleur : une des trois du thème, au choix.
+- [x] Sur téléphone, `cercle` et `verre` tiennent en 160 px de large ; la grille défile comme aujourd'hui.
+
+Les cinq formes utilisent les mêmes jours cochés. Les préférences sont propres à chaque suivi.
+Le cercle propose des cases agrandies, activées par défaut sur les écrans tactiles.
+Le parcours navigateur vérifie la forme, la couleur et les coches après réouverture hors ligne.
 
 **L7.2 Modèles de collections** (`src/carnet/templates.ts`)
 - [ ] « Nouvelle collection » propose : Vide, Livres à lire, Films et séries, Liste de souhaits, Voyage

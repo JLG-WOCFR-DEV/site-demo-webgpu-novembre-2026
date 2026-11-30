@@ -29,6 +29,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
+import { setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
 import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type Place, type Suggestion } from "./core.ts";
@@ -693,6 +694,11 @@ function moveEntry(id: string, to: Place) {
 
 // Renommer une collection : le titre est un champ ; l'écriture part à la validation.
 spread.addEventListener("change", (ev) => {
+  if (ev.target instanceof HTMLSelectElement && ev.target.dataset.trackerStyle) {
+    const select = ev.target;
+    if (act(() => { setTrackerStyle(core, select.dataset.trackerStyle!, select.dataset.field!, select.value); return true; }) === undefined) draw();
+    return;
+  }
   const t = ev.target as HTMLInputElement;
   if (t.id !== "in-colname" || !t.dataset.col) return;
   const v = t.value.trim();

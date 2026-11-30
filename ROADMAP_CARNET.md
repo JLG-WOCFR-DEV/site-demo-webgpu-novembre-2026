@@ -445,6 +445,8 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       personnels, affichés en marge des entrées et inclus dans les sauvegardes.
 - [x] **Rubans marque-pages L6.5**. Le menu de la page permet de poser jusqu’à trois rubans et de les retirer.
       Ils suivent le carnet lors des sauvegardes et des restaurations.
+- [x] **Formes de suivi L7.1**. Chaque suivi propose grille, cercle, chaîne, verre ou étagère,
+      avec l’une des trois couleurs du thème du mois.
 - [ ] Valider la reprise sur téléphone et observer un cycle de 30 jours pour orienter la suite.
       La recette manuelle Gboard et TalkBack est reportée.
 

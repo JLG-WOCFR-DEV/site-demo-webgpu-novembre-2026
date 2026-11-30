@@ -1082,6 +1082,64 @@ await step("rubans : trois pages, retour hors ligne, retrait et mouvement rédui
   } finally { await c.close(); }
 });
 
+await step("formes de suivi : cocher au clavier, changer de couleur et rouvrir hors ligne", async () => {
+  const mobile = await b.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  try {
+    const q = await mobile.newPage();
+    await q.goto(url + "?vue=mois&date=2032-02-15");
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    const input = q.getByRole("textbox", { name: "Nouveau suivi" });
+    await input.fill("Marcher dehors");
+    await input.press("Enter");
+    const card = q.locator(".cn-trk-card", { hasText: "Marcher dehors" });
+    const cells = card.locator("[data-day]");
+    const day = n => card.getByRole("button", { name: `Marcher dehors, ${n} février`, exact: true });
+    eq(await cells.count(), 29, "une case par jour bissextile");
+    eq(await card.getAttribute("data-shape"), "grille", "forme par défaut");
+    await day(7).press("Space");
+    await day(8).press("Enter");
+    await card.locator("summary").click();
+    const shape = card.getByRole("combobox", { name: "Forme du suivi Marcher dehors" });
+    await shape.selectOption("chaine");
+    eq(await day(7).locator("..").getAttribute("data-link"), "down", "série entre les lignes");
+    await shape.selectOption("etagere");
+    const heights = await cells.evaluateAll(nodes => nodes.slice(0, 3).map(n => n.style.getPropertyValue("--book")));
+    eq(new Set(heights).size, 3, "hauteurs des livres");
+    await shape.selectOption("verre");
+    eq(await card.locator(".cn-trk-glass").evaluate(e => parseFloat(e.style.getPropertyValue("--fill"))), 100 * 2 / 29, "remplissage du mois");
+    ok(await card.locator(".cn-trk-wrap").evaluate(e => e.offsetWidth <= 160), "verre en 160 px");
+    await shape.selectOption("cercle");
+    const color = card.getByRole("combobox", { name: "Couleur du suivi Marcher dehors" });
+    await color.selectOption("3");
+    eq(await card.locator("ellipse").count(), 29, "pétales");
+    eq(await card.locator("ellipse.is-checked").count(), 2, "pétales cochés");
+    const enlarge = card.getByRole("checkbox", { name: "Cases agrandies" });
+    await enlarge.uncheck();
+    const orb = card.locator("svg");
+    ok(await orb.evaluate(e => e.getBoundingClientRect().width <= 160), "cercle en 160 px");
+    await day(29).tap();
+    eq(await day(29).getAttribute("aria-pressed"), "true", "pétale interactif");
+    await enlarge.check();
+    eq(await day(29).evaluate(e => e.offsetHeight), 44, "case tactile");
+    ok(await enlarge.evaluate(e => e === document.activeElement), "le contrôle d’agrandissement garde le focus");
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    for (const colorScheme of ["light","dark"]) {
+      await q.emulateMedia({colorScheme});
+      eq(await q.evaluate(async () => (await window.axe.run(document.querySelector(".cn-trackers"), {
+        runOnly: ["wcag2a", "wcag2aa", "best-practice"],
+      })).violations.map(v => v.id)), [], "accessibilité du suivi " + colorScheme);
+    }
+    await q.evaluate(() => window.__carnet.store.flush());
+    await mobile.setOffline(true);
+    await q.reload();
+    await day(29).waitFor();
+    eq(await card.getAttribute("data-shape"), "cercle", "forme après réouverture");
+    eq(await card.getAttribute("data-color"), "3", "couleur après réouverture");
+    eq(await day(29).getAttribute("aria-pressed"), "true", "coche après réouverture");
+    eq(await card.locator(".cn-trk-count").textContent(), "3/29", "compteur partagé");
+  } finally { await mobile.close(); }
+});
+
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

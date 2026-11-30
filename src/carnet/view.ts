@@ -16,6 +16,7 @@
  * ses lettres partent de la source.
  */
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
+import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
 import type { TrackerRow, CollectionView, Core, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
 import { moodName, yearMode } from "./mood.ts";
@@ -668,83 +669,6 @@ function monthCover(sec: HTMLElement, month: string, intent: Line | null, ctx: R
   }
 }
 
-/* ───── Suivis : une grille par mois, une ligne par habitude ───── */
-function trackersBlock(host: HTMLElement, month: string, ctx: RenderCtx, rows: TrackerRow[]) {
-  let sec = host.querySelector<HTMLElement>(":scope > .cn-trackers");
-  if (!sec) {
-    sec = el("section", "cn-day cn-trackers");
-    const head = el("div", "cn-dhead");
-    head.append(el("span", "cn-label", "Suivis"));
-    const wrap = el("div", "cn-trk-wrap");
-    const table = el("table", "cn-trk");
-    wrap.append(table);
-    const f = el("form", "cn-form");
-    f.autocomplete = "off";
-    f.dataset.newtracker = "";
-    const p = el("span", "cn-prompt", "+");
-    p.setAttribute("aria-hidden", "true");
-    const i = el("input");
-    i.type = "text";
-    i.id = "in-tracker";
-    i.placeholder = "nouveau suivi : « boire 1,5 l », « lire 20 min »";
-    i.setAttribute("aria-label", "Nouveau suivi");
-    f.append(p, i);
-    sec.append(head, wrap, f);
-    host.append(sec);
-  }
-  const table = sec.querySelector("table")!;
-  const n = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate();
-  const today = ctx.now.startsWith(month) ? Number(ctx.now.slice(8)) : 0;
-  table.replaceChildren();
-  table.hidden = !rows.length;
-  if (!rows.length) return;
-  const cap = el("caption", "sr-only", `Suivis de ${fMonth.format(parseDay(`${month}-01`))}`);
-  const thead = el("thead");
-  const hr = el("tr");
-  // En-têtes des colonnes sans titre visible : un nom pour les lecteurs d'écran.
-  const h0 = el("th", "cn-trk-name");
-  h0.setAttribute("scope", "col");
-  h0.append(el("span", "sr-only", "Suivi"));
-  hr.append(h0);
-  for (let d = 1; d <= n; d++) {
-    const th = el("th", d === today ? "is-today" : "", String(d));
-    th.setAttribute("scope", "col");
-    hr.append(th);
-  }
-  const hn = el("th");
-  hn.setAttribute("scope", "col");
-  hn.append(el("span", "sr-only", "Jours cochés"));
-  hr.append(hn);
-  thead.append(hr);
-  const tbody = el("tbody");
-  for (const r of rows) {
-    const tr = el("tr");
-    const name = el("th", "cn-trk-name", r.name);
-    name.setAttribute("scope", "row");
-    tr.append(name);
-    r.days.forEach((on, i) => {
-      const td = el("td", i + 1 === today ? "is-today" : "");
-      const b = el("button", "cn-trk-cell");
-      b.type = "button";
-      b.dataset.tracker = r.id;
-      b.dataset.day = `${month}-${String(i + 1).padStart(2, "0")}`;
-      b.setAttribute("aria-pressed", String(on));
-      b.setAttribute("aria-label", `${r.name}, ${i + 1}`);
-      td.append(b);
-      tr.append(td);
-    });
-    const tdDel = el("td");
-    const del = el("button", "cn-op", "×");
-    del.type = "button";
-    del.dataset.trackerdel = r.id;
-    del.setAttribute("aria-label", `Retirer le suivi ${r.name}`);
-    tdDel.append(del);
-    tr.append(tdDel);
-    tbody.append(tr);
-  }
-  table.append(cap, thead, tbody);
-}
-
 function isReflection(e: Line) {
   return e.reflection && e.kind === "note" && !e.place.day && !e.departedTo;
 }
@@ -921,7 +845,7 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
     monthCalendar(left, mv, ctx);
     monthPage(right, mv, ctx, sugIndex);
     const trackers = ctx.core.trackers(mv.month);
-    trackersBlock(right, mv.month, ctx, trackers);
+    trackersBlock(right, mv.month, ctx.core, ctx.now, trackers);
     monthSummary(right, mv, ctx, trackers);
   } else if (ctx.view === "year") {
     const yv = ctx.core.yearView(Number(ctx.cur.slice(0, 4)), ctx.now);
