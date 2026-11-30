@@ -40,9 +40,9 @@ export function parseLine(raw: string): { kind: Kind; time: string; marks: Mark[
   let time = "";
   const marks: Mark[] = [];
   for (;;) {
-    if (/^\*\s+/.test(s)) {
+    if (/^[*★]\s+/.test(s)) {
       if (!marks.includes("priority")) marks.push("priority");
-      s = s.replace(/^\*\s+/, "");
+      s = s.replace(/^[*★]\s+/, "");
       continue;
     }
     if (/^!\s+/.test(s)) {

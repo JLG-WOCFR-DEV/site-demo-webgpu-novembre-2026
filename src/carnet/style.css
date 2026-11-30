@@ -2279,3 +2279,28 @@ body.is-moving-entry * {
 .cn-summary-track span { display: block; height: 100%; }
 .cn-reflection-form { display: block; }
 .cn-reflection-form input { width: 100%; border-bottom: 1px solid var(--line); }
+
+/* La clé est une page du carnet. Ses encres suivent le papier clair ou sombre. */
+.cn-key-glyph { color: var(--sign-light); color: light-dark(var(--sign-light), var(--sign-dark)); }
+.cn-key-title { font: 500 1.8rem var(--serif); margin: 0 0 .45em; }
+.cn-key-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: .3em 1em; }
+.cn-key-legend div { display: flex; align-items: baseline; gap: .65em; }
+.cn-key-legend dt, .cn-key-list li > :first-child { font: 500 1rem var(--mono); min-width: 1.5em; text-align: center; }
+.cn-key-legend dd { margin: 0; }
+.cn-key-page h3 { margin: 1.5em 0 .3em; }
+.cn-key-page p { margin: 0 0 .7em; }
+.cn-key-list { list-style: none; margin: 0; padding: 0; }
+.cn-key-list li { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: .55em; align-items: center; overflow-wrap: anywhere; }
+.cn-key-form { display: flex; flex-wrap: wrap; align-items: end; gap: .6em; margin-top: .8em; }
+.cn-key-form label { display: grid; gap: .2em; font: 500 .8rem var(--mono); }
+.cn-key-form input, .cn-key-form select { border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink); font: 1rem var(--serif); padding: .45em; }
+.cn-key-form input[name=glyph] { width: 4em; }
+.cn-key-form input[name=name] { width: 11em; max-width: 100%; }
+.cn-cal-headline { display: flex; min-width: 0; align-items: baseline; }
+.cn-cal-headline .cn-key-glyph, .cn-intent > .cn-key-glyph { margin-inline-end: .45em; }
+@media (pointer: coarse) {
+  .cn-col-open[data-key-page], .cn-key-page :is(input, select, button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

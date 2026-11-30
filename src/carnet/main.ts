@@ -29,6 +29,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
+import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { addDays, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
@@ -278,9 +279,41 @@ function toast(msg: string, action?: { label: string; run: () => void }) {
 
 const focusById = (id: string) => document.getElementById(id)?.focus({ preventScroll: true });
 
+async function saveKey(original: Sign | null, next: Sign | null, form: HTMLFormElement) {
+  const notebook = core;
+  const write = async () => {
+    await store.load();
+    if (core !== notebook || !form.isConnected) return;
+    const saved = act(() => {
+      changeSign(core, original, next);
+      if (next || form.dataset.original === JSON.stringify(original)) clearSignForm(form);
+      return true;
+    });
+    if (saved) {
+      await store.flush();
+      const focus = form.hidden ? spread.querySelector<HTMLButtonElement>(".cn-key-list button") : form.querySelector("input");
+      focus?.focus({ preventScroll: true });
+    }
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request("carnet:cle", write);
+    else await write();
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err));
+  }
+}
+
 /* ───── Saisie ───── */
 spread.addEventListener("submit", (ev) => {
   const f = ev.target as HTMLFormElement;
+  if (f.classList.contains("cn-key-form")) {
+    ev.preventDefault();
+    const fields = new FormData(f);
+    const original = f.dataset.original ? JSON.parse(f.dataset.original) as Sign : null;
+    const next = { glyph: String(fields.get("glyph")), name: String(fields.get("name")), color: fields.get("color") as Sign["color"] };
+    void saveKey(original, next, f);
+    return;
+  }
   if (!f.classList.contains("cn-form")) return;
   ev.preventDefault();
   const input = f.querySelector("input")!;
@@ -437,6 +470,17 @@ $("#cn-review-open").addEventListener("click", () => {
 });
 spread.addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
+  if (t.closest("[data-key-page]")) {
+    ctx.col = KEY_PAGE;
+    draw();
+    spread.querySelector<HTMLElement>(".cn-key-title")?.focus();
+    return;
+  }
+  const remove = t.closest<HTMLButtonElement>("[data-remove-sign]");
+  if (remove) {
+    void saveKey(JSON.parse(remove.dataset.removeSign!), null, spread.querySelector(".cn-key-form")!);
+    return;
+  }
   const review = t.closest<HTMLElement>("[data-review], [data-dismiss-review]");
   if (review?.dataset.review) return void openReview(review.dataset.review);
   if (review?.dataset.dismissReview) return void act(() => core.dismiss(`review:${review.dataset.dismissReview}`));
@@ -1546,7 +1590,7 @@ async function boot() {
   // ?date=AAAA-MM-JJ : ouvrir une autre page que celle d'aujourd'hui (captures, recette).
   const asked = new URLSearchParams(location.search).get("date");
   const cur0 = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(parseDay(asked).getTime()) ? asked : today();
-  ctx = { core, view: start, cur: cur0, now: today(), from: new Map(), fresh: new Set(), col: null, weather: (d) => weatherOf(d), questions: questionsOf };
+  ctx = { core, view: start, cur: cur0, now: today(), from: new Map(), fresh: new Set(), signs: [], col: null, weather: (d) => weatherOf(d), questions: questionsOf };
   let seeded = false;
   if (opened.empty) {
     let v0: string | null = null;

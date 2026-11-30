@@ -141,12 +141,27 @@ await step("année : noter au future log, ouvrir le mois", async () => {
 
 await step("version, tout effacer, revenir à la version", async () => {
   const before = (await live()).sort();
-  await p.evaluate(() => window.__carnet.core.setPref("titres", "banniere"));
-  await p.evaluate(() => window.__carnet.autoVersion());
+  const key = JSON.stringify([{ glyph: "♧", name: "Jardin", color: "muguet" }]);
+  await p.evaluate(key => {
+    window.__carnet.core.setPref("titres", "banniere");
+    window.__carnet.core.setPref("cle", key);
+    window.__carnet.store.commit();
+  }, key);
+  // Le démarrage a pu créer une première version. La suivante est autorisée après deux heures.
+  await p.clock.setSystemTime(Date.now() + 3 * 3600000);
+  try {
+    await p.evaluate(async () => {
+      await navigator.locks.request("carnet:versions", () => {});
+      await window.__carnet.autoVersion();
+    });
+  } finally {
+    await p.clock.setSystemTime(Date.now());
+  }
   await p.evaluate(() => {
     const c = window.__carnet.core;
     for (const e of c.all()) c.delete(e.id);
     c.setPref("titres", null);
+    c.setPref("cle", null);
     window.__carnet.store.commit();
   });
   eq((await live()).length, 0, "effacement");
@@ -158,6 +173,7 @@ await step("version, tout effacer, revenir à la version", async () => {
   await p.waitForFunction((n) => window.__carnet.core.all().filter((e) => !e.deletedAt).length === n, before.length);
   eq((await live()).sort(), before, "contenu après retour");
   eq(await p.evaluate(() => window.__carnet.core.pref("titres")), "banniere", "préférence après retour");
+  eq(await p.evaluate(() => window.__carnet.core.pref("cle")), key, "clé des puces après retour");
 });
 
 await step("exporter", async () => {
@@ -955,6 +971,66 @@ await step("gratitude du soir : écrire hors ligne une fois par jour, même depu
   } finally {
     await c.close();
   }
+});
+
+await step("clé des puces : créer un signe, écrire en marge et le retrouver hors ligne", async () => {
+  const c = await b.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  try {
+    const q = await c.newPage();
+    await q.goto(url + "?vue=collections");
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    const pinned = q.locator(".cn-colidx button").first();
+    eq(await pinned.textContent(), "Clé", "première page de l’index");
+    await pinned.click();
+    const panel = q.locator(".cn-key-page");
+    eq(await panel.locator("dt").allTextContents(), ["•","×",">","<","○","–","★","!"], "légende");
+    const form = panel.locator("form");
+    await form.getByLabel("Signe", { exact: true }).fill("♧");
+    await form.getByLabel("Nom", { exact: true }).fill("Jardin");
+    await form.getByLabel("Couleur de thème").selectOption("muguet");
+    await form.getByRole("button", { name: "Ajouter" }).click();
+    await panel.getByRole("button", { name: "Modifier le signe Jardin" }).click();
+    await form.getByLabel("Nom", { exact: true }).fill("Au jardin");
+    await form.getByRole("button", { name: "Enregistrer" }).click();
+    await panel.getByRole("button", { name: "Modifier le signe Au jardin" }).waitFor();
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    for (const colorScheme of ["light", "dark"]) {
+      await q.emulateMedia({ colorScheme });
+      eq(await q.evaluate(async () => (await window.axe.run(document.querySelector(".cn-key-page"), {
+        runOnly: ["wcag2a", "wcag2aa", "best-practice"],
+      })).violations.map(v => v.id)), [], "accessibilité de la clé " + colorScheme);
+    }
+    ok(await panel.evaluate(e => e.scrollWidth <= e.clientWidth), "débordement sur téléphone");
+    ok(await panel.locator("button:visible, input:visible, select:visible").evaluateAll(nodes =>
+      nodes.every(n => n.offsetWidth >= 44 && n.offsetHeight >= 44)), "cibles tactiles de la clé");
+    await q.locator("#cn-tab [data-view=day]").click();
+    const input = q.locator(".cn-form[data-day] input");
+    await input.fill("♧ Planter des bulbes");
+    await input.press("Enter");
+    const match = q.locator(".cn-row", { has: q.getByRole("button", { name: "Modifier : ♧ Planter des bulbes", exact: true }) });
+    const row = q.locator(`.cn-row[data-id="${await match.getAttribute("data-id")}"]`);
+    eq(await row.locator(".cn-mark").textContent(), "♧", "signe en marge");
+    eq(await row.locator(".cn-text").textContent(), "Planter des bulbes", "texte sans préfixe");
+    await row.locator(".cn-text").click();
+    eq(await row.locator("textarea").inputValue(), "♧ Planter des bulbes", "préfixe dans l’éditeur");
+    await row.locator("textarea").fill("♧ Planter les tulipes");
+    await q.keyboard.press("Control+Enter");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await c.setOffline(true);
+    await q.reload();
+    await pinned.click();
+    await panel.getByRole("button", { name: "Retirer le signe Au jardin" }).waitFor();
+    await q.locator("#cn-tab [data-view=day]").click();
+    const saved = q.locator(".cn-row", { hasText: "Planter les tulipes" });
+    eq(await saved.locator(".cn-mark").textContent(), "♧", "marge après réouverture");
+    await q.tap("#cn-more-open");
+    await q.tap('#cn-more [data-view=collections]');
+    await pinned.click();
+    await panel.getByRole("button", { name: "Retirer le signe Au jardin" }).click();
+    await panel.locator(".cn-key-list li").waitFor({ state: "detached" });
+    await q.locator("#cn-tab [data-view=day]").click();
+    eq(await saved.locator(".cn-text").textContent(), "♧ Planter les tulipes", "note intacte après retrait du signe");
+  } finally { await c.close(); }
 });
 
 await b.close();

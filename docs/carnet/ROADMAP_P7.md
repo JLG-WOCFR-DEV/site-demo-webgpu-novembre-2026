@@ -86,7 +86,7 @@ properties » TypeScript ; la cible wasm se construit avec `RUSTC_BOOTSTRAP=1 -Z
 
 ## 2. Lots
 
-Après J1 (L0–L2), la revue L6.1, le bilan L6.2 puis la gratitude L6.3 ont été réalisés. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
+Après J1 (L0–L2), la revue L6.1, le bilan L6.2, la gratitude L6.3 et la clé L6.4 ont été réalisés. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
 Charge indicative en sessions de travail d'agent (une session ≈ un lot moyen).
 
 ### L0 — Socle : préférences dans le carnet (0,5 session)
@@ -434,10 +434,15 @@ Le parcours automatisé couvre le passage de 18 h, celui de minuit et la réouve
 Deux onglets qui acceptent en même temps retrouvent une seule note.
 
 **L6.4 Clé des puces** (préférence `cle`)
-- [ ] Page « Clé » (dans Collections, épinglée en tête) : la légende des signes (• × > ○ – ★ !), et
+- [x] Page « Clé » (dans Collections, épinglée en tête) : la légende des signes (• × > ○ – ★ !), et
       jusqu'à 6 signes personnels (un caractère + un nom + une couleur de thème), utilisables à la saisie
       (`<signe> texte`). Stockage : `cle` en JSON dans les préférences ; l'entrée garde le signe dans son
       texte (pas de champ nouveau), l'affichage le sort en marge.
+
+La page Clé est épinglée en tête de l’index. Chaque signe porte un nom et la couleur
+d’un des douze thèmes. Retirer une définition rend le préfixe visible dans le texte
+des anciennes entrées. Le parcours automatisé vérifie l’édition, la réouverture hors ligne
+et la restauration de la clé depuis une version du carnet.
 
 **L6.5 Rubans marque-pages** (préférence `rubans`)
 - [ ] Jusqu'à 3 rubans (couleurs de thème) : « marquer cette page » (menu de la page) ; ils dépassent du

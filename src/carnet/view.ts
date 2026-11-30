@@ -15,6 +15,7 @@
  * suggestion gardée, vol entre les vues) reçoit une fois data-gl-morph-from :
  * ses lettres partent de la source.
  */
+import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
 import { el } from "./dom.ts";
 import type { TrackerRow, CollectionView, Core, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
 import { moodName, yearMode } from "./mood.ts";
@@ -38,6 +39,7 @@ export type RenderCtx = {
   placeKey?: string;
   /** Collection ouverte dans la vue Collections. */
   col: string | null;
+  signs: Sign[];
   /** Page du mois : la colonne d'heure porte aussi le jour du rendez-vous. */
   dated?: boolean;
   /** Thème du mois affiché (P7-L2), ou null (carnet neutre). */
@@ -121,6 +123,22 @@ function strike(id: string) {
   return svg;
 }
 
+/** Le texte éditable garde son préfixe. La page imprime le signe à côté des marques natives. */
+function marginText(mark: HTMLElement, text: string, signs: Sign[], native = "") {
+  const custom = splitSign(text, signs);
+  if (!custom) {
+    if (mark.textContent !== native || mark.childElementCount) mark.textContent = native;
+    return text;
+  }
+  let stamp = mark.firstElementChild as HTMLElement | null;
+  if (!stamp || mark.firstChild?.textContent !== native) {
+    stamp = el("span");
+    mark.replaceChildren(native, stamp);
+  }
+  paintSign(stamp, custom.sign);
+  return custom.text;
+}
+
 function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
   // Une trace « > » est une autre ligne que l'entrée vivante : sa propre clé, son propre morphing.
   const key = e.departedTo ? `d:${e.id}:${ctx.placeKey}` : `e:${e.id}`;
@@ -179,7 +197,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
     update: (li) => {
       li.className = `cn-row kind-${e.kind} state-${stateClass(e)}`;
       const [mark, b, time, body, ops] = [...li.children] as HTMLElement[];
-      mark!.textContent = e.priority ? "*" : e.idea ? "!" : "";
+      const text = marginText(mark!, e.text, ctx.signs, e.priority ? "★" : e.idea ? "!" : "");
       b!.textContent = glyphOf(e);
       (b as HTMLButtonElement).disabled = e.kind !== "task" || !!e.departedTo;
       b!.setAttribute(
@@ -189,8 +207,8 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       time!.textContent = dated && e.place.day ? `${Number(e.place.day.slice(8))}${e.time ? ` · ${e.time}` : ""}` : (e.time ?? "");
       const t = body!.firstElementChild as HTMLElement;
       // Pendant l'édition, le champ fait foi : le texte imprimé se met à jour à la fermeture.
-      if (!t.hidden && t.firstChild?.textContent !== e.text) {
-        t.replaceChildren(document.createTextNode(e.text));
+      if (!t.hidden && t.firstChild?.textContent !== text) {
+        t.replaceChildren(document.createTextNode(text));
       }
       if (!e.departedTo) t.setAttribute("aria-label", `Modifier : ${e.text}`);
       const struck = !e.departedTo && e.kind === "task" && (e.state === "done" || e.state === "cancelled");
@@ -217,7 +235,7 @@ function sourceOf(s: Suggestion, day: Day) {
   return n === 1 ? "reportée d’hier" : `reportée il y a ${n} jours`;
 }
 
-function ghostSpec(s: Suggestion, day: Day): RowSpec {
+function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
   const key = `g:${s.key}`;
   const question = s.kind === "prompt" || s.kind === "gratitude";
   return {
@@ -247,7 +265,11 @@ function ghostSpec(s: Suggestion, day: Day): RowSpec {
       li.append(el("span", "cn-mark"), b, time, body, ops);
       return li;
     },
-    update: () => {},
+    update: li => {
+      const text = marginText(li.querySelector(".cn-mark")!, s.text, signs);
+      const tx = li.querySelector(".cn-text")!;
+      if (tx.textContent !== text) tx.textContent = text;
+    },
   };
 }
 
@@ -338,7 +360,7 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
   ctx.placeKey = k;
   // Les traces « > » d'abord, à leur place dans la journée : ce qui a été fait ici avant de partir.
   const lines = [...v.departed, ...v.lines];
-  const specs = [...sugs.map((s) => ghostSpec(s, k)), ...lines.map((e) => entrySpec(e, ctx))];
+  const specs = [...sugs.map((s) => ghostSpec(s, k, ctx.signs)), ...lines.map((e) => entrySpec(e, ctx))];
   syncList(sec.querySelector("ol")!, specs);
   // Pages vides (P7-L1) : un jour à venir sans rien prend moins de place ; un jour passé le dit au crayon.
   const empty = !specs.length;
@@ -400,18 +422,22 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
       t.dataset.glText = "";
       t.dataset.glMorphId = `c:${c.day}`;
       const count = el("span", "cn-cal-count");
-      li.append(b, t, count);
+      const headline = el("span", "cn-cal-headline");
+      headline.append(el("span"), t);
+      li.append(b, headline, count);
       return li;
     },
     update: (li) => {
       const d = parseDay(c.day);
-      const [b, t, count] = [...li.children] as HTMLElement[];
+      const [b, headline, count] = [...li.children] as HTMLElement[];
+      const [mark, t] = [...headline!.children] as HTMLElement[];
       li.classList.toggle("is-today", c.day === ctx.now);
       li.classList.toggle("is-weekend", d.getDay() === 0 || d.getDay() === 6);
       b!.firstElementChild!.textContent = fWeekShort.format(d);
       b!.lastElementChild!.textContent = String(d.getDate());
       b!.setAttribute("aria-label", `Ouvrir le ${fWeek.format(d)} ${fLong.format(d)}${c.count ? `, ${c.count} entrée${c.count > 1 ? "s" : ""}` : ""}`);
-      if (t!.textContent !== (c.headline ?? "")) t!.textContent = c.headline ?? "";
+      const text = marginText(mark!, c.headline ?? "", ctx.signs);
+      if (t!.textContent !== text) t!.textContent = text;
       count!.textContent = c.count > 1 ? `+${c.count - 1}` : "";
     },
   }));
@@ -523,11 +549,11 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
       update: (li) => {
         li.className = `cn-row cn-yrow kind-${l.kind} state-${l.state}`;
         const [mark, b, t, body] = [...li.children] as HTMLElement[];
-        mark!.textContent = l.priority ? "*" : l.idea ? "!" : "";
+        const text = marginText(mark!, l.text, ctx.signs, l.priority ? "★" : l.idea ? "!" : "");
         b!.textContent = glyphOf(l);
         t!.textContent = l.place.day ? String(Number(l.place.day.slice(8))) : "";
         const tx = body!.firstElementChild as HTMLElement;
-        if (tx.textContent !== l.text) tx.textContent = l.text;
+        if (tx.textContent !== text) tx.textContent = text;
       },
     })),
   );
@@ -568,7 +594,7 @@ function monthPage(host: HTMLElement, mv: MonthView, ctx: RenderCtx, sugIndex: M
   const intent = mv.lines.find((e) => e.kind === "note" && !e.reflection && e.idea && !e.place.day && !e.departedTo) ?? null;
   monthCover(sec, mv.month, intent, ctx);
   const lines = [...mv.departed, ...mv.lines].filter((e) => e !== intent && !isReflection(e));
-  const specs = [...mv.suggestions.map((s) => ghostSpec(s, ctx.now)), ...lines.map((e) => entrySpec(e, ctx))];
+  const specs = [...mv.suggestions.map((s) => ghostSpec(s, ctx.now, ctx.signs)), ...lines.map((e) => entrySpec(e, ctx))];
   ctx.dated = false;
   syncList(sec.querySelector("ol")!, specs);
 }
@@ -605,20 +631,26 @@ function monthCover(sec: HTMLElement, month: string, intent: Line | null, ctx: R
   }
   // L'intention : un texte à toucher pour le modifier, ou un champ pour l'écrire.
   const slot = cover.querySelector<HTMLElement>(".cn-intent-slot")!;
-  const sig = intent ? `e:${intent.id}:${intent.text}` : `f:${month}`;
+  const custom = intent && splitSign(intent.text, ctx.signs);
+  const sig = intent ? JSON.stringify([intent.id, intent.text, custom?.sign]) : `f:${month}`;
   if (slot.dataset.sig === sig) return;
   slot.dataset.sig = sig;
   slot.replaceChildren();
   if (intent) {
     const row = el("div", "cn-row cn-intent");
     row.dataset.id = intent.id;
-    const tx = el("span", "cn-text", intent.text);
+    const tx = el("span", "cn-text", custom?.text ?? intent.text);
     tx.dataset.act = "edit";
     tx.dataset.glText = "";
     tx.dataset.glMorphId = `e:${intent.id}`;
     tx.tabIndex = 0;
     tx.setAttribute("role", "button");
     tx.setAttribute("aria-label", `Intention du mois : ${intent.text}. Modifier`);
+    if (custom) {
+      const mark = el("span");
+      paintSign(mark, custom.sign);
+      row.append(mark);
+    }
     row.append(tx);
     slot.append(row);
   } else {
@@ -753,7 +785,7 @@ function monthSummary(host: HTMLElement, mv: MonthView, ctx: RenderCtx, trackers
 }
 
 /* ───── Collections : l'index à gauche, la collection ouverte à droite ───── */
-function collectionIndex(host: HTMLElement, ctx: RenderCtx) {
+function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Core["collections"]>) {
   let sec = host.querySelector<HTMLElement>(":scope > .cn-colidx");
   if (!sec) {
     sec = el("section", "cn-day cn-colidx is-big");
@@ -771,10 +803,13 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx) {
     i.placeholder = "nouvelle collection";
     i.setAttribute("aria-label", "Nouvelle collection");
     f.append(p, i);
-    sec.append(head, ol, f);
+    const pinned = el("button", "cn-col-open", "Clé");
+    pinned.type = "button";
+    pinned.dataset.keyPage = "";
+    sec.append(head, pinned, ol, f);
     host.append(sec);
   }
-  const cols = ctx.core.collections();
+  sec.querySelector("[data-key-page]")!.setAttribute("aria-current", String(ctx.col === KEY_PAGE));
   syncList(
     sec.querySelector("ol")!,
     cols.map((c) => ({
@@ -800,7 +835,6 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx) {
       },
     })),
   );
-  return cols;
 }
 
 function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: RenderCtx) {
@@ -856,6 +890,7 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
   const sugIndex = new Map<string, Suggestion>();
   const left = root.querySelector<HTMLElement>(".cn-left")!;
   const right = root.querySelector<HTMLElement>(".cn-right")!;
+  ctx.signs = readSigns(ctx.core);
   root.dataset.view = ctx.view;
   // Une autre page (semaine, jour, mois, collections) : on repart de feuilles vides.
   const page =
@@ -893,11 +928,16 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
     yearModeBar(left);
     yv.months.forEach((m, i) => yearMonth(i < 6 ? left : right, m, ctx));
   } else {
-    const cols = collectionIndex(left, ctx);
-    if (ctx.col && !cols.some((c) => c.id === ctx.col)) ctx.col = null;
-    ctx.col ??= cols[0]?.id ?? null;
-    collectionPage(right, ctx.col ? ctx.core.collectionView(ctx.col) : null, ctx);
-    collectionIndex(left, ctx);
+    const cols = ctx.core.collections();
+    if (ctx.col !== KEY_PAGE && !cols.some(c => c.id === ctx.col)) ctx.col = cols[0]?.id ?? KEY_PAGE;
+    collectionIndex(left, ctx, cols);
+    if (ctx.col === KEY_PAGE) {
+      right.querySelector(".cn-colpage")?.remove();
+      keyPage(right, ctx.signs);
+    } else {
+      right.querySelector(".cn-key-page")?.remove();
+      collectionPage(right, ctx.col ? ctx.core.collectionView(ctx.col) : null, ctx);
+    }
   }
   ctx.from.clear();
   ctx.fresh?.clear();
