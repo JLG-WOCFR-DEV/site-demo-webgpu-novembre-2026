@@ -49,9 +49,11 @@ Si « NHS » voulait dire autre chose, seule la partie § 3 change.
   lumière de l'heure).
 - Coquille TypeScript : vue réconciliée par clé, dessin au stylet (formes, lasso, annuler), thèmes du mois,
   Réglages, barre basse téléphone, glisser-migrer (comportements `@ui-sdk/core`), copie dans Claude.
-- Qualité : 29 étapes e2e (dont axe), 80 tests JS, tests Rust et proptests de convergence.
-- Manques pour « niveau Notion » : texte riche, blocs et imbrication, liens entre pages, bases de données et
-  vues, palette de commandes, annuler l'écriture, import Markdown/Notion, design system documenté, synchro.
+- L’éditeur de blocs conserve les marques, la structure et l’ordre des entrées dans yrs. Le manuel
+  et le catalogue des libellés français accompagnent la coquille.
+- La CI locale couvre la saisie, le stockage, les vues, le rendu et la convergence entre répliques.
+- Les pages imbriquées, les bases de données, la palette globale et l’import de carnets entiers
+  relèvent des jalons suivants.
 
 ---
 
@@ -119,41 +121,51 @@ des [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
 
 But : écrire comme dans Notion, sans perdre la saisie rapide du bullet journal.
 
-### 4.1 Modèle (Rust, `carnet-core`)
-- [ ] **Texte riche** : marques sur le `Y.Text` existant (attributs yrs) — gras, italique, barré, code,
-      surligné (5 couleurs, remplace L3.2), lien, mention de date (`@demain`), mention de page (`[[…]]`).
-      Migration de schéma : aucune donnée à réécrire (un texte sans attributs reste valide) ; `SCHEMA` 2
-      seulement pour les nouveaux types de blocs.
-- [ ] **Types de blocs** : en plus de tâche / événement / note : titre 1–3, liste à puces, liste numérotée,
-      citation, encadré (icône + couleur), séparateur, bascule (repliable), code, image (média existant),
-      tableau simple, lien vers une page, **intégration de vue de base** (§ 6).
-- [ ] **Imbrication et ordre** : `parent` + clé d'ordre fractionnaire (chaîne, insertions sans renuméroter,
-      fusion CRDT sans conflit). Les lignes d'un jour deviennent réordonnables (P7 L5.1 bonus ; ui-sdk
-      `createTreeReorder` côté coquille).
-- [ ] **Annuler / rétablir** le texte et la structure : `yrs::UndoManager` par carnet, regroupement par
-      pause de 500 ms, portée = origine locale (n'annule jamais une modification venue d'un autre appareil).
-- [ ] Proptests : convergence avec marques, imbrication, déplacements concurrents (pas de cycle, pas
-      d'orphelin : un bloc dont le parent disparaît remonte à la racine).
-- [ ] Banc : 10 000 blocs, frappe au milieu d'un bloc de 5 000 caractères < 2 ms côté core.
+### 4.1 Modèle Rust
 
-### 4.2 Saisie (coquille)
-- [ ] Éditeur `contenteditable` maîtrisé (le DOM reste la couche d'accessibilité et d'IME), modèle = core :
-      chaque `beforeinput` devient une opération core ; le DOM est re-réconcilié depuis le core. Gboard,
-      dictée, correcteur, IME testés (e2e sur `beforeinput` + recette sur appareil).
-- [ ] Raccourcis Markdown : `# `, `## `, `- `, `1. `, `[] `, `> `, `---`, `**gras**`, `` `code` ``,
-      plus ceux du bullet journal (`. `, `o `, `- `, `* `, `! `, heure en tête).
-- [ ] Menu `/` (bloc, date, page, autocollant, vue) : ui-sdk `createListbox` + `fuzzyScore`, annoncé.
-- [ ] Barre de mise en forme à la sélection (gras, lien, surligner, mentionner), au clavier aussi.
-- [ ] Sélection multi-blocs (Maj+flèches, souris, lasso de ui-sdk `createLasso`) : déplacer, migrer,
-      changer de type, supprimer, copier.
-- [ ] Copier / coller riche : HTML et Markdown en entrée et en sortie (conversion en Rust, testée sur un
-      corpus Notion, Google Docs, Apple Notes, pages web).
-- [ ] Poignée de bloc (⋮⋮) : glisser pour réordonner / imbriquer (ui-sdk), menu du bloc.
+- [x] Marques de gras, italique, barré, code, cinq surlignages, lien HTTP(S), date et collection sur le
+  `Y.Text` existant. Les entrées historiques restent lisibles au schéma 1. Le premier bloc structuré
+  ou déplacement dans l’arbre inscrit le schéma 2.
+- [x] Paragraphes, titres 1–3, listes, citations, encadrés avec icône et couleur, séparateurs, bascules,
+  code, images locales, tableaux simples et liens vers une collection.
+- [x] Parent et clé d’ordre fractionnaire écrits ensemble. Les vues résolvent les cycles concurrents
+  de façon déterministe et remontent à la racine les enfants dont le parent a disparu.
+- [x] Annuler et rétablir le texte et la structure avec le `yrs::UndoManager` local. La frappe se regroupe
+  sur 500 ms. Les annulations sont enregistrées dans IndexedDB et transmises aux autres onglets.
+- [x] Tests de convergence, de compatibilité, de restauration et d’annulation d’une écriture locale
+  après réception d’une écriture distante.
+- [x] Banc WASM reproductible avec `npm run carnet:bench:blocs`. Il mesure 1 000 remplacements au milieu
+  d’un bloc de 5 000 caractères dans un carnet de 10 000 blocs. [Mesure sur Mac ARM64](bench-blocs.json).
 
-### 4.3 Rendu
-- [ ] presse-rs : marques (gras/italique = autre graisse de l'atlas MSDF, surligné = quad sous la ligne,
-      lien souligné), titres (taille), code (Plex Mono), encadrés. Parité TS/Rust, captures.
-- [ ] Le texte en cours d'édition reste DOM visible (comme aujourd'hui) ; le GPU reprend au blur.
+### 4.2 Saisie
+
+- [x] Champ `contenteditable` relié au core en UTF-16. La composition reste sous le contrôle du clavier
+  jusqu’à sa validation. Le parcours automatisé couvre composition synthétique, édition dans deux
+  onglets, annuler/rétablir, sauvegarde et réouverture hors ligne.
+- [x] Raccourcis Markdown et saisie rapide du journal. Dans la ligne de capture, `- Acheter des graines`
+  crée une note et `[] Arroser` une tâche. Dans un bloc ouvert, `- ` commence une liste à puces.
+- [x] Menu `/` filtré au clavier avec `createListbox` et `fuzzyScore` pour les types de blocs, demain,
+  une collection et la planche d’autocollants. Les mentions `@demain` et `[[nom de collection]]` ouvrent leur destination.
+- [x] Barre de mise en forme à la sélection, accessible par tabulation. Ctrl/⌘+B et Ctrl/⌘+I appliquent
+  les marques, Ctrl/⌘+Z et Ctrl/⌘+Maj+Z annulent ou rétablissent.
+- [x] Depuis la poignée, Maj+flèches et Maj+clic sélectionnent plusieurs lignes. Maj+glisser sur une ligne
+  trace un rectangle avec `createLasso`. Le menu permet de monter, descendre, imbriquer, migrer,
+  convertir, copier ou mettre à la corbeille. La poignée utilise `createTreeReorder`.
+- [x] Lecture et écriture du presse-papiers HTML et Markdown en Rust, testées sur des fragments
+  représentatifs de Notion, Google Docs, Notes et de pages web. Un collage de plusieurs paragraphes
+  produit des blocs distincts.
+
+### 4.3 Rendu et vérification
+
+- [x] Les deux moteurs peignent le texte des blocs après l’édition. Les fontes Newsreader et Plex Mono
+  utilisent l’atlas SDF dynamique avec la graisse et le style demandés. Le GPU trace un rectangle par
+  ligne surlignée et des traits pour les liens et le barré. Le navigateur garde la sélection et le texte en cours d’écriture.
+- [x] Comparaison pixel à pixel d’un titre avec plusieurs marques aux densités 1 et 2. [Rapport](parite-blocs.json)
+  · [Capture Presse Rust](parite-blocs-rs.png) · [Capture Presse TypeScript](parite-blocs-ts.png)
+  · [Éditeur sur Pixel 7 simulé, thème sombre](editeur-blocs-mobile.png).
+
+L’intégration d’une vue de base dans un bloc et sa commande `/` dépendent du moteur de vues de **P10 (§ 6)**.
+La recette manuelle sur téléphone avec Gboard et TalkBack est reportée à la demande de Jérôme.
 
 ---
 
@@ -304,13 +316,13 @@ nouvelle version publiée de GPUI.
 | Clé des puces · réalisée | Depuis Collections, consulter la légende et définir jusqu’à six signes à saisir en début de ligne. |
 | Rubans marque-pages · réalisés | Marquer trois pages au choix, les retrouver hors ligne et restaurer leurs rubans avec le carnet. |
 | Manuel de Carnet (P8a) | Terminé. Le manuel accessible, les jetons partagés et le catalogue des libellés historiques sont intégrés au build et vérifiés en CI locale. |
+| Éditeur de blocs (P8b) | Édition riche, classement, presse-papiers et annulation locale disponibles. Les vues de bases intégrées suivent P10. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
-| Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone précède l’engagement de l’éditeur riche. |
+| Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |
 
 Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
-dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. Les blocs, les marques
-de texte et l’annulation générale de la frappe pourront évoluer avec leurs propres tests de compatibilité.
+dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. P8b conserve ces traces et couvre les blocs, les marques et l’annulation par ses tests de compatibilité.
 
 Les lots P8 à P14 décrivent les options à plus long terme. Les bases, le bureau GPUI et les imports
 seront arbitrés séparément. D10 maintient la sauvegarde locale. Un besoin établi sur plusieurs appareils

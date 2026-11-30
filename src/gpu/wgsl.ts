@@ -644,7 +644,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
   out.mpos = g.pos + c * g.size + vec2f(e.seed * 97.0, e.seed * 41.0);
   out.edge += cfx_edge(out.mat.x, out.mat.y, g.pos + vec2f(e.seed * 97.0, e.seed * 41.0));
   out.size = g.size;
-  out.multi = select(0.0, 1.0, g.px < 0.0);
+  out.multi = select(select(0.0, 1.0, g.px < 0.0), 2.0, g.px == 0.0);
   return out;
 }
 
@@ -686,6 +686,8 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   let gl = length(dg);
   let la = frame.motion.w;
   let cm = cfx_mat(in.mat.x, in.mat.y, in.mpos, col, d, edge, select(vec2f(0.0), dg / gl, gl > 1e-6), vec2f(cos(la), sin(la)), frame.misc.z);
+  // Les décorations des blocs partagent le placement des glyphes, sans champ de distance.
+  if (in.multi > 1.5) { return vec4f(in.color.rgb * in.color.a, in.color.a); }
   if (in.mat.x + in.mat.y > 0.001) {
     a *= cm.alpha;
     col = cm.col;

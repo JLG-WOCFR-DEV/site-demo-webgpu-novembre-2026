@@ -11,9 +11,10 @@ import { existsSync, readdirSync, writeFileSync } from "node:fs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8080/carnet.html";
 const outIdx = process.argv.indexOf("--out");
+const blocks = process.argv.includes("--blocs");
 const pw = "/opt/pw-browsers";
 const exe = [process.env.PLI_CHROMIUM, ...(existsSync(pw) ? readdirSync(pw).filter((d) => /^chromium-\d+$/.test(d)).map((d) => `${pw}/${d}/chrome-linux64/chrome`) : [])].find((x) => x && existsSync(x));
-const b = await chromium.launch({ executablePath: exe, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"] });
+const b = await chromium.launch({ headless: true, executablePath: exe, args: ["--ignore-gpu-blocklist","--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"] });
 
 /** Compare deux captures PNG dans la page (décodage par le navigateur, rien de lourd côté Node). */
 const compare = (page, a, b) =>
@@ -45,10 +46,33 @@ for (const dpr of [1, 2]) {
   const page = await ctx.newPage();
   const shots = {};
   for (const r of ["ts", "rs"]) {
-    await page.goto(`${url}?rendu=${r}`);
+    await page.goto(`${url}?rendu=${r}${blocks ? "&vue=jour&date=2034-03-18&lumiere=non" : ""}`);
+    if (blocks) {
+      await page.waitForFunction(() => window.__carnet?.core);
+      if (r === "ts") {
+        await page.evaluate(async () => {
+          const {core,store} = window.__carnet;
+          const place = {scope:"day", day:"2034-03-18"};
+          const id = core.add(place,{text:"Carnet gras italique couleur lien"});
+          core.setBlockType(id,"heading2");
+          core.formatText(id,7,4,"bold","1");
+          core.formatText(id,12,8,"italic","1");
+          core.formatText(id,21,7,"highlight","green");
+          core.formatText(id,29,4,"link","https://example.org");
+          const code = core.add(place,{text:"let papier = 2"});
+          core.setBlockType(code,"code");
+          store.commit(); await store.flush();
+        });
+        await page.reload();
+      }
+      await page.locator('[data-block-type="heading2"] [data-highlight]').waitFor();
+    }
     await page.waitForFunction(() => /endormi/.test(document.querySelector("#cn-gpu")?.textContent ?? ""), null, { timeout: 120000 });
     await page.waitForTimeout(500);
-    shots[r] = (await page.screenshot()).toString("base64");
+    const region = blocks ? page.locator('.cn-day[data-day="2034-03-18"] .cn-row[data-block-type="heading2"]').first() : page;
+    const capture = await region.screenshot();
+    shots[r] = capture.toString("base64");
+    if (blocks && outIdx > 0 && dpr === 2) writeFileSync(process.argv[outIdx+1].replace(/\.json$/, "-" + r + ".png"), capture);
   }
   const d = await compare(page, shots.ts, shots.rs);
   results.push({ dpr, size: [d.w, d.h], maxDiff: d.max, over8: d.over8 / (d.w * d.h) });
@@ -56,6 +80,6 @@ for (const dpr of [1, 2]) {
   await ctx.close();
 }
 await b.close();
-const res = { format: "carnet-parity/1", at: new Date().toISOString(), env: "SwiftShader, mouvement réduit", pass: results.every((r) => r.maxDiff === 0), results };
+const res = { format: "carnet-parity/1", at: new Date().toISOString(), env: "SwiftShader, mouvement réduit", ...(blocks ? {scene:"blocs"} : {}), pass: results.every((r) => r.maxDiff === 0), results };
 if (outIdx > 0) writeFileSync(process.argv[outIdx + 1], `${JSON.stringify(res, null, 2)}\n`);
 process.exit(res.pass ? 0 : 1);

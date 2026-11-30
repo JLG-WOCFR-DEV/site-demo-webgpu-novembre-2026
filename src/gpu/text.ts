@@ -110,7 +110,7 @@ const NEEDS_DOM =
 export const needsDom = (text: string) => NEEDS_DOM.test(text);
 const COMBINING = /^\p{M}$/u;
 
-const SKIP = "a, button, label, input, select, textarea, pre, .sr-only, [data-gl-skip]";
+const SKIP = "a:not([data-gl-inline-link]), button, label, input, select, textarea, pre, .sr-only, [data-gl-skip]";
 
 export class TextLayer {
   readonly texture: GPUTexture;
@@ -329,8 +329,26 @@ export class TextLayer {
         const color = packColor(cs.color);
         const upper = cs.textTransform === "uppercase";
         const tier = tierFor(size, dpr);
-        const msdfFont = size >= MSDF_MIN_SIZE ? this.msdf?.fonts[`${weight}|${Math.round(Number.parseFloat(cs.fontStretch) || 100)}`] : undefined;
+        // Les blocs de Carnet utilisent Newsreader et Plex Mono. Les titres de l'atlas
+        // multicanal historique ont une autre famille. Le SDF dynamique garde la bonne police.
+        const msdfFont = size >= MSDF_MIN_SIZE && !el.closest("[data-block-type]") ? this.msdf?.fonts[`${weight}|${Math.round(Number.parseFloat(cs.fontStretch) || 100)}`] : undefined;
 
+        if (parent.matches("[data-highlight], [data-link], [data-date], [data-page], .cn-rich-strike")) {
+          range.selectNodeContents(node);
+          const quad = (x: number, y: number, width: number, height: number, tint: number) => {
+            out.push(x-box.left, y-box.top, width, height, 0, 0, 0, 0, idx, 0);
+            u32.push(tint, elemIndex);
+            extra.push(0, 0, 0, 0);
+            total++;
+            idx++;
+          };
+          for (const r of range.getClientRects()) {
+            if (!r.width || !r.height) continue;
+            if (parent.hasAttribute("data-highlight")) quad(r.left, r.top, r.width, r.height, packColor(cs.backgroundColor));
+            if (parent.matches("[data-link],[data-date],[data-page]")) quad(r.left, r.bottom - 1.5, r.width, Math.max(1,size/18), color);
+            if (parent.classList.contains("cn-rich-strike")) quad(r.left, r.top+r.height*.52, r.width, Math.max(1,size/16), color);
+          }
+        }
         for (let i = 0; i < text.length; ) {
           const cp = text.codePointAt(i)!;
           let len = cp > 0xffff ? 2 : 1;
