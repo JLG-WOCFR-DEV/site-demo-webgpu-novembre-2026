@@ -1,3 +1,4 @@
+import { commun } from "./textes.ts";
 /**
  * Carnet — import ponctuel d'un agenda (.ics, RFC 5545), règle produit P2 : un fichier, une fois.
  *
@@ -167,7 +168,7 @@ export function parseIcs(text: string, now = new Date()): IcsReport {
         continue;
       }
       const uid = get("UID")?.value.trim() || `${get("SUMMARY")?.value ?? ""}@${start!.value}`;
-      const summary = unescape(get("SUMMARY")?.value ?? "") || "Rendez-vous";
+      const summary = unescape(get("SUMMARY")?.value ?? "") || commun.rendezVous;
       const location = get("LOCATION") ? unescape(get("LOCATION")!.value) || null : null;
       const time = w.allDay ? null : `${pad(w.date.getHours())}:${pad(w.date.getMinutes())}`;
       const ex = new Set(ev.filter((p) => p.name === "EXDATE").flatMap((p) => p.value.split(",").map((v) => wall({ ...p, value: v })?.date)).filter((d): d is Date => !!d).map(dayKey));

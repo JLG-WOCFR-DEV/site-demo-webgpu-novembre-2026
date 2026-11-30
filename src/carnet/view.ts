@@ -15,6 +15,7 @@
  * suggestion gardée, vol entre les vues) reçoit une fois data-gl-morph-from :
  * ses lettres partent de la source.
  */
+import { commun, nombreFr, pages } from "./textes.ts";
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
 import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
@@ -55,7 +56,7 @@ const fLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" }
 const fShort = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
 const GLYPH: Record<Line["state"], string> = { open: "•", done: "×", cancelled: "•" };
-const STATE_LABEL: Record<Line["state"], string> = { open: "ouverte", done: "faite", cancelled: "annulée" };
+const STATE_LABEL: Record<Line["state"], string> = { open: pages.ouverte, done: pages.faite, cancelled: pages.annulee };
 const glyphOf = (e: Line) => (e.departedTo ? (e.scheduled ? "<" : ">") : e.kind === "event" ? "○" : e.kind === "note" ? "–" : GLYPH[e.state]);
 const stateClass = (e: Line) => (e.departedTo ? "migrated" : e.state);
 
@@ -81,10 +82,10 @@ export function addMonths(m: string, n: number) {
 
 export function titleFor(view: View, cur: Day) {
   if (view === "month") return cap(fMonth.format(parseDay(`${monthOf(cur)}-01`)));
-  if (view === "collections") return "Collections";
-  if (view === "year") return `Année ${cur.slice(0, 4)}`;
+  if (view === "collections") return commun.collections;
+  if (view === "year") return pages.titreAnnee(cur.slice(0, 4));
   if (view === "day") return cap(`${fWeek.format(parseDay(cur))} ${fLong.format(parseDay(cur))}`);
-  return `Semaine ${isoWeek(cur)} · ${weekRange(weekStart(cur))}`;
+  return pages.titreSemaine(isoWeek(cur), weekRange(weekStart(cur)));
 }
 
 /* ───── Lignes ───── */
@@ -169,13 +170,13 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       const mig = el("button", "cn-op", "›");
       mig.type = "button";
       mig.dataset.act = "migrate";
-      mig.title = "Migrer";
-      mig.setAttribute("aria-label", "Migrer la tâche");
+      mig.title = pages.migrer;
+      mig.setAttribute("aria-label", pages.migrerLaTache);
       const del = el("button", "cn-op", "×");
       del.type = "button";
       del.dataset.act = "delete";
-      del.title = "Supprimer";
-      del.setAttribute("aria-label", "Supprimer l’entrée");
+      del.title = pages.supprimer;
+      del.setAttribute("aria-label", pages.supprimerLentree);
       ops.append(mig, del);
       li.append(mark, b, time, body, ops);
       if (e.departedTo) {
@@ -204,7 +205,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       (b as HTMLButtonElement).disabled = e.kind !== "task" || !!e.departedTo;
       b!.setAttribute(
         "aria-label",
-        e.departedTo ? `Tâche ${e.scheduled ? "planifiée" : "reportée"} vers ${placeLabel(e.departedTo.day)}` : e.kind === "task" ? `Tâche ${STATE_LABEL[e.state]}, changer l’état` : e.kind === "event" ? "Événement" : "Note",
+        e.departedTo ? pages.tacheDeplacee(e.scheduled ? pages.planifiee : pages.reportee, placeLabel(e.departedTo.day)) : e.kind === "task" ? pages.changerEtat(STATE_LABEL[e.state]) : e.kind === "event" ? commun.evenement : commun.note,
       );
       time!.textContent = dated && e.place.day ? `${Number(e.place.day.slice(8))}${e.time ? ` · ${e.time}` : ""}` : (e.time ?? "");
       const t = body!.firstElementChild as HTMLElement;
@@ -212,7 +213,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       if (!t.hidden && t.firstChild?.textContent !== text) {
         t.replaceChildren(document.createTextNode(text));
       }
-      if (!e.departedTo) t.setAttribute("aria-label", `Modifier : ${e.text}`);
+      if (!e.departedTo) t.setAttribute("aria-label", pages.modifierEntree(e.text));
       const struck = !e.departedTo && e.kind === "task" && (e.state === "done" || e.state === "cancelled");
       const has = t.querySelector(".cn-strike");
       if (struck && !has) t.append(strike(e.id));
@@ -222,20 +223,20 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
   };
 }
 
-const placeLabel = (day: Day | null) => (day ? fLong.format(parseDay(day)) : "une autre page");
+const placeLabel = (day: Day | null) => (day ? fLong.format(parseDay(day)) : pages.uneAutrePage);
 
 /** D'où vient une suggestion, en mots. */
 function sourceOf(s: Suggestion, day: Day) {
-  if (s.kind === "prompt") return "question du jour";
-  if (s.kind === "gratitude") return "gratitude";
-  if (s.kind === "starter") return "amorce";
-  if (s.kind === "plan") return "prévu ce mois";
-  if (s.kind === "yearAgo") return "il y a un an";
-  if (s.kind === "monthCarry") return "mois dernier";
+  if (s.kind === "prompt") return pages.questionDuJour;
+  if (s.kind === "gratitude") return pages.sourceGratitude;
+  if (s.kind === "starter") return pages.amorce;
+  if (s.kind === "plan") return pages.prevuCeMois;
+  if (s.kind === "yearAgo") return pages.ilYAUnAn;
+  if (s.kind === "monthCarry") return pages.moisDernier;
   const from = s.from.day;
-  if (!from) return "reportée";
+  if (!from) return pages.reportee;
   const n = Math.round((parseDay(day).getTime() - parseDay(from).getTime()) / 864e5);
-  return n === 1 ? "reportée d’hier" : `reportée il y a ${n} jours`;
+  return n === 1 ? pages.reporteeDhier : pages.reporteeDepuis(n);
 }
 
 function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
@@ -248,7 +249,7 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       li.tabIndex = 0;
       li.dataset.sug = s.key;
       li.classList.toggle("is-prompt", s.kind === "prompt");
-      li.setAttribute("aria-label", question ? `${sourceOf(s, day)} : ${s.text}. Entrée pour écrire, Suppr pour écarter.` : `Suggestion au crayon : ${s.text}. Entrée pour garder, Suppr pour écarter.`);
+      li.setAttribute("aria-label", question ? pages.commandesQuestion(sourceOf(s, day), s.text) : pages.commandesSuggestion(s.text));
       const b = el("span", "cn-bullet", s.entryKind === "event" ? "○" : s.entryKind === "note" ? "–" : "•");
       const time = el("span", "cn-time", s.time ?? "");
       const body = el("span", "cn-body");
@@ -258,10 +259,10 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       t.dataset.glMat = "crayon";
       body.append(t, el("span", "cn-src", sourceOf(s, day)));
       const ops = el("span", "cn-gops");
-      const k = el("button", "cn-gbtn cn-keep", question ? "Écrire" : "Garder");
+      const k = el("button", "cn-gbtn cn-keep", question ? pages.ecrire : pages.garder);
       k.type = "button";
       k.dataset.gact = "keep";
-      const d = el("button", "cn-gbtn cn-drop", "Écarter");
+      const d = el("button", "cn-gbtn cn-drop", pages.ecarter);
       d.type = "button";
       d.dataset.gact = "drop";
       ops.append(k, d);
@@ -312,15 +313,15 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
   sec.classList.toggle("is-big", big);
   const nm = sec.querySelector<HTMLButtonElement>(".cn-dname")!;
   nm.replaceChildren(document.createTextNode(fWeek.format(d)), el("b", "", String(d.getDate())));
-  nm.setAttribute("aria-label", big ? `Retour à la semaine` : `Ouvrir le ${fWeek.format(d)} ${fLong.format(d)}`);
+  nm.setAttribute("aria-label", big ? pages.retourALaSemaine : pages.ouvrirJour(fWeek.format(d), fLong.format(d)));
   nm.dataset.open = big ? "week" : k;
   // Humeur : jusqu'à aujourd'hui seulement (on ne note pas l'humeur de demain).
   const md = sec.querySelector<HTMLElement>(".cn-mood")!;
   const level = k <= ctx.now ? ctx.core.mood(k) : 0;
   md.hidden = k > ctx.now;
   md.dataset.level = String(level);
-  md.setAttribute("aria-label", level ? `Humeur : ${moodName(level)}. Changer` : `Noter l'humeur du ${fLong.format(d)}`);
-  md.title = level ? moodName(level) : "Humeur du jour";
+  md.setAttribute("aria-label", level ? pages.changerHumeur(moodName(level)) : pages.noterHumeur(fLong.format(d)));
+  md.title = level ? moodName(level) : pages.humeurDuJour;
   const wx = sec.querySelector<HTMLElement>(".cn-wx")!;
   const w = ctx.weather?.(k) ?? null;
   const sig = w ? `${w.code}|${Math.round(w.max)}|${Math.round(w.min)}|${w.forecast}` : "";
@@ -329,8 +330,8 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
     if (w) {
       const dsc = describe(w.code);
       wx.innerHTML = `${skyIcon(dsc.sky)}<span>${Math.round(w.max)}° <small>${Math.round(w.min)}°</small></span>`;
-      wx.title = `${dsc.label}${w.forecast ? " (prévision)" : ""}`;
-      wx.setAttribute("aria-label", `${w.forecast ? "Prévision : " : ""}${dsc.label}, ${Math.round(w.max)} degrés, minimum ${Math.round(w.min)}`);
+      wx.title = `${dsc.label}${w.forecast ? pages.prevision : ""}`;
+      wx.setAttribute("aria-label", pages.temperatures(w.forecast ? pages.annoncePrevision : "", dsc.label, Math.round(w.max), Math.round(w.min)));
       wx.setAttribute("role", "img");
       wx.classList.toggle("is-forecast", w.forecast);
     } else {
@@ -341,8 +342,8 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
     }
   }
   const input = sec.querySelector("input")!;
-  input.placeholder = big ? "Écris une ligne…  « . appeler Marc »  « o 14:00 dentiste »" : "ajouter une ligne";
-  input.setAttribute("aria-label", `Nouvelle entrée, ${fWeek.format(d)}`);
+  input.placeholder = big ? pages.exempleSaisie : pages.ajouterUneLigne;
+  input.setAttribute("aria-label", pages.nouvelleEntree(fWeek.format(d)));
 
   const reviewMonth = reviewMonthFor(k);
   const n = d.getDate();
@@ -350,11 +351,11 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
   let reminder = sec.querySelector<HTMLElement>(".cn-review-reminder");
   if (showReview && !reminder) {
     reminder = el("div", "cn-review-reminder");
-    const review = el("button", "cn-link", "Faire le point du mois");
+    const review = el("button", "cn-link", commun.faireLePointDuMois);
     review.dataset.review = reviewMonth;
-    const dismiss = el("button", "cn-link", "Écarter");
+    const dismiss = el("button", "cn-link", pages.ecarter);
     dismiss.dataset.dismissReview = reviewMonth;
-    dismiss.setAttribute("aria-label", "Écarter l’invitation à faire le point ce mois-ci");
+    dismiss.setAttribute("aria-label", pages.ecarterRevue);
     reminder.append(review, dismiss);
     sec.querySelector(".cn-log")!.before(reminder);
   } else if (!showReview) reminder?.remove();
@@ -369,7 +370,7 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
   const empty = !specs.length;
   sec.classList.toggle("is-empty", empty);
   sec.classList.toggle("is-past-empty", empty && !big && k < ctx.now);
-  if (!big && empty && k < ctx.now) input.placeholder = "rien de noté";
+  if (!big && empty && k < ctx.now) input.placeholder = pages.rienDeNote;
   return sec;
 }
 
@@ -378,7 +379,7 @@ function notesBlock(host: HTMLElement, ws: Day, notes: Line[], ctx: RenderCtx) {
   if (!sec) {
     sec = el("section", "cn-day cn-notes");
     const head = el("div", "cn-dhead");
-    head.append(el("span", "cn-label", "Notes de la semaine"));
+    head.append(el("span", "cn-label", pages.notesDeLaSemaine));
     const ol = el("ol", "cn-log");
     const f = el("form", "cn-form");
     f.autocomplete = "off";
@@ -387,8 +388,8 @@ function notesBlock(host: HTMLElement, ws: Day, notes: Line[], ctx: RenderCtx) {
     const i = el("input");
     i.type = "text";
     i.id = "in-notes";
-    i.placeholder = "ajouter une note";
-    i.setAttribute("aria-label", "Nouvelle note de la semaine");
+    i.placeholder = pages.ajouterUneNote;
+    i.setAttribute("aria-label", pages.nouvelleNoteDeLaSemaine);
     f.append(p, i);
     sec.append(head, ol, f);
     host.append(sec);
@@ -405,7 +406,7 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
   if (!sec) {
     sec = el("section", "cn-day cn-cal");
     const head = el("div", "cn-dhead");
-    head.append(el("span", "cn-label", "Calendrier"));
+    head.append(el("span", "cn-label", pages.calendrier));
     const ol = el("ol", "cn-log cn-cal-log");
     sec.append(head, ol);
     host.append(sec);
@@ -438,7 +439,7 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
       li.classList.toggle("is-weekend", d.getDay() === 0 || d.getDay() === 6);
       b!.firstElementChild!.textContent = fWeekShort.format(d);
       b!.lastElementChild!.textContent = String(d.getDate());
-      b!.setAttribute("aria-label", `Ouvrir le ${fWeek.format(d)} ${fLong.format(d)}${c.count ? `, ${c.count} entrée${c.count > 1 ? "s" : ""}` : ""}`);
+      b!.setAttribute("aria-label", pages.ouvrirJourCalendrier(fWeek.format(d), fLong.format(d), c.count ? pages.entreesDuJour(c.count) : ""));
       const text = marginText(mark!, c.headline ?? "", ctx.signs);
       if (t!.textContent !== text) t!.textContent = text;
       count!.textContent = c.count > 1 ? `+${c.count - 1}` : "";
@@ -456,8 +457,8 @@ function yearModeBar(host: HTMLElement) {
   if (!bar) {
     bar = el("div", "cn-ymode cn-seg");
     bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Cases des jours");
-    for (const [m, label] of [["activite", "Activité"], ["humeur", "Humeur"]] as const) {
+    bar.setAttribute("aria-label", pages.casesDesJours);
+    for (const [m, label] of [["activite", pages.activite], ["humeur", pages.humeur]] as const) {
       const b = el("button", "", label);
       b.type = "button";
       b.dataset.ymode = m;
@@ -495,7 +496,7 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
     const i = el("input");
     i.type = "text";
     i.id = `in-y-${ym.month}`;
-    i.setAttribute("aria-label", `Noter pour ${fMonthName.format(parseDay(`${ym.month}-01`))} (« 12 o 14:00 dentiste » pour une date)`);
+    i.setAttribute("aria-label", pages.saisirDansMois(fMonthName.format(parseDay(`${ym.month}-01`))));
     f.append(pr, i);
     sec.append(head, heat, ol, more, f);
     host.append(sec);
@@ -507,16 +508,16 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
   const name = cap(fMonthName.format(first));
   const nm = head!.firstElementChild as HTMLElement;
   if (nm.textContent !== name) nm.textContent = name;
-  nm.setAttribute("aria-label", `Ouvrir ${name} ${ym.month.slice(0, 4)}`);
+  nm.setAttribute("aria-label", pages.ouvrirMois(name, ym.month.slice(0, 4)));
   const total = ym.days.reduce((a, b) => a + b, 0);
   const noted = ym.moods.filter((m) => m > 0);
   const avg = noted.length ? Math.round(noted.reduce((a, b) => a + b, 0) / noted.length) : 0;
   (head!.lastElementChild as HTMLElement).textContent =
     yearMode() === "humeur"
       ? noted.length
-        ? `humeur : ${moodName(avg).toLowerCase()} · ${noted.length} jour${noted.length > 1 ? "s" : ""} noté${noted.length > 1 ? "s" : ""}`
+        ? pages.humeurDuMois(moodName(avg).toLowerCase(), noted.length)
         : ""
-      : [total ? `${total} entrée${total > 1 ? "s" : ""}` : "", ym.open ? `${ym.open} à faire` : ""].filter(Boolean).join(" · ");
+      : [total ? pages.nombreEntrees(total) : "", ym.open ? pages.tachesAFaire(ym.open) : ""].filter(Boolean).join(" · ");
   // Activité : une case par jour, alignée sur le lundi ; plus foncée quand le jour est plus rempli.
   const offset = (first.getDay() + 6) % 7;
   const want = offset + ym.days.length;
@@ -562,7 +563,7 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
   );
   const rest = ym.lines.length - shown.length;
   more!.hidden = rest <= 0;
-  more!.textContent = rest > 0 ? `et ${rest} de plus` : "";
+  more!.textContent = rest > 0 ? pages.lignesSupplementaires(rest) : "";
   form!.hidden = ym.past && !ym.lines.length;
 }
 
@@ -571,9 +572,9 @@ function monthPage(host: HTMLElement, mv: MonthView, ctx: RenderCtx, sugIndex: M
   if (!sec) {
     sec = el("section", "cn-day cn-mpage is-big");
     const head = el("div", "cn-dhead");
-    const review = el("button", "cn-link", "Faire le point du mois");
+    const review = el("button", "cn-link", commun.faireLePointDuMois);
     review.dataset.review = mv.month;
-    head.append(el("span", "cn-label", "Page du mois"), review);
+    head.append(el("span", "cn-label", commun.pageDuMois), review);
     const ol = el("ol", "cn-log");
     const f = el("form", "cn-form");
     f.autocomplete = "off";
@@ -582,8 +583,8 @@ function monthPage(host: HTMLElement, mv: MonthView, ctx: RenderCtx, sugIndex: M
     const i = el("input");
     i.type = "text";
     i.id = "in-month";
-    i.placeholder = "« 12 o 14:00 dentiste » · « . payer l’assurance »";
-    i.setAttribute("aria-label", "Nouvelle entrée du mois ; un jour en tête la date");
+    i.placeholder = pages.exempleSaisieMois;
+    i.setAttribute("aria-label", pages.saisieDatee);
     f.append(p, i);
     sec.append(head, ol, f);
     host.append(sec);
@@ -616,7 +617,7 @@ function monthCover(sec: HTMLElement, month: string, intent: Line | null, ctx: R
     sec.prepend(cover);
   }
   const name = cap(fMonthOnly.format(parseDay(`${month}-01`)));
-  cover.setAttribute("aria-label", `Page de garde de ${name}, thème ${t.name}`);
+  cover.setAttribute("aria-label", pages.pageDeGarde(name, t.name));
   cover.querySelector(".cn-cover-name")!.textContent = name;
   if (cover.dataset.theme !== t.id || cover.dataset.month !== month) {
     // Nouveau mois, ou thème changé : le motif se redessine (une fois).
@@ -648,7 +649,7 @@ function monthCover(sec: HTMLElement, month: string, intent: Line | null, ctx: R
     tx.dataset.glMorphId = `e:${intent.id}`;
     tx.tabIndex = 0;
     tx.setAttribute("role", "button");
-    tx.setAttribute("aria-label", `Intention du mois : ${intent.text}. Modifier`);
+    tx.setAttribute("aria-label", pages.modifierIntention(intent.text));
     if (custom) {
       const mark = el("span");
       paintSign(mark, custom.sign);
@@ -664,8 +665,8 @@ function monthCover(sec: HTMLElement, month: string, intent: Line | null, ctx: R
     const i = el("input");
     i.type = "text";
     i.id = `in-intent-${month}`;
-    i.placeholder = "Intention du mois…";
-    i.setAttribute("aria-label", `Intention de ${name}`);
+    i.placeholder = pages.intentionDuMois;
+    i.setAttribute("aria-label", pages.intentionPour(name));
     f.append(i);
     slot.append(f);
   }
@@ -680,16 +681,16 @@ function monthSummary(host: HTMLElement, mv: MonthView, ctx: RenderCtx, trackers
   if (!details) {
     details = el("details", "cn-day cn-summary");
     details.open = mv.month < monthOf(ctx.now);
-    const title = el("summary", "cn-label", "Bilan");
+    const title = el("summary", "cn-label", pages.bilan);
     const stats = el("div", "cn-summary-stats");
-    const label = el("label", "cn-summary-label", "Ce que je retiens");
+    const label = el("label", "cn-summary-label", pages.ceQueJeRetiens);
     label.htmlFor = "in-reflection";
     const form = el("form", "cn-form cn-reflection-form");
     form.dataset.reflection = "";
     form.dataset.month = mv.month;
     const input = el("input");
     input.id = label.htmlFor;
-    input.placeholder = "Écrire une note…";
+    input.placeholder = pages.ecrireUneNote;
     input.enterKeyHint = "done";
     form.append(input);
     details.append(title, stats, label, el("ol", "cn-log"), form);
@@ -716,7 +717,7 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
   if (!sec) {
     sec = el("section", "cn-day cn-colidx is-big");
     const head = el("div", "cn-dhead");
-    head.append(el("span", "cn-label", "Index"));
+    head.append(el("span", "cn-label", pages.index));
     const ol = el("ol", "cn-log");
     const creation = el("details", "cn-col-create");
     const f = el("form", "cn-form cn-template-form");
@@ -726,7 +727,7 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
     model.id = "in-col-template";
     model.name = "modele";
     for (const template of templates) model.add(new Option(template.name, template.id));
-    const modelLabel = el("label", "", "Modèle");
+    const modelLabel = el("label", "", pages.modele);
     modelLabel.htmlFor = model.id;
     const modelField = el("div", "cn-template-field");
     modelField.append(modelLabel, model);
@@ -734,15 +735,15 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
     name.id = "in-newcol";
     name.type = "text";
     name.maxLength = 80;
-    const nameLabel = el("label", "", "Nom (facultatif)");
+    const nameLabel = el("label", "", pages.nomFacultatif);
     nameLabel.htmlFor = name.id;
     const nameField = el("div", "cn-template-field");
     nameField.append(nameLabel, name);
-    const create = el("button", "cn-btn", "Créer la collection");
+    const create = el("button", "cn-btn", pages.creerLaCollection);
     create.type = "submit";
     f.append(modelField, nameField, create);
-    creation.append(el("summary", "cn-link", "Nouvelle collection"), f);
-    const pinned = el("button", "cn-col-open", "Clé");
+    creation.append(el("summary", "cn-link", commun.nouvelleCollection), f);
+    const pinned = el("button", "cn-col-open", commun.cle);
     pinned.type = "button";
     pinned.dataset.keyPage = "";
     sec.append(head, pinned, ol, creation);
@@ -768,9 +769,9 @@ function collectionIndex(host: HTMLElement, ctx: RenderCtx, cols: ReturnType<Cor
         const b = li.firstElementChild as HTMLElement;
         const [t, n] = [...b.children] as HTMLElement[];
         if (t!.textContent !== c.name) t!.textContent = c.name;
-        n!.textContent = c.open ? `${c.open} / ${c.count}` : String(c.count);
+        n!.textContent = c.open ? `${nombreFr(c.open)} / ${nombreFr(c.count)}` : nombreFr(c.count);
         b.setAttribute("aria-current", String(c.id === ctx.col));
-        b.setAttribute("aria-label", `${c.name}, ${c.count} entrée${c.count > 1 ? "s" : ""}${c.open ? `, ${c.open} à faire` : ""}`);
+        b.setAttribute("aria-label", pages.collectionResume(c.name, c.count, c.open ? pages.resteAFaire(c.open) : ""));
       },
     })),
   );
@@ -784,8 +785,8 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     const name = el("input", "cn-coltitle");
     name.type = "text";
     name.id = "in-colname";
-    name.setAttribute("aria-label", "Nom de la collection");
-    const del = el("button", "cn-link cn-coldel", "Mettre à la corbeille");
+    name.setAttribute("aria-label", commun.nomDeLaCollection);
+    const del = el("button", "cn-link cn-coldel", pages.mettreALaCorbeille);
     del.type = "button";
     head.append(name, del);
     const cover = el("div", "cn-collection-cover");
@@ -796,9 +797,9 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     note.id = "in-col-prose";
     note.rows = 6;
     note.required = true;
-    const label = el("label", "", "Ta note");
+    const label = el("label", "", pages.taNote);
     label.htmlFor = note.id;
-    const save = el("button", "cn-btn", "Enregistrer la note");
+    const save = el("button", "cn-btn", pages.enregistrerLaNote);
     save.type = "submit";
     prose.append(label, note, save);
     const ol = el("ol", "cn-log");
@@ -809,7 +810,7 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     const i = el("input");
     i.type = "text";
     i.id = "in-col";
-    i.placeholder = "« . à voir » · « - une note »";
+    i.placeholder = pages.exempleSaisieCollection;
     f.append(p, i);
     const empty = el("p", "cn-empty");
     sec.append(head, cover, progress, ol, f, prose, empty);
@@ -821,7 +822,7 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
   ol!.hidden = !has;
   form!.hidden = !has;
   empty!.hidden = has;
-  empty!.textContent = "Une collection rassemble ce qui ne dépend pas d’un jour : livres, films et séries, recettes, idées. Crée-la dans l’index.";
+  empty!.textContent = pages.aideCollections;
   if (!cv) {
     cover!.hidden = progress!.hidden = prose!.hidden = true;
     delete sec.dataset.block;
@@ -840,7 +841,7 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
   const tasks = cv.lines.filter(line => line.kind === "task" && line.state !== "cancelled");
   const done = tasks.filter(line => line.state === "done").length;
   progress!.hidden = !tasks.length;
-  progress!.textContent = `${done} sur ${tasks.length} tâches terminées`;
+  progress!.textContent = pages.progression(done, tasks.length);
   const longNote = template.id === "vidage";
   sec.classList.toggle("is-prose", longNote);
   form!.hidden = longNote;
@@ -853,7 +854,7 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
   name.dataset.col = cv.collection.id;
   (head!.querySelector(".cn-coldel") as HTMLElement).dataset.coldel = cv.collection.id;
   (form as HTMLFormElement).dataset.col = cv.collection.id;
-  form!.querySelector("input")!.setAttribute("aria-label", `Nouvelle entrée dans ${cv.collection.name}`);
+  form!.querySelector("input")!.setAttribute("aria-label", pages.nouvelleEntreeDans(cv.collection.name));
   ctx.placeKey = `collection:${cv.collection.id}`;
   const starters = collectionStarters(ctx.core, cv.collection.id, template);
   for (const starter of starters) sugIndex.set(starter.key, starter);

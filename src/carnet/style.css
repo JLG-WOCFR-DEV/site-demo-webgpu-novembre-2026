@@ -1268,7 +1268,7 @@ body.is-erasing .cn-ink path {
   visibility: hidden;
 }
 .cn-photo.is-missing::after {
-  content: "photo absente";
+  content: carnet-texte(photos.photoAbsente);
   position: absolute;
   inset: 6px 6px 18px;
   display: grid;
@@ -1693,7 +1693,7 @@ body > .cn-settings.cn-settings.cn-settings {
   background: var(--hover);
 }
 .cn-set-row[aria-pressed]::after {
-  content: "non";
+  content: carnet-texte(commun.non);
   font-size: 11px;
   color: var(--ink-soft);
   border: 1px solid var(--line);
@@ -1701,7 +1701,7 @@ body > .cn-settings.cn-settings.cn-settings {
   padding: 1px 9px;
 }
 .cn-set-row[aria-pressed="true"]::after {
-  content: "oui";
+  content: carnet-texte(commun.oui);
   color: var(--paper);
   background: var(--accent);
   border-color: var(--accent);

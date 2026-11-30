@@ -867,7 +867,7 @@ await step("bilan du mois : compteurs, humeur, note modifiable et reprise hors l
     await field.fill(". Garder du temps");
     await field.press("Enter");
     await panel.getByText("Humeur moyenne · 3,5 / 5").waitFor();
-    eq(await panel.locator(".cn-summary-moods li > span:last-child").allTextContents(), ["0 jours","1 jour","0 jours","0 jours","1 jour"], "répartition");
+    eq(await panel.locator(".cn-summary-moods li > span:last-child").allTextContents(), ["0 jour", "1 jour", "0 jour", "0 jour", "1 jour"], "répartition");
     await panel.getByText("Lire quelques pages · 3 jours cochés · plus longue série de 2 jours").waitFor();
     const note = panel.getByRole("button", { name: "Modifier : . Garder du temps", exact: true });
     await note.click();

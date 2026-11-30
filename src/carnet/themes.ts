@@ -10,6 +10,7 @@
  * Fonctions pures (testées sous Node) ; l'application à la page est dans main.ts.
  */
 
+import { commun, themes } from "./textes.ts";
 import { tokens } from "./tokens.generated.ts";
 
 export type ThemeId =
@@ -54,7 +55,7 @@ const blossom = (x: number, y: number) => `${ring(x, y, 5.5, 5, 4.6, "b k")}<cir
 export const THEMES: Theme[] = [
   {
     id: "givre",
-    name: "Givre",
+    name: themes.givre,
     month: 1,
     a: tokens["month-givre-a"],
     b: tokens["month-givre-b"],
@@ -65,7 +66,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "camelia",
-    name: "Camélia",
+    name: themes.camelia,
     month: 2,
     a: tokens["month-camelia-a"],
     b: tokens["month-camelia-b"],
@@ -76,7 +77,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "bourgeon",
-    name: "Bourgeon",
+    name: themes.bourgeon,
     month: 3,
     a: tokens["month-bourgeon-a"],
     b: tokens["month-bourgeon-b"],
@@ -87,7 +88,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "cerisier",
-    name: "Cerisier",
+    name: themes.cerisier,
     month: 4,
     a: tokens["month-cerisier-a"],
     b: tokens["month-cerisier-b"],
@@ -98,7 +99,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "muguet",
-    name: "Muguet",
+    name: themes.muguet,
     month: 5,
     a: tokens["month-muguet-a"],
     b: tokens["month-muguet-b"],
@@ -109,7 +110,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "cerise",
-    name: "Cerise",
+    name: themes.cerise,
     month: 6,
     a: tokens["month-cerise-a"],
     b: tokens["month-cerise-b"],
@@ -120,7 +121,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "ocean",
-    name: "Océan",
+    name: themes.ocean,
     month: 7,
     a: tokens["month-ocean-a"],
     b: tokens["month-ocean-b"],
@@ -131,7 +132,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "tournesol",
-    name: "Tournesol",
+    name: themes.tournesol,
     month: 8,
     a: tokens["month-tournesol-a"],
     b: tokens["month-tournesol-b"],
@@ -142,7 +143,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "rentree",
-    name: "Rentrée",
+    name: themes.rentree,
     month: 9,
     a: tokens["month-rentree-a"],
     b: tokens["month-rentree-b"],
@@ -153,7 +154,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "citrouille",
-    name: "Citrouille",
+    name: themes.citrouille,
     month: 10,
     a: tokens["month-citrouille-a"],
     b: tokens["month-citrouille-b"],
@@ -164,7 +165,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "brume",
-    name: "Brume",
+    name: themes.brume,
     month: 11,
     a: tokens["month-brume-a"],
     b: tokens["month-brume-b"],
@@ -175,7 +176,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "sapin",
-    name: "Sapin",
+    name: commun.sapin,
     month: 12,
     a: tokens["month-sapin-a"],
     b: tokens["month-sapin-b"],

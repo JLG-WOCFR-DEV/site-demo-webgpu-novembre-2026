@@ -6,8 +6,7 @@ Android généré par Bubblewrap, signé, et lié au site par Digital Asset Link
 
 ## Ce qui est prêt dans le dépôt
 
-- `public/carnet/manifest.webmanifest` : nom, icônes (dont l'icône adaptative), couleurs, raccourcis
-  (Aujourd'hui, Le mois, Collections : `carnet.html?vue=…`).
+- Le modèle `design/carnet.webmanifest` fournit les icônes, les couleurs et les raccourcis. Vite y insère les libellés et le sert à l’adresse `carnet/manifest.webmanifest`.
 - `android/twa-manifest.json` : configuration Bubblewrap, avec des valeurs `CHOISIR…` à remplacer.
 - `public/.well-known/assetlinks.json` : le lien site ↔ application, avec l'empreinte à remplacer.
 - Service worker : Carnet s'ouvre hors ligne, et ne se met jamais à jour de force.

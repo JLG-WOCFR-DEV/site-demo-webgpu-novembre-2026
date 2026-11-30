@@ -6,6 +6,7 @@
  * Posé une fois, juste après le premier rendu du carnet d'exemple : les positions viennent de la page
  * telle qu'elle est dessinée (le surligneur passe sous la bonne ligne). Déterministe pour un jour donné.
  */
+import { exemples } from "./textes.ts";
 import type { Pages } from "./pages.ts";
 import { addDays, type Day } from "./model.ts";
 import { seasonOf, type Season } from "./stickers.ts";
@@ -58,13 +59,13 @@ export function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
     const at = nameSpot(block);
     p.addSticker(s1, season, at.x, at.y, w, -8, 0.78);
     // À côté de la course, l'autocollant « sport ».
-    const run = rowText("Course");
+    const run = rowText(exemples.course6Km);
     if (run) {
       const r = rel(run);
       p.addSticker("activite/sport", season, Math.min(w - 36, r.x + r.w + 40), r.y + r.h / 2, w, 7, 0.6);
     }
     // Un trait de surligneur sous la tâche prioritaire, tiré à main levée.
-    const brief = rowText("Finir le brief");
+    const brief = rowText(exemples.finirLeBriefDeCarnet);
     if (brief) {
       const r = rel(brief);
       const pts: number[] = [];

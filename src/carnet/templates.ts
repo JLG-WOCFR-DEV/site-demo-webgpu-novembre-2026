@@ -1,37 +1,38 @@
+import { commun, modeles } from "./textes.ts";
 import { collectionPlace, type Core, type Kind, type Suggestion } from "./core.ts";
 
 type Starter = readonly [id: string, kind: Kind, text: string];
 type Template = { id: string; name: string; motif: number; starters: readonly Starter[] };
 
 export const templates: readonly Template[] = [
-  { id: "vide", name: "Vide", motif: 11, starters: [] },
-  { id: "livres", name: "Livres à lire", motif: 9, starters: [
-    ["envie", "note", "Quel livre ai-je envie de lire ?"],
-    ["avis", "note", "Qu’aimerais-je retenir de ma prochaine lecture ?"],
+  { id: "vide", name: modeles.vide, motif: 11, starters: [] },
+  { id: "livres", name: modeles.livresALire, motif: 9, starters: [
+    ["envie", "note", modeles.quelLivreAiJeEnvieDeLire],
+    ["avis", "note", modeles.quaimeraisJeRetenirDeMaProchaineLecture],
   ] },
-  { id: "films", name: "Films et séries", motif: 10, starters: [
-    ["film", "note", "Films à voir"],
-    ["serie", "note", "Séries à commencer ou à reprendre"],
+  { id: "films", name: modeles.filmsEtSeries, motif: 10, starters: [
+    ["film", "note", modeles.filmsAVoir],
+    ["serie", "note", modeles.seriesACommencerOuAReprendre],
   ] },
-  { id: "souhaits", name: "Liste de souhaits", motif: 12, starters: [
-    ["envie", "note", "Une envie à garder en tête"],
+  { id: "souhaits", name: modeles.listeDeSouhaits, motif: 12, starters: [
+    ["envie", "note", modeles.uneEnvieAGarderEnTete],
   ] },
-  { id: "voyage", name: "Voyage", motif: 7, starters: [
-    ["avant", "note", "Avant le départ · Que préparer ?"],
-    ["pendant", "note", "Pendant le voyage · Qu’aimerais-je découvrir ?"],
-    ["apres", "note", "Au retour · Qu’ai-je envie de garder en mémoire ?"],
+  { id: "voyage", name: commun.voyage, motif: 7, starters: [
+    ["avant", "note", modeles.avantLeDepartQuePreparer],
+    ["pendant", "note", modeles.pendantLeVoyageQuaimeraisJeDecouvrir],
+    ["apres", "note", modeles.souvenirDuVoyage],
   ] },
-  { id: "objectifs", name: "Objectifs de l’année", motif: 1, starters: [
-    ["direction", "note", "Qu’est-ce qui compte pour moi cette année ?"],
-    ["pas", "note", "Quel premier pas puis-je faire ?"],
+  { id: "objectifs", name: modeles.objectifsDeLannee, motif: 1, starters: [
+    ["direction", "note", modeles.questionObjectifs],
+    ["pas", "note", modeles.quelPremierPasPuisJeFaire],
   ] },
-  { id: "courses", name: "Courses", motif: 6, starters: [
-    ["reserve", "task", "Vérifier ce qui manque dans les placards"],
+  { id: "courses", name: modeles.courses, motif: 6, starters: [
+    ["reserve", "task", modeles.verifierCeQuiManqueDansLesPlacards],
   ] },
-  { id: "idees", name: "Idées", motif: 8, starters: [
-    ["germe", "note", "Une idée que j’aimerais explorer"],
+  { id: "idees", name: modeles.idees, motif: 8, starters: [
+    ["germe", "note", modeles.uneIdeeQueJaimeraisExplorer],
   ] },
-  { id: "vidage", name: "Vider sa tête", motif: 4, starters: [] },
+  { id: "vidage", name: modeles.viderSaTete, motif: 4, starters: [] },
 ];
 
 const preference = (id: string) => `collection:${id.toLowerCase()}.modele`;
@@ -41,7 +42,7 @@ export function templateOf(core: Core, id: string) {
 
 export function createTemplatedCollection(core: Core, model: string, name: string) {
   const template = templates.find(t => t.id === model) ?? templates[0]!;
-  const id = core.createCollection(name.trim() || (template.id === "vide" ? "Nouvelle collection" : template.name));
+  const id = core.createCollection(name.trim() || (template.id === "vide" ? commun.nouvelleCollection : template.name));
   if (template.id !== "vide") core.setPref(preference(id), template.id);
   return id;
 }

@@ -96,8 +96,7 @@ Chaque composant a : rôle, quand l'utiliser, quand ne pas l'utiliser, états, c
 - [x] `docs/carnet/redaction.md` : tutoiement, phrases courtes, pas de jargon (« synchro » → « tes appareils »),
       boutons = verbe + objet (« Exporter le carnet »), erreurs : ce qui s'est passé + quoi faire, jamais
       « Erreur » seul ; dates en toutes lettres ; nombres avec espace insécable.
-- [ ] Relecture de toutes les chaînes existantes (extraction dans `src/carnet/textes.ts`, test : pas de
-      chaîne visible hors de ce fichier dans les nouveaux modules).
+- [x] Libellés historiques relus et centralisés dans `src/carnet/textes.ts`. La CI locale contrôle les textes DOM et accessibles des modules, les quatre pages HTML, les textes CSS et le manifeste installable.
 
 ### 3.4 Accessibilité au niveau NHS
 - [x] Déclaration d'accessibilité (Réglages → À propos) : niveau visé, limites connues, contact.
@@ -304,7 +303,7 @@ nouvelle version publiée de GPUI.
 | Gratitude · réalisée le 30 novembre | Dès 18 h locales, écrire une note datée dans la collection depuis le jour ou la semaine, ou écarter la question pour la soirée. |
 | Clé des puces · réalisée | Depuis Collections, consulter la légende et définir jusqu’à six signes à saisir en début de ligne. |
 | Rubans marque-pages · réalisés | Marquer trois pages au choix, les retrouver hors ligne et restaurer leurs rubans avec le carnet. |
-| Manuel de Carnet (P8a) | Jetons partagés, guide de rédaction et catalogue accessible inclus dans le build. La migration des libellés historiques reste à terminer. |
+| Manuel de Carnet (P8a) | Terminé. Le manuel accessible, les jetons partagés et le catalogue des libellés historiques sont intégrés au build et vérifiés en CI locale. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone précède l’engagement de l’éditeur riche. |

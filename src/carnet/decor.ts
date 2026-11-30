@@ -23,6 +23,7 @@
  *   - lasso : entourer des traits, puis glisser, dupliquer, retirer ;
  *   - annuler, rétablir : Ctrl+Z / Ctrl+Maj+Z, boutons, ou toucher à deux / trois doigts.
  */
+import { commun, dessin } from "./textes.ts";
 import { getStroke } from "perfect-freehand";
 import { announce, createAutoScroll } from "@ui-sdk/core";
 import { arrowGroup } from "./arrows.ts";
@@ -46,11 +47,11 @@ export type DecorHooks = {
 
 type Tool = "encre" | "crayon" | "surligneur" | "gomme" | "lasso";
 const TOOLS: { id: Tool; name: string; title?: string }[] = [
-  { id: "encre", name: "Encre", title: "Tenir la pointe immobile à la fin d'un trait : ligne, cercle, rectangle… ; Maj : ligne droite" },
-  { id: "crayon", name: "Crayon", title: "Incliner le stylet élargit la mine" },
-  { id: "surligneur", name: "Surligneur" },
-  { id: "gomme", name: "Gomme", title: "Passer sur les traits ; le bout gomme du stylet ou son bouton font de même" },
-  { id: "lasso", name: "Lasso", title: "Entourer des traits pour les déplacer, les dupliquer ou les retirer" },
+  { id: "encre", name: commun.encre, title: dessin.aideEncre },
+  { id: "crayon", name: dessin.crayon, title: dessin.aideCrayon },
+  { id: "surligneur", name: dessin.surligneur },
+  { id: "gomme", name: dessin.gomme, title: dessin.aideGomme },
+  { id: "lasso", name: dessin.lasso, title: dessin.aideLasso },
 ];
 /** Pointe tenue immobile ce temps-là : la forme est reconnue. */
 const HOLD_MS = 480;
@@ -169,7 +170,7 @@ export class Decor {
     this.tools.hidden = true;
     this.tools.dataset.glIgnore = "";
     this.tools.setAttribute("role", "toolbar");
-    this.tools.setAttribute("aria-label", "Autocollant sélectionné");
+    this.tools.setAttribute("aria-label", dessin.autocollantSelectionne);
     document.body.append(this.tools);
     this.buildTray();
     this.buildDrawBar();
@@ -253,7 +254,7 @@ export class Decor {
     const s = w / it.anchor.w;
     const size = BASE * it.scale * s;
     el.style.cssText = `${paletteStyle(it.tint)};left:${it.anchor.x * s - size / 2}px;top:${it.anchor.y * s - size / 2}px;width:${size}px;height:${size}px;transform:rotate(${it.rot}deg)`;
-    el.setAttribute("aria-label", `Autocollant ${def?.name ?? ""}. Flèches pour déplacer, crochets pour tourner, plus et moins pour la taille, Suppr pour retirer.`);
+    el.setAttribute("aria-label", dessin.manipulerAutocollant(def?.name ?? ""));
     el.classList.toggle("is-selected", this.selected?.id === it.id);
   }
 
@@ -283,8 +284,8 @@ export class Decor {
     const pw = it.ratio >= 1 ? long : long * it.ratio;
     const ph = it.ratio >= 1 ? long / it.ratio : long;
     el.style.cssText = `left:${it.anchor.x * s - pw / 2}px;top:${it.anchor.y * s - ph / 2}px;width:${pw}px;height:${ph}px;transform:rotate(${it.rot}deg)`;
-    el.setAttribute("aria-label", `Photo${it.approx ? ", date approximative" : ""}. Flèches pour déplacer, crochets pour tourner, plus et moins pour la taille, Suppr pour retirer.`);
-    el.title = it.approx ? "Date approximative (pas de date de prise de vue dans le fichier)" : "";
+    el.setAttribute("aria-label", dessin.manipulerPhoto(it.approx ? dessin.dateApproximative : ""));
+    el.title = it.approx ? dessin.explicationDateApproximative : "";
     el.classList.toggle("is-approx", it.approx);
     el.classList.toggle("is-selected", this.selected?.id === it.id);
   }
@@ -316,12 +317,12 @@ export class Decor {
     const title = document.createElement("h2");
     title.className = "cn-label";
     title.id = "cn-tray-title";
-    title.textContent = "Autocollants";
+    title.textContent = commun.autocollants;
     const close = document.createElement("button");
     close.type = "button";
     close.className = "cn-btn cn-icon";
     close.textContent = "×";
-    close.setAttribute("aria-label", "Fermer la planche");
+    close.setAttribute("aria-label", dessin.fermerLaPlanche);
     close.addEventListener("click", () => this.toggleTray(false));
     head.append(title, close);
     t.setAttribute("aria-labelledby", title.id);
@@ -329,7 +330,7 @@ export class Decor {
     const seasons = document.createElement("div");
     seasons.className = "cn-seg cn-tray-seasons";
     seasons.setAttribute("role", "group");
-    seasons.setAttribute("aria-label", "Couleurs de saison");
+    seasons.setAttribute("aria-label", dessin.couleursDeSaison);
     for (const s of SEASONS) {
       const b = document.createElement("button");
       b.type = "button";
@@ -383,7 +384,7 @@ export class Decor {
       b.dataset.sticker = st.id;
       b.style.cssText = paletteStyle(this.season);
       b.innerHTML = stickerSvg(st.id);
-      b.setAttribute("aria-label", `${st.name} : glisser jusqu'à la page, ou toucher puis toucher la page ; Entrée le pose sur le jour en cours`);
+      b.setAttribute("aria-label", dessin.poserAutocollant(st.name));
       b.setAttribute("aria-pressed", String(this.armed?.sticker === st.id));
       b.addEventListener("click", (ev) => {
         // Glissé jusqu'à la page : déjà posé, ce clic-là ne compte pas.
@@ -457,7 +458,7 @@ export class Decor {
     const start = () => {
       dragging = true;
       scroll = createAutoScroll({ ignore: () => this.ghost, onScroll: () => this.dropTarget(last.x, last.y) });
-      announce(`${stickerById.get(sticker)?.name ?? "Autocollant"} pris : lâche-le sur une page.`);
+      announce(dessin.autocollantPris(stickerById.get(sticker)?.name ?? dessin.autocollant));
       if (this.armed) this.disarm();
       document.body.classList.add("is-placing", "is-dragging-sticker");
       this.tray.classList.add("is-faded");
@@ -490,12 +491,12 @@ export class Decor {
       if (e.type === "pointercancel") return;
       const block = this.dropTarget(e.clientX, e.clientY);
       this.clearTargets();
-      if (!block) return this.h.toast("Lâche-le sur un jour, les notes, la page du mois ou une collection.");
+      if (!block) return this.h.toast(dessin.ciblesDePose);
       const r = block.getBoundingClientRect();
       const id = this.place(block, sticker, this.season, e.clientX - r.left, e.clientY - r.top);
       if (id) {
         this.focusSticker(block.dataset.block!, id);
-        announce("Autocollant posé. Flèches pour le déplacer, Suppr pour le retirer.");
+        announce(dessin.poseTerminee);
       }
     };
     const stop = () => {
@@ -528,7 +529,7 @@ export class Decor {
     const h = this.tray.querySelector<HTMLElement>(".cn-tray-hint");
     if (!h) return;
     const name = this.armed ? stickerById.get(this.armed.sticker)?.name : null;
-    h.textContent = name ? `Touche une page pour poser « ${name} » · Échap pour annuler` : "Glisse un autocollant sur la page, ou touche-le puis touche la page.";
+    h.textContent = name ? dessin.choisirPage(name) : dessin.aidePlanche;
   }
 
   toggleTray(open = this.tray.hidden) {
@@ -551,7 +552,7 @@ export class Decor {
     // ensuite sur ordinateur (on y reprend un autre autocollant), pas sur téléphone.
     this.reopenTray = !matchMedia("(max-width: 860px)").matches;
     this.tray.hidden = true;
-    this.h.toast(`Touche la page pour poser « ${stickerById.get(sticker)?.name ?? ""} »`, { label: "Annuler", run: () => this.disarm() });
+    this.h.toast(dessin.toucherPage(stickerById.get(sticker)?.name ?? ""), { label: commun.annuler, run: () => this.disarm() });
     // À la souris (ou au stylet qui survole), l'autocollant suit le pointeur et la page visée s'éclaire.
     removeEventListener("pointermove", this.armedMove);
     addEventListener("pointermove", this.armedMove, { passive: true });
@@ -583,7 +584,7 @@ export class Decor {
       (this.lastFocusBlock && this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(this.lastFocusBlock)}"]`)) ||
       this.root.querySelector<HTMLElement>(`[data-block="day:${this.h.today()}"]`) ||
       this.root.querySelector<HTMLElement>("[data-block]");
-    if (!block) return this.h.toast("Aucune page où poser l'autocollant ici.");
+    if (!block) return this.h.toast(dessin.aucuneCible);
     const w = block.clientWidth;
     const n = this.h.pages.items(block.dataset.block!).length;
     const id = this.place(block, sticker, this.season, w - 48 - (n % 4) * 18, 30 + (n % 3) * 14, false);
@@ -655,11 +656,11 @@ export class Decor {
         b.addEventListener("click", run);
         this.tools.append(b);
       };
-      btn("↺", "Tourner à gauche", () => this.turn(-15));
-      btn("↻", "Tourner à droite", () => this.turn(15));
-      btn("−", "Plus petit", () => this.resize(1 / 1.15));
-      btn("+", "Plus grand", () => this.resize(1.15));
-      btn("Retirer", "Retirer l'autocollant", () => this.remove());
+      btn("↺", dessin.tournerAGauche, () => this.turn(-15));
+      btn("↻", dessin.tournerADroite, () => this.turn(15));
+      btn("−", dessin.plusPetit, () => this.resize(1 / 1.15));
+      btn("+", dessin.plusGrand, () => this.resize(1.15));
+      btn(commun.retirer, dessin.retirerLAutocollant, () => this.remove());
     }
     const r = el.getBoundingClientRect();
     this.tools.hidden = false;
@@ -706,8 +707,8 @@ export class Decor {
     this.h.pages.mutate(sel.key, (p) => p.deleteItem(sel.id));
     this.select(null, null);
     this.refresh(sel.key);
-    this.h.toast(this.root.querySelector(`.cn-photo[data-id="${sel.id}"]`) ? "Photo retirée" : "Autocollant retiré", {
-      label: "Annuler",
+    this.h.toast(this.root.querySelector(`.cn-photo[data-id="${sel.id}"]`) ? dessin.photoRetiree : dessin.autocollantRetire, {
+      label: commun.annuler,
       run: () => {
         this.h.pages.mutate(sel.key, (p) => p.restoreItem(sel.id));
         this.refresh(sel.key);
@@ -723,7 +724,7 @@ export class Decor {
     const tools = document.createElement("div");
     tools.className = "cn-seg";
     tools.setAttribute("role", "group");
-    tools.setAttribute("aria-label", "Outil");
+    tools.setAttribute("aria-label", dessin.outil);
     for (const t of TOOLS) {
       const b = document.createElement("button");
       b.type = "button";
@@ -736,9 +737,9 @@ export class Decor {
     const colors = document.createElement("div");
     colors.className = "cn-draw-colors";
     colors.setAttribute("role", "group");
-    colors.setAttribute("aria-label", "Couleur");
+    colors.setAttribute("aria-label", dessin.couleur);
     const pal = SEASONS.find((s) => s.id === this.season)!.palette;
-    for (const [c, name] of [["var(--ink)", "Encre"], ["var(--accent)", "Vert d'atelier"], [pal[0], "Saison, principale"], [pal[1], "Saison, seconde"], [pal[2], "Saison, rehaut"]] as const) {
+    for (const [c, name] of [["var(--ink)", commun.encre], ["var(--accent)", dessin.vertDAtelier], [pal[0], dessin.saisonPrincipale], [pal[1], dessin.saisonSeconde], [pal[2], dessin.saisonRehaut]] as const) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "cn-swatch";
@@ -758,12 +759,12 @@ export class Decor {
     size.max = "4";
     size.step = "0.2";
     size.value = String(this.width);
-    size.setAttribute("aria-label", "Épaisseur");
+    size.setAttribute("aria-label", dessin.epaisseur);
     size.addEventListener("input", () => (this.width = Number(size.value)));
     const hist = document.createElement("div");
     hist.className = "cn-seg cn-draw-hist";
     hist.setAttribute("role", "group");
-    hist.setAttribute("aria-label", "Historique du dessin");
+    hist.setAttribute("aria-label", dessin.historiqueDuDessin);
     const hb = (label: string, text: string, run: () => void) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -774,21 +775,21 @@ export class Decor {
       hist.append(b);
       return b;
     };
-    this.undoBtn = hb("Annuler (Ctrl+Z, ou toucher à deux doigts)", "↶", () => this.undo());
-    this.redoBtn = hb("Rétablir (Ctrl+Maj+Z, ou toucher à trois doigts)", "↷", () => this.redo());
+    this.undoBtn = hb(dessin.annulerGeste, "↶", () => this.undo());
+    this.redoBtn = hb(dessin.retablirGeste, "↷", () => this.redo());
     const pen = document.createElement("label");
     pen.className = "cn-draw-pen";
-    pen.title = "Le stylet écrit sur la page sans passer par « Dessiner » ; le doigt continue de faire défiler et de toucher.";
+    pen.title = dessin.aideStylet;
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = this.penAnywhere;
     box.addEventListener("change", () => (this.penEverywhere = box.checked));
     this.penBox = box;
-    pen.append(box, document.createTextNode(" Stylet partout"));
+    pen.append(box, document.createTextNode(dessin.styletPartout));
     const done = document.createElement("button");
     done.type = "button";
     done.className = "cn-btn";
-    done.textContent = "Terminer";
+    done.textContent = dessin.terminer;
     done.addEventListener("click", () => this.toggleDraw(false));
     bar.append(tools, colors, size, hist, pen, done);
     this.renderDrawBar();
@@ -1014,7 +1015,7 @@ export class Decor {
     t.className = "cn-snap-tip";
     t.dataset.glIgnore = "";
     t.setAttribute("role", "status");
-    t.textContent = kind[0]!.toUpperCase() + kind.slice(1);
+    t.textContent = dessin.formes[kind];
     t.style.left = `${x + scrollX + 14}px`;
     t.style.top = `${y + scrollY - 30}px`;
     document.body.append(t);
@@ -1055,7 +1056,7 @@ export class Decor {
       this.apply(op);
       this.history.push(op);
       this.renderDrawBar();
-      this.h.toast(ids.length > 1 ? `${ids.length} traits effacés` : "Trait effacé", { label: "Annuler", run: () => this.revert(op) });
+      this.h.toast(ids.length > 1 ? dessin.traitsEffaces(ids.length) : dessin.traitEfface, { label: commun.annuler, run: () => this.revert(op) });
     });
   }
 
@@ -1090,7 +1091,7 @@ export class Decor {
             return { id: it.id, pts };
           });
         const ids = lassoPick(poly, strokes);
-        if (!ids.length) return this.h.toast("Aucun trait dans le lasso");
+        if (!ids.length) return this.h.toast(dessin.aucunTraitDansLeLasso);
         this.pick(key, ids);
       },
     );
@@ -1121,7 +1122,7 @@ export class Decor {
     box.className = "cn-pick";
     box.tabIndex = 0;
     box.setAttribute("role", "group");
-    box.setAttribute("aria-label", `${ids.length > 1 ? `${ids.length} traits sélectionnés` : "Un trait sélectionné"}. Glisser ou flèches pour déplacer, Suppr pour retirer.`);
+    box.setAttribute("aria-label", dessin.deplacerSelection(ids.length > 1 ? dessin.traitsSelectionnes(ids.length) : dessin.unTraitSelectionne));
     box.style.cssText = `left:${x0 - br.left - 8}px;top:${y0 - br.top - 8}px;width:${x1 - x0 + 16}px;height:${y1 - y0 + 16}px`;
     const bar = document.createElement("div");
     bar.className = "cn-pick-tools";
@@ -1133,8 +1134,8 @@ export class Decor {
       b.addEventListener("click", run);
       bar.append(b);
     };
-    btn("Dupliquer", () => this.duplicatePicked());
-    btn("Retirer", () => this.deletePicked());
+    btn(dessin.dupliquer, () => this.duplicatePicked());
+    btn(commun.retirer, () => this.deletePicked());
     box.append(bar);
     layer.append(box);
     this.pickBox = box;
@@ -1236,7 +1237,7 @@ export class Decor {
     this.apply(op);
     this.history.push(op);
     this.renderDrawBar();
-    this.h.toast(op.ids.length > 1 ? `${op.ids.length} traits retirés` : "Trait retiré", { label: "Annuler", run: () => this.revert(op) });
+    this.h.toast(op.ids.length > 1 ? dessin.traitsRetires(op.ids.length) : dessin.traitRetire, { label: commun.annuler, run: () => this.revert(op) });
   }
 
   /* ───── Annuler, rétablir ───── */
@@ -1268,7 +1269,7 @@ export class Decor {
     this.unpick();
     this.apply(inverse(op));
     this.renderDrawBar();
-    if (say) this.h.toast("Annulé");
+    if (say) this.h.toast(dessin.annule);
     return true;
   }
 
@@ -1279,7 +1280,7 @@ export class Decor {
     this.unpick();
     this.apply(op);
     this.renderDrawBar();
-    if (say) this.h.toast("Rétabli");
+    if (say) this.h.toast(dessin.retabli);
     return true;
   }
 
@@ -1287,7 +1288,7 @@ export class Decor {
   private hintPen() {
     if (getPref(PEN_SEEN_KEY)) return;
     setPref(PEN_SEEN_KEY, "1");
-    this.h.toast("Le stylet écrit directement sur la page ; le doigt fait défiler. Réglable dans Dessiner.");
+    this.h.toast(dessin.styletActive);
   }
 
   /* ───── Événements ───── */
@@ -1335,7 +1336,7 @@ export class Decor {
         if (this.armed) {
           ev.preventDefault();
           ev.stopPropagation();
-          if (!block) return this.h.toast("Pose-le sur un jour, les notes, la page du mois ou une collection.");
+          if (!block) return this.h.toast(dessin.ciblesAuToucher);
           const r = block.getBoundingClientRect();
           const a = this.armed;
           this.disarm();

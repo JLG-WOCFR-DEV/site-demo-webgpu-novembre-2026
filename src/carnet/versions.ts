@@ -1,3 +1,4 @@
+import { versions } from "./textes.ts";
 /**
  * Carnet — versions sur l'appareil (décision D10 : sauvegarde locale seulement, pas de synchro pour l'instant).
  *
@@ -157,9 +158,9 @@ export function shouldNudge(changedSince: (t: number) => boolean, now = Date.now
   return true;
 }
 export function ageLabel(t: number | null, now = Date.now()): string {
-  if (t === null) return "jamais";
+  if (t === null) return versions.jamais;
   const d = Math.floor((now - t) / 864e5);
-  if (d <= 0) return "aujourd'hui";
-  if (d === 1) return "hier";
-  return `il y a ${d} jours`;
+  if (d <= 0) return versions.aujourdHui;
+  if (d === 1) return versions.hier;
+  return versions.joursEcoules(d);
 }

@@ -1,3 +1,4 @@
+import { agenda, aide, carnet, commun, copies, deplacement, edition, invitations, meteo, navigation, photos, recherche, sauvegardes } from "./textes.ts";
 /**
  * Carnet — application de bullet journal sur Presse.
  *
@@ -114,7 +115,7 @@ function draw() {
   decor?.sync();
   title.textContent = titleFor(ctx.view, ctx.cur);
   for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === ctx.view));
-  const unit = { week: ["Semaine précédente", "Semaine suivante"], day: ["Jour précédent", "Jour suivant"], month: ["Mois précédent", "Mois suivant"], year: ["Année précédente", "Année suivante"], collections: ["", ""] }[ctx.view];
+  const unit = { week: [navigation.semainePrecedente, navigation.semaineSuivante], day: [navigation.jourPrecedent, navigation.jourSuivant], month: [navigation.moisPrecedent, navigation.moisSuivant], year: [navigation.anneePrecedente, navigation.anneeSuivante], collections: ["", ""] }[ctx.view];
   $("#prev").setAttribute("aria-label", unit[0]!);
   $("#next").setAttribute("aria-label", unit[1]!);
   // Les collections ne se feuillettent pas dans le temps.
@@ -163,7 +164,7 @@ function buildAppearance() {
     act(() => core.setPref(key, value));
     syncPaperControls(host, choice(core, "fond"), choice(core, "encre"));
   });
-  for (const [key, name] of [["ecriture", "Titres manuscrits"], ["couverture", "Couverture à l’ouverture"]] as const) {
+  for (const [key, name] of [["ecriture", navigation.titresManuscrits], ["couverture", navigation.couvertureALouverture]] as const) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "cn-set-row";
@@ -177,13 +178,13 @@ function buildAppearance() {
   const label = document.createElement("p");
   label.className = "cn-set-note";
   label.id = "cn-theme-label";
-  label.textContent = `Thème de ${name}`;
+  label.textContent = navigation.themeDuMois(name);
   const grid = document.createElement("div");
   grid.className = "cn-themes";
   grid.setAttribute("role", "group");
   grid.setAttribute("aria-labelledby", label.id);
   const auto = themeFor(month, null)!;
-  const opts: [string | null, string, Theme | null][] = [[null, `Automatique (${auto.name})`, auto], ...THEMES.map((t): [string, string, Theme] => [t.id, t.name, t]), ["aucun", "Aucun", null]];
+  const opts: [string | null, string, Theme | null][] = [[null, navigation.themeAutomatique(auto.name), auto], ...THEMES.map((t): [string, string, Theme] => [t.id, t.name, t]), ["aucun", navigation.aucun, null]];
   for (const [v, text, t] of opts) {
     const b = document.createElement("button");
     b.type = "button";
@@ -240,8 +241,8 @@ function helpCard() {
   if (card) return;
   card = document.createElement("aside");
   card.className = "cn-help";
-  card.setAttribute("aria-label", "Pour commencer");
-  for (const t of ["Écris une ligne : un point pour une tâche, « o » pour un rendez-vous.", "Le stylet écrit partout ; le doigt fait défiler.", "Autocollants, dessin et thèmes : dans la barre, ou Plus sur téléphone."]) {
+  card.setAttribute("aria-label", aide.pourCommencer);
+  for (const t of [aide.saisieRapide, aide.gestes, aide.outils]) {
     const p = document.createElement("p");
     p.textContent = t;
     card.append(p);
@@ -249,7 +250,7 @@ function helpCard() {
   const x = document.createElement("button");
   x.type = "button";
   x.className = "cn-link";
-  x.textContent = "Compris";
+  x.textContent = aide.compris;
   x.addEventListener("click", () => {
     act(() => core.setPref("nav.aide", "non"));
     spread.querySelector<HTMLInputElement>(`.cn-form[data-day="${today()}"] input`)?.focus();
@@ -306,17 +307,17 @@ function showSave(s: SaveState) {
   clearTimeout(saveT);
   if (s === "saving") {
     // Rien sous 300 ms : une écriture rapide ne doit pas faire clignoter l'interface.
-    saveT = window.setTimeout(() => (n.textContent = "Enregistrement…"), 300);
+    saveT = window.setTimeout(() => (n.textContent = edition.enregistrement), 300);
   } else if (s === "saved") {
-    n.textContent = "Enregistré";
+    n.textContent = edition.enregistre;
     scheduleCloud();
   }
   else if (s === "error") {
-    n.replaceChildren(document.createTextNode("Échec de l’enregistrement · "));
+    n.replaceChildren(document.createTextNode(edition.echecEnregistrement));
     const retry = document.createElement("button");
     retry.className = "cn-link";
     retry.type = "button";
-    retry.textContent = "Réessayer";
+    retry.textContent = edition.reessayer;
     retry.addEventListener("click", () => void store.flush().catch(() => undefined));
     n.append(retry);
   } else n.textContent = "";
@@ -390,7 +391,7 @@ spread.addEventListener("submit", (ev) => {
       if (!f.isConnected || f.dataset.col !== col || !collection) return;
       if (collection.lines.some(line => line.kind === "note")) {
         draw();
-        toast("La collection contient déjà une note.");
+        toast(edition.laCollectionContientDejaUneNote);
         return;
       }
       const id = act(() => core.add(collectionPlace(col), { kind: "note", text }));
@@ -628,7 +629,7 @@ spread.addEventListener("click", (ev) => {
   if (tdel) {
     const id = tdel.dataset.trackerdel!;
     act(() => core.deleteTracker(id));
-    toast("Suivi retiré", { label: "Annuler", run: () => act(() => core.restoreTracker(id)) });
+    toast(edition.suiviRetire, { label: commun.annuler, run: () => act(() => core.restoreTracker(id)) });
     return;
   }
   const del = t.closest<HTMLElement>("[data-coldel]");
@@ -636,7 +637,7 @@ spread.addEventListener("click", (ev) => {
     const id = del.dataset.coldel!;
     const name = core.collectionView(id)?.collection.name ?? "";
     act(() => core.deleteCollection(id));
-    toast(`Collection « ${name} » mise à la corbeille`, { label: "Annuler", run: () => act(() => core.restoreCollection(id)) });
+    toast(edition.collectionRetiree(name), { label: commun.annuler, run: () => act(() => core.restoreCollection(id)) });
     return;
   }
   const md = t.closest<HTMLElement>("[data-mood]");
@@ -676,7 +677,7 @@ spread.addEventListener("click", (ev) => {
     openMoveMenu(a, moveChoices(e.place, ctx.now, core.collections()), (to) => moveEntry(id, to));
   } else if (a.dataset.act === "delete") {
     act(() => core.delete(id));
-    toast("Entrée mise à la corbeille", { label: "Annuler", run: () => act(() => core.restore(id)) });
+    toast(edition.entreeMiseALaCorbeille, { label: commun.annuler, run: () => act(() => core.restore(id)) });
   }
 });
 
@@ -718,7 +719,7 @@ function startEdit(t: HTMLElement, append?: string) {
       editing = null;
       if (!text) {
         act(() => core.delete(id));
-        toast("Entrée mise à la corbeille", { label: "Annuler", run: () => act(() => core.restore(id)) });
+        toast(edition.entreeMiseALaCorbeille, { label: commun.annuler, run: () => act(() => core.restore(id)) });
       } else draw();
       t.focus({ preventScroll: true });
     },
@@ -742,16 +743,16 @@ function dropTargetAt(x: number, y: number, id: string): DropTarget | null {
   const block = under.closest<HTMLElement>("[data-block]");
   if (cal) {
     const day = cal.querySelector<HTMLElement>("[data-open]")?.dataset.open;
-    if (day) t = { el: cal, place: dayPlace(day), label: `au ${fWeekday.format(parseDay(day))}` };
+    if (day) t = { el: cal, place: dayPlace(day), label: deplacement.auJour(fWeekday.format(parseDay(day))) };
   } else if (colItem && colItem.closest(".cn-left")) {
     const c = colItem.dataset.col!;
-    t = { el: colItem, place: collectionPlace(c), label: `dans « ${core.collectionView(c)?.collection.name ?? "la collection"} »` };
+    t = { el: colItem, place: collectionPlace(c), label: deplacement.dansCollection(core.collectionView(c)?.collection.name ?? deplacement.laCollection) };
   } else if (block) {
     const k = block.dataset.block!;
-    if (k.startsWith("day:")) t = { el: block, place: dayPlace(k.slice(4)), label: `au ${fWeekday.format(parseDay(k.slice(4)))}` };
-    else if (k.startsWith("week:")) t = { el: block, place: weekPlace(k.slice(5)), label: "dans les notes de la semaine" };
-    else if (k.startsWith("month:")) t = { el: block, place: monthPlace(k.slice(6)), label: "sur la page du mois" };
-    else if (k.startsWith("collection:")) t = { el: block, place: collectionPlace(k.slice(11)), label: `dans « ${core.collectionView(k.slice(11))?.collection.name ?? "la collection"} »` };
+    if (k.startsWith("day:")) t = { el: block, place: dayPlace(k.slice(4)), label: deplacement.auJour(fWeekday.format(parseDay(k.slice(4)))) };
+    else if (k.startsWith("week:")) t = { el: block, place: weekPlace(k.slice(5)), label: deplacement.dansLesNotesDeLaSemaine };
+    else if (k.startsWith("month:")) t = { el: block, place: monthPlace(k.slice(6)), label: deplacement.surLaPageDuMois };
+    else if (k.startsWith("collection:")) t = { el: block, place: collectionPlace(k.slice(11)), label: deplacement.dansCollection(core.collectionView(k.slice(11))?.collection.name ?? deplacement.laCollection) };
   }
   const from = core.get(id)?.place;
   return t && from && !samePlace(t.place, from) ? t : null;
@@ -780,8 +781,8 @@ function moveEntry(id: string, to: Place) {
         : ctx.view === "day" && to.day === ctx.cur
       : (ctx.view === "month" && to.scope === `month:${monthOf(ctx.cur)}`) || (ctx.view === "collections" && to.scope === `collection:${ctx.col}`);
   if (visible) return;
-  const where = to.day ? `au ${fLong.format(parseDay(to.day))}` : to.scope.startsWith("month:") ? "sur la page du mois prochain" : `dans « ${core.collectionView(to.scope.slice(11))?.collection.name ?? "la collection"} »`;
-  toast(`Déplacée ${where}`);
+  const where = to.day ? deplacement.auJour(fLong.format(parseDay(to.day))) : to.scope.startsWith("month:") ? deplacement.surLaPageDuMoisProchain : deplacement.dansCollection(core.collectionView(to.scope.slice(11))?.collection.name ?? deplacement.laCollection);
+  toast(deplacement.ligneDeplacee(where));
 }
 
 // Renommer une collection : le titre est un champ ; l'écriture part à la validation.
@@ -877,7 +878,7 @@ function decorateSample() {
   }
 }
 $("#cn-reset").addEventListener("click", () => {
-  void freshCore(false).then(() => toast("Carnet vidé. Page blanche."));
+  void freshCore(false).then(() => toast(carnet.carnetVide));
 });
 $("#cn-reseed").addEventListener("click", () => {
   showSampleBanner();
@@ -887,7 +888,7 @@ $("#cn-reseed").addEventListener("click", () => {
 /* ───── Photos : collées au jour de leur prise de vue ───── */
 $("#cn-photo").addEventListener("click", () => {
   if (readOnly) return void toast(readOnly);
-  if (!mediaAvailable()) return void toast("Ce navigateur ne sait pas garder de photos ici.");
+  if (!mediaAvailable()) return void toast(photos.stockageIndisponible);
   $<HTMLInputElement>("#cn-photo-file").click();
 });
 $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
@@ -895,7 +896,7 @@ $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
   const files = [...(input.files ?? [])];
   input.value = "";
   if (!files.length) return;
-  toast(`Photos : préparation de ${files.length} fichier${files.length > 1 ? "s" : ""}…`);
+  toast(photos.preparation(files.length));
   const byDay = new Map<string, number>();
   let approx = 0;
   let failed = 0;
@@ -914,13 +915,13 @@ $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
     }
   }
   const days = [...byDay.keys()].sort();
-  const where = days.map((d) => `${byDay.get(d)} au ${fLong.format(parseDay(d))}`).join(", ");
+  const where = days.map((d) => photos.repartition(byDay.get(d)!, fLong.format(parseDay(d)))).join(", ");
   const n = files.length - failed;
-  const msg = [`${n} photo${n > 1 ? "s" : ""} collée${n > 1 ? "s" : ""}${where ? ` : ${where}` : ""}`];
-  if (approx) msg.push(`${approx} sans date de prise de vue (date du fichier, marquée approximative)`);
-  if (failed) msg.push(`${failed} illisible${failed > 1 ? "s" : ""}`);
+  const msg = [photos.photosCollees(n, where ? ` : ${where}` : "")];
+  if (approx) msg.push(photos.dateApproximative(approx));
+  if (failed) msg.push(photos.fichiersIllisibles(failed));
   const first = days[0];
-  toast(msg.join(" · "), first ? { label: "Voir", run: () => void openView("day", first) } : undefined);
+  toast(msg.join(" · "), first ? { label: photos.voir, run: () => void openView("day", first) } : undefined);
 });
 
 /* ───── Météo : activée à la demande, notée chaque jour ───── */
@@ -954,29 +955,29 @@ function openWeatherPanel(anchor: HTMLElement) {
   const panel = document.createElement("div");
   panel.className = "cn-move cn-wxpanel";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "Météo");
+  panel.setAttribute("aria-label", commun.meteo);
   panel.dataset.glIgnore = "";
   const cur = savedPlace();
   const intro = document.createElement("p");
   intro.className = "cn-wx-intro";
-  intro.textContent = cur ? `Météo de : ${cur.name}. Le lieu reste sur cet appareil.` : "La météo de chaque jour, notée dans le carnet. Le lieu reste sur cet appareil.";
+  intro.textContent = cur ? meteo.lieuChoisi(cur.name) : meteo.explicationLieu;
   const use = (pl: WxPlace) => {
     savePlace(pl);
     close();
-    toast(`Météo : ${pl.name}`);
+    toast(meteo.meteoDuLieu(pl.name));
     void refreshWeather(true);
   };
   const here = document.createElement("button");
   here.type = "button";
   here.className = "cn-move-item";
-  here.textContent = "Utiliser ma position";
-  here.addEventListener("click", () => void locate().then(use, (e: Error) => toast(`Météo : ${e.message}`)));
+  here.textContent = meteo.utiliserMaPosition;
+  here.addEventListener("click", () => void locate().then(use, (e: Error) => toast(meteo.meteoDuLieu(e.message))));
   const form = document.createElement("form");
   form.className = "cn-wx-form";
   const q = document.createElement("input");
   q.type = "search";
-  q.placeholder = "ou une ville : Lorient, Lyon…";
-  q.setAttribute("aria-label", "Ville");
+  q.placeholder = meteo.exempleVille;
+  q.setAttribute("aria-label", meteo.ville);
   const list = document.createElement("div");
   list.className = "cn-wx-results";
   list.setAttribute("aria-live", "polite");
@@ -984,11 +985,11 @@ function openWeatherPanel(anchor: HTMLElement) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!q.value.trim()) return;
-    list.textContent = "Recherche…";
+    list.textContent = meteo.recherche;
     try {
       const found = await searchPlaces(q.value);
       list.replaceChildren();
-      if (!found.length) list.textContent = "Aucune ville trouvée.";
+      if (!found.length) list.textContent = meteo.aucuneVilleTrouvee;
       for (const pl of found) {
         const b = document.createElement("button");
         b.type = "button";
@@ -998,7 +999,7 @@ function openWeatherPanel(anchor: HTMLElement) {
         list.append(b);
       }
     } catch (e) {
-      list.textContent = `Recherche impossible : ${e instanceof Error ? e.message : String(e)}`;
+      list.textContent = meteo.rechercheImpossible(e instanceof Error ? e.message : String(e));
     }
   });
   panel.append(intro, here, form, list);
@@ -1006,13 +1007,13 @@ function openWeatherPanel(anchor: HTMLElement) {
     const off = document.createElement("button");
     off.type = "button";
     off.className = "cn-move-item";
-    off.textContent = "Désactiver la météo";
+    off.textContent = meteo.desactiverLaMeteo;
     off.addEventListener("click", () => {
       savePlace(null);
       forecasts.clear();
       close();
       draw();
-      toast("Météo désactivée. Ce qui a été noté reste dans le carnet.");
+      toast(meteo.meteoDesactivee);
     });
     panel.append(off);
   }
@@ -1056,10 +1057,10 @@ $<HTMLInputElement>("#cn-ics-file").addEventListener("change", async (ev) => {
       added++;
     }
   });
-  const parts = [`${added} rendez-vous importé${added > 1 ? "s" : ""}`];
-  if (already) parts.push(`${already} déjà là`);
-  if (r.unsupported) parts.push(`${r.unsupported} répétition${r.unsupported > 1 ? "s" : ""} non dépliée${r.unsupported > 1 ? "s" : ""}`);
-  toast(`${parts.join(", ")}. Ils sont sur les pages des mois, et reviennent au crayon le jour dit.`);
+  const parts = [agenda.rendezVousImportes(added)];
+  if (already) parts.push(agenda.dejaPresents(already));
+  if (r.unsupported) parts.push(agenda.repetitionsNonImportees(r.unsupported));
+  toast(agenda.resultatImport(parts.join(", ")));
 });
 
 /* ───── Question du jour ───── */
@@ -1094,7 +1095,7 @@ function watchQuestionClock() {
     setPromptsOn(!promptsOn());
     sync();
     draw();
-    toast(promptsOn() ? "Questions du jour activées" : "Questions du jour désactivées");
+    toast(promptsOn() ? invitations.questionsDuJourActivees : invitations.questionsDuJourDesactivees);
   });
 }
 
@@ -1104,7 +1105,7 @@ function openMoodPicker(anchor: HTMLElement, day: Day) {
   const panel = document.createElement("div");
   panel.className = "cn-move cn-moodpanel";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", `Humeur du ${fLong.format(parseDay(day))}`);
+  panel.setAttribute("aria-label", invitations.humeurDuJour(fLong.format(parseDay(day))));
   panel.dataset.glIgnore = "";
   const cur = core.mood(day);
   const items: HTMLButtonElement[] = [];
@@ -1127,7 +1128,7 @@ function openMoodPicker(anchor: HTMLElement, day: Day) {
     const off = document.createElement("button");
     off.type = "button";
     off.className = "cn-move-item";
-    off.textContent = "Effacer";
+    off.textContent = invitations.effacer;
     off.addEventListener("click", () => set(0));
     items.push(off);
     panel.append(off);
@@ -1160,9 +1161,9 @@ const fSearchMonth = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "nu
 function placeWords(pl: Place): string {
   const sc = pl.scope;
   if (sc === "day" && pl.day) return fSearchDay.format(parseDay(pl.day));
-  if (sc.startsWith("week:")) return `semaine du ${fLong.format(parseDay(sc.slice(5)))}`;
-  if (sc.startsWith("month:")) return `${fSearchMonth.format(parseDay(`${sc.slice(6)}-01`))}${pl.day ? `, le ${Number(pl.day.slice(8))}` : ""}`;
-  if (sc.startsWith("collection:")) return core.collections().find((c) => c.id === sc.slice(11))?.name ?? "une collection";
+  if (sc.startsWith("week:")) return recherche.semaineDu(fLong.format(parseDay(sc.slice(5))));
+  if (sc.startsWith("month:")) return `${fSearchMonth.format(parseDay(`${sc.slice(6)}-01`))}${pl.day ? recherche.jourDuMois(Number(pl.day.slice(8))) : ""}`;
+  if (sc.startsWith("collection:")) return core.collections().find((c) => c.id === sc.slice(11))?.name ?? recherche.uneCollection;
   return "";
 }
 /** Ouvre la page d'une entrée, puis la montre (défilement, focus, reflet bref). */
@@ -1208,20 +1209,20 @@ function openSearch(anchor: HTMLElement) {
   const panel = document.createElement("div");
   panel.className = "cn-move cn-wxpanel cn-searchpanel";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "Rechercher dans le carnet");
+  panel.setAttribute("aria-label", recherche.rechercherDansLeCarnet);
   panel.dataset.glIgnore = "";
   const q = document.createElement("input");
   q.type = "search";
   q.className = "cn-search-input";
-  q.placeholder = "Rechercher : plombier, « rendez-vous »…";
-  q.setAttribute("aria-label", "Rechercher dans le carnet");
+  q.placeholder = recherche.exempleRecherche;
+  q.setAttribute("aria-label", recherche.rechercherDansLeCarnet);
   q.setAttribute("aria-controls", "cn-search-results");
   q.autocomplete = "off";
   const list = document.createElement("div");
   list.className = "cn-wx-results cn-search-results";
   list.id = "cn-search-results";
   list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", "Résultats");
+  list.setAttribute("aria-label", recherche.resultats);
   const status = document.createElement("p");
   status.className = "cn-wx-intro";
   status.setAttribute("aria-live", "polite");
@@ -1231,11 +1232,12 @@ function openSearch(anchor: HTMLElement) {
     const text = q.value.trim();
     list.replaceChildren();
     if (!text) {
-      status.textContent = "Sans accents ni majuscules ; plusieurs mots : tous doivent y être.";
+      status.textContent = recherche.aideRecherche;
       return;
     }
     const hits = core.search(text, 50);
-    status.textContent = hits.length ? `${hits.length >= 50 ? "50 premiers résultats" : `${hits.length} résultat${hits.length > 1 ? "s" : ""}`}` : "Rien trouvé.";
+    status.textContent = hits.length >= 50 ? recherche.limiteResultats
+      : hits.length ? recherche.nombreResultats(hits.length) : recherche.rienTrouve;
     for (const h of hits) {
       const b = document.createElement("button");
       b.type = "button";
@@ -1345,10 +1347,10 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
     try {
       await dl.save({ filename: name.replace(/\.carnet$/, ".zip"), data: new Blob([payload as Uint8Array<ArrayBuffer>], { type: "application/zip" }) });
       markExported();
-      toast("Sauvegarde enregistrée");
+      toast(sauvegardes.sauvegardeEnregistree);
     } catch (e) {
       const code = (e as { code?: string }).code;
-      if (code !== "declined") toast(`Enregistrement impossible${code ? ` (${code})` : ""}`);
+      if (code !== "declined") toast(sauvegardes.enregistrementImpossible(code ? ` (${code})` : ""));
     }
     return;
   }
@@ -1356,11 +1358,11 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (matchMedia("(pointer: coarse)").matches && nav.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: "Sauvegarde Carnet" });
+      await navigator.share({ files: [file], title: sauvegardes.sauvegardeCarnet });
       markExported();
-      toast("Sauvegarde partagée");
+      toast(sauvegardes.sauvegardePartagee);
     } catch (e) {
-      if ((e as DOMException).name !== "AbortError") toast(`Partage impossible : ${e instanceof Error ? e.message : String(e)}`);
+      if ((e as DOMException).name !== "AbortError") toast(sauvegardes.partageImpossible(e instanceof Error ? e.message : String(e)));
     }
     return;
   }
@@ -1370,7 +1372,7 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   markExported();
-  toast("Sauvegarde téléchargée");
+  toast(sauvegardes.sauvegardeTelechargee);
 }
 $("#cn-backup").addEventListener("click", () => void exportNow());
 
@@ -1436,7 +1438,7 @@ async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
   ctx.from.clear();
   draw();
   control?.postMessage("remplacé");
-  toast(message ?? `Carnet revenu au ${label}`, versionsAvailable() ? { label: "Annuler", run: () => void readVersion(safety).then((b) => replaceWith(b, "état d'avant")) } : undefined);
+  toast(message ?? sauvegardes.versionRetablie(label), versionsAvailable() ? { label: commun.annuler, run: () => void readVersion(safety).then((b) => replaceWith(b, "", sauvegardes.etatDAvant)) } : undefined);
 }
 // Un autre onglet a remplacé le carnet : on recharge (sinon il réécrirait l'ancien état par-dessus).
 const control = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("carnet:control") : null;
@@ -1444,13 +1446,13 @@ control?.addEventListener("message", (ev) => ev.data === "remplacé" && location
 
 const fLongYear = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const fHour = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
-const sizeLabel = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
+const sizeLabel = (n: number) => (n < 1024 * 1024 ? sauvegardes.kiloOctets(Math.max(1, Math.round(n / 1024))) : sauvegardes.megaOctets(n / 1024 / 1024));
 async function openBackupPanel(anchor: HTMLElement) {
   document.querySelector(".cn-bkpanel")?.remove();
   const panel = document.createElement("div");
   panel.className = "cn-move cn-wxpanel cn-bkpanel";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "Sauvegardes");
+  panel.setAttribute("aria-label", sauvegardes.sauvegardes);
   panel.dataset.glIgnore = "";
   const p = (cls: string, text: string) => {
     const e = document.createElement("p");
@@ -1466,68 +1468,68 @@ async function openBackupPanel(anchor: HTMLElement) {
     b.addEventListener("click", run);
     return b;
   };
-  panel.append(p("cn-wx-intro", `Ton carnet n'existe que sur cet appareil. Dernier export : ${ageLabel(lastExport())}.`));
-  const first = btn("Exporter une sauvegarde complète", () => (close(), void exportNow()));
-  const sealed = btn("Exporter une sauvegarde chiffrée…", () => {
+  panel.append(p("cn-wx-intro", sauvegardes.rappelExport(ageLabel(lastExport()))));
+  const first = btn(sauvegardes.exporterUneSauvegardeComplete, () => (close(), void exportNow()));
+  const sealed = btn(sauvegardes.exporterUneSauvegardeChiffree, () => {
     close();
     void (async () => {
       const phrase = await askPhrase(anchor, {
-        title: "Sauvegarde chiffrée",
-        intro: "Pour une copie dans un cloud (Drive, iCloud…) : seul qui connaît la phrase peut l'ouvrir. Elle n'est gardée nulle part.",
+        title: sauvegardes.sauvegardeChiffree,
+        intro: sauvegardes.explicationPhrase,
         create: true,
-        action: "Chiffrer et exporter",
+        action: sauvegardes.chiffrerEtExporter,
       });
       if (phrase === null) return;
-      toast("Chiffrement…");
+      toast(sauvegardes.chiffrement);
       try {
         const zip = (await makeBackup(true)).bytes;
         await exportNow(await sealBackup(zip, phrase), backupName().replace(/\.carnet$/, ".chiffree.carnet"));
       } catch (e) {
-        toast(`Chiffrement impossible : ${e instanceof Error ? e.message : String(e)}`);
+        toast(sauvegardes.chiffrementImpossible(e instanceof Error ? e.message : String(e)));
       }
     })();
   });
   panel.append(first, sealed);
   if (folderAvailable()) {
     const dir = await savedFolder();
-    if (!dir) panel.append(btn("Choisir un dossier de sauvegarde automatique…", () => void pickFolder().then(() => (close(), lsSet("carnet.dossier", ""), void autoVersion().then(() => toast("Sauvegarde automatique : une par jour dans ce dossier, les 7 dernières gardées."))), () => undefined)));
+    if (!dir) panel.append(btn(sauvegardes.choisirUnDossierDeSauvegardeAutomatique, () => void pickFolder().then(() => (close(), lsSet("carnet.dossier", ""), void autoVersion().then(() => toast(sauvegardes.frequence))), () => undefined)));
     else {
-      panel.append(p("cn-wx-intro", `Dossier : ${dir.name}${folderWaiting ? " — en attente de ta permission" : " — une sauvegarde par jour"}.`));
-      if (folderWaiting) panel.append(btn(`Reprendre la sauvegarde dans « ${dir.name} »`, () => void folderPermission(dir, true).then((s) => (close(), s === "granted" && void autoVersion()))));
-      panel.append(btn("Ne plus sauvegarder dans ce dossier", () => void forgetFolder().then(() => (close(), toast("Dossier oublié. Les fichiers déjà écrits restent.")))));
+      panel.append(p("cn-wx-intro", sauvegardes.dossierActuel(dir.name, folderWaiting ? sauvegardes.enAttenteDeTaPermission : sauvegardes.uneSauvegardeParJour)));
+      if (folderWaiting) panel.append(btn(sauvegardes.reprendreDossier(dir.name), () => void folderPermission(dir, true).then((s) => (close(), s === "granted" && void autoVersion()))));
+      panel.append(btn(sauvegardes.nePlusSauvegarderDansCeDossier, () => void forgetFolder().then(() => (close(), toast(sauvegardes.dossierOublie)))));
     }
   }
-  panel.append(p("cn-wx-intro", "Versions sur cet appareil (toutes les deux heures quand le carnet change ; contre les erreurs, pas contre la perte du téléphone) :"));
+  panel.append(p("cn-wx-intro", sauvegardes.explicationVersions));
   const list = document.createElement("div");
   list.className = "cn-wx-results cn-versions";
   panel.append(list);
   let versions: VersionInfo[] = [];
-  if (!versionsAvailable()) list.textContent = "Ce navigateur ne sait pas garder de versions.";
+  if (!versionsAvailable()) list.textContent = sauvegardes.versionsIndisponibles;
   else {
     versions = await listVersions().catch(() => []);
-    if (!versions.length) list.textContent = "Aucune encore : la première sera faite dans quelques secondes.";
+    if (!versions.length) list.textContent = sauvegardes.premiereVersion;
   }
   for (const v of versions) {
     const row = document.createElement("div");
     row.className = "cn-version";
     const at = new Date(v.modified);
-    const label = `${fLongYear.format(at)}, ${fHour.format(at)}${v.safety ? ", avant un retour" : ""}`;
+    const label = `${fLongYear.format(at)}, ${fHour.format(at)}${v.safety ? sauvegardes.avantUnRetour : ""}`;
     const t = document.createElement("span");
     t.textContent = `${label} · ${sizeLabel(v.size)}`;
     let armed = false;
-    const back = btn("Revenir", () => {
+    const back = btn(sauvegardes.revenir, () => {
       if (!armed) {
         armed = true;
-        back.textContent = "Confirmer : remplacer le carnet";
+        back.textContent = sauvegardes.confirmerRemplacement;
         back.classList.add("is-danger");
         return;
       }
       close();
       void readVersion(v.name).then((b) => replaceWith(b, label));
     });
-    back.setAttribute("aria-label", `Revenir à la version du ${label}`);
-    const exp = btn("Exporter", () => void readVersion(v.name).then((b) => exportNow(b, `carnet-${v.name}.carnet`)));
-    exp.setAttribute("aria-label", `Exporter la version du ${label} (sans les photos)`);
+    back.setAttribute("aria-label", sauvegardes.revenirVersion(label));
+    const exp = btn(sauvegardes.exporterCetteVersion, () => void readVersion(v.name).then((b) => exportNow(b, `carnet-${v.name}.carnet`)));
+    exp.setAttribute("aria-label", sauvegardes.exporterVersion(label));
     row.append(t, back, exp);
     list.append(row);
   }
@@ -1564,9 +1566,9 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
       if (inner) bytes = inner[1];
     }
     if (isSealed(bytes)) {
-      const phrase = await askPhrase($("#cn-restore"), { title: "Sauvegarde chiffrée", intro: "Cette sauvegarde est chiffrée. Sa phrase secrète ?", create: false, action: "Ouvrir" });
+      const phrase = await askPhrase($("#cn-restore"), { title: sauvegardes.sauvegardeChiffree, intro: sauvegardes.demanderPhrase, create: false, action: sauvegardes.ouvrir });
       if (phrase === null) return;
-      toast("Déchiffrement…");
+      toast(sauvegardes.dechiffrement);
       bytes = await openBackup(bytes, phrase);
     }
     const before = core.all().length;
@@ -1577,7 +1579,7 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
     for (const [key, u] of restored) pages.restore(key, u);
     draw();
     const added = core.all().length - before;
-    toast(`Sauvegarde du ${new Date(manifest.createdAt).toLocaleDateString("fr-FR")} importée : ${added} entrée${added > 1 ? "s" : ""} ajoutée${added > 1 ? "s" : ""}`);
+    toast(sauvegardes.sauvegardeImportee(new Date(manifest.createdAt).toLocaleDateString("fr-FR", { dateStyle: "long" }), added));
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
   }
@@ -1601,12 +1603,12 @@ function renderCloud(note?: string) {
   $("#cn-cloud-state").textContent =
     note ??
     (!cloudOn()
-      ? "Désactivée sur cet appareil : rien n'est envoyé."
+      ? copies.copieDesactivee
       : m
-        ? `Dernière copie ${ago(m.savedAt)}, ${m.device === deviceId() ? "par cet appareil" : "par un autre appareil"} (${kb} Ko). Toi seul la lis ; elle n'est pas chiffrée de bout en bout.`
+        ? copies.derniereCopie(ago(m.savedAt), m.device === deviceId() ? copies.parCetAppareil : copies.parUnAutreAppareil, kb)
         : isSample()
-          ? "Le carnet d'exemple n'est pas copié. Écris dans ton carnet : la copie se fera toute seule."
-          : "Pas encore de copie : elle se fait quelques secondes après chaque changement.");
+          ? copies.exempleExclu
+          : copies.premiereCopie);
   $<HTMLButtonElement>("#cn-cloud-take").hidden = !m;
   $<HTMLButtonElement>("#cn-cloud-erase").hidden = !m;
 }
@@ -1628,10 +1630,10 @@ async function pullCloud(force = false) {
   const bytes = await cloud.read(m);
   const when = ago(m.savedAt);
   if (isSample() || !core.all().some((e) => !e.deletedAt)) {
-    await replaceWith(bytes, "", `Carnet retrouvé : la copie dans Claude (${when})`);
+    await replaceWith(bytes, "", copies.copieRetrouvee(when));
   } else {
     await mergeBytes(bytes);
-    toast(`Carnet fusionné avec la copie dans Claude (${m.device === deviceId() ? "cet appareil" : "un autre appareil"}, ${when})`);
+    toast(copies.copieFusionnee(m.device === deviceId() ? copies.cetAppareil : copies.unAutreAppareil, when));
   }
   cloudSeen = m.savedAt;
   cloudHash = m.hash;
@@ -1642,7 +1644,7 @@ async function pullCloud(force = false) {
 function scheduleCloud(ms = cloudDelay()) {
   if (!cloud || !cloudOn()) return;
   clearTimeout(cloudT);
-  cloudT = window.setTimeout(() => void pushCloud().catch((e) => renderCloud(`Copie impossible : ${e?.message ?? e?.code ?? e}`)), ms);
+  cloudT = window.setTimeout(() => void pushCloud().catch((e) => renderCloud(copies.copieImpossible(e?.message ?? e?.code ?? e))), ms);
 }
 
 /** Écrit la copie si le carnet a changé depuis la dernière ; jamais le carnet d'exemple. */
@@ -1657,7 +1659,7 @@ async function pushCloud(force = false) {
     await pullCloud(true);
     return scheduleCloud(400);
   }
-  renderCloud("Copie en cours…");
+  renderCloud(copies.copieEnCours);
   const w = await cloud.write(bytes, hash, deviceId());
   cloudHash = hash;
   cloudSeen = w.savedAt;
@@ -1676,7 +1678,7 @@ async function startCloud() {
     renderCloud();
     if (cloudOn()) scheduleCloud(200);
   });
-  $("#cn-cloud-now").addEventListener("click", () => void pushCloud(true).catch((e) => renderCloud(`Copie impossible : ${e?.message ?? e?.code ?? e}`)));
+  $("#cn-cloud-now").addEventListener("click", () => void pushCloud(true).catch((e) => renderCloud(copies.copieImpossible(e?.message ?? e?.code ?? e))));
   $("#cn-cloud-take").addEventListener("click", () => void pullCloud(true).catch((e) => toast(e instanceof Error ? e.message : String(e))));
   $("#cn-cloud-erase").addEventListener("click", () =>
     void cloud!.erase().then(
@@ -1684,9 +1686,9 @@ async function startCloud() {
         cloudLast = null;
         cloudHash = "";
         renderCloud();
-        toast("Copie dans Claude effacée (ton carnet reste sur cet appareil)");
+        toast(copies.copieEffacee);
       },
-      (e) => toast(`Effacement impossible : ${e?.message ?? e?.code ?? e}`),
+      (e) => toast(copies.effacementImpossible(e?.message ?? e?.code ?? e)),
     ),
   );
   document.addEventListener("visibilitychange", () => {
@@ -1695,7 +1697,7 @@ async function startCloud() {
   try {
     await pullCloud();
   } catch (e) {
-    renderCloud(`Copie illisible : ${e instanceof Error ? e.message : String(e)}`);
+    renderCloud(copies.copieIllisible(e instanceof Error ? e.message : String(e)));
   }
   scheduleCloud(1000);
 }
@@ -1708,7 +1710,7 @@ async function boot() {
   const opened = await Store.open(core, {
     onRemote: () => draw(),
     onState: showSave,
-    onVersionChange: () => setReadOnly("Carnet a été mis à jour dans un autre onglet. Recharge la page pour continuer à écrire."),
+    onVersionChange: () => setReadOnly(carnet.rechargerOnglet),
     onRemotePage: (key, updates) => pages?.remote(key, updates),
   });
   store = opened.store;
@@ -1762,13 +1764,13 @@ async function boot() {
           /* rien */
         }
         setSample((JSON.parse(v0) as { sample?: boolean }).sample === true);
-        toast(`Carnet v0 importé : ${r.imported} entrée${r.imported > 1 ? "s" : ""}${r.merged_copies ? `, ${r.merged_copies} copie${r.merged_copies > 1 ? "s" : ""} de migration fusionnée${r.merged_copies > 1 ? "s" : ""}` : ""}`);
+        toast(carnet.ancienCarnetImporte(r.imported, r.merged_copies ? carnet.copiesFusionnees(r.merged_copies) : ""));
       }
     }
   }
   // Schéma (§ 3.3, vers l'avant seulement) : un carnet écrit par une version plus récente se lit
   // mais ne s'écrit plus ici ; sinon, on le marque du schéma de ce code.
-  if (!core.writable()) setReadOnly(`Ce carnet vient d'une version plus récente de Carnet (schéma ${core.schema()}). Mets l'application à jour pour le modifier.`);
+  if (!core.writable()) setReadOnly(carnet.versionPlusRecente(core.schema()));
   else if (core.schema() < core.supportedSchema()) {
     core.stampSchema();
     store.commit();
@@ -1817,7 +1819,7 @@ async function boot() {
       const vs = await listVersions().catch(() => []);
       const newest = Math.max(0, ...vs.filter((v) => !v.safety).map((v) => v.modified));
       if (!isSample() && shouldNudge((t) => newest > t)) {
-        toast(`Ton carnet n'existe que sur cet appareil. Dernier export : ${ageLabel(lastExport())}.`, { label: "Exporter", run: () => void exportNow() });
+        toast(sauvegardes.rappelExport(ageLabel(lastExport())), { label: commun.exporter, run: () => void exportNow() });
       }
     });
   }, 6000);
@@ -1835,7 +1837,7 @@ try {
   console.error("[carnet] démarrage", e);
   readOnly = e instanceof Error ? e.message : String(e);
   const b = $("#cn-readonly");
-  b.querySelector("span")!.textContent = `Carnet ne peut pas ouvrir ton carnet : ${readOnly}`;
+  b.querySelector("span")!.textContent = carnet.ouvertureImpossible(readOnly);
   b.hidden = false;
   $("#cn-reload").addEventListener("click", () => location.reload());
 }
@@ -1862,14 +1864,14 @@ void started.then((p) => {
   engine = p;
   const badge = $("#cn-gpu");
   if (!p.engine) {
-    badge.textContent = (navigator as Navigator & { gpu?: unknown }).gpu ? "Rendu GPU indisponible : la page reste son HTML" : "Sans WebGPU : la page reste son HTML";
+    badge.textContent = (navigator as Navigator & { gpu?: unknown }).gpu ? carnet.renduIndisponible : carnet.sansGpu;
     return;
   }
-  const who = rendu === "ts" ? "GPU (TypeScript)" : "GPU";
+  const who = rendu === "ts" ? carnet.gpuTypescript : carnet.gpu;
   // Indicateur de sommeil du moteur : lu deux fois par seconde, sans image demandée. Il n'écrit que
   // lorsque l'état change : toute mutation du DOM relance la mise en page de Presse, donc le réveille.
   const tick = () => {
-    const label = `${who} : ${p.engine!.asleep ? "endormi" : "actif"}`;
+    const label = `${who} : ${p.engine!.asleep ? carnet.endormi : carnet.actif}`;
     if (badge.textContent !== label) badge.textContent = label;
   };
   tick();
@@ -1912,7 +1914,7 @@ function startLight(p: Renderer) {
       /* rien */
     }
     apply();
-    toast(lightOn() ? "La page suit la lumière de l'heure" : "Lumière de l'heure éteinte");
+    toast(lightOn() ? carnet.lumiereActivee : carnet.lumiereDesactivee);
   });
   apply();
   setInterval(apply, 5 * 60 * 1000);

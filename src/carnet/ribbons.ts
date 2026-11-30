@@ -1,3 +1,4 @@
+import { commun, revue, rubans } from "./textes.ts";
 import { papers } from "./paper.ts";
 import type { Core } from "./core.ts";
 import { el } from "./dom.ts";
@@ -45,7 +46,7 @@ export function changeRibbon(core: Core, page: Page, remove: boolean) {
     core.setPref("rubans", left.length ? JSON.stringify(left) : null);
   } else if (!ribbons.some(r => samePage(r, page))) {
     const couleur = ribbonColors.find(c => !ribbons.some(r => r.couleur === c));
-    if (!couleur) throw new Error("Retire un ruban pour marquer une autre page.");
+    if (!couleur) throw new Error(rubans.limiteAtteinte);
     core.setPref("rubans", JSON.stringify([...ribbons, { couleur, ...page }]));
   }
 }
@@ -57,7 +58,7 @@ export function showRibbons(core: Core, current: Page, visit: (page: Page) => vo
   const add = menu.querySelector("button")!;
   const summary = menu.querySelector("summary")!;
   const marked = ribbons.some(r => samePage(r, current));
-  add.textContent = marked ? "Page déjà marquée" : "Marquer cette page";
+  add.textContent = marked ? rubans.pageDejaMarquee : rubans.marquerCettePage;
   add.disabled = marked || ribbons.length === 3;
   add.onclick = () => change(current, false);
   nav.hidden = !ribbons.length;
@@ -66,10 +67,10 @@ export function showRibbons(core: Core, current: Page, visit: (page: Page) => vo
   const rows = ribbons.map(r => {
     const collection = r.vue === "collections" ? collections.find(c => c.id === r.collection) : null;
     const missing = r.vue === "collections" && r.collection !== "cle" && !collection;
-    const label = r.vue === "collections" ? collection?.name ?? (missing ? "Collection supprimée" : "Clé")
+    const label = r.vue === "collections" ? collection?.name ?? (missing ? rubans.collectionSupprimee : commun.cle)
       : new Intl.DateTimeFormat("fr-FR", r.vue === "year" ? { year: "numeric" } : r.vue === "month" ? { year: "numeric", month: "long" }
         : { dateStyle: "long" }).format(parseDay(r.jour));
-    const name = r.vue === "week" ? "Semaine du " + label : label;
+    const name = r.vue === "week" ? revue.semaineDu(label) : label;
     return { r, name, missing, active: samePage(r, current) };
   });
   const signature = JSON.stringify(rows);
@@ -87,16 +88,16 @@ export function showRibbons(core: Core, current: Page, visit: (page: Page) => vo
     const ink = accents(THEMES.find(t => t.id === r.couleur)!, papers.kraft.color);
     b.style.setProperty("--ribbon-light", ink.light);
     b.style.setProperty("--ribbon-dark", ink.dark);
-    b.title = `Ruban ${n} · ${name}`;
+    b.title = rubans.ruban(n, name);
     b.setAttribute("aria-label", b.title);
     b.setAttribute("aria-current", active ? "page" : "false");
     b.disabled = missing;
     b.onclick = () => { menu.open = false; visit(r); };
     if (!b.parentElement) nav.append(b);
     const row = el("li");
-    const remove = el("button", "cn-link", "Retirer");
+    const remove = el("button", "cn-link", commun.retirer);
     remove.type = "button";
-    remove.setAttribute("aria-label", `Retirer le ruban ${n} · ${name}`);
+    remove.setAttribute("aria-label", rubans.retirerRuban(n, name));
     remove.onclick = () => { change(r, true); summary.focus(); };
     row.append(el("span", "", b.title), remove);
     list.append(row);

@@ -1,3 +1,4 @@
+import { meteo } from "./textes.ts";
 /**
  * Carnet — météo (P4b) : Open-Meteo, sans clé ni compte.
  *
@@ -35,7 +36,7 @@ export const isStale = (p: { at?: number } | null) => !p?.at || Date.now() - p.a
 export async function searchPlaces(q: string): Promise<Place[]> {
   const u = `https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&format=json&name=${encodeURIComponent(q.trim())}`;
   const r = await fetch(u);
-  if (!r.ok) throw new Error(`géocodage : ${r.status}`);
+  if (!r.ok) throw new Error(meteo.rechercheVille(r.status));
   const j = (await r.json()) as { results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number }[] };
   return (j.results ?? []).map((x) => ({ name: [x.name, x.admin1, x.country].filter(Boolean).join(", "), lat: x.latitude, lon: x.longitude }));
 }
@@ -43,10 +44,10 @@ export async function searchPlaces(q: string): Promise<Place[]> {
 /** Position de l'appareil (demande la permission). */
 export function locate(): Promise<Place> {
   return new Promise((res, rej) => {
-    if (!navigator.geolocation) return rej(new Error("position indisponible sur cet appareil"));
+    if (!navigator.geolocation) return rej(new Error(meteo.positionIndisponibleSurCetAppareil));
     navigator.geolocation.getCurrentPosition(
-      (p) => res({ name: "Ma position", lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }),
-      (e) => rej(new Error(e.code === e.PERMISSION_DENIED ? "position refusée" : "position introuvable")),
+      (p) => res({ name: meteo.maPosition, lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }),
+      (e) => rej(new Error(e.code === e.PERMISSION_DENIED ? meteo.positionRefusee : meteo.positionIntrouvable)),
       { maximumAge: 6 * 3600 * 1000, timeout: 15000 },
     );
   });
@@ -56,7 +57,7 @@ export function locate(): Promise<Place> {
 export async function fetchDaily(p: Place): Promise<Daily[]> {
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&past_days=14&forecast_days=7`;
   const r = await fetch(u);
-  if (!r.ok) throw new Error(`météo : ${r.status}`);
+  if (!r.ok) throw new Error(meteo.chargementPrevisions(r.status));
   const j = (await r.json()) as { daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[] } };
   const d = j.daily;
   if (!d) return [];
@@ -68,17 +69,17 @@ export async function fetchDaily(p: Place): Promise<Daily[]> {
 /** Codes météo OMM → mot et pictogramme (six familles suffisent dans un carnet). */
 export type Sky = "soleil" | "voile" | "nuages" | "brume" | "pluie" | "neige" | "orage";
 export function describe(code: number): { label: string; sky: Sky } {
-  if (code === 0) return { label: "Ciel clair", sky: "soleil" };
-  if (code <= 2) return { label: code === 1 ? "Peu nuageux" : "Éclaircies", sky: "voile" };
-  if (code === 3) return { label: "Couvert", sky: "nuages" };
-  if (code === 45 || code === 48) return { label: "Brouillard", sky: "brume" };
-  if (code >= 51 && code <= 57) return { label: "Bruine", sky: "pluie" };
-  if (code >= 61 && code <= 67) return { label: code >= 65 ? "Forte pluie" : "Pluie", sky: "pluie" };
-  if (code >= 71 && code <= 77) return { label: "Neige", sky: "neige" };
-  if (code >= 80 && code <= 82) return { label: "Averses", sky: "pluie" };
-  if (code === 85 || code === 86) return { label: "Averses de neige", sky: "neige" };
-  if (code >= 95) return { label: "Orage", sky: "orage" };
-  return { label: "Temps variable", sky: "nuages" };
+  if (code === 0) return { label: meteo.cielClair, sky: "soleil" };
+  if (code <= 2) return { label: code === 1 ? meteo.peuNuageux : meteo.eclaircies, sky: "voile" };
+  if (code === 3) return { label: meteo.couvert, sky: "nuages" };
+  if (code === 45 || code === 48) return { label: meteo.brouillard, sky: "brume" };
+  if (code >= 51 && code <= 57) return { label: meteo.bruine, sky: "pluie" };
+  if (code >= 61 && code <= 67) return { label: code >= 65 ? meteo.fortePluie : meteo.pluie, sky: "pluie" };
+  if (code >= 71 && code <= 77) return { label: meteo.neige, sky: "neige" };
+  if (code >= 80 && code <= 82) return { label: meteo.averses, sky: "pluie" };
+  if (code === 85 || code === 86) return { label: meteo.aversesDeNeige, sky: "neige" };
+  if (code >= 95) return { label: meteo.orage, sky: "orage" };
+  return { label: meteo.tempsVariable, sky: "nuages" };
 }
 
 const P = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';

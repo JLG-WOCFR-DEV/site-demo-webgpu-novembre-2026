@@ -3,50 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Manuel de Carnet</title>
+  <title>{{guide.manuelDeCarnet}}</title>
   <script type="module" src="/src/carnet/manuel.ts"></script>
 </head>
 <body class="cn cn-manual">
-  <a class="manual-skip" href="#contenu">Aller au contenu</a>
+  <a class="manual-skip" href="#contenu">{{guide.allerAuContenu}}</a>
   <header class="manual-header">
-    <a href="./carnet.html">Carnet</a>
-    <fieldset id="manuel-theme"><legend>Affichage</legend>
-      <label><input type="radio" name="theme" value="auto" checked> Système</label>
-      <label><input type="radio" name="theme" value="light"> Clair</label>
-      <label><input type="radio" name="theme" value="dark"> Sombre</label>
+    <a href="./carnet.html">{{commun.carnet}}</a>
+    <fieldset id="manuel-theme"><legend>{{guide.affichage}}</legend>
+      <label><input type="radio" name="theme" value="auto" checked> {{guide.systeme}}</label>
+      <label><input type="radio" name="theme" value="light"> {{guide.clair}}</label>
+      <label><input type="radio" name="theme" value="dark"> {{guide.sombre}}</label>
     </fieldset>
   </header>
   <main id="contenu" tabindex="-1">
     <header class="manual-intro">
-      <h1>Manuel de Carnet</h1>
-      <p>Des composants pour écrire, relire et retrouver ses notes. Essaie les exemples au clavier, au toucher ou à la souris.</p>
+      <h1>{{guide.manuelDeCarnet}}</h1>
+      <p>{{guide.introduction}}</p>
     </header>
-    <nav aria-label="Sommaire du manuel" id="manuel-index"></nav>
+    <nav aria-label="{{guide.sommaireDuManuel}}" id="manuel-index"></nav>
     <section aria-labelledby="manuel-composants-titre">
-      <h2 id="manuel-composants-titre">Composants</h2>
+      <h2 id="manuel-composants-titre">{{guide.composants}}</h2>
       <div id="manuel-composants"></div>
     </section>
     <section id="redaction" aria-labelledby="manuel-redaction">
-      <h2 id="manuel-redaction">Rédaction</h2>
+      <h2 id="manuel-redaction">{{guide.redaction}}</h2>
       <ul>
-        <li>Tutoie et choisis des mots courants. Dis « tes appareils » pour parler d’une copie retrouvée ailleurs.</li>
-        <li>Commence les actions par un verbe, comme « Exporter le carnet ».</li>
-        <li>Quand une action échoue, dis ce qui s’est passé et propose une façon de reprendre.</li>
-        <li>Écris les dates en toutes lettres et sépare les milliers par une espace insécable.</li>
+        <li>{{guide.vocabulaire}}</li>
+        <li>{{guide.actions}}</li>
+        <li>{{guide.erreurs}}</li>
+        <li>{{guide.datesEtNombres}}</li>
       </ul>
     </section>
     <section id="accessibilite" aria-labelledby="manuel-accessibilite">
-      <h2 id="manuel-accessibilite">Déclaration d’accessibilité</h2>
-      <p>Carnet vise le niveau AA des WCAG 2.2. Les parcours automatisés couvrent la navigation au clavier, le rendu clair et sombre et les composants présentés dans ce manuel.</p>
-      <p>La saisie avec Gboard et la navigation avec TalkBack restent à vérifier sur un téléphone Android. Le dessin libre et le placement précis au stylet demandent un pointeur.</p>
-      <p>Pour signaler un problème, ouvre un ticket dans le dépôt et indique la page, l’action et l’appareil. Garde le contenu de ton carnet privé.</p>
-      <p><a href="https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/issues">Signaler un problème d’accessibilité</a></p>
+      <h2 id="manuel-accessibilite">{{guide.declarationDaccessibilite}}</h2>
+      <p>{{guide.niveauAccessibilite}}</p>
+      <p>{{guide.limitesConnues}}</p>
+      <p>{{guide.contact}}</p>
+      <p><a href="https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/issues">{{guide.signalerUnProblemeDaccessibilite}}</a></p>
     </section>
   </main>
   <footer class="manual-footer">
-    <a href="./carnet.html">Revenir au carnet</a>
-    <a href="https://service-manual.nhs.uk/design-system">Composants de référence du NHS</a>
-    <a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>
+    <a href="./carnet.html">{{guide.revenirAuCarnet}}</a>
+    <a href="https://service-manual.nhs.uk/design-system">{{guide.composantsDeReferenceDuNhs}}</a>
+    <a href="https://www.w3.org/TR/WCAG22/">{{guide.wcag22}}</a>
   </footer>
 </body>
 </html>

@@ -1,11 +1,12 @@
+import { commun, suivis } from "./textes.ts";
 import type { Core, TrackerRow } from "./core.ts";
 import { el } from "./dom.ts";
 
 const shapes = [
-  ["grille", "Grille"], ["cercle", "Cercle"], ["chaine", "Chaîne"],
-  ["verre", "Verre"], ["etagere", "Étagère"],
+  ["grille", suivis.grille], ["cercle", suivis.cercle], ["chaine", suivis.chaine],
+  ["verre", suivis.verre], ["etagere", suivis.etagere],
 ] as const;
-const colors = [["1", "Principale"], ["2", "Secondaire"], ["3", "Rehaut"]] as const;
+const colors = [["1", suivis.principale], ["2", suivis.secondaire], ["3", suivis.rehaut]] as const;
 type Option = readonly [value: string, label: string];
 
 // Les identifiants ULID sont en majuscules, les clés de préférence en minuscules.
@@ -67,17 +68,17 @@ function trackerCard(row: TrackerRow) {
   card.dataset.habit = row.id;
   const head = el("div", "cn-trk-header");
   const settings = el("details", "cn-trk-settings");
-  const menu = el("summary", "", "Forme");
-  const del = el("button", "cn-link", "Retirer");
+  const menu = el("summary", "", suivis.forme);
+  const del = el("button", "cn-link", commun.retirer);
   del.type = "button";
   del.dataset.trackerdel = row.id;
-  settings.append(menu, picker(row.id, "forme", "Forme", shapes), picker(row.id, "couleur", "Couleur du thème", colors), del);
+  settings.append(menu, picker(row.id, "forme", suivis.forme, shapes), picker(row.id, "couleur", suivis.couleurDuTheme, colors), del);
   head.append(el("span", "cn-trk-name"), el("span", "cn-trk-count"), settings);
   const enlarge = el("label", "cn-trk-enlarge");
   const check = el("input");
   check.type = "checkbox";
   check.checked = matchMedia("(pointer: coarse)").matches;
-  enlarge.append(check, " Cases agrandies");
+  enlarge.append(check, suivis.casesAgrandies);
   card.append(head, enlarge, el("div", "cn-trk-wrap"));
   return card;
 }
@@ -93,14 +94,14 @@ function updateTracker(card: HTMLElement, core: Core, row: TrackerRow, month: st
   card.dataset.shape = form.value;
   card.dataset.color = color.value;
   card.querySelector(".cn-trk-name")!.textContent = row.name;
-  form.setAttribute("aria-label", `Forme du suivi ${row.name}`);
-  color.setAttribute("aria-label", `Couleur du suivi ${row.name}`);
+  form.setAttribute("aria-label", suivis.formeDuSuivi(row.name));
+  color.setAttribute("aria-label", suivis.couleurDuSuivi(row.name));
   const settings = card.querySelector("summary")!;
-  settings.setAttribute("aria-label", `Forme du suivi ${row.name}`);
-  card.querySelector("[data-trackerdel]")!.setAttribute("aria-label", `Retirer le suivi ${row.name}`);
+  settings.setAttribute("aria-label", suivis.formeDuSuivi(row.name));
+  card.querySelector("[data-trackerdel]")!.setAttribute("aria-label", suivis.retirerSuivi(row.name));
   const count = card.querySelector(".cn-trk-count")!;
   count.textContent = `${row.count}/${row.days.length}`;
-  count.setAttribute("aria-label", `${row.count} jours cochés sur ${row.days.length}`);
+  count.setAttribute("aria-label", suivis.joursCoches(row.count, row.days.length));
 
   const wrap = card.querySelector<HTMLElement>(".cn-trk-wrap")!;
   const signature = JSON.stringify([form.value, row.name, row.days, month, today]);
@@ -120,7 +121,7 @@ function updateTracker(card: HTMLElement, core: Core, row: TrackerRow, month: st
   const list = el("ol", "cn-trk-days");
   list.setAttribute("role", "list");
   const label = monthLabel.format(new Date(`${month}-01T12:00:00`));
-  list.setAttribute("aria-label", `${row.name}, jours de ${label}`);
+  list.setAttribute("aria-label", suivis.joursDuMois(row.name, label));
   let active: HTMLButtonElement | undefined;
   for (const [i, on] of row.days.entries()) {
     const cell = el("li");
@@ -157,7 +158,7 @@ export function trackersBlock(host: HTMLElement, month: string, core: Core, toda
   if (!section) {
     section = el("section", "cn-day cn-trackers");
     const head = el("div", "cn-dhead");
-    head.append(el("span", "cn-label", "Suivis"));
+    head.append(el("span", "cn-label", commun.suivis));
     const form = el("form", "cn-form");
     form.autocomplete = "off";
     form.dataset.newtracker = "";
@@ -165,8 +166,8 @@ export function trackersBlock(host: HTMLElement, month: string, core: Core, toda
     prompt.setAttribute("aria-hidden", "true");
     const input = el("input");
     input.id = "in-tracker";
-    input.placeholder = "Nouveau suivi";
-    input.setAttribute("aria-label", "Nouveau suivi");
+    input.placeholder = suivis.nouveauSuivi;
+    input.setAttribute("aria-label", suivis.nouveauSuivi);
     form.append(prompt, input);
     section.append(head, el("ul", "cn-trk-list"), form);
     host.append(section);

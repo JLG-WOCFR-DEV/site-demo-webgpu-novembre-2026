@@ -1,3 +1,4 @@
+import { copies } from "./textes.ts";
 /**
  * Carnet — la copie dans Claude (quand Carnet est ouvert comme artefact claude.ai).
  *
@@ -86,11 +87,11 @@ export class Cloud {
     for (let k = 0; k < m.parts; k++) {
       const p = await this.parts.doc(`${m.gen}-${k}`).get();
       const d = p.exists ? p.data() : undefined;
-      if (!d || typeof d.b64 !== "string") throw new Error("copie incomplète dans Claude");
+      if (!d || typeof d.b64 !== "string") throw new Error(copies.copieIncompleteDansClaude);
       s += d.b64;
     }
     const bytes = unb64(s);
-    if (bytes.length !== m.size) throw new Error("copie abîmée dans Claude (taille)");
+    if (bytes.length !== m.size) throw new Error(copies.copieAbimeeDansClaudeTaille);
     return bytes;
   }
 
@@ -140,10 +141,10 @@ export async function connectCloud(): Promise<Cloud | null> {
 /** « il y a 3 min », « hier à 21:40 »… pour l'état de la copie. */
 export function ago(t: number, now = Date.now()) {
   const s = Math.round((now - t) / 1000);
-  if (s < 60) return "à l'instant";
-  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 60) return copies.aLInstant;
+  if (s < 3600) return copies.minutesEcoulees(Math.round(s / 60));
   const d = new Date(t);
   const hm = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  if (s < 86400 && d.getDate() === new Date(now).getDate()) return `aujourd'hui à ${hm}`;
-  return `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} à ${hm}`;
+  if (s < 86400 && d.getDate() === new Date(now).getDate()) return copies.aujourdHuiA(hm);
+  return copies.dateEtHeure(d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), hm);
 }

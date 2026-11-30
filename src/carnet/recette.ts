@@ -6,6 +6,7 @@
  * Points manuels : saisie, TalkBack, interruptions, chacun OK / KO / sans objet + note.
  * Résultat : un JSON à copier, à déposer dans docs/carnet/terrain-android.json.
  */
+import { carnet, commun, sauvegardes, verification } from "./textes.ts";
 import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
@@ -47,7 +48,7 @@ type Section = { id: string; title: string; lede: string; auto?: boolean; checks
 function autoBlock(host: HTMLElement, id: string) {
   const dl = el("dl", "rc-auto");
   dl.id = `auto-${id}`;
-  dl.append(el("dt", "", "Mesure"), el("dd", "", "en cours…"));
+  dl.append(el("dt", "", verification.mesure), el("dd", "", verification.enCours));
   host.append(dl);
 }
 function showAuto(id: string, rows: [string, string][]) {
@@ -65,7 +66,7 @@ function checkRow(id: string, label: string) {
   const group = el("div", "rc-choices");
   group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-labelledby", lab.id);
-  for (const [v, t] of [["ok", "OK"], ["ko", "KO"], ["na", "Sans objet"]] as const) {
+  for (const [v, t] of [["ok", verification.ok], ["ko", verification.ko], ["na", verification.sansObjet]] as const) {
     const b = el("button", `rc-choice rc-${v}`, t);
     b.type = "button";
     b.setAttribute("role", "radio");
@@ -80,8 +81,8 @@ function checkRow(id: string, label: string) {
   const note = el("input", "rc-note");
   note.type = "text";
   note.id = `${name}-note`;
-  note.placeholder = "Note (facultatif)";
-  note.setAttribute("aria-label", `Note : ${label}`);
+  note.placeholder = verification.noteFacultative;
+  note.setAttribute("aria-label", verification.noteDuTest(label));
   note.value = cur.note;
   note.addEventListener("input", () => {
     manual[id] = { ...(manual[id] ?? { status: "" }), note: note.value };
@@ -94,11 +95,11 @@ function checkRow(id: string, label: string) {
 const SECTIONS: Section[] = [
   {
     id: "install",
-    title: "1. Installation et stockage",
-    lede: "Ouvre cette page depuis l'icône de Carnet installé. La protection du stockage est demandée ici ; Chrome l'accorde en général aux applications installées.",
+    title: verification.installation,
+    lede: verification.aideInstallation,
     auto: true,
     extra: (host) => {
-      const label = el("label", "rc-label", "Modèle du téléphone testé");
+      const label = el("label", "rc-label", verification.modeleDuTelephoneTeste);
       const model = el("input", "rc-note");
       model.id = "device-model";
       model.maxLength = 100;
@@ -113,86 +114,86 @@ const SECTIONS: Section[] = [
       host.append(label);
     },
     checks: [
-      ["install-icon", "Carnet s'installe depuis Chrome et son icône apparaît sur l'écran d'accueil"],
-      ["install-offline", "En mode avion, Carnet installé s'ouvre quand même (après une première visite en ligne)"],
+      ["install-icon", verification.iconeInstallee],
+      ["install-offline", verification.ouvertureHorsLigne],
     ],
   },
   {
     id: "webgpu",
-    title: "2. WebGPU",
-    lede: "Ce que le téléphone fournit vraiment : adaptateur complet, mode compatibilité, limites.",
+    title: verification.rendu,
+    lede: verification.aideRendu,
     auto: true,
     checks: [],
   },
   {
     id: "saisie",
-    title: "3. Saisie",
-    lede: "Écris dans le champ ci-dessous avec le clavier du téléphone. Le journal des événements aide à diagnostiquer un KO ; recopie-le dans la note si besoin.",
+    title: verification.clavier,
+    lede: verification.aideSaisie,
     checks: [
-      ["in-accents", "Accents par appui long (é, è, ç, œ), et les majuscules accentuées (É)"],
-      ["in-predict", "Le mot proposé par la barre de suggestions remplace bien le mot en cours"],
-      ["in-correct", "Correction automatique : un mot mal tapé est corrigé à l'espace, sans doubler de lettres"],
-      ["in-dictate", "Dictée (micro du clavier) : le texte dicté arrive entier, ponctuation comprise"],
-      ["in-enter", "Entrée passe à la ligne ; rien d'autre ne se produit"],
-      ["in-paste", "Coller depuis le presse-papiers"],
-      ["in-select", "Sélection : double appui, poignées, couper, déplacer le curseur"],
-      ["in-emoji", "Emoji, dont les composés (👩‍🍳, 🇫🇷)"],
-      ["in-app", "Les mêmes gestes dans une ligne de Carnet (texte d'une entrée) fonctionnent aussi"],
+      ["in-accents", verification.accents],
+      ["in-predict", verification.prediction],
+      ["in-correct", verification.correction],
+      ["in-dictate", verification.dictee],
+      ["in-enter", verification.retourLigne],
+      ["in-paste", verification.coller],
+      ["in-select", verification.selection],
+      ["in-emoji", verification.emoji],
+      ["in-app", verification.editionDansCarnet],
     ],
     extra: (host) => {
       const ta = el("textarea", "rc-text");
       ta.id = "rc-text";
       ta.rows = 4;
-      ta.placeholder = "Écris ici : « Été, œuvre, ça marche ? »";
-      ta.setAttribute("aria-label", "Zone de saisie de la recette");
+      ta.placeholder = verification.exempleSaisie;
+      ta.setAttribute("aria-label", verification.zoneDeSaisieDeLaRecette);
       const log = el("ol", "rc-log");
-      log.setAttribute("aria-label", "Événements de saisie");
+      log.setAttribute("aria-label", verification.evenementsDeSaisie);
       const push = (s: string) => {
         log.prepend(el("li", "", s));
         while (log.children.length > 14) log.lastElementChild!.remove();
       };
-      ta.addEventListener("beforeinput", (e) => push(`beforeinput ${e.inputType}${e.data ? ` « ${e.data} »` : ""}${e.isComposing ? " (composition)" : ""}`));
-      ta.addEventListener("compositionstart", () => push("compositionstart"));
-      ta.addEventListener("compositionend", (e) => push(`compositionend « ${e.data} »`));
+      ta.addEventListener("beforeinput", (e) => push(verification.saisie(e.inputType, e.data ? ` « ${e.data} »` : "", e.isComposing ? verification.composition : "")));
+      ta.addEventListener("compositionstart", () => push(verification.debutComposition));
+      ta.addEventListener("compositionend", (e) => push(verification.finComposition(e.data)));
       host.append(ta, log);
     },
   },
   {
     id: "talkback",
-    title: "4. TalkBack et clavier",
-    lede: "Dans Carnet (bouton en haut), TalkBack activé (Paramètres → Accessibilité). Puis avec un clavier physique si tu en as un.",
+    title: verification.accessibilite,
+    lede: verification.aideAccessibilite,
     checks: [
-      ["tb-explore", "Exploration tactile : texte et commandes annoncés là où ils sont affichés"],
-      ["tb-state", "Changer l'état d'une tâche : l'état est annoncé en mots, pas seulement par le symbole"],
-      ["tb-migrate", "Migrer une tâche se fait par un bouton, sans glisser"],
-      ["tb-review", "Faire le point du mois avec TalkBack : choisir une tâche, la planifier, entendre le total restant et annuler"],
-      ["tb-input", "Saisie avec TalkBack : curseur, sélection et correction utilisables"],
-      ["tb-keyboard", "Clavier physique : ordre de tabulation logique, focus toujours visible et jamais masqué"],
-      ["tb-zoom", "Texte agrandi (Paramètres → Affichage → Taille de police) : le texte à l'encre reste aligné"],
-      ["tb-nogpu", "Si WebGPU manque ou se perd : l'interface reste lisible et utilisable"],
+      ["tb-explore", verification.explorationTactile],
+      ["tb-state", verification.etatAnnonce],
+      ["tb-migrate", verification.migrationClavier],
+      ["tb-review", verification.revueVocale],
+      ["tb-input", verification.editionVocale],
+      ["tb-keyboard", verification.focus],
+      ["tb-zoom", verification.texteAgrandi],
+      ["tb-nogpu", verification.renduDeSecours],
     ],
   },
   {
     id: "interrupt",
-    title: "5. Interruptions",
-    lede: "Lance l'écriture : un enregistrement toutes les 100 ms dans IndexedDB. Le nombre affiché n'augmente qu'une fois l'écriture terminée. Fais une capture d'écran juste avant chaque interruption, puis compare avec « retrouvé au démarrage ».",
+    title: verification.interruptions,
+    lede: verification.aideInterruptions,
     auto: true,
     checks: [
-      ["int-background", "Arrière-plan une minute, puis retour : l'écriture reprend, sans trou dans la séquence"],
-      ["int-kill", "Fermeture forcée (applications récentes) pendant l'écriture : retrouvé ≥ dernier affiché"],
-      ["int-review", "Dans la revue, traiter une tâche puis en sélectionner une autre. Fermer l’application, activer le mode avion et rouvrir depuis son icône. Vérifier la sélection, le nombre de tâches restantes et la dernière décision."],
-      ["int-reboot", "Téléphone redémarré, hors ligne : la page s'ouvre et retrouve la séquence"],
+      ["int-background", verification.arrierePlan],
+      ["int-kill", verification.fermeture],
+      ["int-review", verification.repriseRevue],
+      ["int-reboot", verification.redemarrage],
     ],
     extra: (host) => {
       const bar = el("div", "rc-row");
-      const start = el("button", "cn-btn rc-primary", "Démarrer l'écriture");
+      const start = el("button", "cn-btn rc-primary", verification.demarrerLEcriture);
       start.type = "button";
       start.id = "beat-start";
       const strict = el("label", "rc-toggle");
       const cb = el("input");
       cb.type = "checkbox";
       cb.id = "beat-strict";
-      strict.append(cb, document.createTextNode(" durabilité stricte"));
+      strict.append(cb, document.createTextNode(verification.durabiliteStricte));
       bar.append(start, strict);
       const big = el("p", "rc-big", "—");
       big.id = "beat-shown";
@@ -202,17 +203,17 @@ const SECTIONS: Section[] = [
   },
   {
     id: "photos",
-    title: "6. Photos",
-    lede: "Choisis une dizaine de photos prises avec l'appareil photo du téléphone, dont certaines avec la localisation activée. On regarde ce qui survit au sélecteur : la date et le GPS.",
+    title: verification.photos,
+    lede: verification.aidePhotos,
     auto: true,
-    checks: [["ph-picker", "Le sélecteur proposé est celui de la galerie Android (et pas seulement Fichiers)"]],
+    checks: [["ph-picker", verification.galerie]],
     extra: (host) => {
       const input = el("input");
       input.type = "file";
       input.accept = "image/*";
       input.multiple = true;
       input.id = "ph-input";
-      input.setAttribute("aria-label", "Choisir des photos");
+      input.setAttribute("aria-label", verification.choisirDesPhotos);
       host.append(input);
     },
   },
@@ -247,13 +248,13 @@ async function probeInstall() {
     persisted = null;
   }
   const est = await navigator.storage?.estimate?.().catch(() => undefined);
-  const mb = (n?: number) => (n == null ? "?" : `${(n / 1048576).toFixed(1)} Mo`);
+  const mb = (n?: number) => (n == null ? "?" : sauvegardes.megaOctets(n / 1048576));
   auto.install = { standalone, controlled: !!navigator.serviceWorker?.controller, secure: isSecureContext, persisted, quota: est?.quota, usage: est?.usage };
   showAuto("install", [
-    ["Lancée comme application", standalone ? "oui" : "non (ouverte dans un onglet)"],
-    ["Service worker actif", navigator.serviceWorker?.controller ? "oui" : "pas encore (recharge une fois)"],
-    ["Stockage protégé", persisted == null ? "API absente" : persisted ? "oui" : "refusé"],
-    ["Quota, utilisé", `${mb(est?.quota)}, ${mb(est?.usage)}`],
+    [verification.lanceeCommeApplication, standalone ? commun.oui : verification.nonOuverteDansUnOnglet],
+    [verification.serviceWorkerActif, navigator.serviceWorker?.controller ? commun.oui : verification.pasEncoreRechargeUneFois],
+    [verification.stockageProtege, persisted == null ? verification.apiAbsente : persisted ? commun.oui : verification.refuse],
+    [verification.quotaUtilise, `${mb(est?.quota)}, ${mb(est?.usage)}`],
   ]);
 }
 
@@ -262,7 +263,7 @@ async function probeWebGpu() {
   const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
   if (!gpu) {
     auto.webgpu = { available: false };
-    showAuto("webgpu", [["WebGPU", "absent de ce navigateur"]]);
+    showAuto("webgpu", [[verification.webgpu, verification.absentDeCeNavigateur]]);
     return;
   }
   const describe = (a: GPUAdapter | null) => {
@@ -287,11 +288,11 @@ async function probeWebGpu() {
   auto.webgpu = { available: true, core: describe(core), compat: describe(compat), preferredFormat: gpu.getPreferredCanvasFormat() };
   const c = describe(core) ?? describe(compat);
   showAuto("webgpu", [
-    ["Adaptateur complet", core ? "oui" : "non"],
-    ["Mode compatibilité", compat ? "oui" : "non"],
-    ["GPU", c ? [c.info.vendor, c.info.architecture, c.info.description].filter(Boolean).join(" · ") || "sans nom" : "—"],
-    ["Temps GPU mesurables", c?.features.includes("timestamp-query") ? "oui" : "non"],
-    ["Stockage en compute", c ? `${c.limits.maxStorageBuffersPerShaderStage} buffers, ${c.limits.maxStorageTexturesPerShaderStage} textures` : "—"],
+    [verification.adaptateurComplet, core ? commun.oui : commun.non],
+    [verification.modeCompatibilite, compat ? commun.oui : commun.non],
+    [carnet.gpu, c ? [c.info.vendor, c.info.architecture, c.info.description].filter(Boolean).join(" · ") || verification.sansNom : "—"],
+    [verification.tempsGpuMesurables, c?.features.includes("timestamp-query") ? commun.oui : commun.non],
+    [verification.stockageEnCompute, c ? verification.limitesStockage(c.limits.maxStorageBuffersPerShaderStage, c.limits.maxStorageTexturesPerShaderStage) : "—"],
   ]);
 }
 
@@ -310,7 +311,7 @@ async function probeInterrupt() {
     db = await openDb();
   } catch (e) {
     auto.interrupt = { error: String(e) };
-    showAuto("interrupt", [["IndexedDB", `indisponible : ${String(e)}`]]);
+    showAuto("interrupt", [[verification.indexeddb, verification.indisponible(String(e))]]);
     return;
   }
   // Ce qui a survécu à la session précédente.
@@ -334,10 +335,10 @@ async function probeInterrupt() {
       latencyMs: Object.fromEntries((["relaxed", "strict"] as const).map((k) => [k, { n: lat[k].length, p50: q(lat[k], 0.5), p95: q(lat[k], 0.95) }])),
     };
     showAuto("interrupt", [
-      ["Retrouvé au démarrage", found.count ? `n° ${found.max}, écrit à ${new Date(found.at).toLocaleTimeString("fr-FR")}` : "rien (premier lancement)"],
-      ["Trous dans la séquence", found.gaps < 0 ? "lecture impossible" : String(found.gaps)],
-      ["Écriture relâchée p50 / p95", `${q(lat.relaxed, 0.5)} / ${q(lat.relaxed, 0.95)} ms (${lat.relaxed.length})`],
-      ["Écriture stricte p50 / p95", `${q(lat.strict, 0.5)} / ${q(lat.strict, 0.95)} ms (${lat.strict.length})`],
+      [verification.retrouveAuDemarrage, found.count ? verification.ecritureRetrouvee(found.max, new Date(found.at).toLocaleTimeString("fr-FR")) : verification.rienPremierLancement],
+      [verification.trousDansLaSequence, found.gaps < 0 ? verification.lectureImpossible : String(found.gaps)],
+      [verification.ecritureRelacheeP50P95, verification.latence(q(lat.relaxed, 0.5), q(lat.relaxed, 0.95), lat.relaxed.length)],
+      [verification.ecritureStricteP50P95, verification.latence(q(lat.strict, 0.5), q(lat.strict, 0.95), lat.strict.length)],
     ]);
   };
   render();
@@ -354,14 +355,14 @@ async function probeInterrupt() {
     tx.objectStore("beats").put({ seq: n, t: Date.now() });
     tx.oncomplete = () => {
       lat[mode].push(performance.now() - t0);
-      shown.textContent = `Dernier enregistré : n° ${n}`;
+      shown.textContent = verification.dernierEnregistrement(n);
       if (n % 10 === 0) render();
     };
-    tx.onerror = () => (shown.textContent = `Échec d'écriture au n° ${n} : ${String(tx.error)}`);
+    tx.onerror = () => (shown.textContent = verification.echecEcriture(n, String(tx.error)));
   };
   $("#beat-start").addEventListener("click", (ev) => {
     running = !running;
-    (ev.currentTarget as HTMLButtonElement).textContent = running ? "Arrêter l'écriture" : "Démarrer l'écriture";
+    (ev.currentTarget as HTMLButtonElement).textContent = running ? verification.arreterLEcriture : verification.demarrerLEcriture;
     clearInterval(timer);
     if (running) timer = window.setInterval(write, 100);
     else render();
@@ -370,10 +371,10 @@ async function probeInterrupt() {
 
 /* ───── 6. Photos ───── */
 function probePhotos() {
-  showAuto("photos", [["Photos", "aucune choisie"]]);
+  showAuto("photos", [[commun.photos, verification.aucuneChoisie]]);
   $<HTMLInputElement>("#ph-input").addEventListener("change", async (ev) => {
     const files = [...((ev.target as HTMLInputElement).files ?? [])];
-    status(`Lecture de ${files.length} photo(s)…`);
+    status(verification.lecturePhotos(files.length));
     const rows: { name: string; type: string; size: number; date: boolean; gps: boolean }[] = [];
     for (const f of files) {
       let date = false;
@@ -393,12 +394,12 @@ function probePhotos() {
     const withGps = rows.filter((r) => r.gps).length;
     auto.photos = { n, withDate, withGps, types: [...new Set(rows.map((r) => r.type))] };
     showAuto("photos", [
-      ["Photos lues", String(n)],
-      ["Avec date EXIF", `${withDate} / ${n}`],
-      ["Avec GPS", `${withGps} / ${n}`],
-      ["Formats", [...new Set(rows.map((r) => r.type || "?"))].join(", ")],
+      [verification.photosLues, String(n)],
+      [verification.avecDateExif, `${withDate} / ${n}`],
+      [verification.avecGps, `${withGps} / ${n}`],
+      [verification.formats, [...new Set(rows.map((r) => r.type || "?"))].join(", ")],
     ]);
-    status("Photos lues. Rien n'a quitté le téléphone.");
+    status(verification.photosLocales);
   });
 }
 
@@ -413,7 +414,7 @@ $("#copy").addEventListener("click", () => {
   };
   const text = JSON.stringify(out, null, 2);
   navigator.clipboard.writeText(text).then(
-    () => status("Résultats copiés. Colle-les dans la conversation."),
+    () => status(verification.resultatsCopies),
     () => {
       const ta = el("textarea", "rc-text");
       ta.value = text;
@@ -421,7 +422,7 @@ $("#copy").addEventListener("click", () => {
       ta.rows = 10;
       $("#sections").prepend(ta);
       ta.select();
-      status("Copie refusée : le texte est sélectionné en haut de la page, copie-le à la main.");
+      status(verification.copieManuelle);
     },
   );
 });

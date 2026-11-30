@@ -15,6 +15,7 @@
  * Contrat affiché (§ 3.3) : « modifié » (rien), « en cours » (rien sous 300 ms), « enregistré »
  * (transaction terminée), « échec » (visible, avec action).
  */
+import { stockage } from "./textes.ts";
 import type { Core } from "./core.ts";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
@@ -35,7 +36,7 @@ function done(tx: IDBTransaction): Promise<void> {
   return new Promise((res, rej) => {
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
-    tx.onabort = () => rej(tx.error ?? new Error("transaction annulée"));
+    tx.onabort = () => rej(tx.error ?? new Error(stockage.transactionAnnulee));
   });
 }
 
@@ -61,8 +62,8 @@ export function openDb(name = DB, onVersionChange?: () => void): Promise<IDBData
       };
       res(r.result);
     };
-    r.onerror = () => rej(r.error?.name === "VersionError" ? new NewerVersionError("Carnet a été mis à jour dans un autre onglet : recharge cette page") : r.error);
-    r.onblocked = () => rej(new Error("base Carnet bloquée par un autre onglet"));
+    r.onerror = () => rej(r.error?.name === "VersionError" ? new NewerVersionError(stockage.autreOnglet) : r.error);
+    r.onblocked = () => rej(new Error(stockage.stockageBloque));
   });
 }
 

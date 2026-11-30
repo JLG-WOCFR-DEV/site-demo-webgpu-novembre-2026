@@ -6,6 +6,7 @@
  * Échap (le focus revient au bouton). Au doigt : des cibles de 44 px. Avec TalkBack : un vrai
  * menu (role="menu"), chaque choix dit sa destination.
  */
+import { commun, deplacement } from "./textes.ts";
 import type { Collection, Place } from "./core.ts";
 import { addDays, parseDay, weekStart, type Day } from "./model.ts";
 
@@ -18,17 +19,17 @@ const fMonth = new Intl.DateTimeFormat("fr-FR", { month: "long" });
 export function moveChoices(from: Place, now: Day, cols: Collection[]): MoveChoice[] {
   const out: MoveChoice[] = [];
   const day = (d: Day, label: string) => out.push({ label, hint: fDay.format(parseDay(d)), place: { scope: "day", day: d } });
-  if (!(from.scope === "day" && from.day === now)) day(now, "Aujourd’hui");
+  if (!(from.scope === "day" && from.day === now)) day(now, commun.aujourdhui);
   const tomorrow = addDays(from.scope === "day" && from.day && from.day > now ? from.day : now, 1);
-  day(tomorrow, from.scope === "day" && from.day && from.day > now ? "Le lendemain" : "Demain");
+  day(tomorrow, from.scope === "day" && from.day && from.day > now ? deplacement.leLendemain : deplacement.demain);
   const nextMonday = addDays(weekStart(now), 7);
-  if (nextMonday !== tomorrow) day(nextMonday, "Lundi prochain");
+  if (nextMonday !== tomorrow) day(nextMonday, deplacement.lundiProchain);
   const [y, m] = now.split("-").map(Number);
   const nm = new Date(y!, m!, 1);
   const month = `${nm.getFullYear()}-${String(nm.getMonth() + 1).padStart(2, "0")}`;
-  if (from.scope !== `month:${month}`) out.push({ label: "Mois prochain", hint: `page de ${fMonth.format(nm)}`, place: { scope: `month:${month}`, day: null } });
+  if (from.scope !== `month:${month}`) out.push({ label: deplacement.moisProchain, hint: deplacement.pageDuMois(fMonth.format(nm)), place: { scope: `month:${month}`, day: null } });
   for (const c of cols.slice(0, 6)) {
-    if (from.scope !== `collection:${c.id}`) out.push({ label: c.name, hint: "collection", place: { scope: `collection:${c.id}`, day: null } });
+    if (from.scope !== `collection:${c.id}`) out.push({ label: c.name, hint: deplacement.collection, place: { scope: `collection:${c.id}`, day: null } });
   }
   return out;
 }
@@ -41,7 +42,7 @@ export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (
   const menu = document.createElement("div");
   menu.className = "cn-move";
   menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", "Déplacer vers");
+  menu.setAttribute("aria-label", deplacement.deplacerVers);
   menu.dataset.glIgnore = "";
   const items: HTMLElement[] = [];
   const add = (label: string, hint: string | undefined, run: () => void) => {
@@ -72,14 +73,14 @@ export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (
   const date = document.createElement("input");
   date.type = "date";
   date.className = "cn-move-date";
-  date.setAttribute("aria-label", "Choisir un jour");
+  date.setAttribute("aria-label", deplacement.choisirUnJour);
   date.tabIndex = -1;
   date.addEventListener("change", () => {
     if (!date.value) return;
     close();
     pick({ scope: "day", day: date.value });
   });
-  const pickDay = add("Choisir un jour…", undefined, () => {
+  const pickDay = add(deplacement.choisirDate, undefined, () => {
     date.hidden = false;
     date.focus();
     (date as HTMLInputElement & { showPicker?: () => void }).showPicker?.();

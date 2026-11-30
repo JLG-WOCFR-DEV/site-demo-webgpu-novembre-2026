@@ -1,3 +1,4 @@
+import { edition } from "./textes.ts";
 /**
  * Carnet — l'édition d'une ligne (roadmap P2) : un vrai <textarea>, visible pendant l'édition.
  *
@@ -50,7 +51,7 @@ export function openEditor(span: HTMLElement, text: string, hooks: EditorHooks, 
   ta.value = text;
   ta.spellcheck = true;
   ta.enterKeyHint = multiline ? "enter" : "done";
-  ta.setAttribute("aria-label", "Modifier l’entrée");
+  ta.setAttribute("aria-label", edition.modifierLentree);
   // Le champ est peint par le navigateur : Presse ne le relit pas.
   ta.dataset.glIgnore = "";
   let prev = text;

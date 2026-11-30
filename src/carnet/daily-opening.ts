@@ -1,3 +1,4 @@
+import { commun } from "./textes.ts";
 import { el } from "./dom.ts";
 import { paletteStyle, stickerSvg } from "./stickers.ts";
 import type { Theme } from "./themes.ts";
@@ -61,7 +62,7 @@ export function dailyOpening() {
       once("couverture", day, () => {
         const page = el("div", "cn-opening-cover");
         const face = el("div", "cn-opening-face");
-        face.append(el("span", "cn-opening-name", "Carnet"), el("span", "cn-opening-year", day.slice(0, 4)));
+        face.append(el("span", "cn-opening-name", commun.carnet), el("span", "cn-opening-year", day.slice(0, 4)));
         page.append(face);
         return page;
       });

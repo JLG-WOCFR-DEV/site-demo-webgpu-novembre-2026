@@ -12,6 +12,7 @@
  * glisse. Clavier : « Déplacer vers… » (move.ts) reste l'équivalent. Lâchée sur un jour, la page du
  * mois, les notes de la semaine ou une collection, la ligne y migre (core.migrate) ; ailleurs, rien.
  */
+import { deplacement, glisser } from "./textes.ts";
 import { announce, bindDrag, bindDragPreview, bindHold, createAutoScroll } from "@ui-sdk/core";
 import type { Place } from "./core.ts";
 
@@ -50,7 +51,7 @@ export function initEntryDrag(root: HTMLElement, h: EntryDragHooks) {
       if (t?.el !== target?.el) {
         target?.el.classList.remove("is-drop-target");
         t?.el.classList.add("is-drop-target");
-        if (t) announce(`Au-dessus de : ${t.label}`);
+        if (t) announce(glisser.survol(t.label));
       }
       target = t;
       if (preview) preview.el.dataset.over = t ? "1" : "";
@@ -77,7 +78,7 @@ export function initEntryDrag(root: HTMLElement, h: EntryDragHooks) {
         document.body.classList.add("is-moving-entry");
         addEventListener("touchmove", noScroll, { passive: false });
         navigator.vibrate?.(8);
-        announce(`Ligne prise : ${text}. Lâche-la sur un autre jour, Échap pour annuler.`);
+        announce(glisser.saisirLigne(text));
       },
       onMove: ({ x, y }) => {
         last = { x, y };
@@ -88,9 +89,9 @@ export function initEntryDrag(root: HTMLElement, h: EntryDragHooks) {
       onEnd: (_e, canceled) => {
         const t = target;
         finish();
-        if (canceled || !t) return void announce(canceled ? "Déplacement annulé" : "Lâchée hors d'une page : rien n'a bougé");
+        if (canceled || !t) return void announce(canceled ? glisser.deplacementAnnule : glisser.horsPage);
         h.drop(id, t.place, t.label);
-        announce(`Déplacée ${t.label}`);
+        announce(deplacement.ligneDeplacee(t.label));
       },
     });
   };

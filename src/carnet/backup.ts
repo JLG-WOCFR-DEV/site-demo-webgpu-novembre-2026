@@ -12,6 +12,7 @@
  * Zip minimal : écriture sans compression (le document yrs se compresse peu), lecture des entrées
  * stockées ou compressées (deflate, via DecompressionStream).
  */
+import { archives } from "./textes.ts";
 import type { Core, PageCore } from "./core.ts";
 
 export const FORMAT = "carnet";
@@ -104,13 +105,13 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let e = bytes.length - 22;
   while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error("ce fichier n'est pas une sauvegarde Carnet (zip illisible)");
+  if (e < 0) throw new Error(archives.archiveIllisible);
   const count = v.getUint16(e + 10, true);
   let p = v.getUint32(e + 16, true);
   const dec = new TextDecoder();
   const out = new Map<string, Uint8Array>();
   for (let i = 0; i < count; i++) {
-    if (v.getUint32(p, true) !== 0x02014b50) throw new Error("répertoire du zip abîmé");
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error(archives.repertoireAbime);
     const method = v.getUint16(p + 10, true);
     const crc = v.getUint32(p + 16, true);
     const csize = v.getUint32(p + 20, true);
@@ -126,8 +127,8 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
     if (method === 8) {
       const s = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
       data = new Uint8Array(await new Response(s).arrayBuffer());
-    } else if (method !== 0) throw new Error(`compression non prise en charge (${method}) : ${name}`);
-    if (crc32(data) !== crc) throw new Error(`fichier abîmé dans la sauvegarde : ${name}`);
+    } else if (method !== 0) throw new Error(archives.compression(method, name));
+    if (crc32(data) !== crc) throw new Error(archives.fichierAbime(name));
     out.set(name, data);
     p += 46 + nlen + xlen + clen;
   }
@@ -172,14 +173,14 @@ export async function backup(core: Core, pages: Map<string, PageCore> = new Map(
 export async function restore(core: Core, bytes: Uint8Array): Promise<{ manifest: Manifest; update: Uint8Array; pages: Map<string, Uint8Array>; media: Map<string, Uint8Array> }> {
   const files = await unzip(bytes);
   const raw = files.get("manifest.json");
-  if (!raw) throw new Error("sauvegarde sans manifeste");
+  if (!raw) throw new Error(archives.manifesteAbsent);
   const m = JSON.parse(new TextDecoder().decode(raw)) as Manifest;
-  if (m.format !== FORMAT) throw new Error("ce fichier n'est pas une sauvegarde Carnet");
-  if (m.version > FORMAT_VERSION) throw new Error(`sauvegarde d'une version plus récente de Carnet (format ${m.version}) : mets l'application à jour`);
+  if (m.format !== FORMAT) throw new Error(archives.formatInconnu);
+  if (m.version > FORMAT_VERSION) throw new Error(archives.formatRecent(m.version));
   for (const [name, f] of Object.entries(m.files)) {
     const data = files.get(name);
-    if (!data) throw new Error(`fichier manquant dans la sauvegarde : ${name}`);
-    if (data.length !== f.size || (await sha256(data)) !== f.sha256) throw new Error(`empreinte différente : ${name}`);
+    if (!data) throw new Error(archives.fichierManquant(name));
+    if (data.length !== f.size || (await sha256(data)) !== f.sha256) throw new Error(archives.empreinteInvalide(name));
   }
   const update = files.get("notebook.yrs")!;
   core.apply([update]);

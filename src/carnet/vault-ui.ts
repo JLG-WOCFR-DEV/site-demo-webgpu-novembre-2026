@@ -1,3 +1,4 @@
+import { chiffrement } from "./textes.ts";
 /**
  * Carnet — sauvegarde chiffrée par phrase (crates/carnet-vault, chargé seulement ici).
  *
@@ -32,7 +33,7 @@ export async function openBackup(bytes: Uint8Array, phrase: string): Promise<Uin
     return v.openBackup(bytes, phrase);
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
-    throw new Error(/incorrecte/.test(m) ? "Phrase secrète incorrecte (ou fichier abîmé)" : m);
+    throw new Error(/incorrecte/.test(m) ? chiffrement.phraseIncorrecte : m);
   }
 }
 export async function phraseBits(p: string): Promise<number> {
@@ -83,8 +84,8 @@ export function askPhrase(anchor: HTMLElement, o: { title: string; intro: string
       i.spellcheck = false;
       return i;
     };
-    const a = field("Phrase secrète");
-    const b = o.create ? field("La même, une seconde fois") : null;
+    const a = field(chiffrement.phraseSecrete);
+    const b = o.create ? field(chiffrement.confirmation) : null;
     const msg = document.createElement("p");
     msg.className = "cn-wx-intro";
     msg.setAttribute("aria-live", "polite");
@@ -97,23 +98,23 @@ export function askPhrase(anchor: HTMLElement, o: { title: string; intro: string
       x.textContent = text;
       return x;
     };
-    const show = btn("Afficher", "button");
+    const show = btn(chiffrement.afficher, "button");
     show.addEventListener("click", () => {
       const t = a.type === "password" ? "text" : "password";
       a.type = t;
       if (b) b.type = t;
-      show.textContent = t === "password" ? "Afficher" : "Masquer";
+      show.textContent = t === "password" ? chiffrement.afficher : chiffrement.masquer;
     });
     row.append(show);
     if (o.create) {
-      const gen = btn("Générer une phrase", "button");
+      const gen = btn(chiffrement.genererUnePhrase, "button");
       gen.addEventListener("click", () => {
         const p = generatePhrase();
         a.value = p;
         b!.value = p;
         a.type = b!.type = "text";
-        show.textContent = "Masquer";
-        msg.textContent = "Note-la (gestionnaire de mots de passe, papier) : sans elle, la sauvegarde est illisible.";
+        show.textContent = chiffrement.masquer;
+        msg.textContent = chiffrement.conserverPhrase;
       });
       row.append(gen);
     }
@@ -124,11 +125,11 @@ export function askPhrase(anchor: HTMLElement, o: { title: string; intro: string
     panel.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const p = a.value;
-      if (!p.trim()) return void (msg.textContent = "Une phrase, d'abord.");
+      if (!p.trim()) return void (msg.textContent = chiffrement.phraseRequise);
       if (o.create) {
-        if (b!.value !== p) return void (msg.textContent = "Les deux phrases diffèrent.");
+        if (b!.value !== p) return void (msg.textContent = chiffrement.confirmationInvalide);
         msg.textContent = "…";
-        if ((await phraseBits(p)) < 60) return void (msg.textContent = "Trop facile à deviner : au moins 5 mots, ou « Générer une phrase ».");
+        if ((await phraseBits(p)) < 60) return void (msg.textContent = chiffrement.phraseFaible);
       }
       done(p);
     });

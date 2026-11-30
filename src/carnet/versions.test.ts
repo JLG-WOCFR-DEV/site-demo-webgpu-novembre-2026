@@ -49,7 +49,7 @@ test("rétention : les trous ne font rien perdre de récent ; copies avant retou
 test("âge d'un export", () => {
   const now = new Date(2026, 10, 8, 20).getTime();
   assert.equal(ageLabel(null, now), "jamais");
-  assert.equal(ageLabel(now - 3600e3, now), "aujourd'hui");
+  assert.equal(ageLabel(now - 3600e3, now), "aujourd’hui");
   assert.equal(ageLabel(now - 864e5, now), "hier");
   assert.equal(ageLabel(now - 12 * 864e5, now), "il y a 12 jours");
 });

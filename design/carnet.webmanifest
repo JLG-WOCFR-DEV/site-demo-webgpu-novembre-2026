@@ -1,7 +1,7 @@
 {
-  "name": "Carnet",
-  "short_name": "Carnet",
-  "description": "Un bullet journal à l'encre, sur papier pointé.",
+  "name": "{{commun.carnet}}",
+  "short_name": "{{commun.carnet}}",
+  "description": "{{interfaceCarnet.descriptionInstallation}}",
   "lang": "fr",
   "start_url": "../carnet.html",
   "scope": "../",
@@ -34,8 +34,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Aujourd’hui",
-      "short_name": "Jour",
+      "name": "{{commun.aujourdhui}}",
+      "short_name": "{{commun.jour}}",
       "url": "../carnet.html?vue=jour",
       "icons": [
         {
@@ -46,8 +46,8 @@
       ]
     },
     {
-      "name": "Le mois",
-      "short_name": "Mois",
+      "name": "{{interfaceCarnet.raccourciMois}}",
+      "short_name": "{{commun.mois}}",
       "url": "../carnet.html?vue=mois",
       "icons": [
         {
@@ -58,7 +58,7 @@
       ]
     },
     {
-      "name": "Collections",
+      "name": "{{commun.collections}}",
       "url": "../carnet.html?vue=collections",
       "icons": [
         {

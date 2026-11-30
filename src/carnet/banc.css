@@ -61,13 +61,13 @@
 .bn-table td[data-verdict] {
   font-weight: 600;
 }
-.bn-table td[data-verdict="Tenu"] {
+.bn-table td[data-verdict="ok"] {
   color: var(--accent);
 }
-.bn-table td[data-verdict="Limite"] {
+.bn-table td[data-verdict="limite"] {
   color: #a8742f;
 }
-.bn-table td[data-verdict="Trop lourd"] {
+.bn-table td[data-verdict="lent"] {
   color: #b3412e;
 }
 .bn-stage {

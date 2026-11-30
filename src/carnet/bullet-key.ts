@@ -1,3 +1,4 @@
+import { commun, signes } from "./textes.ts";
 import { papers } from "./paper.ts";
 import type { Core } from "./core.ts";
 import { el } from "./dom.ts";
@@ -8,9 +9,9 @@ export const KEY_PAGE = "cle";
 export type Sign = { glyph: string; name: string; color: ThemeId };
 const limit = 6;
 const legend = [
-  ["•", "Tâche ouverte"], ["×", "Tâche faite"], [">", "Tâche reportée"],
-  ["<", "Tâche planifiée"], ["○", "Événement"], ["–", "Note"],
-  ["★", "Priorité"], ["!", "Idée"],
+  ["•", signes.tacheOuverte], ["×", signes.tacheFaite], [">", signes.tacheReportee],
+  ["<", signes.tachePlanifiee], ["○", commun.evenement], ["–", commun.note],
+  ["★", signes.priorite], ["!", signes.idee],
 ] as const;
 const reserved = new Set<string>([...legend.map(([g]) => g), ".", "*", "-", "—", "o", "O"]);
 const colors = new Map(THEMES.map(theme => [theme.id, accents(theme, papers.kraft.color)]));
@@ -19,11 +20,11 @@ const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("fr"
 function validSign(s: Sign) {
   if (!s.glyph || s.glyph.length > 64 || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(s.glyph)
     || /[\s\p{Cc}\p{Bidi_Control}]/u.test(s.glyph) || [...(graphemes?.segment(s.glyph) ?? s.glyph)].length !== 1) {
-    return "Choisis un seul caractère visible pour ton signe.";
+    return signes.caractereInvalide;
   }
-  if (reserved.has(s.glyph) || /^[1-9]$/.test(s.glyph)) return "Ce signe sert déjà à la saisie du carnet. Choisis-en un autre.";
-  if (!s.name.trim() || s.name.length > 64) return "Donne au signe un nom de 1 à 64 caractères.";
-  if (!colors.has(s.color)) return "Choisis une couleur de thème.";
+  if (reserved.has(s.glyph) || /^[1-9]$/.test(s.glyph)) return signes.signeReserve;
+  if (!s.name.trim() || s.name.length > 64) return signes.nomInvalide;
+  if (!colors.has(s.color)) return signes.couleurInvalide;
   return "";
 }
 
@@ -44,14 +45,14 @@ export function changeSign(core: Core, original: Sign | null, replacement: Sign 
   const signs = readSigns(core);
   const index = original ? signs.findIndex(s => s.glyph === original.glyph) : signs.length;
   if (original && (index < 0 || signs[index]!.name !== original.name || signs[index]!.color !== original.color)) {
-    throw new Error("Ce signe a changé. Reprends sa modification depuis la liste.");
+    throw new Error(signes.signeModifie);
   }
   if (replacement) {
     const next = { ...replacement, glyph: replacement.glyph.normalize(), name: replacement.name.trim() };
     const error = validSign(next);
     if (error) throw new Error(error);
-    if (signs.some((s, i) => i !== index && s.glyph === next.glyph)) throw new Error("Ce signe figure déjà dans ta clé.");
-    if (!original && signs.length >= limit) throw new Error("Ta clé contient déjà six signes personnels.");
+    if (signs.some((s, i) => i !== index && s.glyph === next.glyph)) throw new Error(signes.signeExistant);
+    if (!original && signs.length >= limit) throw new Error(signes.limiteAtteinte);
     signs[index] = next;
   } else if (original) signs.splice(index, 1);
   core.setPref(KEY_PAGE, signs.length ? JSON.stringify(signs) : null);
@@ -79,7 +80,7 @@ export function paintSign(node: HTMLElement, sign: Sign) {
 export function clearSignForm(form: HTMLFormElement) {
   form.reset();
   delete form.dataset.original;
-  form.querySelector("button[type=submit]")!.textContent = "Ajouter";
+  form.querySelector("button[type=submit]")!.textContent = signes.ajouter;
   form.querySelector<HTMLButtonElement>("[data-key-cancel]")!.hidden = true;
 }
 
@@ -87,7 +88,7 @@ export function keyPage(host: HTMLElement, signs: Sign[]) {
   let section = host.querySelector<HTMLElement>(".cn-key-page");
   if (!section) {
     section = el("section", "cn-day cn-key-page");
-    const title = el("h2", "cn-key-title", "Clé");
+    const title = el("h2", "cn-key-title", commun.cle);
     title.tabIndex = -1;
     const dl = el("dl", "cn-key-legend");
     for (const [glyph, name] of legend) {
@@ -95,8 +96,8 @@ export function keyPage(host: HTMLElement, signs: Sign[]) {
       row.append(el("dt", "", glyph), el("dd", "", name));
       dl.append(row);
     }
-    const personal = el("h3", "cn-label", "Signes personnels");
-    const hint = el("p", "", "Choisis jusqu’à six signes. Pour en utiliser un, saisis le signe, une espace et ton texte.");
+    const personal = el("h3", "cn-label", signes.signesPersonnels);
+    const hint = el("p", "", signes.modeEmploi);
     const list = el("ul", "cn-key-list");
     const form = el("form", "cn-key-form");
     const glyph = el("input"), name = el("input"), color = el("select");
@@ -104,7 +105,7 @@ export function keyPage(host: HTMLElement, signs: Sign[]) {
     name.name = "name";
     color.name = "color";
     for (const theme of THEMES) color.add(new Option(theme.name, theme.id));
-    for (const [field, caption] of [[glyph, "Signe"], [name, "Nom"], [color, "Couleur de thème"]] as const) {
+    for (const [field, caption] of [[glyph, signes.signe], [name, signes.nom], [color, signes.couleurDeTheme]] as const) {
       const label = el("label", "", caption);
       field.required = true;
       label.append(field);
@@ -112,9 +113,9 @@ export function keyPage(host: HTMLElement, signs: Sign[]) {
     }
     glyph.maxLength = 64;
     name.maxLength = 64;
-    const save = el("button", "cn-btn", "Ajouter");
+    const save = el("button", "cn-btn", signes.ajouter);
     save.type = "submit";
-    const cancel = el("button", "cn-link", "Annuler");
+    const cancel = el("button", "cn-link", commun.annuler);
     cancel.type = "button";
     cancel.dataset.keyCancel = "";
     cancel.hidden = true;
@@ -137,23 +138,23 @@ export function keyPage(host: HTMLElement, signs: Sign[]) {
       const row = el("li");
       const glyph = el("span");
       paintSign(glyph, sign);
-      const edit = el("button", "cn-link", "Modifier");
+      const edit = el("button", "cn-link", commun.modifier);
       edit.type = "button";
-      edit.setAttribute("aria-label", `Modifier le signe ${sign.name}`);
+      edit.setAttribute("aria-label", signes.modifierSigne(sign.name));
       edit.onclick = () => {
         form.hidden = false;
         form.dataset.original = JSON.stringify(sign);
         for (const key of ["glyph", "name", "color"] as const) {
           (form.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement).value = sign[key];
         }
-        form.querySelector("button[type=submit]")!.textContent = "Enregistrer";
+        form.querySelector("button[type=submit]")!.textContent = commun.enregistrer;
         form.querySelector<HTMLButtonElement>("[data-key-cancel]")!.hidden = false;
         (form.elements.namedItem("glyph") as HTMLInputElement).focus();
       };
-      const remove = el("button", "cn-link", "Retirer");
+      const remove = el("button", "cn-link", commun.retirer);
       remove.type = "button";
       remove.dataset.removeSign = JSON.stringify(sign);
-      remove.setAttribute("aria-label", `Retirer le signe ${sign.name}`);
+      remove.setAttribute("aria-label", signes.retirerSigne(sign.name));
       row.append(glyph, el("span", "", sign.name), edit, remove);
       list.append(row);
     }

@@ -2,6 +2,7 @@
  * Carnet — ce que la coquille web garde en TypeScript : dates locales, saisie rapide, carnet
  * d'exemple. Le modèle lui-même (entrées, migrations, suggestions, vues) vit dans carnet-core.
  */
+import { exemples } from "./textes.ts";
 import { collectionPlace, dayPlace, weekPlace, type Core, type Day, type Kind } from "./core.ts";
 
 export type { Day, Kind };
@@ -93,22 +94,22 @@ export function seed(core: Core) {
   const y2 = addDays(now, -2);
   const add = (day: Day, kind: Kind, text: string, o: { time?: string; priority?: boolean; idea?: boolean } = {}) =>
     core.add(dayPlace(day), { kind, text, time: o.time ?? null, priority: !!o.priority, idea: !!o.idea });
-  add(y2, "event", "Dîner avec les voisins", { time: "19:30" });
-  core.setState(add(y2, "task", "Renouveler la carte de bibliothèque"), "done");
-  add(y, "event", "Réunion d’équipe, point budget", { time: "09:30" });
-  add(y, "task", "Rappeler le plombier");
-  core.setState(add(y, "task", "Acheter du café"), "done");
-  add(y, "note", "Un carnet qui se remplit avec la journée", { idea: true });
-  add(now, "event", "Course, 6 km", { time: "07:45" });
-  add(now, "task", "Finir le brief de Carnet", { priority: true });
-  core.add(weekPlace(weekStart(now)), { kind: "note", text: "Garder le jeudi soir libre" });
+  add(y2, "event", exemples.dinerAvecLesVoisins, { time: "19:30" });
+  core.setState(add(y2, "task", exemples.renouvelerLaCarteDeBibliotheque), "done");
+  add(y, "event", exemples.reunionDequipePointBudget, { time: "09:30" });
+  add(y, "task", exemples.rappelerLePlombier);
+  core.setState(add(y, "task", exemples.acheterDuCafe), "done");
+  add(y, "note", exemples.noteDuJour, { idea: true });
+  add(now, "event", exemples.course6Km, { time: "07:45" });
+  add(now, "task", exemples.finirLeBriefDeCarnet, { priority: true });
+  core.add(weekPlace(weekStart(now)), { kind: "note", text: exemples.garderLeJeudiSoirLibre });
   // Un rendez-vous noté sur la page du mois : il revient au crayon le jour dit (« prévu ce mois »).
-  core.add({ scope: `month:${now.slice(0, 7)}`, day: now }, { kind: "event", text: "Dentiste", time: "14:00" });
-  core.add({ scope: `month:${now.slice(0, 7)}`, day: null }, { kind: "task", text: "Renouveler l’assurance habitation", priority: true });
+  core.add({ scope: `month:${now.slice(0, 7)}`, day: now }, { kind: "event", text: exemples.dentiste, time: "14:00" });
+  core.add({ scope: `month:${now.slice(0, 7)}`, day: null }, { kind: "task", text: exemples.renouvelerLassuranceHabitation, priority: true });
   // Deux suivis, cochés sur les sept derniers jours (5 et 3) : la grille du mois a déjà de la couleur.
-  const water = core.createTracker("Boire 1,5 l d’eau");
+  const water = core.createTracker(exemples.boire15LDeau);
   for (const k of [6, 5, 3, 2, 1]) core.toggleTracker(water, addDays(now, -k));
-  const read = core.createTracker("Lire 20 minutes");
+  const read = core.createTracker(exemples.lire20Minutes);
   for (const k of [6, 4, 1]) core.toggleTracker(read, addDays(now, -k));
   // L'humeur des six jours passés (pas aujourd'hui : c'est à toi de la noter).
   [4, 3, 5, 2, 4, 3].forEach((level, i) => core.setMood(addDays(now, -(i + 1)), level));
@@ -120,25 +121,25 @@ export function seed(core: Core) {
     return dayKey(d).slice(0, 7);
   })();
   const past: [number, Kind, string, string?, boolean?][] = [
-    [3, "event", "Anniversaire de Léa", "19:00"],
-    [5, "task", "Réserver le train", undefined, true],
-    [8, "note", "Marché : premières clémentines"],
-    [11, "task", "Déclarer les impôts", undefined, true],
-    [14, "event", "Concert au Liberté", "20:30"],
-    [17, "task", "Changer les pneus du vélo", undefined, true],
-    [20, "note", "Lu : un roman entier en un week-end"],
-    [23, "event", "Dîner chez Paul", "20:00"],
-    [26, "task", "Trier les photos de l'été", undefined, false],
+    [3, "event", exemples.anniversaireDeLea, "19:00"],
+    [5, "task", exemples.reserverLeTrain, undefined, true],
+    [8, "note", exemples.marchePremieresClementines],
+    [11, "task", exemples.declarerLesImpots, undefined, true],
+    [14, "event", exemples.concertAuLiberte, "20:30"],
+    [17, "task", exemples.changerLesPneusDuVelo, undefined, true],
+    [20, "note", exemples.lectureDuWeekend],
+    [23, "event", exemples.dinerChezPaul, "20:00"],
+    [26, "task", exemples.trierLesPhotosDeLEte, undefined, false],
   ];
   for (const [d, kind, text, time, done] of past) {
     const id = add(`${pm}-${pad(d)}`, kind, text, { time });
     if (done) core.setState(id, "done");
   }
   // Deux collections : ce qui ne dépend pas d'un jour.
-  const films = core.createCollection("Films et séries à voir");
-  core.add(collectionPlace(films), { kind: "task", text: "Past Lives" });
-  core.add(collectionPlace(films), { kind: "task", text: "Slow Horses, saison 4" });
-  const recettes = core.createCollection("Recettes à essayer");
-  core.add(collectionPlace(recettes), { kind: "task", text: "Tarte fine aux poireaux" });
-  core.add(collectionPlace(recettes), { kind: "note", text: "Pain au levain : 75 % d’hydratation" });
+  const films = core.createCollection(exemples.filmsEtSeriesAVoir);
+  core.add(collectionPlace(films), { kind: "task", text: exemples.pastLives });
+  core.add(collectionPlace(films), { kind: "task", text: exemples.slowHorsesSaison4 });
+  const recettes = core.createCollection(exemples.recettesAEssayer);
+  core.add(collectionPlace(recettes), { kind: "task", text: exemples.tarteFineAuxPoireaux });
+  core.add(collectionPlace(recettes), { kind: "note", text: exemples.painAuLevain75Dhydratation });
 }

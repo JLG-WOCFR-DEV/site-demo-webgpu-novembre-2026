@@ -13,6 +13,7 @@
  * Rendu : presse-rs, celui de Carnet (P3b). `?rendu=ts` mesure le moteur TypeScript de Presse, avec
  * en plus ses matières (poussière, tissu, particules), candidates aux effets P1 et non portées.
  */
+import { exemples, mesures, nombreFr } from "./textes.ts";
 import { paperLight } from "./light.ts";
 import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -84,27 +85,29 @@ function row(test: string, dts: number[], note?: string): Row {
   const gpuT = timings.filter((t) => t.gpu);
   const gpu = gpuT.length ? gpuT.reduce((a, t) => a + t.total, 0) / gpuT.length : null;
   // Trop peu d'images pour juger (rendu logiciel, onglet en arrière-plan) : on ne conclut pas.
-  if (dts.length < 10) return { test, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: "Mesure impossible", note: `${dts.length} image(s) seulement` };
-  const verdict = p95 <= budget * 1.25 ? "Tenu" : p95 <= budget * 2 ? "Limite" : "Trop lourd";
+  if (dts.length < 10) return { test, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: mesures.mesureImpossible, note: mesures.mesureTropCourte(dts.length) };
+  const verdict = p95 <= budget * 1.25 ? mesures.tenu : p95 <= budget * 2 ? mesures.limite : mesures.tropLourd;
   return { test, fps: Math.round(1000 / Math.max(1, q(0.5))), p95: Math.round(p95 * 10) / 10, jank: Math.round(jank * 1000) / 10, gpu: gpu === null ? null : Math.round(gpu * 100) / 100, scale: governorState().scale, verdict, note };
 }
+
+const verdictClasses = new Map<string, string>([[mesures.tenu, "ok"], [mesures.limite, "limite"], [mesures.tropLourd, "lent"]]);
 
 function show(r: Row) {
   rows.push(r);
   const tr = document.createElement("tr");
-  const cells = [r.test + (r.note ? ` — ${r.note}` : ""), String(r.fps), String(r.p95), `${r.jank} %`, r.gpu === null ? "—" : String(r.gpu), `× ${r.scale}`, r.verdict];
+  const cells = [r.test + (r.note ? ` — ${r.note}` : ""), nombreFr(r.fps), nombreFr(r.p95), `${nombreFr(r.jank)} %`, r.gpu === null ? "—" : nombreFr(r.gpu), mesures.echelle(r.scale), r.verdict];
   cells.forEach((c, i) => {
     const td = document.createElement(i === 0 ? "th" : "td");
     if (i === 0) td.setAttribute("scope", "row");
     td.textContent = c;
-    if (i === 6) td.dataset.verdict = r.verdict;
+    if (i === 6) td.dataset.verdict = verdictClasses.get(r.verdict) ?? "";
     tr.append(td);
   });
   tbody.append(tr);
 }
 
 /* ───── Scène ───── */
-const WORDS = ["Rappeler le plombier", "Acheter du café", "Réserver le train", "Écrire à Camille", "Arroser les plantes", "Relire le brief", "Payer la cantine", "Trier les photos", "Rendre les livres", "Changer les draps"];
+const WORDS = [exemples.rappelerLePlombier, exemples.acheterDuCafe, exemples.reserverLeTrain, mesures.ecrireACamille, mesures.arroserLesPlantes, mesures.relireLeBrief, mesures.payerLaCantine, mesures.trierLesPhotos, mesures.rendreLesLivres, mesures.changerLesDraps];
 function fillSource(n: number) {
   const src = $("#src");
   src.replaceChildren();
@@ -129,7 +132,7 @@ function migrateAll(n: number, round: number) {
 
 /* ───── Tests ───── */
 async function testSleep() {
-  status.textContent = "Sommeil : 5 s sans rien toucher…";
+  status.textContent = mesures.testSommeil;
   await sleep(2200); // laisser la fenêtre d'éveil se fermer
   const n0 = foreignRafs;
   let asleepTicks = 0;
@@ -138,33 +141,33 @@ async function testSleep() {
     if (p?.engine?.asleep) asleepTicks++;
   }
   const n = foreignRafs - n0;
-  const r: Row = { test: "Sommeil du moteur", fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: n === 0 ? "Tenu" : n < 30 ? "Limite" : "Trop lourd", note: `${n} image(s) en 5 s, endormi ${asleepTicks * 2} % du temps` };
+  const r: Row = { test: mesures.sommeilDuMoteur, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: n === 0 ? mesures.tenu : n < 30 ? mesures.limite : mesures.tropLourd, note: mesures.mesureSommeil(n, asleepTicks * 2) };
   show(r);
 }
 async function testMorph() {
-  status.textContent = "Morphing : 20 tâches migrent en même temps…";
+  status.textContent = mesures.testMigration;
   fillSource(20);
   p?.relayout();
   await sleep(1800);
   migrateAll(20, 1);
-  show(row("Migration ×20", await measure(2000)));
+  show(row(mesures.migration20, await measure(2000)));
 }
 function tsOnly(test: string) {
-  show({ test, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: "—", note: "moteur TypeScript seulement : ?rendu=ts" });
+  show({ test, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: "—", note: mesures.moteurRequis });
 }
 async function testDust() {
-  if (!TS) return tsOnly("Matière poussière");
-  status.textContent = "Poussière : 4 s…";
+  if (!TS) return tsOnly(mesures.matierePoussiere);
+  status.textContent = mesures.poussiere4S;
   $("#dust").dataset.glMaterial = "poussiere";
   p?.relayout();
   await sleep(300);
-  show(row("Matière poussière", await measure(4000)));
+  show(row(mesures.matierePoussiere, await measure(4000)));
   delete $("#dust").dataset.glMaterial;
   p?.relayout();
 }
 async function testCui(name: "tissu" | "particules", label: string) {
   if (!TS) return tsOnly(label);
-  status.textContent = `${label} : 4 s, pointeur simulé…`;
+  status.textContent = mesures.mesurePointeur(label);
   if (!pts) return;
   const { CUI_EFFECTS } = await import("../presse/lib.ts");
   pts.settings.cui.effect = CUI_EFFECTS.indexOf(name);
@@ -181,7 +184,7 @@ async function testCui(name: "tissu" | "particules", label: string) {
 }
 /** P5 : papier éclairé (lampe du soir, le cas le plus cher) et 20 lignes à l'encre fraîche, dont 10 repassées du crayon. */
 async function testInk() {
-  status.textContent = "Encre et lumière : 3 s…";
+  status.textContent = mesures.testEncre;
   if (!p) return;
   const l = paperLight(new Date(), 22);
   p.settings.paperLight.light = [...l.light];
@@ -193,7 +196,7 @@ async function testInk() {
     else t.dataset.glWet = now;
   });
   p.relayout();
-  show(row("Encre fraîche ×20 + papier éclairé", await measure(3000)));
+  show(row(mesures.encreFraiche20PapierEclaire, await measure(3000)));
   p.settings.paperLight.light = [0, 0, 0, 0];
   p.settings.paperLight.lamp = [0, 0, 0.3, 0.15];
 }
@@ -205,23 +208,23 @@ async function runAll() {
   await testSleep();
   await testMorph();
   await testDust();
-  await testCui("tissu", "Tissu");
-  await testCui("particules", "Particules");
+  await testCui("tissu", mesures.tissu);
+  await testCui("particules", mesures.particules);
   await testInk();
   for (const b of document.querySelectorAll<HTMLButtonElement>("button")) b.disabled = false;
-  status.textContent = "Terminé. « Copier les résultats » pour me les envoyer.";
+  status.textContent = mesures.testsTermines;
 }
 
 type BatteryLike = { level: number; charging: boolean };
 async function runBattery() {
   const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
   if (!nav.getBattery) {
-    status.textContent = "Ce navigateur ne donne pas le niveau de batterie.";
+    status.textContent = mesures.batterieIndisponible;
     return;
   }
   const b = await nav.getBattery();
   if (b.charging) {
-    status.textContent = "Débranche le téléphone : la mesure n'a de sens que sur batterie.";
+    status.textContent = mesures.debrancher;
     return;
   }
   for (const x of document.querySelectorAll<HTMLButtonElement>("button")) x.disabled = true;
@@ -233,14 +236,14 @@ async function runBattery() {
   // Usage soutenu, pire cas réaliste : une migration de 20 tâches toutes les 1,5 s pendant 2 minutes.
   while (performance.now() - t0 < 120_000) {
     migrateAll(20, ++round);
-    status.textContent = `Batterie : ${Math.round((performance.now() - t0) / 1000)} / 120 s…`;
+    status.textContent = mesures.mesureBatterie(Math.round((performance.now() - t0) / 1000));
     await sleep(1500);
   }
   const drop = (l0 - b.level) * 100;
-  const r: Row = { test: "Batterie, usage soutenu", fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: drop * 30 <= 15 ? "Tenu" : drop * 30 <= 30 ? "Limite" : "Trop lourd", note: `${drop.toFixed(1)} % en 2 min, soit ≈ ${(drop * 30).toFixed(0)} %/h (résolution : 1 %)` };
+  const r: Row = { test: mesures.batterieUsageSoutenu, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: drop * 30 <= 15 ? mesures.tenu : drop * 30 <= 30 ? mesures.limite : mesures.tropLourd, note: mesures.baisseBatterie(drop, Math.round(drop * 30)) };
   show(r);
   for (const x of document.querySelectorAll<HTMLButtonElement>("button")) x.disabled = false;
-  status.textContent = "Mesure de batterie terminée. Au pas de 1 %, refais-la si elle affiche 0.";
+  status.textContent = mesures.batterieTerminee;
 }
 
 $("#run-all").addEventListener("click", () => void runAll());
@@ -248,37 +251,37 @@ $("#run-battery").addEventListener("click", () => void runBattery());
 $("#copy").addEventListener("click", () => {
   const data = JSON.stringify({ device: $("#device").textContent, rendu: TS ? "ts" : "rs", ua: navigator.userAgent, dpr: devicePixelRatio, screen: [screen.width, screen.height], governor: governorState(), rows }, null, 2);
   navigator.clipboard.writeText(data).then(
-    () => (status.textContent = "Résultats copiés."),
-    () => (status.textContent = "Copie refusée par le navigateur."),
+    () => (status.textContent = mesures.resultatsCopies),
+    () => (status.textContent = mesures.copieRefuseeParLeNavigateur),
   );
 });
 
 /* ───── Démarrage ───── */
 async function describeDevice() {
   const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
-  const base = `écran ${screen.width}×${screen.height} @${devicePixelRatio}`;
-  if (!gpu) return `Sans WebGPU · ${base}`;
+  const base = mesures.ecran(screen.width, screen.height, devicePixelRatio);
+  if (!gpu) return mesures.sansGpu(base);
   const a = await gpu.requestAdapter();
   const info = a?.info;
-  const name = info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" · ") : "adaptateur inconnu";
-  return `WebGPU · ${name || "adaptateur sans nom"} · ${a?.features.has("timestamp-query") ? "temps GPU mesurés" : "temps GPU non exposés"} · ${base}`;
+  const name = info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" · ") : mesures.adaptateurInconnu;
+  return mesures.descriptionGpu(name || mesures.adaptateurSansNom, a?.features.has("timestamp-query") ? mesures.tempsGpuMesures : mesures.tempsGpuNonExposes, base);
 }
-void describeDevice().then((d) => ($("#device").textContent = `Appareil : ${d}`));
+void describeDevice().then((d) => ($("#device").textContent = mesures.appareil(d)));
 setMotionLevel("normal");
 const started: Promise<Presse | PresseRs> = TS
   ? import("../presse/lib.ts").then((m) => m.presse({ onDemand: true, effects: ["grain"], motion: "normal", onTimings: (t) => timings.push({ total: t.total, gpu: t.gpu }) }))
   : import("../presse/rs-host.ts").then((m) => m.presseRs({ onDemand: true }));
-$("#rendu").textContent = TS ? "Rendu : moteur TypeScript de Presse (comparaison)" : "Rendu : presse-rs, celui de Carnet";
+$("#rendu").textContent = TS ? mesures.renduMoteurTypescriptDePresseComparaison : mesures.renduPresseRsCeluiDeCarnet;
 void started.then((x) => {
   p = x;
   if (TS) pts = x as Presse;
   if (!x.engine) {
-    status.textContent = "WebGPU indisponible : Carnet tournera sans effets sur cet appareil (la page reste son HTML).";
+    status.textContent = mesures.renduDeSecours;
     for (const b of document.querySelectorAll<HTMLButtonElement>("#run-all, #run-battery")) b.disabled = true;
     return;
   }
   fillSource(20);
-  status.textContent = "Prêt.";
+  status.textContent = mesures.pret;
   (window as unknown as { __banc: object }).__banc = { runAll, rows, presse: x };
 });
 

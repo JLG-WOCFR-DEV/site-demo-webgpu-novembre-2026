@@ -1,3 +1,4 @@
+import { bilan, commun, nombreFr } from "./textes.ts";
 import type { MonthActivity, TrackerRow } from "./core.ts";
 import { el } from "./dom.ts";
 import { MOODS } from "./mood.ts";
@@ -30,24 +31,23 @@ export function longestStreak(days: boolean[]): number {
   return longest;
 }
 
-const daysLabel = (n: number) => n === 1 ? "1 jour" : `${n} jours`;
 const averageFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 export function renderSummary(host: HTMLElement, data: MonthActivity, trackers: TrackerRow[]) {
   const totals = el("dl", "cn-summary-totals");
   for (const [label, value] of [
-    ["Tâches faites", data.done], ["Tâches ouvertes", data.open],
-    ["Événements", data.events], ["Jours écrits", data.writtenDays],
+    [bilan.tachesFaites, data.done], [bilan.tachesOuvertes, data.open],
+    [bilan.evenements, data.events], [bilan.joursEcrits, data.writtenDays],
   ] as const) {
     const item = el("div");
-    item.append(el("dt", "", label), el("dd", "", String(value)));
+    item.append(el("dt", "", label), el("dd", "", nombreFr(value)));
     totals.append(item);
   }
 
   const count = data.moods.reduce((a, b) => a + b, 0);
   const sum = data.moods.reduce((total, n, i) => total + (i + 1) * n, 0);
   const mood = el("div");
-  mood.append(el("p", "cn-summary-label", count ? `Humeur moyenne · ${averageFormat.format(sum / count)} / 5` : "Aucune humeur notée"));
+  mood.append(el("p", "cn-summary-label", count ? bilan.humeurMoyenne(averageFormat.format(sum / count)) : bilan.aucuneHumeurNotee));
   const bars = el("ul", "cn-summary-moods");
   for (const { level, name } of MOODS) {
     const n = data.moods[level - 1]!;
@@ -58,23 +58,23 @@ export function renderSummary(host: HTMLElement, data: MonthActivity, trackers: 
     bar.style.width = `${count ? 100 * n / count : 0}%`;
     bar.style.backgroundColor = `var(--mood-${level})`;
     track.append(bar);
-    item.append(el("span", "", name), track, el("span", "", daysLabel(n)));
+    item.append(el("span", "", name), track, el("span", "", bilan.jours(n)));
     bars.append(item);
   }
   mood.append(bars);
 
   const habits = el("div");
   if (trackers.length) {
-    habits.append(el("p", "cn-summary-label", "Suivis"));
+    habits.append(el("p", "cn-summary-label", commun.suivis));
     const list = el("ul");
     for (const tracker of trackers) {
-      const checked = tracker.count === 1 ? "1 jour coché" : `${tracker.count} jours cochés`;
-      list.append(el("li", "", `${tracker.name} · ${checked} · plus longue série de ${daysLabel(longestStreak(tracker.days))}`));
+      const checked = bilan.joursCoches(tracker.count);
+      list.append(el("li", "", bilan.serie(tracker.name, checked, bilan.jours(longestStreak(tracker.days)))));
     }
     habits.append(list);
   }
-  const words = frequentWords(data.texts).map(([word, n]) => `${word} (×${n})`);
+  const words = frequentWords(data.texts).map(([word, n]) => bilan.occurrences(word, n));
   const vocabulary = el("div");
-  vocabulary.append(el("p", "cn-summary-label", "Mots fréquents"), el("p", "", words.join(" · ") || "Aucun mot à afficher"));
+  vocabulary.append(el("p", "cn-summary-label", bilan.motsFrequents), el("p", "", words.join(" · ") || bilan.aucunMotAAfficher));
   host.replaceChildren(totals, mood, habits, vocabulary);
 }
