@@ -3,9 +3,9 @@ import { t as n } from "./tokens-Nj0c2PcI.js";
 import { r, t as i } from "./courbes-hHSWNH1-.js";
 // src/gpu/clock.ts
 var a = 1, o = 0, s = 0, c = !0, l = 1e3 / 60, u = -1, d = -1, f = 0;
-function p(e) {
+function p(e, t = !1) {
 	if (c && e !== u) {
-		if (Math.abs(e - performance.now()) > 250) d = -1, u = -1;
+		if (t && (u = -1), Math.abs(e - performance.now()) > 250) d = -1, u = -1;
 		else {
 			if (u > 0) {
 				let t = e - u;

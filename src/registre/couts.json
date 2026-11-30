@@ -2,14 +2,14 @@
   "source": "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
   "effets": {
     "systeme": {
-      "js": 16.9,
+      "js": 17.1,
       "differe": 0.3,
       "fichiers": [
-        "assets/slide-transition-B2fjF7Mh.js",
+        "assets/slide-transition-DWW8xbRv.js",
         "assets/state-CqJ8_sSg.js",
-        "assets/systeme-BFKKt_9G.js",
-        "assets/systeme-DZ0LSws_.js",
-        "assets/variations-CvFEfNNV.js"
+        "assets/systeme-CQ6shMx_.js",
+        "assets/systeme-EBMX0d5p.js",
+        "assets/variations-b7WBAI5f.js"
       ]
     },
     "lightbox": {
@@ -31,8 +31,8 @@
       "js": 9.9,
       "differe": 0,
       "fichiers": [
-        "assets/goo-CIfO9mcB.js",
-        "assets/goo-DLCvLggT.js",
+        "assets/goo-B7RjueVp.js",
+        "assets/goo-BRvPb8I2.js",
         "assets/schema-BXzSrKdr.js"
       ]
     },
@@ -65,8 +65,8 @@
       "js": 12.5,
       "differe": 0,
       "fichiers": [
-        "assets/typo-CQYMwLui.js",
-        "assets/typo-ChD7DiDg.js"
+        "assets/typo-BGlbImCP.js",
+        "assets/typo-CFAjIf0Y.js"
       ]
     },
     "rouleau": {
@@ -82,8 +82,8 @@
       "js": 13.1,
       "differe": 11.7,
       "fichiers": [
-        "assets/couloir-BdG38inA.js",
-        "assets/couloir-Cyv7Fj7S.js",
+        "assets/couloir-DNK8FXje.js",
+        "assets/couloir-kX152VCZ.js",
         "assets/schema-BXzSrKdr.js"
       ]
     },
@@ -99,8 +99,8 @@
       "js": 17,
       "differe": 0,
       "fichiers": [
-        "assets/cinetique-8oQC2gv7.js",
-        "assets/cinetique-BmWqZtq1.js"
+        "assets/cinetique-CyiAdfBE.js",
+        "assets/cinetique-evna3_sP.js"
       ]
     },
     "dechirure": {
@@ -126,6 +126,14 @@
         "assets/autocollant-B7UX8xjT.js",
         "assets/autocollant-DOlSP2GO.js",
         "assets/forme-CtUVprzS.js"
+      ]
+    },
+    "folio": {
+      "js": 4.6,
+      "differe": 0,
+      "fichiers": [
+        "assets/folio-x0HRlQUW.js",
+        "assets/gesture-bpaOsbMa.js"
       ]
     },
     "rail": {

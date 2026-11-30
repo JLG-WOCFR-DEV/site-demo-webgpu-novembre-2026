@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { elastique, elastiqueEntre, oscille, projette, Ressort, Vitesse } from "./gesture.ts";
+import { elastique, elastiqueEntre, oscille, projette, REGLAGES, Ressort, Vitesse } from "./gesture.ts";
 
 test("vitesse : un mouvement régulier donne sa vitesse", () => {
   const v = new Vitesse();
@@ -64,4 +64,24 @@ test("ressort : interrompu, il garde position et vitesse", () => {
   s.vers(-50);
   assert.equal(s.x, x);
   assert.equal(s.v, v);
+});
+
+test("folio : un lancer à 1 000 px/s suit la même trajectoire à 60, 120 et 165 Hz", () => {
+  for (const sens of [-1, 1]) {
+    const parcours = [60, 120, 165].map(hz => {
+      const vitesse = new Vitesse();
+      for (let i = 0; i <= 8; i++) vitesse.add(i * 1000 / hz, sens * i * 1000 / hz);
+      const v = vitesse.get(8 * 1000 / hz);
+      const cible = projette(1000, v);
+      const ressort = new Ressort(1000, REGLAGES.doux);
+      ressort.lacher(v, cible);
+      for (let i = 0; i < hz / 5; i++) ressort.pas(1 / hz);
+      const enVol = ressort.x;
+      for (let i = 0; i < hz * 2; i++) ressort.pas(1 / hz);
+      assert.equal(ressort.repos, true);
+      assert.ok(Math.abs(ressort.x - 1000 - sens * 499) < 1e-8);
+      return enVol;
+    });
+    assert.ok(Math.max(...parcours) - Math.min(...parcours) < 1e-8);
+  }
 });

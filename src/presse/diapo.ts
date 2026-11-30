@@ -16,8 +16,8 @@
  *     </section>
  *   </main>
  *
- * Transitions entre deux diapos (`data-transition`, SLIDE_TRANSITIONS, 19 styles : enchaine, feuille, bavure, mosaique, fonte,
- * onde, portes, points) : l'image de la diapo qui part est gardée et redessinée par-dessus la suivante
+ * Transitions entre deux diapos (`data-transition`, SLIDE_TRANSITIONS, 20 styles, dont enchaine, feuille, bavure, mosaique, fonte,
+ * onde, portes, points et trouee) : l'image de la diapo qui part est gardée et redessinée par-dessus la suivante
  * (src/gpu/slide-transition.ts). `data-transition="deplacement"` : Magic Move — chaque `[data-move="id"]` vole de sa
  * place dans la diapo précédente à sa place dans celle-ci ; le reste entre en fondu.
  *

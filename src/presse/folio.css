@@ -1,0 +1,47 @@
+.folio-pret { overflow-x: clip; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.25rem clamp(8px,2vw,28px); align-content: start; color: inherit; }
+.folio-pret [hidden] { display: none !important; }
+.folio-barre, .folio-navigation { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.folio-barre { border-bottom: 1px solid color-mix(in srgb,currentColor 22%,transparent); padding-block-end: 1rem; }
+.folio-filtres, .folio-modes { display: flex; gap: .25rem; overflow-x: auto; max-width: 100%; }
+.folio-modes { margin-inline-start: auto; }
+.folio-pret button, .folio-barre input { box-sizing: border-box; font: inherit; font-size: .83rem; color: inherit; }
+.folio-barre button, .folio-barre input, .folio-navigation button { border: 0; background: color-mix(in srgb,currentColor 8%,transparent); border-radius: 2rem; padding: .65rem 1rem; }
+.folio-pret button { cursor: pointer; }
+.folio-pret button:focus-visible, .folio-pret input:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.folio-barre input { width: min(100%,13rem); }
+.folio-barre button[aria-pressed=true] { background: var(--folio-encre,#25241f); color: var(--folio-papier,#faf9f5); }
+.folio-pret > [data-folio-piste] { position: relative; grid-column: 1 / -1; min-width: 0; }
+.folio-pret figure { margin: 0; }
+.folio-pret figure img { display: block; max-width: 100%; }
+.folio-pret figcaption { padding-block-start: .7rem; }
+.folio-pret figcaption :is(h2,h3,h4,strong) { display: block; margin: 0; font: inherit; font-size: clamp(1.05rem,2vw,1.65rem); line-height: 1.08; letter-spacing: -.025em; }
+.folio-pret figcaption p { margin: .55em 0 0; max-width: 34ch; font-size: .9rem; line-height: 1.5; }
+.folio-pret[data-folio=bande] > [data-folio-piste] { display: flex; align-items: start; gap: clamp(.5rem,1.3vw,1.3rem); overflow: hidden; touch-action: pan-y pinch-zoom; user-select: none; cursor: grab; }
+.folio-pret[data-folio=bande] figure { flex: 0 0 auto; width: min(var(--folio-largeur,17rem),76vw); }
+.folio-pret:is([data-folio=bande],[data-folio=grille]) figure.folio-selection figcaption { box-shadow: inset 0 2px var(--folio-encre,#25241f); }
+.folio-pret[data-folio=bande] figure img { width: 100%; height: clamp(8rem,21vw,16rem); object-fit: cover; }
+.folio-pret[data-folio=grille] > [data-folio-piste] { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: 1.5rem 1rem; }
+.folio-pret[data-folio=grille] figure { cursor: zoom-in; }
+.folio-pret[data-folio=grille] figure img { width: 100%; height: clamp(9rem,18vw,16rem); object-fit: contain; object-position: left bottom; }
+.folio-pret[data-folio=album] > [data-folio-piste] { grid-column: 1; touch-action: pan-y pinch-zoom; }
+.folio-pret[data-folio=album] figure { display: grid; min-height: min(60vh,36rem); grid-template-columns: minmax(9rem,1fr) minmax(0,3fr); gap: clamp(.8rem,3vw,3rem); align-items: center; }
+.folio-pret[data-folio=album] figure > :is(img,picture) { grid-column: 2; grid-row: 1; justify-self: center; }
+.folio-pret[data-folio=album] figure img { width: auto; height: auto; max-height: min(60vh,36rem); margin-inline: auto; }
+.folio-pret[data-folio=album] figcaption { grid-column: 1; grid-row: 1; align-self: start; }
+.folio-pret[data-folio=album] figcaption :is(h2,h3,h4,strong) { font-size: clamp(1.6rem,3.8vw,3.5rem); line-height: 1; }
+.folio-pret[data-folio=album] figure > picture { display: block; min-width: 0; max-width: 100%; }
+.folio-sortante { position: absolute; z-index: 1; pointer-events: none; }
+.folio-index { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 4px; max-height: min(60vh,36rem); overflow: auto; scrollbar-width: thin; }
+.folio-index button { flex: none; border: 0; padding: 3px; background: transparent; opacity: .58; }
+.folio-index button[aria-pressed=true] { opacity: 1; box-shadow: inset 0 0 0 1px currentColor; }
+.folio-index img { display: block; width: clamp(38px,5vw,66px); aspect-ratio: 1; object-fit: cover; }
+.folio-navigation { border-top: 1px solid color-mix(in srgb,currentColor 20%,transparent); padding-top: .75rem; }
+.folio-navigation output { margin-right: auto; font-size: .78rem; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.folio-navigation button { min-width: 44px; min-height: 44px; }
+.folio-navigation button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 640px) {
+  .folio-modes { margin-inline-start: 0; }
+  .folio-pret[data-folio=album] figure { grid-template-columns: minmax(0,1fr); grid-template-rows: 42vh auto; align-content: start; }
+  .folio-pret[data-folio=album] figure > :is(img,picture), .folio-pret[data-folio=album] figcaption { grid-column: 1; grid-row: auto; }
+  .folio-pret[data-folio=album] figure img { max-height: 42vh; }
+}

@@ -70,6 +70,7 @@ export const PAGES: readonly Page[] = [
   { href: "goo.html", name: "Goo", text: "Des pièces d'interface qui fusionnent comme une pâte : menu en gouttes, onglets, goutte suiveuse", groupe: "interfaces" },
   { href: "metal.html", name: "Métal", text: "Boutons, lettres et badges en chrome liquide, cinq métaux, reflet sur le voisin", groupe: "effets", mots: ["chrome"] },
   { href: "voix.html", name: "La voix", text: "Une lueur qui monte avec la voix sous un champ de saisie, puis balaie pendant la réponse", groupe: "interfaces", mots: ["micro"] },
+  { href: "folio.html", name: "Folio", text: "Tirages en bande, en grille et en album, recherche et filtres de collection", groupe: "effets" },
   { href: "ruban.html", name: "Ruban", text: "Une bande d'images qui se vrille, se comprime, se bombe ; une lentille qui passe ; une roue de vignettes", groupe: "effets" },
   { href: "typo.html", name: "Typographie", text: "Six entrées de texte : étirement, sphère, encre, tracé, éclats, fragments", groupe: "effets" },
   { href: "cinetique.html", name: "Cinétique", text: "Texte animé en DOM : 18 entrées par ligne, mot ou lettre, et huit composants (roule, marque, défilé, reflet, cercle, coupe, brouille, frappe)", groupe: "effets" },

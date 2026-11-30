@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Parcourir une collection de photographies en bande, en grille ou en album avec Folio, dans Presse.">
+  <title>Folio · Carnet de Californie · Presse</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #faf9f5; color: #25241f; font: 16px/1.45 "Archivo Variable", Arial, sans-serif; }
+    main { max-width: 90rem; margin: auto; padding: clamp(64px,6vw,88px) clamp(16px,5vw,72px); }
+    header { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; flex-wrap: wrap; margin-block-end: 2rem; }
+    h1 { font: 480 clamp(2.4rem,6.8vw,6.3rem)/.95 "Bodoni Moda Variable", Georgia, serif; margin: 0; letter-spacing: -.055em; }
+    header a { color: inherit; font-size: .85rem; text-underline-offset: .25em; }
+    figure img { max-width: 100%; height: auto; }
+  </style>
+  <script type="module" src="./src/presse/essais/folio.ts"></script>
+</head>
+<body>
+<main>
+  <header><h1>Carnet de Californie</h1><a href="studio-effet.html?effet=folio">Régler dans le Studio</a></header>
+  <section data-folio="bande" data-folio-filtres aria-label="Photographies de Californie">
+    <div data-folio-piste>
+      <figure data-folio-famille="Baie" style="--folio-largeur:22rem"><img src="plates/pont.jpg" width="1728" height="1150" alt="Le Golden Gate depuis la plage, la falaise verte à droite."><figcaption><h2>Le pont rouge</h2><p>Le tablier relie les deux rives au-dessus de l’écume.</p></figcaption></figure>
+      <figure data-folio-famille="Jardins" style="--folio-largeur:16rem"><img src="plates/jardin.jpg" width="1728" height="1150" alt="Des azalées devant une maison de thé sous les pins."><figcaption><h2>Le jardin de thé</h2><p>Les massifs rouges guident le regard jusqu’à la maison.</p></figcaption></figure>
+      <figure data-folio-famille="Reliefs" style="--folio-largeur:24rem"><img src="plates/yosemite.jpg" width="1728" height="1150" alt="La vallée de Yosemite entre deux parois de granit."><figcaption><h2>Yosemite</h2><p>Une cascade blanche interrompt la paroi sombre.</p></figcaption></figure>
+      <figure data-folio-famille="Baie" style="--folio-largeur:18rem"><img src="plates/alcatraz.jpg" width="1728" height="1150" alt="L’île d’Alcatraz et son phare au milieu de l’eau bleue."><figcaption><h2>L’île</h2><p>Le phare dépasse à peine la ligne des bâtiments.</p></figcaption></figure>
+      <figure data-folio-famille="Reliefs" style="--folio-largeur:21rem"><img src="plates/lac.jpg" width="1728" height="1150" alt="Un lac de barrage entouré de collines dorées."><figcaption><h2>La ligne d’eau</h2><p>La rive découpe une longue courbe entre les collines sèches.</p></figcaption></figure>
+      <figure data-folio-famille="Reliefs" style="--folio-largeur:19rem"><img src="plates/dunes.jpg" width="1728" height="1150" alt="Une branche morte dans les dunes de sable clair."><figcaption><h2>Les dunes</h2><p>Dans le creux du sable, une branche donne l’échelle.</p></figcaption></figure>
+    </div>
+  </section>
+</main>
+</body>
+</html>

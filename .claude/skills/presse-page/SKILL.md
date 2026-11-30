@@ -242,7 +242,7 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | **Visionneuse** — chaque img du groupe s'ouvre en grand | `data-lightbox` | — | WebGPU | pages-nav | presse.html |
 | **La vague entre deux vues** — des [data-vague-vue] superposées | `data-vague` | — | WebGPU | pages-nav | presse.html |
 | **Goo** — ses [data-goo-item] sont réunis en une seule pâte par un champ de distance et un minimum lissé, dessinés par un… | `data-goo` | — | WebGPU | pages-nav | goo.html |
-| Trajet minuté au lieu du ressort : durée en ms, courbe comme data-anim-ease | `data-goo-duree`, `data-goo-courbe` | — | DOM | à importer : `src/presse/goo.ts` | — |
+| Trajet minuté au lieu du ressort : durée en ms, courbe comme data-anim-ease | `data-goo-duree`, `data-goo-courbe` | — | DOM | — | — |
 | **Métal** — chrome liquide en WebGPU — bandes de reflets qui coulent, franges de couleur, halo qui fait le tour, le pointeur… | `data-metal`, `data-metal-texte`, `data-metal-badge` | chromatique, argent, or, cuivre, noir | WebGPU | pages-nav | metal.html |
 | **La voix** — une lueur colorée monte du bas d'un champ avec le niveau du micro, puis balaie pendant la réponse | `data-voix` | — | WebGPU | pages-nav | voix.html |
 | **Ruban** — une bande d'images dessinée en WebGPU, qu'on fait défiler au glisser, à la molette ou aux flèches, avec inertie, en… | `data-ruban` | torsade, accordeon, barillet, lentille, roue | WebGPU | pages-nav | ruban.html |
@@ -255,10 +255,10 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | **Douceur** — des micro-interactions légères et optionnelles, CSS d'abord : subtil, expressif ou non | `data-douceur` | subtil, expressif, non | DOM | pages-nav, sauf `data-presse-manuel` | vitrine-maison.html |
 | oui : allume la micro-interaction, non : l'éteint — sur un bloc de douceur, pour ses cibles | `data-douceur-appui`, `data-douceur-entree`, `data-douceur-cascade`, `data-douceur-revele`, `data-douceur-survol`, `data-douceur-maintien`, `data-douceur-onglets`, `data-douceur-flou` | oui, non | DOM | pages-nav, sauf `data-presse-manuel` | — |
 | **Verre** — une surface de verre qui réfracte le fond au bord, avec flou, reflet de bord qui suit le pointeur et retour d'appui… | `data-verre` | clair, teinte, backdrop-filter, prefers-reduced-transparency | WebGL2 | pages-nav, sauf `data-presse-manuel` | — |
-| Moteur : css ou liquide | `data-verre-moteur`, `data-verre-vivant` | css, liquide, oui, non | WebGL2 | à importer : `src/presse/verre.ts` | — |
-| Moteur liquide : couvrance du voile du verre clair, un nombre de 0 à 1 | `data-verre-voile` | — | DOM | à importer : `src/presse/verre.ts` | — |
+| Moteur : css ou liquide | `data-verre-moteur`, `data-verre-vivant` | css, liquide, oui, non | WebGL2 | — | — |
+| Moteur liquide : couvrance du voile du verre clair, un nombre de 0 à 1 | `data-verre-voile` | — | DOM | — | — |
 | Règle ses verres sans être du verre : sa valeur est le matériau des verres qui n'ont pas la leur, et ses… | `data-verre-groupe` | clair, teinte | DOM | pages-nav, sauf `data-presse-manuel` | — |
-| Réfraction, flou, biseau, ressort, teinte | `data-verre-refraction`, `data-verre-flou`, `data-verre-biseau`, `data-verre-ressort`, `data-verre-teinte` | — | DOM | à importer : `src/presse/verre.ts` | — |
+| Réfraction, flou, biseau, ressort, teinte | `data-verre-refraction`, `data-verre-flou`, `data-verre-biseau`, `data-verre-ressort`, `data-verre-teinte` | — | DOM | — | — |
 | **Couloir** — les panneaux vus en perspective fuyante, comme un mur très long vu de côté — immenses et coupés au premier plan,… | `data-couloir` | — | DOM | pages-nav | couloir.html |
 | **Logo** — une matière animée sur un logo | `data-logo` | liquide-metal, gemme-fumee, chaleur, eau, verre-cannele, trame-cmjn, trame-points, tramage… | WebGL2 | pages-nav | logos.html |
 | **Menu roulant à image-tissu** — les liens défilent à la verticale, aimantés sur un titre | `data-rouleau` | — | WebGPU | pages-nav | rouleau.html |
@@ -266,6 +266,10 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | Déchirure verticale entre les deux images, qui suit le pointeur ou le doigt avec inertie et revient au repos | `data-dechirure-coupe` | — | DOM | pages-nav, sauf `data-presse-manuel` | boutique.html |
 | Le média vu à travers une forme qui grandit jusqu'à couvrir l'écran | `data-forme` | eclair, goutte, cercle, etoile | DOM | pages-nav, sauf `data-presse-manuel` | boutique.html |
 | Un autocollant suit le pointeur sur les cibles, avec retard, bascule selon la vitesse et apparition en ressort | `data-autocollant` | — | DOM | pages-nav, sauf `data-presse-manuel` | boutique.html |
+| Collection éditoriale | `data-folio` | bande, grille, album | DOM | pages-nav | folio.html |
+| Contient les figure avec image et figcaption | `data-folio-piste` | index, vue, famille, total | DOM | — | folio.html |
+| Affiche la recherche et les filtres | `data-folio-filtres` | non | DOM | — | folio.html |
+| Nom libre de la famille du tirage | `data-folio-famille` | — | DOM | — | folio.html |
 | Glisser souris ou doigt avec inertie et aimantation, molette horizontale, flèches, focus amené à l'écran, barre de… | `data-rail` | — | DOM | pages-nav, sauf `data-presse-manuel` | boutique.html |
 | Magasin panier et favoris : localStorage, synchro entre onglets, événement panier:change | `data-panier-nombre`, `data-favoris-nombre`, `data-favori` | — | DOM | à importer : `src/presse/panier.ts` | boutique.html |
 | **Vitrine** — le conteneur reçoit une boutique entière, rendue par sections depuis un préréglage : maison, district, tribus ou atelier | `data-vitrine` | maison, district, tribus, atelier | DOM | à importer : `src/presse/panier.ts` | vitrine-maison.html |
@@ -281,7 +285,7 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | lentille, poussiere, dechirure, flammes, nuages, toile, gouttes, givre, trame, filtre | `data-gl-material` | lentille, poussiere, dechirure, flammes, nuages, toile, gouttes, givre… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | presse.html |
 | Un filtre d'image de Paper Shaders 0.0.82, porté en WGSL : halftone-dots, halftone-cmyk, image-dithering,… | `data-gl-filter` | halftone-dots, trame, halftone-cmyk, cmjn, image-dithering, tramage, fluted-glass, cannele… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | presse.html |
 | Imprimée au défilement, avec la transition choisie | `data-gl-print` | page | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
-| Dix transitions à deux images de plus, d'après les idées de Taleframe, chacune avec sa durée conseillée : zoom,… | `data-transition` | enchaine, feuille, bavure, mosaique, fonte, onde, portes, points… | WebGPU | pages-nav (toujours) | conference.html |
+| Une ouverture organique découvre l’image suivante depuis le centre | `data-transition` | enchaine, feuille, bavure, mosaique, fonte, onde, portes, points… | DOM | — | conference.html |
 | L'image peut céder la place à une source animée | `data-gl-source` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | sampler.html |
 | impression, trame, quadri, buvard, massicot, fondu, rouleau, composition, ligne, revelateur, pli, tri, aucune | `data-presse-transition` | impression, trame, quadri, buvard, massicot, fondu, rouleau, composition… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
 | loupe, rvb, trame, bloom, grain, courbure | `data-presse-effects` | loupe, rvb, trame, bloom, grain, courbure | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
@@ -290,10 +294,10 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | doux : la molette glisse | `data-presse-scroll` | doux | DOM | pages-nav (toujours) | defilement.html |
 | Reçoit --p et --in | `data-scroll` | pin, reveal | DOM | pages-nav (toujours) | presse.html |
 | Curseur : point exact, anneau à ressort en mode différence | `data-presse-cursor` | — | DOM | pages-nav (toujours) | defilement.html |
-| L'élément est attiré par le pointeur, l'anneau du curseur épouse sa forme | `data-magnet` | — | DOM | pages-nav (toujours) | presse.html |
+| L'élément est attiré par le pointeur, l'anneau du curseur épouse sa forme | `data-magnet` | — | DOM | — | presse.html |
 | Rideau d'entrée : compteur de 0 à 100 sur ce que la page attend vraiment, puis il se lève | `data-presse-intro` | — | DOM | pages-nav (toujours) | defilement.html |
 | Entre après le rideau, dans l'ordre du document | `data-intro` | — | DOM | pages-nav (toujours) | defilement.html |
-| Le titre passe avec sa photo : posé avant le premier dessin, il vole vers le titre de même valeur de la page… | `data-flight-title` | — | DOM | pages-nav (toujours) | — |
+| Le titre passe avec sa photo : posé avant le premier dessin, il vole vers le titre de même valeur de la page… | `data-flight-title` | — | DOM | — | — |
 | Direction artistique de toute la page : neutre, papier, argentique, nuit, presse | `data-presse-look` | neutre, papier, argentique, nuit, presse | DOM | pages-nav (toujours) | presse.html |
 | La page arme elle-même ses modules : src/pages-nav.ts n'arme plus la typographie cinétique en DOM et ses composants,… | `data-presse-manuel` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | boutique.html |
 | Cadran d'angle façon Photoshop / InDesign / Illustrator : une aiguille dans un cercle, on la tourne au pointeur,… | `data-angle` | — | DOM | à importer : `src/presse/angle.ts` | fluide.html |

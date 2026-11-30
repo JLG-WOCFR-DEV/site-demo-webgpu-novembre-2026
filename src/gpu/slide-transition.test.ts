@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { SLIDE_TRANSITION_DUREES, SLIDE_TRANSITION_WGSL, SLIDE_TRANSITIONS } from "./slide-transition.ts";
 
 const ANCIENS = ["enchaine", "feuille", "bavure", "mosaique", "fonte", "onde", "portes", "points", "vague"];
-const NOUVEAUX = ["zoom", "tranches", "parasite", "pile", "foyer", "bascule", "prisme", "sable", "rayons", "marbrure"];
+const NOUVEAUX = ["zoom", "tranches", "parasite", "pile", "foyer", "bascule", "prisme", "sable", "rayons", "marbrure", "trouee"];
 
 test("les styles existants gardent leur rang ; les nouveaux viennent à la suite", () => {
   assert.deepEqual(SLIDE_TRANSITIONS.slice(0, ANCIENS.length), ANCIENS);

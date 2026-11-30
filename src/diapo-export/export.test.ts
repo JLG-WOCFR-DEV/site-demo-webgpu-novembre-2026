@@ -26,24 +26,24 @@ const page = (f: string) => charger(readFileSync(path.join(RACINE, f), "utf8"));
 
 /* ───────── Modèle ───────── */
 
-test("modèle : diapo-demos.html — 15 diapos, 22 états, titres, transitions, notes", () => {
+test("modèle : diapo-demos.html — 16 diapos, 23 états, titres, transitions, notes", () => {
   const { doc, main } = page("diapo-demos.html");
   const m = lireDiaporama(main, {}, doc);
   assert.equal(m.titre, "Diaporama Presse · démonstrations");
   assert.equal(m.langue, "fr");
-  assert.equal(m.diapos.length, 15);
-  assert.equal(m.nbEtats, 22);
+  assert.equal(m.diapos.length, 16);
+  assert.equal(m.nbEtats, 23);
   assert.deepEqual(
     m.diapos.map((d) => d.transition.nom),
-    ["impression", "feuille", "bavure", "mosaique", "fonte", "onde", "portes", "points", "enchaine", "impression", "deplacement", "enchaine", "points", "vague", "feuille"],
+    ["impression", "feuille", "bavure", "mosaique", "fonte", "onde", "portes", "points", "enchaine", "impression", "deplacement", "enchaine", "points", "vague", "feuille", "trouee"],
   );
   assert.deepEqual(
     m.diapos.map((d) => d.appuis),
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 4],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 4, 0],
   );
   assert.deepEqual(
     m.diapos.map((d) => d.notes.length),
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0],
   );
   const d12 = m.diapos[11]!;
   assert.equal(d12.titre, "Mot à mot, lettre à lettre");
@@ -72,7 +72,7 @@ test("modèle : diapo-demos.html — 15 diapos, 22 états, titres, transitions, 
 test("modèle : une image par diapo (contenu « diapos »), la diapo finie", () => {
   const { doc, main } = page("diapo-demos.html");
   const m = lireDiaporama(main, { contenu: "diapos" }, doc);
-  assert.equal(m.nbEtats, 15);
+  assert.equal(m.nbEtats, 16);
   for (const d of m.diapos) {
     assert.equal(d.etats.length, 1);
     assert.equal(d.etats[0]!.appuis, d.appuis);
@@ -208,13 +208,13 @@ test("PPTX : diapo-demos — une diapo par état, notes, alt, titres, transition
   const { doc, main } = page("diapo-demos.html");
   const m = lireDiaporama(main, {}, doc);
   const r = construirePptx({ modele: m, images: imagesPour(m), date: new Date("2026-11-24T10:00:00Z") });
-  assert.equal(r.diapos, 22);
+  assert.equal(r.diapos, 23);
   assert.deepEqual(r.avertissements, [avertissementTransition("deplacement")]);
   const f = dezipper(r.octets);
   assert.equal([...f.keys()][0], "[Content_Types].xml");
   const types = txt(f.get("[Content_Types].xml"));
   const pres = txt(f.get("ppt/presentation.xml"));
-  assert.equal((pres.match(/<p:sldId /g) ?? []).length, 22);
+  assert.equal((pres.match(/<p:sldId /g) ?? []).length, 23);
   assert.match(pres, /<p:sldSz cx="12192000" cy="6858000"\/>/);
   assert.match(pres, /<p:notesMasterIdLst>/);
   // Toute relation pointe vers une partie qui existe, et toute partie XML a son type.
@@ -232,7 +232,7 @@ test("PPTX : diapo-demos — une diapo par état, notes, alt, titres, transition
   }
   assert.match(types, /Extension="png"/);
   assert.match(types, /Extension="jpeg"/);
-  for (let n = 1; n <= 22; n++) {
+  for (let n = 1; n <= 23; n++) {
     const s = txt(f.get(`ppt/slides/slide${n}.xml`));
     assert.match(s, /<p:ph type="title"\/>/);
     assert.match(s, /<p:pic>.*descr="[^"]{5,}"/, `slide${n} sans texte alternatif`);
@@ -251,7 +251,7 @@ test("PPTX : diapo-demos — une diapo par état, notes, alt, titres, transition
   const core = txt(f.get("docProps/core.xml"));
   assert.match(core, /<dc:title>Diaporama Presse · démonstrations<\/dc:title>/);
   assert.match(core, /<dc:language>fr-FR<\/dc:language>/);
-  assert.match(txt(f.get("docProps/app.xml")), /<Slides>22<\/Slides><Notes>22<\/Notes>/);
+  assert.match(txt(f.get("docProps/app.xml")), /<Slides>23<\/Slides><Notes>23<\/Notes>/);
 });
 
 test("PPTX : sans notes ni transitions ; masquées et sections", () => {
@@ -286,9 +286,9 @@ test("HTML autonome : préparé, aucune URL externe, les balises requises", () =
   assert.match(html, /<meta charset="utf-8" \/>/);
   assert.match(html, /<title>Diaporama Presse · démonstrations<\/title>/);
   assert.match(html, /<body class="cf cf-demos">/);
-  assert.equal((html.match(/<section data-diapo-slide/g) ?? []).length, 15);
+  assert.equal((html.match(/<section data-diapo-slide/g) ?? []).length, 16);
   assert.equal((html.match(/ data-appui="/g) ?? []).length, 7);
-  assert.match(html, /data-num="15" data-total="15"/);
+  assert.match(html, /data-num="16" data-total="16"/);
   assert.match(html, /data-x-valeur="12,5"/);
   assert.match(html, /style="--h:0\.94"/);
   assert.match(html, /<script>\(function \(\) \{/);

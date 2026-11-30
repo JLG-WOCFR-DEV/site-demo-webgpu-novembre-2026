@@ -48,6 +48,7 @@ export const SLIDE_TRANSITIONS = [
   "sable",
   "rayons",
   "marbrure",
+  "trouee",
 ] as const;
 export type SlideTransition = (typeof SLIDE_TRANSITIONS)[number];
 
@@ -63,6 +64,7 @@ export const SLIDE_TRANSITION_DUREES: Partial<Record<SlideTransition, number>> =
   sable: 0.9,
   rayons: 0.8,
   marbrure: 0.9,
+  trouee: 0.72,
 };
 
 export const VAGUE_TYPES = ["verticale", "horizontale", "centre"] as const;
@@ -176,6 +178,19 @@ fn sable_d(k: f32, a: f32, px: vec2f) -> vec2f {
   let px = in.uv * res;
   let p = clamp(tu.p.x, 0.0, 1.0);
   let style = i32(tu.p.y + 0.5);
+
+  if (style == 19) {
+    // Une seule ouverture continue. La distance est en pixels pour garder les lobes ronds sur un écran large.
+    let q = px - res * vec2f(0.52, 0.51);
+    let angle = atan2(q.y, q.x + 0.00001);
+    let phase = p * 1.6;
+    let lobes = 0.14 * sin(3.0 * angle + phase) + 0.08 * sin(5.0 * angle - phase) + 0.035 * cos(9.0 * angle + phase);
+    let bord = 1.0 + (1.0 - smoothstep(0.55, 1.0, p)) * lobes;
+    let rayon = mix(-3.0, length(res * vec2f(0.52, 0.51)) + 3.0, lisse(p));
+    let distance = length(q) - rayon * bord;
+    let aa = max(fwidth(distance), 1.0);
+    return vec4f(old(px), smoothstep(-aa, aa, distance));
+  }
 
   if (style == 1) {
     // Feuille : elle se soulève (un peu plus grande, inclinée), part vers le haut ; son ombre reste sur la suivante.

@@ -236,14 +236,14 @@ var O = {
 	source: "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
 	effets: {
 		systeme: {
-			js: 16.9,
+			js: 17.1,
 			differe: .3,
 			fichiers: [
-				"assets/slide-transition-B2fjF7Mh.js",
+				"assets/slide-transition-DWW8xbRv.js",
 				"assets/state-CqJ8_sSg.js",
-				"assets/systeme-BFKKt_9G.js",
-				"assets/systeme-DZ0LSws_.js",
-				"assets/variations-CvFEfNNV.js"
+				"assets/systeme-CQ6shMx_.js",
+				"assets/systeme-EBMX0d5p.js",
+				"assets/variations-b7WBAI5f.js"
 			]
 		},
 		lightbox: {
@@ -260,8 +260,8 @@ var O = {
 			js: 9.9,
 			differe: 0,
 			fichiers: [
-				"assets/goo-CIfO9mcB.js",
-				"assets/goo-DLCvLggT.js",
+				"assets/goo-B7RjueVp.js",
+				"assets/goo-BRvPb8I2.js",
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
@@ -287,7 +287,7 @@ var O = {
 		typo: {
 			js: 12.5,
 			differe: 0,
-			fichiers: ["assets/typo-CQYMwLui.js", "assets/typo-ChD7DiDg.js"]
+			fichiers: ["assets/typo-BGlbImCP.js", "assets/typo-CFAjIf0Y.js"]
 		},
 		rouleau: {
 			js: 12.6,
@@ -302,8 +302,8 @@ var O = {
 			js: 13.1,
 			differe: 11.7,
 			fichiers: [
-				"assets/couloir-BdG38inA.js",
-				"assets/couloir-Cyv7Fj7S.js",
+				"assets/couloir-DNK8FXje.js",
+				"assets/couloir-kX152VCZ.js",
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
@@ -315,7 +315,7 @@ var O = {
 		cinetique: {
 			js: 17,
 			differe: 0,
-			fichiers: ["assets/cinetique-8oQC2gv7.js", "assets/cinetique-BmWqZtq1.js"]
+			fichiers: ["assets/cinetique-CyiAdfBE.js", "assets/cinetique-evna3_sP.js"]
 		},
 		dechirure: {
 			js: 4.2,
@@ -336,6 +336,11 @@ var O = {
 				"assets/forme-CtUVprzS.js"
 			]
 		},
+		folio: {
+			js: 4.6,
+			differe: 0,
+			fichiers: ["assets/folio-x0HRlQUW.js", "assets/gesture-bpaOsbMa.js"]
+		},
 		rail: {
 			js: 3.5,
 			differe: 0,
@@ -354,7 +359,7 @@ var O = {
 		verre: {
 			js: 3.6,
 			differe: 32.5,
-			fichiers: ["assets/verre-DNJzX7Y0.js"]
+			fichiers: ["assets/verre-Duq5Vpwp.js"]
 		}
 	}
 }.effets, k = ({ gpu: e, ...t }) => ({
@@ -371,7 +376,7 @@ var O = {
 		categorie: "page",
 		selecteur: "[data-systeme]",
 		attributs: ["data-systeme", "data-systeme-actif"],
-		charger: () => import("./systeme-CJVQC_uT.js"),
+		charger: () => import("./systeme--D2uEBMO.js"),
 		armer: (e) => e.initSysteme(),
 		parametre: "systeme",
 		tot: !0,
@@ -445,7 +450,7 @@ var O = {
 			"data-goo-duree",
 			"data-goo-courbe"
 		],
-		charger: () => import("./goo-DbRbNI_n.js"),
+		charger: () => import("./goo-CZKiXcxG.js"),
 		armer: (e, t) => e.initGoo(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -545,7 +550,7 @@ var O = {
 			"data-typo-rejoue",
 			"data-typo-ligne"
 		],
-		charger: () => import("./typo-C_CHcI6C.js"),
+		charger: () => import("./typo-O0poAlWZ.js"),
 		armer: (e, t) => e.initTypo(t),
 		rendu: "DOM + WebGPU",
 		gpu: "léger",
@@ -587,7 +592,7 @@ var O = {
 		categorie: "image",
 		selecteur: "[data-couloir]",
 		attributs: /* @__PURE__ */ "data-couloir.data-couloir-presets.data-couloir-profondeur.data-couloir-angle.data-couloir-horizon.data-couloir-cote.data-couloir-hauteur.data-couloir-largeur.data-couloir-bande.data-couloir-ecart.data-couloir-filet.data-couloir-vitesse.data-couloir-inertie.data-couloir-pilotage.data-couloir-sens.data-couloir-sansfin.data-couloir-aberration.data-couloir-flou.data-couloir-vide.data-couloir-survol.data-couloir-ouvre.data-couloir-fond.data-couloir-mur.data-couloir-ouverture.data-couloir-mode.data-couloir-commandes.data-couloir-duree.data-couloir-courbe".split("."),
-		charger: () => import("./couloir-CzNE_ibs.js"),
+		charger: () => import("./couloir-DuiiSNXW.js"),
 		armer: (e, t) => e.initCouloir(t),
 		rendu: "DOM",
 		gpu: "aucun",
@@ -595,7 +600,7 @@ var O = {
 		module: "src/presse/couloir.ts",
 		resume: "Un mur d'images vu en perspective fuyante, qui défile au pointeur, frangé par la vitesse.",
 		exemple: "couloir.html",
-		parametres: () => import("./couloir-CLGaTLx6.js")
+		parametres: () => import("./couloir-Dx70jej3.js")
 	}),
 	k({
 		id: "logo",
@@ -603,7 +608,7 @@ var O = {
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-DJ6z-YGZ.js"),
+		charger: () => import("./logo-BuZUnD7Z.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -611,7 +616,7 @@ var O = {
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-CRZDCMvk.js")
+		parametres: () => import("./logo-DB3zJ4F_.js")
 	}),
 	k({
 		id: "cinetique",
@@ -619,7 +624,7 @@ var O = {
 		categorie: "texte",
 		selecteur: "[data-cinetique], [data-roule], [data-marque], [data-defile], [data-reflet], [data-cercle], [data-coupe], [data-brouille], [data-frappe]",
 		attributs: /* @__PURE__ */ "data-cinetique.data-roule.data-marque.data-defile.data-reflet.data-cercle.data-coupe.data-brouille.data-frappe.data-cinetique-par.data-cinetique-quand.data-cinetique-duree.data-cinetique-delai.data-cinetique-cascade.data-cinetique-ordre.data-cinetique-sortie.data-cinetique-rejoue.data-cinetique-courbe.data-cinetique-courbe-sortie.data-roule-tempo.data-defile-rangs.data-defile-vitesse.data-defile-incline.data-defile-separateur.data-cercle-rayon.data-cercle-vitesse.data-frappe-vitesse".split("."),
-		charger: () => import("./cinetique-BUmM4ra0.js"),
+		charger: () => import("./cinetique-CDF_ueXF.js"),
 		armer: (e, t) => e.initCinetique(t),
 		manuel: !0,
 		rendu: "DOM",
@@ -706,6 +711,27 @@ var O = {
 		resume: "Un autocollant suit le pointeur sur les cibles, avec retard et bascule.",
 		exemple: "boutique.html",
 		parametres: () => import("./autocollant-1Ci3nmT0.js")
+	}),
+	k({
+		id: "folio",
+		nom: "Folio",
+		categorie: "image",
+		selecteur: "[data-folio]",
+		attributs: [
+			"data-folio",
+			"data-folio-piste",
+			"data-folio-filtres",
+			"data-folio-famille"
+		],
+		charger: () => import("./folio-DvlO-ATa.js"),
+		armer: (e, t) => e.initFolio(t),
+		rendu: "DOM",
+		gpu: "aucun",
+		statut: "stable",
+		module: "src/presse/folio.ts",
+		resume: "Une collection de tirages en bande, en grille ou en album, avec recherche, filtres et index de vignettes.",
+		exemple: "folio.html",
+		parametres: () => import("./folio-CAvBhCuk.js")
 	}),
 	k({
 		id: "rail",
@@ -1057,6 +1083,12 @@ var O = {
 		text: "Une lueur qui monte avec la voix sous un champ de saisie, puis balaie pendant la réponse",
 		groupe: "interfaces",
 		mots: ["micro"]
+	},
+	{
+		href: "folio.html",
+		name: "Folio",
+		text: "Tirages en bande, en grille et en album, recherche et filtres de collection",
+		groupe: "effets"
 	},
 	{
 		href: "ruban.html",
