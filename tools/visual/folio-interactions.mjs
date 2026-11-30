@@ -102,8 +102,64 @@ try {
   await bouton("Tout").click();
   assert.ok(await folio.evaluate(el => el.getAnimations({ subtree: true }).every(a =>
     a.effect.getKeyframes().every(k => !k.transform || k.transform === "none"))));
+
+  // Le bitmap garde ses proportions pendant le passage d'une carte recadrée à l'album.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const largeur of [1280, 390]) {
+    await page.setViewportSize({ width: largeur, height: 844 });
+    await page.reload();
+    await folio.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await piste.locator("figure img").first().evaluate(img => img.decode());
+    const mesures = await folio.evaluate(el => {
+      const figure = el.querySelector("figure");
+      const photo = figure.querySelector("img");
+      const titre = figure.querySelector("h2");
+      const notice = figure.querySelector("p");
+      const avant = titre.getBoundingClientRect();
+      figure.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      const vol = photo.getAnimations()[0], liaison = titre.getAnimations()[0];
+      vol.pause();
+      liaison.pause();
+      liaison.currentTime = 0;
+      const origine = titre.getBoundingClientRect();
+      const ecartTitre = Math.max(Math.abs(avant.left - origine.left), Math.abs(avant.top - origine.top));
+      const proportions = [0, 110, 210, 419].map(t => {
+        vol.currentTime = t;
+        const cadre = photo.getBoundingClientRect();
+        return cadre.width / cadre.height;
+      });
+      const masqueDepart = vol.effect.getKeyframes()[0].clipPath;
+      for (const a of el.getAnimations({ subtree: true })) a.finish();
+      const image = photo.getBoundingClientRect(), libelle = titre.getBoundingClientRect();
+      return { proportions, attendu: photo.naturalWidth / photo.naturalHeight, ecartTitre, masqueDepart,
+        sousImage: libelle.top - image.bottom, alignement: libelle.top - image.top,
+        titre: parseFloat(getComputedStyle(titre).fontSize), notice: parseFloat(getComputedStyle(notice).fontSize),
+        deborde: document.documentElement.scrollWidth > innerWidth };
+    });
+    assert.ok(mesures.proportions.every(r => Math.abs(r - mesures.attendu) < 0.01));
+    assert.match(mesures.masqueDepart, /inset/);
+    assert.ok(mesures.ecartTitre < 1);
+    assert.ok(!mesures.deborde && mesures.titre > mesures.notice * 1.5);
+    if (largeur === 390) assert.ok(mesures.sousImage >= 0 && mesures.sousImage < 25);
+    else assert.ok(Math.abs(mesures.alignement) < 2);
+
+    // Observer les temps et le masque d'un paragraphe riche qui revient réellement à la ligne.
+    const lecture = await folio.evaluate(el => {
+      const f = el.querySelectorAll("figure")[1], p = f.querySelector("p");
+      p.innerHTML = 'Les massifs <em>rouges</em> bordent le chemin. La maison de thé apparaît sous les pins, derrière les branches les plus basses.';
+      const avant = p.innerHTML;
+      el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      const photo = f.querySelector("img").getAnimations()[0].effect;
+      const titre = f.querySelector("h2").getAnimations()[0].effect;
+      const notice = p.getAnimations()[0].effect;
+      return { temps: [photo, titre, notice].map(a => a.getTiming().delay), masques: notice.getKeyframes().length, intact: avant === p.innerHTML };
+    });
+    assert.ok(lecture.intact && lecture.masques >= 3);
+    assert.ok(lecture.temps[0] < lecture.temps[1] && lecture.temps[1] < lecture.temps[2]);
+  }
   assert.deepEqual(erreurs, []);
-  console.log("Folio : filtres interrompus, reprise du lancer, feuilletage rapide, focus et mouvement réduit vérifiés.");
+  console.log("Folio : filtres interrompus, reprise du lancer, feuilletage rapide, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
 } finally {
   await navigateur?.close();
   await serveur.close();

@@ -8,6 +8,74 @@ const normaliser = (texte: string) => texte.normalize("NFD").replace(/\p{M}/gu, 
 const numero = (n: number) => String(n).padStart(2, "0");
 const sortie = "cubic-bezier(0.23,1,0.32,1)";
 
+// Boîte du bitmap et partie visible. Deux cartes peuvent montrer la même photo avec des
+// cadrages différents (cover, contain, centrée ou alignée au bord).
+function cadrage(img: HTMLImageElement, fenetre?: DOMRect) {
+  const cadre = img.getBoundingClientRect(), style = getComputedStyle(img);
+  if (!cadre.width || !cadre.height || !img.naturalWidth || !img.naturalHeight) return;
+  const [ax, ay] = style.objectPosition.split(" ");
+  if (!ax?.endsWith("%") || !ay?.endsWith("%")) return;
+  const x = cadre.width / img.naturalWidth, y = cadre.height / img.naturalHeight;
+  const ajustement = style.objectFit;
+  if (ajustement !== "cover" && ajustement !== "contain" && !(ajustement === "fill" && Math.abs(x / y - 1) < 0.015)) return;
+  const facteur = ajustement === "cover" ? Math.max(x, y) : Math.min(x, y);
+  const largeur = img.naturalWidth * facteur, hauteur = img.naturalHeight * facteur;
+  const gauche = cadre.left + (cadre.width - largeur) * parseFloat(ax) / 100;
+  const haut = cadre.top + (cadre.height - hauteur) * parseFloat(ay) / 100;
+  let dessus = 0, droite = 0, dessous = 0, cote = 0;
+  if (style.clipPath !== "none") {
+    // Une inversion en plein vol reprend aussi le recadrage déjà peint.
+    const inset = /^inset\(([^)]+)\)$/.exec(style.clipPath)?.[1]?.split(/\s+/);
+    if (!inset?.length || inset.some(v => !v.endsWith("%") && parseFloat(v) !== 0)) return;
+    const valeurs = inset.map(v => parseFloat(v) / 100);
+    dessus = valeurs[0]!; droite = valeurs[1] ?? dessus;
+    dessous = valeurs[2] ?? dessus; cote = valeurs[3] ?? droite;
+  }
+  const visible = {
+    gauche: Math.max(gauche, cadre.left + cote * cadre.width, fenetre?.left ?? -Infinity),
+    haut: Math.max(haut, cadre.top + dessus * cadre.height, fenetre?.top ?? -Infinity),
+    droite: Math.min(gauche + largeur, cadre.right - droite * cadre.width, fenetre?.right ?? Infinity),
+    bas: Math.min(haut + hauteur, cadre.bottom - dessous * cadre.height, fenetre?.bottom ?? Infinity),
+  };
+  if (visible.droite <= visible.gauche || visible.bas <= visible.haut) return;
+  const coupe = [(visible.haut - haut) / hauteur, (gauche + largeur - visible.droite) / largeur,
+    (haut + hauteur - visible.bas) / hauteur, (visible.gauche - gauche) / largeur];
+  return { gauche, haut, largeur, hauteur, masque: `inset(${coupe.map(v => (100 * v) + "%").join(" ")})` };
+}
+
+type Cadrage = NonNullable<ReturnType<typeof cadrage>>;
+function posePhoto(photo: Cadrage, cadre: DOMRect): Keyframe {
+  return {
+    objectFit: "fill", transformOrigin: "0 0", clipPath: photo.masque,
+    transform: `translate(${photo.gauche - cadre.left}px, ${photo.haut - cadre.top}px) scale(${photo.largeur / cadre.width}, ${photo.hauteur / cadre.height})`,
+  };
+}
+
+function titreDe(figure: HTMLElement) {
+  const legende = figure.querySelector("figcaption");
+  return legende?.querySelector("h1,h2,h3,h4,h5,h6") ?? legende?.querySelector("strong:not(p *)") ?? legende?.firstElementChild;
+}
+
+// Les rectangles du texte suivent les retours à la ligne du navigateur, les mots en emphase
+// et les liens. Le masque laisse les nœuds de texte, les noms et la sélection intacts.
+function finsDeLignes(el: Element) {
+  const boite = el.getBoundingClientRect();
+  if (!boite.height) return [1];
+  const texte = document.createRange();
+  texte.selectNodeContents(el);
+  const rects = [...texte.getClientRects()].filter(r => r.height && r.width).sort((a, b) => a.top - b.top);
+  const lignes: { haut: number; bas: number }[] = [];
+  for (const rect of rects) {
+    const ligne = lignes.at(-1);
+    if (ligne && rect.top < (ligne.haut + ligne.bas) / 2) ligne.bas = Math.max(ligne.bas, rect.bottom);
+    else lignes.push({ haut: rect.top, bas: rect.bottom });
+  }
+  return lignes.length ? lignes.map((ligne, i) => {
+    const suite = lignes[i + 1];
+    return suite ? Math.min(1, Math.max(0, ((ligne.bas + suite.haut) / 2 - boite.top) / boite.height)) : 1;
+  }) : [1];
+}
+
 function bouton(texte: string, action: (animer: boolean) => void, nom?: string) {
   const b = document.createElement("button");
   b.type = "button";
@@ -113,9 +181,9 @@ function monter(racine: HTMLElement) {
     }
   }
 
-  function jouer(el: Element, images: Keyframe[], duree: number, delai = 0) {
+  function jouer(el: Element, images: Keyframe[], duree: number, delai = 0, courbe = sortie) {
     mouvements.get(el)?.cancel();
-    const a = el.animate(images, { duration: duree, delay: delai, easing: sortie, fill: "backwards" });
+    const a = el.animate(images, { duration: duree, delay: delai, easing: courbe, fill: "backwards" });
     mouvements.set(el, a);
     a.onfinish = () => { if (mouvements.get(el) === a) mouvements.delete(el); };
   }
@@ -168,22 +236,41 @@ function monter(racine: HTMLElement) {
     rappel = requestAnimationFrame(avancerRessort);
   }
 
-  function entrer(anime: boolean, origine?: DOMRect) {
+  function revelerLegende(f: HTMLElement, titreAvant?: DOMRect) {
+    const titre = titreDe(f);
+    if (titre) {
+      const fin = titre.getBoundingClientRect();
+      if (titreAvant?.height && fin.height && finsDeLignes(titre).length === 1) {
+        const depart = `translate(${titreAvant.left - fin.left}px,${titreAvant.top - fin.top}px) scale(${titreAvant.height / fin.height})`;
+        jouer(titre, [{ transform: depart, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], 390);
+      } else {
+        jouer(titre, [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(.28em)" }, { clipPath: "inset(0)", transform: "none" }], 235, 70);
+      }
+    }
+    const notices = [...f.querySelectorAll("figcaption p")].filter(p => p !== titre && !p.contains(titre ?? null));
+    let delai = 155;
+    for (const notice of notices) {
+      const lignes = finsDeLignes(notice);
+      const images: Keyframe[] = [{ clipPath: "inset(0 0 100% 0)", easing: sortie }];
+      for (const fin of lignes) images.push({ clipPath: `inset(0 0 ${100 * (1 - fin)}% 0)`, easing: sortie });
+      jouer(notice, images, Math.min(440, 110 + 70 * lignes.length), delai, "linear");
+      delai = Math.min(260, delai + 55);
+    }
+  }
+
+  function entrer(anime: boolean, origine?: Cadrage, titreAvant?: DOMRect) {
     if (!anime || courant < 0) return;
     const f = figures[courant]!;
     const img = photos[courant];
     if (reduit.matches) { jouer(f, [{ opacity: 0.8 }, { opacity: 1 }], 100); return; }
     if (img) {
-      const fin = img.getBoundingClientRect();
-      if (origine?.width && origine.height && fin.width && fin.height) {
-        const depart = `translate(${origine.left - fin.left}px,${origine.top - fin.top}px) scale(${origine.width / fin.width},${origine.height / fin.height})`;
-        jouer(img, [{ transform: depart, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], 420);
-      } else jouer(img, [{ opacity: 0.15 }, { opacity: 1 }], 280);
+      const fin = origine && cadrage(img, vue === "bande" ? piste!.getBoundingClientRect() : undefined);
+      if (origine && fin) {
+        const cadre = img.getBoundingClientRect();
+        jouer(img, [posePhoto(origine, cadre), posePhoto(fin, cadre)], 420);
+      } else jouer(img, [{ opacity: 0.10 }, { opacity: 1 }], 490);
     }
-    const titre = f.querySelector("figcaption > :first-child");
-    const notice = f.querySelector("figcaption > p");
-    if (titre) jouer(titre, [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(.18em)" }, { clipPath: "inset(0)", transform: "none" }], 250, 35);
-    if (notice && notice !== titre) jouer(notice, [{ opacity: 0, transform: "translateY(.3em)" }, { opacity: 1, transform: "none" }], 230, 85);
+    revelerLegende(f, titreAvant);
   }
 
   function choisir(i: number, anime: boolean, vitesse = 0) {
@@ -202,7 +289,9 @@ function monter(racine: HTMLElement) {
       copie.className = "folio-sortante";
       copie.src = ancienne.currentSrc || ancienne.src;
       Object.assign(copie.style, { left: boite.left - zone.left + "px", top: boite.top - zone.top + "px", width: boite.width + "px", height: boite.height + "px" });
-      const opacite = getComputedStyle(ancienne).opacity;
+      const style = getComputedStyle(ancienne);
+      const opacite = style.opacity;
+      Object.assign(copie.style, { objectFit: style.objectFit, objectPosition: style.objectPosition, clipPath: style.clipPath });
       piste!.insertBefore(copie, piste!.querySelector(":scope > .folio-sortante"));
       sortantes.add(copie);
       const retrait = copie.animate([{ opacity: opacite }, { opacity: 0 }], { duration: 180, easing: sortie });
@@ -248,14 +337,18 @@ function monter(racine: HTMLElement) {
     if (vue === v) return;
     const entreCollections = vue !== "album" && v !== "album";
     const avant = releverCartes(anime && entreCollections);
-    const origine = photos[courant]?.getBoundingClientRect();
+    const photo = photos[courant];
+    const titre = courant >= 0 ? titreDe(figures[courant]!) : null;
+    const relier = anime && !entreCollections && !reduit.matches;
+    const origine = relier && photo ? cadrage(photo, vue === "bande" ? piste!.getBoundingClientRect() : undefined) : undefined;
+    const titreAvant = relier && titre && finsDeLignes(titre).length === 1 ? titre.getBoundingClientRect() : undefined;
     annuler();
     vue = v;
     afficher();
     if (vue !== "bande") piste!.scrollLeft = 0;
     caler(false);
     if (entreCollections) deplacerCartes(avant);
-    else entrer(anime, origine);
+    else entrer(anime, origine, titreAvant);
     signaler();
   }
   function filtrer(anime: boolean) {
