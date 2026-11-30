@@ -55,8 +55,11 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     woke = false;
     // Une image qui n'a rien dessiné (hors écran, pas prête) compte comme identique.
     if (!reported) same++;
+    // Un wake() pendant l'image (une capture, un fond animé) a déjà demandé la suivante : en demander une seconde
+    // doublerait la boucle à chaque image.
+    if (raf) return;
     if (same < REST_FRAMES) raf = requestAnimationFrame(tick);
-    else sleeping = !raf;
+    else sleeping = true;
   };
   const rouse = () => {
     if (sleeping) woke = true;

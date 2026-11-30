@@ -16,6 +16,8 @@ import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { motionScale } from "../../motion-scale.ts";
 import { painted } from "../../presse/sweep.ts";
 import { renderScale } from "../../gpu/governor.ts";
+import { frameInterval } from "../../gpu/clock.ts";
+import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
 import { getDevice } from "../device.ts";
 import { parseGLB, writeGLB } from "./gltf.ts";
 import { MODELS, loadModel } from "./meshfile.ts";
@@ -170,11 +172,15 @@ export function mount(root: HTMLElement) {
 
   let mesh: Mesh | null = null;
   let meshVersion = 0;
+  // Zéro coût au repos (src/gpu/sommeil.ts) : hors de l'écran, ou immobile (mouvement réduit, élan éteint), la boucle
+  // s'endort. En rotation lente, l'objet bouge : la boucle tourne.
+  let sleep: Sommeil | null = null;
   const load = async (src: string | File) => {
     say("Chargement…");
     try {
       mesh = await meshFrom(src);
       meshVersion++;
+      sleep?.wake();
       say(`${typeof src === "string" ? src : src.name} : ${(mesh.indices.length / 3).toLocaleString("fr-FR")} triangles.`);
     } catch (e) {
       say(`Impossible de lire ce fichier : ${(e as Error).message}`);
@@ -257,6 +263,7 @@ export function mount(root: HTMLElement) {
     set(p) {
       const prev = cfg;
       cfg = { ...cfg, ...p };
+      sleep?.wake();
       root.dataset.style = cfg.style;
       if (p.model && p.model !== prev.model) void load(p.model);
     },
@@ -480,9 +487,9 @@ export function mount(root: HTMLElement) {
 
     const frame = () => {
       if (stopped) return;
-      requestAnimationFrame(frame);
       const now = clockNow();
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      // Au réveil, l'écart avec l'image d'avant n'est pas un pas d'image (voir la galerie).
+      const dt = sleep?.woke ? frameInterval() / 1000 : Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       if (!onScreen) return;
       if (seen !== meshVersion) upload();
@@ -523,7 +530,6 @@ export function mount(root: HTMLElement) {
       gData.set(mvp, 0);
       gData.set(model, 16);
       gData.set([W, H, dpr, t], 32);
-      device.queue.writeBuffer(gU, 0, gData);
 
       // Ombre au sol : sous l'objet, plus nette quand il descend.
       const vp = mul(proj, view);
@@ -567,6 +573,11 @@ export function mount(root: HTMLElement) {
         const p = trail[i];
         sData.set(p ? [p.x, p.y, p.vx, p.vy] : [0, 0, 0, 0], 40 + i * 4);
       }
+      // Empreinte de l'image, sans l'heure (aucun shader de style ne la lit ; gData[35], sData[3]) ; les particules
+      // simulent sur le GPU et une capture compte ses images : la boucle reste éveillée.
+      if (rec.busy || si === 4) sleep?.wake();
+      else if (sleep?.idem(sData.subarray(4), [...gData.subarray(0, 32), W, H, dpr, si, icount, meshVersion])) return;
+      device.queue.writeBuffer(gU, 0, gData);
       device.queue.writeBuffer(sU, 0, sData);
 
       const enc = device.createCommandEncoder();
@@ -634,7 +645,7 @@ export function mount(root: HTMLElement) {
       rec.after();
       void wire;
     };
-    requestAnimationFrame(frame);
+    sleep = sommeil(frame, root);
   };
 
   start().catch((e) => {
@@ -645,6 +656,7 @@ export function mount(root: HTMLElement) {
 
   return () => {
     stopped = true;
+    sleep?.stop();
     io.disconnect();
     unwire();
     apis.delete(root);

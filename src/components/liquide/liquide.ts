@@ -15,6 +15,8 @@ import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { motionScale } from "../../motion-scale.ts";
 import { painted } from "../../presse/sweep.ts";
 import { renderScale } from "../../gpu/governor.ts";
+import { frameInterval } from "../../gpu/clock.ts";
+import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
 import { getDevice } from "../device.ts";
 import { LIQUID, MAX_CARDS } from "./shaders.ts";
 import { hot } from "../../presse/components.ts";
@@ -213,8 +215,14 @@ export function mount(root: HTMLElement) {
 
   const order = (c: Card) => [...grid.children].indexOf(c.el);
   const visible = () => cards.filter((c) => c.shown).sort((a, b) => order(a) - order(b));
+  // Le style n'est écrit que s'il change : une écriture, même identique, est une mutation, et réveillerait la boucle
+  // endormie (src/gpu/sommeil.ts observe le composant).
+  const transforms = new WeakMap<Card, string>();
   const applyTransform = (c: Card) => {
-    c.el.style.transform = c.ox || c.oy ? `translate3d(${c.ox.toFixed(2)}px, ${c.oy.toFixed(2)}px, 0)` : "";
+    const t = c.ox || c.oy ? `translate3d(${c.ox.toFixed(2)}px, ${c.oy.toFixed(2)}px, 0)` : "";
+    if (transforms.get(c) === t) return;
+    transforms.set(c, t);
+    c.el.style.transform = t;
   };
   /** Rectangle de mise en page (sans le décalage FLIP). */
   const layoutRect = (c: Card) => {
@@ -248,6 +256,8 @@ export function mount(root: HTMLElement) {
     remember();
   };
   const reflow = new ResizeObserver(() => {
+    // La grille change de taille sans entrée (une image chargée plus haut, un cadre) : les cartes repartent.
+    sleep?.wake();
     const g = grid.getBoundingClientRect();
     for (const c of cards) {
       const h = home.get(c);
@@ -403,6 +413,8 @@ export function mount(root: HTMLElement) {
   io.observe(root);
   let stopped = false;
   let unwire = () => {};
+  // Zéro coût au repos (src/gpu/sommeil.ts) : la boucle s'endort quand l'image ne change plus, ou hors de l'écran.
+  let sleep: Sommeil | null = null;
 
   const fallback = (e: unknown) => {
     console.warn("[liquide]", e);
@@ -460,9 +472,9 @@ export function mount(root: HTMLElement) {
 
     const frame = () => {
       if (stopped) return;
-      requestAnimationFrame(frame);
       const now = clockNow();
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      // Au réveil, l'écart avec l'image d'avant n'est pas un pas d'image (voir la galerie).
+      const dt = sleep?.woke ? frameInterval() / 1000 : Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       settle(dt);
       if (!onScreen && !full) {
@@ -521,6 +533,9 @@ export function mount(root: HTMLElement) {
       data.set([w, h, dpr, (now - t0) / 1000], 0);
       data.set([look.refraction, 0.4 * look.refraction, 14, look.fusion], 4);
       data.set([n, look.wire ? 1 : 0, full ? scrollY : 0, full ? 0 : 1], 8);
+      // L'heure (data[3]) n'entre pas dans le shader : elle n'entre pas dans l'empreinte.
+      if (full && rec.busy) sleep?.wake();
+      else if (sleep?.idem(data.subarray(4, 12 + n * 16), [w, h, dpr])) return;
       device.queue.writeBuffer(ubuf, 0, data);
 
       const enc = device.createCommandEncoder();
@@ -536,13 +551,14 @@ export function mount(root: HTMLElement) {
       painted(root);
       if (full) rec.after();
     };
-    requestAnimationFrame(frame);
+    sleep = sommeil(frame, root);
   };
 
   start().catch(fallback);
 
   return () => {
     stopped = true;
+    sleep?.stop();
     io.disconnect();
     reflow.disconnect();
     unframe();
