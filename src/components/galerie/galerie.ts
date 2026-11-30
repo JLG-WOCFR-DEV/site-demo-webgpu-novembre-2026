@@ -17,6 +17,7 @@
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
 import { loadPhotoArray } from "../../gpu/photos.ts";
 import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
+import { FILM } from "../../gpu/cadence.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { frameInterval } from "../../gpu/clock.ts";
 import { motionScale } from "../../motion-scale.ts";
@@ -1226,6 +1227,8 @@ export function mount(root: HTMLElement) {
     const radius = () => Number.parseFloat(getComputedStyle(root).getPropertyValue("--gallery-radius")) || 10;
     let rad = radius();
     let radAt = 0;
+    // Dernière tranche de la cadence film rendue (fond animé, galerie immobile).
+    let trancheFond = -1;
 
     const frame = () => {
       if (stopped) return;
@@ -1289,9 +1292,17 @@ export function mount(root: HTMLElement) {
         const held = arrival && !arrival.landed && d.idx === arrival.idx && !d.key.includes("@");
         idata.set([held ? 0 : clamp(d.p.o, 0, 1), d.p.shade, d.chroma, d.hl], o + 20);
       }
-      // Rien n'a changé (et pas de fond animé, pas de capture) : ni écriture, ni soumission.
-      if (rec.busy || (cfg.backdrop > 0 && !reduced.matches)) sleep?.wake();
-      else if (sleep?.idem(idata.subarray(0, count * STRIDE), [b.W, b.H, dpr, cfg.perspective, count, wire ? 1 : 0, cfg.shadow])) return;
+      // Rien n'a changé (pas de capture) : ni écriture, ni soumission, et la boucle s'endort. Avec un fond animé, les
+      // photos immobiles, seul le fond bouge — des taches qui dérivent en 48 s : la cadence film (24 images par
+      // seconde, comme le moteur au calme, src/gpu/cadence.ts), la boucle restant éveillée. Une photo qui bouge
+      // (défilement, survol, ouverture) change l'empreinte : retour à chaque image.
+      if (rec.busy) sleep?.wake();
+      else if (sleep?.idem(idata.subarray(0, count * STRIDE), [b.W, b.H, dpr, cfg.perspective, count, wire ? 1 : 0, cfg.shadow])) {
+        if (!(cfg.backdrop > 0 && !reduced.matches)) return;
+        sleep.wake();
+        if (Math.floor((now / 1000) * FILM) === trancheFond) return;
+      }
+      trancheFond = Math.floor((now / 1000) * FILM);
       device.queue.writeBuffer(ibuf, 0, idata, 0, count * STRIDE);
       udata.set([b.W, b.H, dpr, cfg.perspective, count, wire ? 1 : 0, now / 1000, cfg.shadow]);
       device.queue.writeBuffer(ubuf, 0, udata);
