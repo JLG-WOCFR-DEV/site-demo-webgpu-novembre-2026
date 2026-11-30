@@ -559,6 +559,13 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   let contrastBusy = false;
   let lastContrast = 0;
   let inkPrerolled = false;
+  // L'encre au repos : des gouttes qui naissent, s'étalent et meurent sans fin — rien ne s'y pose de lui-même. Après
+  // INK_ETALE_S à l'écran sans geste sur la plaque, elle est étalée : elle ralentit (vitesse en exponentielle, ~1 s)
+  // et se fige, l'image reste, le moteur peut trouver le calme (cadence.ts). Le pointeur qui la remue la relance
+  // aussitôt. (En mouvement réduit : un seul étalement, hors champ, plus bas.)
+  const INK_ETALE_S = 8;
+  let inkCalme = 0;
+  let inkVitesse = 1;
 
   let glyphBuf: GPUBuffer | null = null;
   let elemBuf: GPUBuffer | null = null;
@@ -1511,8 +1518,19 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const inkEl = document.querySelector<HTMLElement>('[data-gl-stage="ink"]');
     const inkBox = inkEl?.getBoundingClientRect();
     const inkOn = !menuOpen && !!inkBox && inkBox.width > 0 && inkBox.bottom > 0 && inkBox.top < cssH;
+    const inkInside = inkOn && pointer.inside && pointer.x >= inkBox!.left && pointer.x <= inkBox!.right && pointer.y >= inkBox!.top && pointer.y <= inkBox!.bottom;
+    if (inkOn && !reduced) {
+      if (inkInside && Math.hypot(pvx, pvy) > 2) inkCalme = 0;
+      else inkCalme += dt;
+      const relance = inkCalme < INK_ETALE_S;
+      // Relancée : presque aussitôt (le geste répond) ; étalée : un ralenti d'une seconde environ.
+      inkVitesse += ((relance ? 1 : 0) - inkVitesse) * (1 - Math.exp(-dt * (relance ? 12 : 3)));
+      if (!relance && inkVitesse < 0.01) inkVitesse = 0;
+      if (relance && inkVitesse > 0.99) inkVitesse = 1;
+    }
+    const inkAnime = inkOn && !reduced && inkVitesse > 0;
     // Une simulation fait avancer un état qui vit sur le GPU : l'empreinte des données ne le voit pas, c'est un mouvement.
-    simule = heroSim || (inkOn && (!reduced || !inkPrerolled)) || !!fluidPlate;
+    simule = heroSim || inkAnime || (inkOn && reduced && !inkPrerolled) || !!fluidPlate;
     if (heroSim || inkOn || fluidPlate) {
       const cp = enc.beginComputePass({ label: "calcul", timestampWrites: ts(0, "both") });
       if (heroSim && heroBox) {
@@ -1541,10 +1559,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         });
       }
       if (inkOn && inkBox) {
-        const motionScale = reduced ? 0 : 1;
+        // Figée (étalée, ou mouvement réduit) : pas de temps qui passe, des données identiques d'une image à l'autre.
+        const motionScale = reduced ? 0 : inkVitesse;
         inkTime += dt * motionScale;
         const aspect = inkBox.height / Math.max(1, inkBox.width);
-        const inside = pointer.inside && pointer.x >= inkBox.left && pointer.x <= inkBox.right && pointer.y >= inkBox.top && pointer.y <= inkBox.bottom;
+        const inside = inkInside;
         inkData.set([dt * motionScale, inkTime, inkCount, aspect], 0);
         inkData.set([inkBox.left, inkBox.top, inkBox.width, inkBox.height], 4);
         inkData.set([(pointer.x - inkBox.left) / inkBox.width, ((pointer.y - inkBox.top) / inkBox.width), inside ? 1 : 0, settings.ink.stir], 8);
@@ -1552,9 +1571,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         device.queue.writeBuffer(inkBuf, 0, inkData);
         cp.setPipeline(inkSimPipe);
         cp.setBindGroup(0, inkSimBind);
-        if (!reduced) {
+        if (inkAnime) {
           cp.dispatchWorkgroups(Math.ceil(inkCount / 64));
-        } else if (!inkPrerolled) {
+        } else if (reduced && !inkPrerolled) {
           // Mouvement réduit : on laisse l'encre s'étaler une fois, hors champ,
           // puis l'image reste fixe.
           inkPrerolled = true;

@@ -39,7 +39,8 @@ image de l'écran (de même la galerie au fond animé). En mouvement réduit, l'
 rappel), réveillé par une entrée, une mutation du DOM ou `relayout()`, avec une image de contrôle toutes les 3 s.
 Pour qu'il dorme, les simulations s'arrêtent en mouvement réduit : fluide, lettres de l'ouverture, papier froissé
 (déjà), encre (après un premier étalement), et les matières à traces (`nuages`, `toile`, `gouttes`, `givre`) répondent
-encore au pointeur — le geste efface la brume ou le givre — mais ne se reforment plus seules.
+encore au pointeur — le geste efface la brume ou le givre — mais ne se reforment plus seules. Hors mouvement réduit,
+l'encre (`data-gl-stage="ink"`) s'étale 8 s à l'écran, puis ralentit et se fige ; un geste sur sa plaque la relance.
 Mesure : `npm run build && node tools/mesurer-repos.mjs` (images par seconde, temps du fil principal, délai avant le
 calme ; compteurs dans `__presse.moteur().cadence`).
 
