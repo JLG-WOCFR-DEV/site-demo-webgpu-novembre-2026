@@ -1,3 +1,4 @@
+import { validDay } from "./page-route.ts";
 import { commandList } from "./block-gestures.ts";
 import { fuzzyScore } from "@ui-sdk/core/text-match";
 import { blocs, edition } from "./textes.ts";
@@ -125,7 +126,9 @@ export function openEditor(span: HTMLElement, core: Core, id: string, hooks: Hoo
   core.breakHistory();
 
   function remember() {
+    const before = saved;
     saved = selection(field) ?? saved;
+    if (base.includes("[[") && (before[0] !== saved[0] || before[1] !== saved[1])) showCommands();
     wrap.toggleAttribute("data-selection", saved[1] > saved[0]);
   }
   function focus() {
@@ -205,6 +208,21 @@ export function openEditor(span: HTMLElement, core: Core, id: string, hooks: Hoo
         .sort((a, b) => b.score - a.score)
         .map((it) => it.cmd);
     }
+    const partial = saved[0] === saved[1] && /\[\[([^\[\]\n]*)$/.exec(base.slice(0, saved[0]));
+    if (partial) {
+      const query = partial[1]!.toLocaleLowerCase("fr");
+      const targets = core.collections().filter(p => p.name.toLocaleLowerCase("fr").includes(query))
+        .slice(0, 20).map(p => ({ label: p.name, key: p.id, mark: "page" as MarkType }));
+      if (validDay(query)) targets.unshift({ label: query, key: query, mark: "date" });
+      const end = saved[0];
+      commands = targets.map(t => ({ key: t.key, label: t.label, run: () => {
+        core.breakHistory();
+        core.spliceText(id, partial.index, end - partial.index, t.label);
+        core.formatText(id, partial.index, t.label.length, t.mark, t.key);
+        saved = [partial.index + t.label.length, partial.index + t.label.length];
+        hooks.commit(); paint(); focus();
+      } }));
+    }
     menu.hidden = !commands.length;
     menu.replaceChildren();
     for (const cmd of commands) {
@@ -278,6 +296,7 @@ export function openEditor(span: HTMLElement, core: Core, id: string, hooks: Hoo
         const page = core
           .collections()
           .find((p) => p.name.toLocaleLowerCase("fr") === pageName[1]!.toLocaleLowerCase("fr"));
+        if (!page && validDay(pageName[1]!)) core.formatText(id, pageName.index, pageName[0].length, "date", pageName[1]!);
         if (page) core.formatText(id, pageName.index, pageName[0].length, "page", page.id);
       }
       const spec = markdownBlock(current);

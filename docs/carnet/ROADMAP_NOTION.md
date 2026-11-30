@@ -171,18 +171,29 @@ La recette manuelle sur téléphone avec Gboard et TalkBack est reportée à la 
 
 ## 5. P9 — Pages, liens, navigation — 2 sessions
 
-- [ ] **Pages** : une collection devient une page avec sous-pages (arbre), icône, couverture (motif de thème),
+- [x] **Pages** : une collection devient une page avec sous-pages (arbre), icône, couverture (motif de thème),
       intention. Le carnet a une barre latérale repliable (arbre ui-sdk `createTreeCollection`, flèches,
       glisser pour ranger) sur ordinateur ; « Plus » → Pages sur téléphone.
-- [ ] **Liens** `[[` et **rétroliens** : index de liens dans le core, section « Mentionnée dans » en bas
+- [x] **Liens** `[[` et **rétroliens** : index de liens dans le core, section « Mentionnée dans » en bas
       de chaque page et de chaque jour.
-- [ ] **Palette Ctrl+K** : pages, jours (« mardi prochain »), commandes (« Nouvelle collection »,
+- [x] **Palette Ctrl+K** : pages, jours (« mardi prochain »), commandes (« Nouvelle collection »,
       « Exporter »), entrées ; récents d'abord ; < 50 ms.
-- [ ] **Recherche plein texte** : index inversé incrémental dans le core (repli des accents, préfixes,
+- [x] **Recherche plein texte** : index inversé incrémental dans le core (repli des accents, préfixes,
       expressions), surlignage, filtres (type, page, période, état). Banc : 10 000 entrées < 8 ms.
-- [ ] Historique de navigation (Précédent / Suivant, Alt+←/→), liens partageables `?page=` dans l'app.
-- [ ] **Modèles** : jour, semaine, mois, collection (Livres, Voyage, Objectifs…) — P7 L7.2 étendu ; bouton
+- [x] Historique de navigation (Précédent / Suivant, Alt+←/→), liens partageables `?page=` dans l'app.
+- [x] **Modèles** : jour, semaine, mois, collection (Livres, Voyage, Objectifs…) — P7 L7.2 étendu ; bouton
       « Nouvelle semaine » qui applique un modèle.
+
+Les anciennes collections gardent leurs identifiants et leurs entrées. Un lien `?page=` rouvre la
+destination dans un carnet qui la contient, y compris hors ligne. Les déplacements concurrents,
+les rétroliens après annulation et la préparation d’une même semaine sur deux appareils sont
+couverts par les tests du module WebAssembly.
+
+Sur 10 000 entrées, le p95 le plus élevé des sept recherches est de 2,17 ms sur le Mac de
+développement. Le banc mesure la requête et le transfert des résultats depuis un index déjà chargé.
+La commande `npm run carnet:bench:recherche` reproduit la [mesure](bench-recherche.json).
+Dans Chromium, la palette s’ouvre en 1,4 ms au p95. La recherche et la mise en page de ses
+50 résultats prennent 1,7 ms au p95 sur 30 mesures après échauffement.
 
 ---
 
@@ -316,6 +327,7 @@ nouvelle version publiée de GPUI.
 | Clé des puces · réalisée | Depuis Collections, consulter la légende et définir jusqu’à six signes à saisir en début de ligne. |
 | Rubans marque-pages · réalisés | Marquer trois pages au choix, les retrouver hors ligne et restaurer leurs rubans avec le carnet. |
 | Manuel de Carnet (P8a) | Terminé. Le manuel accessible, les jetons partagés et le catalogue des libellés historiques sont intégrés au build et vérifiés en CI locale. |
+| Pages et recherche (P9) | Arborescence, rétroliens, palette, historique et modèles de période disponibles hors ligne. |
 | Éditeur de blocs (P8b) | Édition riche, classement, presse-papiers et annulation locale disponibles. Les vues de bases intégrées suivent P10. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |

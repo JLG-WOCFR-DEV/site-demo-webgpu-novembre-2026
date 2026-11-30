@@ -2532,3 +2532,26 @@ html.gl-on .cn-text[data-gl-text]:not([data-gl-dom]) a[data-gl-inline-link] { co
 .cn-format :is(select,button), .cn-block-panel select { max-width: 100%; }
 .cn-format .cn-format-icon { min-width: 2.2em; font: 500 1em var(--mono); }
 .cn-format :disabled { opacity: .55; }
+
+/* Pages et recherche */
+#cn-pages { position: fixed; z-index: 16; inset: 4.3rem auto 0 0; width: min(16rem, 90vw); overflow: auto; padding: 1rem; background: var(--paper); color: var(--ink); border-inline-end: 1px solid var(--line); }
+#cn-pages header { display: flex; align-items: center; justify-content: space-between; margin-block-end: .8rem; }
+.cn-tree-row, .cn-page-history button { color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
+.cn-tree-row { display: flex; align-items: center; width: 100%; min-height: 2.5rem; text-align: start; overflow-wrap: anywhere; }
+.cn-tree-row[aria-selected=true] { font-weight: bold; background: var(--wash); }
+.cn-tree-caret { flex: none; width: 1.6em; }
+.cn-page-history { margin-inline-start: auto; display: flex; }
+.cn-page-history button { min-width: 34px; min-height: 44px; }
+.cn-page-history button:disabled { opacity: .35; }
+.cn-page-details, .cn-backlinks, .cn-page-intent { margin: .7rem 0; }
+.cn-backlinks button, .cn-page-fields label { display: block; }
+.cn-page-fields, .cn-search-filters[open] { display: grid; gap: .5rem; }
+.cn-page-fields input, .cn-page-fields textarea, .cn-page-fields select, .cn-search-filters select, .cn-search-filters input { display: block; max-width: 100%; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
+.cn-page-fields { padding-block: .7rem; }
+.cn-page-details > button { margin-inline-end: .7rem; }
+.cn-search-filters { margin: .4rem .75rem; }
+.cn-search-filters[open] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.cn-search-filters summary { grid-column: 1 / -1; cursor: pointer; }
+body > .cn-searchpanel.cn-wxpanel.cn-move { position: fixed; left: 50%; top: min(12vh, 5rem); transform: translateX(-50%); max-height: 80dvh; overflow: auto; z-index: 60; }
+@media (min-width: 1080px) { body:has(#cn-pages:not([hidden])) #cn-main { margin-inline-start: 16rem; } }
+@media (max-width: 760px) { #cn-pages { inset: .5rem .5rem auto; width: auto; max-height: 80dvh; border: 1px solid var(--line); box-shadow: 0 4px 16px var(--shadow); z-index: 40; } }

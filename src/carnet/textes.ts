@@ -1066,3 +1066,23 @@ export const blocs = {
   treeMessage: (name: string, level: number, pos: number, total: number) => `${name}, niveau ${level}, position ${pos} sur ${total}`,
   openPage: "Ouvrir la collection", openDay: "Ouvrir le jour", finish: "Terminer l’écriture",
 } as const;
+
+export const pageNav = {
+  pages: "Pages", fermer: "Fermer les pages", nouvelle: "Nouvelle collection", enfant: "Nouvelle sous-page",
+  details: "Régler cette page", icone: "Icône", intention: "Intention",
+  motif: "Couverture", auto: "Motif du modèle", parent: "Page parente", racine: "À la racine",
+  enregistrer: "Enregistrer", mentions: "Mentionnée dans", historiqueAvant: "Page précédente",
+  historiqueApres: "Page suivante", modele: "Appliquer le modèle", semaine: "Nouvelle semaine",
+  applique: "Modèle appliqué.", deja: "Ce modèle a déjà été appliqué.", filtres: "Filtres",
+  type: "Type", etat: "État", page: "Page", depuis: "Du", jusque: "Au", tous: "Tous",
+  kinds: { task: "Tâche", event: "Événement", note: "Note" },
+  states: { open: "Ouverte", done: "Terminée", cancelled: "Annulée" },
+  haut: "Monter la page", bas: "Descendre la page", vide: "Aucune page pour le moment.",
+  absente: "Cette page ne figure pas dans ce carnet.", palette: "Chercher une page, une date, une commande…",
+  jours: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+  periode: {
+    day: ["Mon intention du jour", "Ma priorité du jour", "Un moment à retenir"],
+    week: ["Mon intention de la semaine", "Ma priorité de la semaine", "Bilan de la semaine"],
+    month: ["Mon intention du mois", "Mon objectif du mois", "Bilan du mois"],
+  },
+};

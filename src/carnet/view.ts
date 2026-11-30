@@ -802,7 +802,7 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     name.setAttribute("aria-label", commun.nomDeLaCollection);
     const del = el("button", "cn-link cn-coldel", pages.mettreALaCorbeille);
     del.type = "button";
-    head.append(name, del);
+    head.append(el("span", "cn-page-icon"), name, del);
     const cover = el("div", "cn-collection-cover");
     const progress = el("p", "cn-col-progress");
     const prose = el("form", "cn-prose-form");
@@ -827,12 +827,13 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     i.placeholder = pages.exempleSaisieCollection;
     f.append(p, i);
     const empty = el("p", "cn-empty");
-    sec.append(head, cover, progress, ol, f, prose, empty);
+    sec.append(head, cover, el("div", "cn-page-meta"), progress, ol, f, prose, empty);
     host.append(sec);
   }
-  const [head, cover, progress, ol, form, prose, empty] = [...sec.children] as HTMLElement[];
+  const [head, cover, meta, progress, ol, form, prose, empty] = [...sec.children] as HTMLElement[];
   const has = !!cv;
   head!.hidden = !has;
+  meta!.hidden = !has;
   ol!.hidden = !has;
   form!.hidden = !has;
   empty!.hidden = has;
@@ -842,8 +843,11 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
     delete sec.dataset.block;
     return syncList(ol!, []);
   }
+  const icon = head!.querySelector<HTMLElement>(".cn-page-icon")!;
+  icon.textContent = cv.collection.icon ?? "";
+  icon.hidden = !icon.textContent;
   const template = templateOf(ctx.core, cv.collection.id);
-  const motif = THEMES.find(theme => theme.month === template.motif)!;
+  const motif = THEMES.find(theme => theme.month === (cv.collection.cover ?? template.motif))!;
   cover!.hidden = false;
   if (cover!.dataset.motif !== motif.id) {
     cover!.dataset.motif = motif.id;

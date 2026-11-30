@@ -1,4 +1,8 @@
-import { agenda, aide, carnet, commun, copies, deplacement, edition, invitations, meteo, navigation, photos, recherche, sauvegardes } from "./textes.ts";
+import { palette, rememberResult } from "./palette.ts";
+import { pageTree, pageDetails } from "./page-tree.ts";
+import { pageHistory, readRoute, validDay } from "./page-route.ts";
+import { el } from "./dom.ts";
+import { agenda, aide, carnet, commun, copies, deplacement, edition, invitations, meteo, navigation, photos, pageNav, recherche, sauvegardes } from "./textes.ts";
 /**
  * Carnet — application de bullet journal sur Presse.
  *
@@ -128,6 +132,7 @@ function draw() {
   helpCard();
   entryDrag.bindRows();
   reviewPanel?.refresh();
+  drawPageNavigation();
 }
 
 /** Le mois dont la page prend le thème : celui de la page (jeudi de la semaine), ou ce mois-ci. */
@@ -419,8 +424,14 @@ spread.addEventListener("submit", (ev) => {
   }
   if (f.dataset.newcol !== undefined) {
     const model = f.querySelector("select")!.value;
+    if (f.dataset.parent && !core.collections().some(p => p.id === f.dataset.parent)) {
+      delete f.dataset.parent;
+      return toast(pageNav.absente);
+    }
     const id = act(() => {
       ctx.col = createTemplatedCollection(core, model, input.value);
+      if (f.dataset.parent) core.movePage(ctx.col, f.dataset.parent, null);
+      delete f.dataset.parent;
       return ctx.col;
     });
     if (!id) return;
@@ -468,6 +479,15 @@ spread.addEventListener("submit", (ev) => {
     if (block) core.setBlockType(id, block.kind);
     for (const s of rich?.spans ?? []) for (const [key, value] of Object.entries(s.marks))
       core.formatText(id, s.start, s.len, key as MarkType, value);
+    const body = rich?.spans?.length ? rich.text : p.text;
+    if (body.includes("[[")) {
+      const pages = core.collections();
+      for (const match of body.matchAll(/\[\[([^\[\]\n]+)\]\]/g)) {
+        const target = match[1]!;
+        const page = pages.find(pg => pg.name.toLocaleLowerCase("fr") === target.toLocaleLowerCase("fr"));
+        if (page || validDay(target)) core.formatText(id, match.index, match[0].length, page ? "page" : "date", page?.id ?? target);
+      }
+    }
     ctx.fresh?.add(id);
     return id;
   });
@@ -732,7 +752,7 @@ function startEdit(t: HTMLElement, append?: string) {
 }
 installBlockActions(spread, {
   core: () => core, writable: () => !readOnly, change: fn => act(fn), notify: toast,
-  openPage: id => { ctx.col = id; void openView("collections", ctx.cur); draw(); },
+  openPage: visitPage,
   openDay: day => void openView("day", day),
 });
 spread.addEventListener("click", (ev) => {
@@ -810,6 +830,71 @@ spread.addEventListener("change", (ev) => {
 });
 
 /* ───── Navigation ───── */
+function visitPage(id: string) {
+  if (id !== KEY_PAGE && !core.collections().some(p => p.id === id)) return toast(pageNav.absente);
+  ctx.col = id;
+  if (ctx.view === "collections") draw(); else void openView("collections", ctx.cur);
+}
+function createPage(parent: string | null) {
+  if (readOnly) return toast(readOnly);
+  if (ctx.view !== "collections") void openView("collections", ctx.cur);
+  const form = spread.querySelector<HTMLFormElement>("[data-newcol]")!;
+  if (parent) form.dataset.parent = parent; else delete form.dataset.parent;
+  const details = form.closest("details")!;
+  details.open = true;
+  details.ontoggle = () => { if (!details.open) delete form.dataset.parent; };
+  form.querySelector("input")!.focus();
+}
+const refreshTree = pageTree(() => core, fn => act(fn), visitPage, createPage);
+const syncRoute = pageHistory(url => {
+  const route = readRoute(url, today());
+  if (!ctx) return;
+  Object.assign(ctx, route);
+  draw();
+});
+function drawPageNavigation() {
+  if (syncRoute(ctx.view, ctx.cur, ctx.col)) {
+    if (ctx.view === "day") rememberResult("day:" + ctx.cur);
+    if (ctx.view === "collections" && ctx.col && ctx.col !== KEY_PAGE) rememberResult("page:" + ctx.col);
+  }
+  refreshTree(ctx.view === "collections" ? ctx.col : null);
+  $("#cn-apply-period").hidden = !["day","week","month"].includes(ctx.view);
+  $("#cn-next-week").hidden = ctx.view !== "week";
+  const colHost = spread.querySelector<HTMLElement>(".cn-colpage");
+  if (colHost && ctx.col) {
+    const rows = core.collections(), page = rows.find(p => p.id === ctx.col);
+    if (page) pageDetails(colHost.querySelector<HTMLElement>(".cn-page-meta")!, page, rows, core, fn => act(fn), createPage);
+  }
+  for (const host of spread.querySelectorAll<HTMLElement>(".cn-day[data-day], .cn-colpage")) {
+    const id = host.dataset.day ?? ctx.col;
+    if (!id) continue;
+    const refs = core.backlinks(id);
+    const section = host.querySelector<HTMLElement>(".cn-backlinks") ?? el("section", "cn-backlinks");
+    const stamp = JSON.stringify(refs.map(e => [e.id,e.text,e.place]));
+    if (section.dataset.stamp === stamp) continue;
+    section.dataset.stamp = stamp; section.hidden = !refs.length;
+    section.replaceChildren(el("h3", "", pageNav.mentions));
+    for (const e of refs) {
+      const link = el("button", "cn-link", e.text || placeWords(e.place));
+      link.type = "button"; link.onclick = () => void reveal(e); section.append(link);
+    }
+    host.append(section);
+  }
+}
+function applyPeriod(next: boolean) {
+  const view = next ? "week" : ctx.view;
+  if (view !== "day" && view !== "week" && view !== "month") return;
+  const cur = next ? addDays(weekStart(ctx.cur), 7) : ctx.cur;
+  const place = view === "day" ? dayPlace(cur) : view === "week" ? weekPlace(weekStart(cur)) : monthPlace(cur.slice(0,7));
+  const lines = pageNav.periode[view].map((text, i) => ({ text, kind: i === 1 ? "task" as const : "note" as const }));
+  const added = act(() => core.applyPeriodTemplate(place, lines));
+  if (added === undefined) return;
+  pageMenu.open = false;
+  void openView(view, cur);
+  toast(added ? pageNav.applique : pageNav.deja);
+}
+$("#cn-apply-period").onclick = () => applyPeriod(false);
+$("#cn-next-week").onclick = () => applyPeriod(true);
 async function openView(view: View, cur: Day) {
   if (view === ctx.view && cur === ctx.cur) return;
   opening.stop();
@@ -860,6 +945,11 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]"
 }
 document.addEventListener("keydown", (ev) => {
   const t = ev.target as HTMLElement;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k" && !ev.altKey) {
+    ev.preventDefault();
+    if (core) openSearch($("#cn-search"));
+    return;
+  }
   if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === "[") step(-1);
   else if (ev.key === "]") step(1);
@@ -1170,12 +1260,12 @@ function openMoodPicker(anchor: HTMLElement, day: Day) {
 const fSearchDay = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const fSearchMonth = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
 /** Où est une entrée, en mots : « dim. 8 nov. 2026 », « semaine du 2 nov. », « décembre 2026, le 24 », « Films à voir ». */
-function placeWords(pl: Place): string {
+function placeWords(pl: Place, names?: Map<string,string>): string {
   const sc = pl.scope;
   if (sc === "day" && pl.day) return fSearchDay.format(parseDay(pl.day));
   if (sc.startsWith("week:")) return recherche.semaineDu(fLong.format(parseDay(sc.slice(5))));
   if (sc.startsWith("month:")) return `${fSearchMonth.format(parseDay(`${sc.slice(6)}-01`))}${pl.day ? recherche.jourDuMois(Number(pl.day.slice(8))) : ""}`;
-  if (sc.startsWith("collection:")) return core.collections().find((c) => c.id === sc.slice(11))?.name ?? recherche.uneCollection;
+  if (sc.startsWith("collection:")) return (names ? names.get(sc.slice(11)) : core.collections().find(c => c.id === sc.slice(11))?.name) ?? recherche.uneCollection;
   return "";
 }
 /** Ouvre la page d'une entrée, puis la montre (défilement, focus, reflet bref). */
@@ -1192,6 +1282,17 @@ async function reveal(e: Entry) {
   requestAnimationFrame(() => {
     const li = spread.querySelector<HTMLElement>(`li[data-id="${CSS.escape(e.id)}"]`);
     if (!li) return;
+    // Ouvrir les ancêtres repliés pour rendre visible le résultat sélectionné.
+    if (li.hidden && !readOnly) {
+      const folded: string[] = [];
+      let parent = li.dataset.parent;
+      while (parent) {
+        const row = spread.querySelector<HTMLElement>(`.cn-row[data-id="${CSS.escape(parent)}"]`);
+        if (row?.hasAttribute("data-folded")) folded.push(parent);
+        parent = row?.dataset.parent;
+      }
+      if (folded.length) act(() => folded.forEach(id => core.setBlockOption(id, "folded", null)));
+    }
     const details = li.closest("details");
     if (details) details.open = true;
     li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -1201,104 +1302,14 @@ async function reveal(e: Entry) {
     li.querySelector<HTMLElement>('[data-act="edit"]')?.focus({ preventScroll: true });
   });
 }
-/** Le texte, avec les passages trouvés en <mark> (positions UTF-16 rendues par le core). */
-function marked(text: string, ranges: [number, number][]) {
-  const frag = document.createDocumentFragment();
-  let at = 0;
-  for (const [a, b] of ranges) {
-    if (a < at) continue;
-    frag.append(text.slice(at, a));
-    const m = document.createElement("mark");
-    m.textContent = text.slice(a, b);
-    frag.append(m);
-    at = b;
-  }
-  frag.append(text.slice(at));
-  return frag;
-}
 function openSearch(anchor: HTMLElement) {
-  document.querySelector(".cn-searchpanel")?.remove();
-  const panel = document.createElement("div");
-  panel.className = "cn-move cn-wxpanel cn-searchpanel";
-  panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", recherche.rechercherDansLeCarnet);
-  panel.dataset.glIgnore = "";
-  const q = document.createElement("input");
-  q.type = "search";
-  q.className = "cn-search-input";
-  q.placeholder = recherche.exempleRecherche;
-  q.setAttribute("aria-label", recherche.rechercherDansLeCarnet);
-  q.setAttribute("aria-controls", "cn-search-results");
-  q.autocomplete = "off";
-  const list = document.createElement("div");
-  list.className = "cn-wx-results cn-search-results";
-  list.id = "cn-search-results";
-  list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", recherche.resultats);
-  const status = document.createElement("p");
-  status.className = "cn-wx-intro";
-  status.setAttribute("aria-live", "polite");
-  panel.append(q, status, list);
-  let timer = 0;
-  const run = () => {
-    const text = q.value.trim();
-    list.replaceChildren();
-    if (!text) {
-      status.textContent = recherche.aideRecherche;
-      return;
-    }
-    const hits = core.search(text, 50);
-    status.textContent = hits.length >= 50 ? recherche.limiteResultats
-      : hits.length ? recherche.nombreResultats(hits.length) : recherche.rienTrouve;
-    for (const h of hits) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "cn-move-item cn-hit";
-      b.setAttribute("role", "option");
-      const where = document.createElement("span");
-      where.className = "cn-hit-where";
-      where.textContent = placeWords(h.place);
-      const what = document.createElement("span");
-      what.className = "cn-hit-text";
-      what.append(marked(h.text, h.ranges));
-      b.append(what, where);
-      b.addEventListener("click", () => {
-        close();
-        void reveal(h);
-      });
-      list.append(b);
-    }
-  };
-  q.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(run, 120);
+  const existing = document.querySelector<HTMLInputElement>(".cn-search-input");
+  if (existing) return existing.focus();
+  palette(core, anchor, {
+    page: visitPage, day: d => void openView("day", d), entry: e => void reveal(e),
+    create: () => createPage(null), backup: () => void exportNow(),
+    where: (e, names) => placeWords(e.place, names),
   });
-  q.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") (ev.preventDefault(), list.querySelector<HTMLElement>(".cn-hit")?.click());
-    if (ev.key === "ArrowDown") (ev.preventDefault(), list.querySelector<HTMLElement>(".cn-hit")?.focus());
-  });
-  list.addEventListener("keydown", (ev) => {
-    const items = [...list.querySelectorAll<HTMLElement>(".cn-hit")];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    if (ev.key === "ArrowDown") (ev.preventDefault(), items[Math.min(items.length - 1, i + 1)]?.focus());
-    if (ev.key === "ArrowUp") (ev.preventDefault(), i <= 0 ? q.focus() : items[i - 1]?.focus());
-  });
-  document.body.append(panel);
-  const r = anchor.getBoundingClientRect();
-  panel.style.left = `${Math.max(8, Math.min(innerWidth - panel.offsetWidth - 8, r.left)) + scrollX}px`;
-  panel.style.top = `${r.bottom + 6 + scrollY}px`;
-  run();
-  q.focus();
-  const onDown = (ev: PointerEvent) => !panel.contains(ev.target as Node) && ev.target !== anchor && close();
-  const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && (close(), anchor.focus());
-  function close() {
-    clearTimeout(timer);
-    panel.remove();
-    removeEventListener("pointerdown", onDown, true);
-    removeEventListener("keydown", onKey, true);
-  }
-  addEventListener("pointerdown", onDown, true);
-  addEventListener("keydown", onKey, true);
 }
 $("#cn-search").addEventListener("click", (ev) => openSearch(ev.currentTarget as HTMLElement));
 
@@ -1743,15 +1754,8 @@ async function boot() {
     settingsOpened: buildAppearance,
     pen: { get: () => decor!.penEverywhere, set: (on) => (decor!.penEverywhere = on) },
   });
-  // Raccourcis de l'icône installée (manifeste) : ?vue=jour | mois | collections.
-  const vue = new URLSearchParams(location.search).get("vue");
-  const start: View = vue === "jour" ? "day" : vue === "mois" ? "month" : vue === "annee" ? "year" : vue === "collections" ? "collections" : "week";
-  // ?date=AAAA-MM-JJ : ouvrir une autre page que celle d'aujourd'hui (captures, recette).
-  const asked = new URLSearchParams(location.search).get("date");
-  const cur0 = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(parseDay(asked).getTime()) ? asked : today();
-  ctx = { core, view: start, cur: cur0, now: today(), from: new Map(), fresh: new Set(), signs: [], col: null, weather: (d) => weatherOf(d), questions: questionsOf };
-  const linkedCollection = new URLSearchParams(location.search).get("collection");
-  if (start === "collections" && linkedCollection && core.collections().some(c => c.id === linkedCollection)) ctx.col = linkedCollection;
+  const route = readRoute(new URL(location.href), today());
+  ctx = { core, ...route, now: today(), from: new Map(), fresh: new Set(), signs: [], weather: d => weatherOf(d), questions: questionsOf };
   let seeded = false;
   if (opened.empty) {
     let v0: string | null = null;
@@ -1805,12 +1809,13 @@ async function boot() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) void store.flush();
   });
+  if (route.col && route.col !== KEY_PAGE && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
   draw();
   watchQuestionClock();
   const cursor = lsGet(reviewCursor)?.match(/^(\d{4}-(?:0[1-9]|1[0-2])):([\s\S]*)$/);
   if (cursor) void openReview(cursor[1]!, cursor[2]);
   else {
-    if (cur0 === ctx.now && (start === "day" || start === "week") && choice(core, "couverture") === "oui") {
+    if (route.cur === ctx.now && (route.view === "day" || route.view === "week") && choice(core, "couverture") === "oui") {
       opening.cover(ctx.now);
     }
     showSeason();

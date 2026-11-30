@@ -8,6 +8,7 @@
  * l'application doit fonctionner à l'identique, la page reste son HTML.
  * Sortie : une ligne par étape, code 1 au premier échec.
  */
+import { testPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { chromium, devices } from "playwright";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -1028,6 +1029,9 @@ await step("clé des puces : créer un signe, écrire en marge et le retrouver h
     await q.evaluate(() => window.__carnet.store.flush());
     await c.setOffline(true);
     await q.reload();
+    await q.locator(".cn-form[data-day] input").waitFor();
+    await q.tap("#cn-more-open");
+    await q.tap('#cn-more [data-view=collections]');
     await pinned.click();
     await panel.getByRole("button", { name: "Retirer le signe Au jardin" }).waitFor();
     await q.locator("#cn-tab [data-view=day]").click();
@@ -1405,6 +1409,8 @@ await step("manuel : composants, erreurs, contraste renforcé et texte à 200 %"
 });
 
 await step("blocs : clavier, imbrication, deux onglets, annuler, collage riche et reprise", () => testBlocks(b, url));
+await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));
+await step("budget de la palette sur 10 000 entrées", () => benchPalette(b, url));
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

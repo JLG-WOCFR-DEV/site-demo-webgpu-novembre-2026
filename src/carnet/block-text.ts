@@ -54,9 +54,9 @@ export function richFragment(text: string, spans: TextSpan[], offset = 0, intera
       link && validLink(link)
         ? link
         : date
-          ? "?vue=jour&date=" + encodeURIComponent(date)
+          ? "?page=day:" + encodeURIComponent(date)
           : page
-            ? "?vue=collections&collection=" + encodeURIComponent(page)
+            ? "?page=" + encodeURIComponent(page)
             : null;
     const node = document.createElement(interactive && href ? "a" : "span");
     if (node instanceof HTMLAnchorElement && href) {

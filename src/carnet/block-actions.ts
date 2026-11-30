@@ -65,7 +65,8 @@ export function paintBlock(row: HTMLElement, body: HTMLElement, e: Line, core: C
     if (e.options?.icon) detail.append(el("span", "cn-callout-icon", e.options.icon));
   }
   function pageLink(id: string, label: string) {
-    const b = control(label);
+    const b = el("a", "cn-block-control", label);
+    b.href = "?page=" + encodeURIComponent(id);
     b.dataset.blockPage = id;
     detail.append(b);
   }
@@ -168,6 +169,7 @@ export function installBlockActions(root: HTMLElement, h: Hooks) {
     if (!row) return;
     const id = row.dataset.id!;
     const core = h.core();
+    if (target instanceof HTMLAnchorElement && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) return;
     if (target.dataset.blockDay) {
       ev.preventDefault();
       return h.openDay(target.dataset.blockDay);

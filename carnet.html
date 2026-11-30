@@ -21,7 +21,8 @@
           <button type="button" data-view="year" aria-pressed="false">{{commun.annee}}</button>
           <button type="button" data-view="collections" aria-pressed="false">{{commun.collections}}</button>
         </div>
-        <button class="cn-btn cn-wide" id="cn-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="/">{{commun.rechercher}}</button>
+        <button class="cn-btn cn-wide" type="button" id="cn-pages-toggle" aria-controls="cn-pages" aria-expanded="false">{{pageNav.pages}}</button>
+        <button class="cn-btn cn-wide" id="cn-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="/ Control+k Meta+k">{{commun.rechercher}}</button>
         <button class="cn-btn cn-wide" id="cn-stickers" type="button" aria-expanded="false" aria-controls="cn-tray">{{commun.autocollants}}</button>
         <button class="cn-btn cn-wide" id="cn-draw" type="button" aria-pressed="false">{{interfaceCarnet.dessiner}}</button>
         <button class="cn-btn cn-wide" id="cn-photo" type="button">{{commun.photos}}</button>
@@ -35,6 +36,11 @@
       </nav>
     </header>
 
+    <aside id="cn-pages" aria-label="{{pageNav.pages}}" data-gl-ignore hidden>
+      <header><strong>{{pageNav.pages}}</strong><button type="button" id="cn-pages-close" class="cn-link" aria-label="{{pageNav.fermer}}">×</button></header>
+      <div id="cn-page-tree" role="tree" aria-label="{{pageNav.pages}}"></div>
+      <button type="button" id="cn-new-page" class="cn-link">{{pageNav.nouvelle}}</button>
+    </aside>
     <main id="cn-main">
     <div class="cn-sample cn-readonly" id="cn-readonly" role="alert" data-gl-ignore hidden>
       <span></span>
@@ -43,9 +49,10 @@
 
     <div class="cn-page-head">
     <h1 class="cn-title" id="cn-title" data-gl-text data-gl-morph>{{commun.semaine}}</h1>
+    <div class="cn-page-history"><button type="button" id="cn-back" aria-label="{{pageNav.historiqueAvant}}" title="{{pageNav.historiqueAvant}}">←</button><button type="button" id="cn-forward" aria-label="{{pageNav.historiqueApres}}" title="{{pageNav.historiqueApres}}">→</button></div>
     <details id="cn-page-menu" data-gl-ignore>
       <summary aria-label="{{interfaceCarnet.menuDeLaPage}}" title="{{interfaceCarnet.menuDeLaPage}}">···</summary>
-      <div class="cn-ribbon-menu"><button type="button" class="cn-btn">{{rubans.marquerCettePage}}</button><ul></ul></div>
+      <div class="cn-ribbon-menu"><button type="button" class="cn-btn">{{rubans.marquerCettePage}}</button><ul></ul><button type="button" class="cn-link" id="cn-apply-period">{{pageNav.modele}}</button><button type="button" class="cn-link" id="cn-next-week">{{pageNav.semaine}}</button></div>
     </details></div>
 
     <div class="cn-sample" id="cn-sample" hidden>
@@ -134,6 +141,7 @@
     <div class="cn-sheet" id="cn-more" role="dialog" aria-modal="true" aria-labelledby="cn-more-title" data-gl-ignore hidden>
       <h2 class="sr-only" id="cn-more-title">{{interfaceCarnet.plus}}</h2>
       <button type="button" data-view="collections" aria-pressed="false">{{commun.collections}}</button>
+      <button type="button" data-proxy="cn-pages-toggle">{{pageNav.pages}}</button>
       <button type="button" data-proxy="cn-search">{{commun.rechercher}}</button>
       <button type="button" data-proxy="cn-stickers">{{commun.autocollants}}</button>
       <button type="button" data-proxy="cn-draw">{{interfaceCarnet.dessiner}}</button>
