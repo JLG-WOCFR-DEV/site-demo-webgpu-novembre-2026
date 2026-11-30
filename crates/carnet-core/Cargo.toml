@@ -10,6 +10,8 @@ rust-version.workspace = true
 yrs = "0.28"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+html5ever = "0.27.0"
+markup5ever_rcdom = "0.3.0"
 
 [dev-dependencies]
 proptest = "1.12"

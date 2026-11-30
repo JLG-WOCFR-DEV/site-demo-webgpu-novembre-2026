@@ -156,6 +156,80 @@ impl Carnet {
         self.nb.splice_text(id, start, delete, insert).map_err(err)
     }
 
+    #[wasm_bindgen(js_name = formatText)]
+    pub fn format_text(
+        &mut self,
+        id: &str,
+        start: u32,
+        len: u32,
+        key: &str,
+        value: Option<String>,
+    ) -> Result<(), JsError> {
+        self.nb
+            .format_text(id, start, len, key, value.as_deref())
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name = makeTask)]
+    pub fn make_task(&mut self, id: &str) -> Result<(), JsError> {
+        self.nb.make_task(id).map_err(err)
+    }
+    #[wasm_bindgen(js_name = setBlockType)]
+    pub fn set_block_type(&mut self, id: &str, kind: JsValue) -> Result<(), JsError> {
+        self.nb
+            .set_block_type(id, serde_wasm_bindgen::from_value(kind).map_err(err)?)
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name = setBlockOption)]
+    pub fn set_block_option(
+        &mut self,
+        id: &str,
+        key: &str,
+        value: Option<String>,
+    ) -> Result<(), JsError> {
+        self.nb
+            .set_block_option(id, key, value.as_deref())
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name = moveBlock)]
+    pub fn move_block(
+        &mut self,
+        id: &str,
+        parent: Option<String>,
+        before: Option<String>,
+    ) -> Result<(), JsError> {
+        self.nb
+            .move_block(id, parent.as_deref(), before.as_deref())
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name = readClipboard)]
+    pub fn read_clipboard(&self, source: &str, html: bool) -> Result<JsValue, JsError> {
+        to_js(&carnet_core::notebook::clipboard::read_clipboard(
+            source, html,
+        ))
+    }
+    #[wasm_bindgen(js_name = writeClipboard)]
+    pub fn write_clipboard(&self, blocks: JsValue) -> Result<JsValue, JsError> {
+        let blocks: Vec<carnet_core::notebook::clipboard::ClipBlock> =
+            serde_wasm_bindgen::from_value(blocks).map_err(err)?;
+        to_js(&carnet_core::notebook::clipboard::write_clipboard(&blocks))
+    }
+    #[wasm_bindgen(js_name = clearHistory)]
+    pub fn clear_history(&mut self) {
+        self.nb.clear_history();
+    }
+    #[wasm_bindgen(js_name = breakHistory)]
+    pub fn break_history(&mut self) {
+        self.nb.break_history()
+    }
+    #[wasm_bindgen(js_name = historyState)]
+    pub fn history_state(&self) -> Result<JsValue, JsError> {
+        to_js(&self.nb.history_state())
+    }
+    #[wasm_bindgen(js_name = undoEdit)]
+    pub fn undo_edit(&mut self, redo: bool) -> Result<bool, JsError> {
+        self.nb.undo_edit(redo).map_err(err)
+    }
+
     #[wasm_bindgen(js_name = setState)]
     pub fn set_state(&mut self, id: &str, state: &str) -> Result<(), JsError> {
         let s: State = serde_wasm_bindgen::from_value(state.into()).map_err(err)?;

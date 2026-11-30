@@ -14,7 +14,16 @@ export type Scope = string;
 export type Place = { scope: Scope; day: Day | null };
 export type Departure = { from: Place; at: number; scheduled: boolean; to: Place | null };
 
+export type BlockType = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletList" | "numberedList" | "quote" | "callout" | "divider" | "toggle" | "code" | "image" | "table" | "pageLink" | "databaseView";
+export type MarkType = "bold" | "italic" | "strike" | "code" | "highlight" | "link" | "date" | "page";
+export type TextSpan = { start: number; len: number; marks: Partial<Record<MarkType, string>> };
+export type ClipBlock = { text: string; spans?: TextSpan[]; block?: BlockType | null };
 export type Entry = {
+  spans?: TextSpan[];
+  block?: BlockType;
+  options?: Partial<Record<"icon" | "color" | "image" | "page" | "view" | "folded", string>>;
+  parent?: string;
+  depth?: number;
   id: string;
   kind: Kind;
   state: State;
@@ -80,6 +89,17 @@ export interface Core {
   add(place: Place, entry: NewEntry): string;
   setText(id: string, text: string): void;
   spliceText(id: string, start: number, del: number, insert: string): void;
+  formatText(id: string, start: number, len: number, key: MarkType, value: string | null): void;
+  makeTask(id: string): void;
+  setBlockType(id: string, kind: BlockType): void;
+  setBlockOption(id: string, key: string, value: string | null): void;
+  moveBlock(id: string, parent: string | null, before: string | null): void;
+  readClipboard(source: string, html: boolean): ClipBlock[];
+  writeClipboard(blocks: ClipBlock[]): [string, string];
+  clearHistory(): void;
+  breakHistory(): void;
+  historyState(): [boolean, boolean];
+  undoEdit(redo: boolean): boolean;
   setState(id: string, state: State): void;
   cycleState(id: string): State;
   setTime(id: string, time: string | null): void;

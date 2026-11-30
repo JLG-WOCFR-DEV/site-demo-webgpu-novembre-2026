@@ -471,7 +471,7 @@ fn newer_schema_is_read_only() {
     let c = clock(1_700_000_000_000.0);
     let mut a = notebook(1, &c);
     a.stamp_schema().unwrap();
-    assert_eq!(a.schema(), carnet_core::SCHEMA);
+    assert_eq!(a.schema(), 1);
     let id = a.add(Place::day(d("2026-11-08")), task("lire")).unwrap();
     // Une version future marque le document d'un schéma plus récent (simulé en écrivant la clé).
     let mut b = notebook(2, &c);

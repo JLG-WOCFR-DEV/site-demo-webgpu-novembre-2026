@@ -1,0 +1,9 @@
+{
+  "blocks": 10000,
+  "length": 5000,
+  "samples": 1000,
+  "p95Ms": 0.0399,
+  "budgetMs": 2,
+  "platform": "darwin arm64",
+  "node": "v26.12.1"
+}

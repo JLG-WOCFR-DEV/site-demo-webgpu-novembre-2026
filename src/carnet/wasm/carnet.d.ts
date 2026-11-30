@@ -19,6 +19,8 @@ export class Carnet {
      * Une mise à jour illisible arrête le lot : rien n'est perdu côté stockage, l'erreur dit laquelle.
      */
     apply(updates: Array<any>): void;
+    breakHistory(): void;
+    clearHistory(): void;
     /**
      * `null` si la collection n'existe pas (ou est à la corbeille).
      */
@@ -40,11 +42,13 @@ export class Carnet {
      * Le document entier, en une mise à jour (checkpoint, sauvegarde `.carnet`).
      */
     encodeState(): Uint8Array;
+    formatText(id: string, start: number, len: number, key: string, value?: string | null): void;
     get(id: string): any;
     /**
      * Des mises à jour attendent encore celles dont elles dépendent.
      */
     hasPending(): boolean;
+    historyState(): any;
     /**
      * Importe le carnet v0 (`localStorage["carnet.v0"]`). Idempotent.
      */
@@ -54,6 +58,7 @@ export class Carnet {
      * Garde une suggestion au crayon : elle passe à l'encre ce jour-là. Rend l'identifiant de l'entrée.
      */
     keep(key: string, on: string): string;
+    makeTask(id: string): void;
     migrate(id: string, to: any): void;
     monthActivity(month: string): any;
     monthReview(month: string): any;
@@ -62,6 +67,7 @@ export class Carnet {
      * Humeur d'un jour (0 : pas notée).
      */
     mood(d: string): number;
+    moveBlock(id: string, parent?: string | null, before?: string | null): void;
     constructor();
     /**
      * Une préférence du carnet, si elle est posée.
@@ -75,6 +81,7 @@ export class Carnet {
      * Vide la corbeille des entrées de plus de 30 jours. Rend leur nombre.
      */
     purge(): number;
+    readClipboard(source: string, html: boolean): any;
     renameCollection(id: string, name: string): void;
     renameTracker(id: string, name: string): void;
     restoreCollection(id: string): void;
@@ -89,6 +96,8 @@ export class Carnet {
      * Recherche (sans accents ni casse), les plus récentes d'abord.
      */
     search(query: string, limit: number): any;
+    setBlockOption(id: string, key: string, value?: string | null): void;
+    setBlockType(id: string, kind: any): void;
     setMarks(id: string, priority: boolean, idea: boolean): void;
     /**
      * Humeur d'un jour : 1 … 5, ou 0 pour l'effacer. Vrai si quelque chose a changé.
@@ -121,10 +130,12 @@ export class Carnet {
     takeUpdates(): Array<any>;
     toggleTracker(id: string, on: string): boolean;
     trackers(month: string): any;
+    undoEdit(redo: boolean): boolean;
     undoReview(month: string, id: string, token: string): void;
     weather(from: string, to: string): any;
     weekView(any_day: string, today: string): any;
     writable(): boolean;
+    writeClipboard(blocks: any): any;
     /**
      * L'année : page de chaque mois et activité de chaque jour.
      */
@@ -165,6 +176,8 @@ export interface InitOutput {
     readonly carnet_add: (a: number, b: any, c: any) => [number, number, number, number];
     readonly carnet_all: (a: number) => [number, number, number];
     readonly carnet_apply: (a: number, b: any) => [number, number];
+    readonly carnet_breakHistory: (a: number) => void;
+    readonly carnet_clearHistory: (a: number) => void;
     readonly carnet_collectionView: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_collections: (a: number) => [number, number, number];
     readonly carnet_createCollection: (a: number, b: number, c: number) => [number, number, number, number];
@@ -177,20 +190,25 @@ export interface InitOutput {
     readonly carnet_diff: (a: number, b: number, c: number) => [number, number, number, number];
     readonly carnet_dismiss: (a: number, b: number, c: number) => [number, number];
     readonly carnet_encodeState: (a: number) => [number, number];
+    readonly carnet_formatText: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly carnet_get: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_hasPending: (a: number) => number;
+    readonly carnet_historyState: (a: number) => [number, number, number];
     readonly carnet_importV0: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_isDismissed: (a: number, b: number, c: number) => number;
     readonly carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly carnet_makeTask: (a: number, b: number, c: number) => [number, number];
     readonly carnet_migrate: (a: number, b: number, c: number, d: any) => [number, number];
     readonly carnet_monthActivity: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthReview: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_mood: (a: number, b: number, c: number) => [number, number, number];
+    readonly carnet_moveBlock: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_new: () => number;
     readonly carnet_pref: (a: number, b: number, c: number) => [number, number];
     readonly carnet_prefs: (a: number) => [number, number, number];
     readonly carnet_purge: (a: number) => [number, number, number];
+    readonly carnet_readClipboard: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly carnet_renameCollection: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_renameTracker: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_restore: (a: number, b: number, c: number) => [number, number];
@@ -199,6 +217,8 @@ export interface InitOutput {
     readonly carnet_reviewTask: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly carnet_schema: (a: number) => number;
     readonly carnet_search: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly carnet_setBlockOption: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly carnet_setBlockType: (a: number, b: number, c: number, d: any) => [number, number];
     readonly carnet_setMarks: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_setMood: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly carnet_setPref: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
@@ -213,10 +233,12 @@ export interface InitOutput {
     readonly carnet_takeUpdates: (a: number) => any;
     readonly carnet_toggleTracker: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_trackers: (a: number, b: number, c: number) => [number, number, number];
+    readonly carnet_undoEdit: (a: number, b: number) => [number, number, number];
     readonly carnet_undoReview: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_weather: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_weekView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_writable: (a: number) => number;
+    readonly carnet_writeClipboard: (a: number, b: any) => [number, number, number];
     readonly carnet_yearView: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly carnetpage_addPhoto: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly carnetpage_addSticker: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];

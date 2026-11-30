@@ -132,7 +132,7 @@ impl Notebook {
             }
         };
         let live: Vec<_> = self
-            .all()
+            .raw_entries()
             .into_iter()
             .filter(|e| e.deleted_at.is_none())
             .collect();
@@ -174,7 +174,7 @@ impl Notebook {
             day: None,
         };
         let live: Vec<_> = self
-            .all()
+            .raw_entries()
             .into_iter()
             .filter(|e| e.deleted_at.is_none())
             .collect();
@@ -191,6 +191,7 @@ impl Notebook {
                 .then_with(|| a.created_at.total_cmp(&b.created_at))
                 .then_with(|| a.id.cmp(&b.id))
         });
+        crate::notebook::tree::arrange(&mut mine);
         Some(CollectionView {
             collection,
             lines: mine

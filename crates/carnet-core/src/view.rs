@@ -101,6 +101,7 @@ fn by_time(a: &Entry, b: &Entry) -> std::cmp::Ordering {
 
 fn sort_day(v: &mut [Entry]) {
     v.sort_by(by_time);
+    crate::notebook::tree::arrange(v);
 }
 
 fn sort_month(v: &mut [Entry]) {
@@ -115,6 +116,7 @@ fn sort_month(v: &mut [Entry]) {
             .then_with(|| a.created_at.total_cmp(&b.created_at))
             .then_with(|| a.id.cmp(&b.id))
     });
+    crate::notebook::tree::arrange(v);
 }
 
 pub(crate) fn departed_from(live: &[Entry], here: &Place) -> Vec<Line> {
@@ -142,7 +144,7 @@ fn departed(live: &[Entry], here: &Place) -> Vec<Line> {
 
 impl Notebook {
     fn live(&self) -> Vec<Entry> {
-        self.all()
+        self.raw_entries()
             .into_iter()
             .filter(|e| e.deleted_at.is_none())
             .collect()
@@ -236,6 +238,7 @@ impl Notebook {
                 .total_cmp(&b.created_at)
                 .then_with(|| a.id.cmp(&b.id))
         });
+        crate::notebook::tree::arrange(&mut notes);
         WeekView {
             monday,
             days: (0..7)

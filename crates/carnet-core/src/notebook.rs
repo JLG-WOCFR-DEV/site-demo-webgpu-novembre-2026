@@ -11,8 +11,11 @@
 //! file que l'hôte vide (`take_updates`) pour l'écrire ; l'hôte rend les mises à jour lues ou reçues
 //! par `apply_update`.
 
+pub mod blocks;
+pub mod clipboard;
 pub mod review;
 pub mod summary;
+pub mod tree;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -154,6 +157,10 @@ pub struct Departure {
     pub at: f64,
 }
 
+fn is_zero(v: &usize) -> bool {
+    *v == 0
+}
+
 /// Une entrée telle que les vues la lisent.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -165,6 +172,18 @@ pub struct Entry {
     pub idea: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reflection: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spans: Vec<blocks::Span>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block: Option<blocks::BlockType>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub options: std::collections::BTreeMap<String, String>,
+    #[serde(skip)]
+    pub(crate) position: Option<tree::Position>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub depth: usize,
     pub text: String,
     pub time: Option<String>,
     pub place: Place,
@@ -189,7 +208,7 @@ pub struct NewEntry {
 
 /// Version du schéma du document que ce code sait écrire. Les migrations vont vers l'avant seulement :
 /// un carnet marqué d'un schéma plus récent se lit, mais ne s'écrit plus (roadmap § 3.3).
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -221,6 +240,7 @@ impl std::error::Error for Error {}
 pub const TRASH_MS: f64 = 30.0 * 24.0 * 3600.0 * 1000.0;
 
 pub struct Notebook {
+    history: blocks::History,
     doc: Doc,
     entries: MapRef,
     meta: MapRef,
@@ -362,9 +382,9 @@ fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
     };
     let scope = Scope::try_from(get_str(m, t, "scope")?).ok()?;
     let day = get_str(m, t, "day").and_then(|d| d.parse().ok());
-    let text = match m.get(t, "text") {
-        Some(Out::YText(x)) => x.get_string(t),
-        _ => String::new(),
+    let (text, spans) = match m.get(t, "text") {
+        Some(Out::YText(x)) => (x.get_string(t), blocks::read_spans(&x, t)),
+        _ => (String::new(), Vec::new()),
     };
     let mut trail = Vec::new();
     if let Some(Out::YArray(a)) = m.get(t, "trail") {
@@ -399,6 +419,15 @@ fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
         priority: get_bool(m, t, "priority"),
         idea: get_bool(m, t, "idea"),
         reflection: get_bool(m, t, "reflection"),
+        position: get_str(m, t, "position").and_then(|v| serde_json::from_str(&v).ok()),
+        parent: None,
+        depth: 0,
+        spans,
+        options: ["icon", "color", "image", "page", "folded", "view"]
+            .into_iter()
+            .filter_map(|key| get_str(m, t, key).map(|v| (key.to_owned(), v)))
+            .collect(),
+        block: get_str(m, t, "block").and_then(|v| serde_json::from_value(v.into()).ok()),
         text,
         time: get_str(m, t, "time"),
         place: Place { scope, day },
@@ -445,6 +474,7 @@ impl Notebook {
         let dirty = Arc::new(Mutex::new(Dirty::All));
         observe_entries(&entries, &dirty);
         Notebook {
+            history: blocks::History::new(&doc, &entries),
             doc,
             entries,
             meta,
@@ -554,8 +584,18 @@ impl Notebook {
         &mut self,
         f: impl FnOnce(&mut TransactionMut, &MapRef, &MapRef) -> Result<R, Error>,
     ) -> Result<R, Error> {
+        self.write_origin(None, f)
+    }
+    fn write_origin<R>(
+        &mut self,
+        origin: Option<&str>,
+        f: impl FnOnce(&mut TransactionMut, &MapRef, &MapRef) -> Result<R, Error>,
+    ) -> Result<R, Error> {
         let (entries, meta) = (self.entries.clone(), self.meta.clone());
-        let mut txn = self.doc.transact_mut();
+        let mut txn = match origin {
+            Some(o) => self.doc.transact_mut_with(o),
+            None => self.doc.transact_mut(),
+        };
         if let Some(n) = get_num(&meta, &txn, "schema").map(|n| n as u32) {
             if n > SCHEMA {
                 return Err(Error::NewerSchema(n));
@@ -604,7 +644,7 @@ impl Notebook {
             Kind::Note => "note",
         };
         let id2 = id.clone();
-        self.write(move |txn, entries, _| {
+        self.edit(move |txn, entries, _| {
             let m = entries.insert(txn, id2.as_str(), MapPrelim::default());
             m.insert(txn, "text", TextPrelim::new(e.text));
             m.insert(txn, "kind", kind);
@@ -634,7 +674,7 @@ impl Notebook {
 
     /// Remplace le texte par `new`, en n'envoyant que la différence minimale.
     pub fn set_text(&mut self, id: &str, new: &str) -> Result<(), Error> {
-        self.write(|txn, entries, _| {
+        self.edit(|txn, entries, _| {
             let m = Self::live_map(entries, txn, id)?;
             let Some(Out::YText(t)) = m.get(txn, "text") else {
                 return Err(Error::Invalid("texte absent".into()));
@@ -660,17 +700,12 @@ impl Notebook {
         delete: u32,
         insert: &str,
     ) -> Result<(), Error> {
-        self.write(|txn, entries, _| {
+        self.edit(|txn, entries, _| {
             let m = Self::live_map(entries, txn, id)?;
             let Some(Out::YText(t)) = m.get(txn, "text") else {
                 return Err(Error::Invalid("texte absent".into()));
             };
-            let len = t.len(txn);
-            if start > len || start + delete > len {
-                return Err(Error::Invalid(format!(
-                    "plage {start}+{delete} hors du texte ({len})"
-                )));
-            }
+            blocks::check_range(&t.get_string(txn), start, delete)?;
             if delete > 0 {
                 t.remove_range(txn, start, delete);
             }
@@ -751,7 +786,7 @@ impl Notebook {
     pub fn migrate(&mut self, id: &str, to: Place) -> Result<(), Error> {
         to.check()?;
         let now = self.env.now_ms();
-        self.write(|txn, entries, _| {
+        self.edit(|txn, entries, _| {
             let m = Self::live_map(entries, txn, id)?;
             let e = read_entry(id, &m, txn).ok_or_else(|| Error::NotFound(id.to_string()))?;
             if e.place == to {
@@ -765,7 +800,7 @@ impl Notebook {
     /// Corbeille (30 jours), annulable par `restore`.
     pub fn delete(&mut self, id: &str) -> Result<(), Error> {
         let now = self.env.now_ms();
-        self.write(|txn, entries, _| {
+        self.edit(|txn, entries, _| {
             let m = Self::entry_map(entries, txn, id)?;
             m.insert(txn, "deletedAt", now);
             Ok(())
@@ -773,7 +808,7 @@ impl Notebook {
     }
 
     pub fn restore(&mut self, id: &str) -> Result<(), Error> {
-        self.write(|txn, entries, _| {
+        self.edit(|txn, entries, _| {
             let m = Self::entry_map(entries, txn, id)?;
             m.remove(txn, "deletedAt");
             Ok(())
@@ -811,13 +846,13 @@ impl Notebook {
         })
     }
 
-    /// Marque le carnet du schéma de ce code s'il porte un schéma plus ancien (ou aucun).
+    /// Initialisation compatible avec la version 1. La première opération structurée inscrit la version 2.
     pub fn stamp_schema(&mut self) -> Result<(), Error> {
-        if self.schema() >= SCHEMA {
+        if self.schema() >= 1 {
             return Ok(());
         }
         self.write(|txn, _, meta| {
-            meta.insert(txn, "schema", SCHEMA as f64);
+            meta.insert(txn, "schema", 1.0);
             Ok(())
         })
     }
@@ -893,14 +928,23 @@ impl Notebook {
 
     pub fn get(&self, id: &str) -> Option<Entry> {
         self.refresh();
-        self.cache.borrow().get(id).cloned()
+        tree::projected_entry(&self.cache.borrow(), id)
+    }
+
+    pub(crate) fn raw_entries(&self) -> Vec<Entry> {
+        self.refresh();
+        let mut entries: Vec<Entry> = self.cache.borrow().values().cloned().collect();
+        entries.sort_by(|a, b| a.id.cmp(&b.id));
+        entries
     }
 
     /// Toutes les entrées, corbeille comprise, triées par identifiant.
     pub fn all(&self) -> Vec<Entry> {
-        self.refresh();
-        let mut v: Vec<Entry> = self.cache.borrow().values().cloned().collect();
-        v.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut v = self.raw_entries();
+        if v.iter().any(|e| e.position.is_some()) {
+            tree::arrange(&mut v);
+            v.sort_by(|a, b| a.id.cmp(&b.id));
+        }
         v
     }
 
@@ -916,6 +960,7 @@ impl Notebook {
                 _ => None,
             })
             .collect();
+        tree::arrange(&mut v);
         v.sort_by(|a, b| a.id.cmp(&b.id));
         v
     }
