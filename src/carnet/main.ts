@@ -1,3 +1,4 @@
+import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
 import { palette, rememberResult } from "./palette.ts";
@@ -91,7 +92,7 @@ let decor: Decor | null = null;
 let ctx: RenderCtx;
 let sugIndex = new Map<string, Suggestion>();
 /** Ce que la coquille demande au rendu, quel qu'il soit. */
-type Renderer = { engine: { readonly asleep: boolean } | null; wake(ms?: number): void; relayout?(): void; settings?: { paperLight: PaperLight } };
+type Renderer = { fold?(progress:number,anchor:number):void; engine: { readonly asleep: boolean } | null; wake(ms?: number): void; relayout?(): void; settings?: { paperLight: PaperLight } };
 let engine: Renderer | null = null;
 
 function draw() {
@@ -902,6 +903,7 @@ $("#cn-apply-period").onclick = () => applyPeriod(false);
 $("#cn-next-week").onclick = () => applyPeriod(true);
 async function openView(view: View, cur: Day) {
   if (view === ctx.view && cur === ctx.cur) return;
+  stopTurn();
   opening.stop();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Le bloc du jour (semaine → jour) ou la page du jour (jour → semaine) : d'où l'on part.
@@ -944,6 +946,7 @@ function step(n: number) {
 }
 $("#prev").addEventListener("click", () => step(-1));
 $("#next").addEventListener("click", () => step(1));
+const stopTurn=bindPaperTurn(spread,()=>ctx.view!=="collections",(progress,y)=>engine?.fold?.(progress,y),step);
 $("#today").addEventListener("click", () => void openView(ctx.view, today()));
 for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]")) {
   b.addEventListener("click", () => void openView(b.dataset.view as View, ctx.cur));
@@ -1917,7 +1920,7 @@ void started.then((p) => {
   // Indicateur de sommeil du moteur : lu deux fois par seconde, sans image demandée. Il n'écrit que
   // lorsque l'état change : toute mutation du DOM relance la mise en page de Presse, donc le réveille.
   const tick = () => {
-    const label = `${who} : ${p.engine!.asleep ? carnet.endormi : carnet.actif}`;
+    const label = p.engine ? `${who} : ${p.engine.asleep ? carnet.endormi : carnet.actif}` : carnet.renduIndisponible;
     if (badge.textContent !== label) badge.textContent = label;
   };
   tick();

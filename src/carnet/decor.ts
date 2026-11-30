@@ -23,6 +23,7 @@
  *   - lasso : entourer des traits, puis glisser, dupliquer, retirer ;
  *   - annuler, rétablir : Ctrl+Z / Ctrl+Maj+Z, boutons, ou toucher à deux / trois doigts.
  */
+import { publishPaper } from "./paper-scene.ts";
 import { commun, dessin } from "./textes.ts";
 import { getStroke } from "perfect-freehand";
 import { announce, createAutoScroll } from "@ui-sdk/core";
@@ -234,6 +235,7 @@ export class Decor {
     const key = block.dataset.block!;
     const items = this.h.pages.items(key);
     const layer = this.layer(block);
+    publishPaper(layer,items);
     const w = block.clientWidth || 1;
     const seen = new Set<string>();
     const ink = layer.querySelector<SVGSVGElement>(".cn-ink")!;

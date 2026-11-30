@@ -2599,3 +2599,17 @@ html.gl-on [data-gl-cell]:not([data-gl-dom]) { background:transparent; color:tra
 .db-dialog :is(select,input,textarea),.db-toolbar :is(select,input) { max-width:100%; font:inherit; color:var(--ink); background:var(--paper); border:1px solid var(--line); padding:.35em; }
 .db-condition { border-inline-start:1px solid var(--line); padding:.3rem; align-items:end; }
 .db-record-field { justify-content:space-between; padding:.4rem; border-bottom:1px solid var(--line); }
+
+/* Le GPU remplace la peinture. Les outils gardent les cibles de la page et la sélection native. */
+.cn-paper-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+html.gl-on body:not(.is-drawing,.is-erasing) .cn-decor[data-gpu-ink]:not(:has(.is-dragging,.is-selected,.is-picked,.is-erased)) .cn-ink path[data-id],
+html.gl-on body:not(.is-drawing,.is-erasing) .cn-decor[data-gpu-stickers]:not(:has(.is-dragging,.is-selected,.is-picked,.is-erased)) .cn-sticker:not(.cn-photo) svg { visibility:hidden; }
+body:is(.is-drawing,.is-erasing) .cn-paper-art,
+.cn-decor:has(.is-dragging,.is-selected,.is-picked,.is-erased) .cn-paper-art { visibility:hidden; }
+html.gl-on body.cn-banc > .bn-paper { position:fixed; inset:auto 0 0; width:min(420px,100vw); height:240px; background:var(--paper); }
+html.gl-on .cn-season-opening[data-gpu-season] svg { visibility:hidden; }
+body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan-y pinch-zoom; }
+@media (forced-colors:active), print {
+  .cn-paper-art { display:none !important; }
+  .cn-ink path[data-id], .cn-sticker svg { visibility:visible !important; }
+}

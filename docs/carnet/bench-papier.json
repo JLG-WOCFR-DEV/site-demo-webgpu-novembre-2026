@@ -1,0 +1,51 @@
+{
+  "format": "carnet-papier/1",
+  "at": "2026-11-30T22:03:31.779Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "backend": " ·  · Bgra8Unorm",
+  "adapter": "metal-3",
+  "viewport": [
+    800,
+    780
+  ],
+  "dpr": 1,
+  "reduced": false,
+  "results": [
+    {
+      "scene": "1 000 traits et autocollant",
+      "strokes": 1000,
+      "triangles": 46672,
+      "samples": 72,
+      "gpuP95Ms": 0.955,
+      "queueP95Ms": 2.5,
+      "frameP95Ms": 16.7,
+      "jankPercent": 0,
+      "fps": 60,
+      "budgetMs": 8
+    },
+    {
+      "scene": "Pli de la page",
+      "strokes": 1000,
+      "triangles": 46672,
+      "samples": 72,
+      "gpuP95Ms": 0.418,
+      "queueP95Ms": 2,
+      "frameP95Ms": 16.8,
+      "jankPercent": 0,
+      "fps": 60,
+      "budgetMs": 8
+    },
+    {
+      "scene": "Particules de saison",
+      "strokes": 1000,
+      "triangles": 46672,
+      "samples": 72,
+      "gpuP95Ms": 3.459,
+      "queueP95Ms": 4.1,
+      "frameP95Ms": 16.7,
+      "jankPercent": 0,
+      "fps": 60,
+      "budgetMs": 8
+    }
+  ]
+}

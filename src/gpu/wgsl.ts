@@ -2504,7 +2504,7 @@ ${CARNET_FX}
 
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4f {
-  let px = in.uv * u.res.xy;
+  let px = in.clip.xy;
 
   if (u.chain2.y > 0.5 && px.x < u.chain2.z) {
     // Vue coupée : la cible brute, sans aucune passe.
@@ -2569,10 +2569,16 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   lens.y -= sort_pull(px);
   // Effets d'après Canvas UI : d'abord la déviation de la lecture.
   lens += cui_offset(px);
-  var col = source(px, lens);
-  if(u.turn.x!=0. && u.pointer.w<0.5){
-    let crease=cfx_page_turn(in.uv,u.turn.x,u.turn.y);
-    col=mix(source(crease.xy*u.res.xy,lens),u.paper.rgb,crease.w)*crease.z;
+  var coord = px;
+  var crease = vec4f(in.uv, 1.0, 0.0);
+  let turning = u.turn.x != 0.0 && u.pointer.w < 0.5;
+  if (turning) {
+    crease = cfx_page_turn(in.uv, u.turn.x, u.turn.y);
+    coord = crease.xy * u.res.xy;
+  }
+  var col = source(coord, lens);
+  if (turning) {
+    col = mix(col, u.paper.rgb, crease.w) * crease.z;
   }
 
   if (kind > 2.5 && kind < 3.5) {

@@ -5,7 +5,7 @@
 import { createPage, type PageCore, type PageItem } from "./core.ts";
 import type { Store } from "./store.ts";
 
-type Open = { page: PageCore; loaded: boolean };
+type Open = { page: PageCore; loaded: boolean; items?: PageItem[] };
 
 export class Pages {
   private docs = new Map<string, Open>();
@@ -26,6 +26,7 @@ export class Pages {
       this.docs.set(key, fresh);
       void this.store.loadPage(key, fresh.page).then(
         () => {
+          fresh.items = undefined;
           fresh.loaded = true;
           if (!fresh.page.isEmpty()) this.onChange(key);
         },
@@ -37,13 +38,14 @@ export class Pages {
 
   items(key: string): PageItem[] {
     const o = this.open(key);
-    return o.loaded ? o.page.items() : [];
+    return o.loaded ? (o.items ??= o.page.items()) : [];
   }
 
   /** Un geste sur une page : appliqué, enregistré, diffusé. */
   mutate<T>(key: string, fn: (p: PageCore) => T): T {
     const o = this.open(key);
     const r = fn(o.page);
+    o.items = undefined;
     this.store.commitPage(key, o.page);
     return r;
   }
@@ -53,6 +55,7 @@ export class Pages {
     const o = this.docs.get(key);
     if (!o) return;
     o.page.apply(updates);
+    o.items = undefined;
     if (o.loaded) this.onChange(key);
   }
 
@@ -74,6 +77,7 @@ export class Pages {
   restore(key: string, update: Uint8Array) {
     const o = this.open(key);
     o.page.apply([update]);
+    o.items = undefined;
     this.store.appendPage(key, [update]);
     if (o.loaded) this.onChange(key);
   }

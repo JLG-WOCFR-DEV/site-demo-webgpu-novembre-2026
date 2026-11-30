@@ -1,3 +1,4 @@
+import { PaperArt } from "./paper-art.ts";
 import { tokens } from "../carnet/tokens.generated.ts";
 /**
  * Presse sur presse-rs (roadmap P3a) : le même texte, peint par le module Rust (wgpu → WebGPU).
@@ -11,7 +12,18 @@ import { tokens } from "../carnet/tokens.generated.ts";
  */
 import "./presse.css";
 import init, { PresseWeb } from "./rs/presse_web.js";
-import { ATLAS_SIZE, ELEM_FLOATS, GLYPH_STRIDE, MORPH_MS, TextLayer, matBusy, matOf, type AtlasSink, type BakedAtlas, type MsdfMeta } from "../gpu/text.ts";
+import {
+  ATLAS_SIZE,
+  ELEM_FLOATS,
+  GLYPH_STRIDE,
+  MORPH_MS,
+  TextLayer,
+  matBusy,
+  matOf,
+  type AtlasSink,
+  type BakedAtlas,
+  type MsdfMeta,
+} from "../gpu/text.ts";
 import { renderScale, restFullScale, setGovernorIdle } from "../gpu/governor.ts";
 import { motionScale } from "../motion-scale.ts";
 import { motion, settings } from "../state.ts";
@@ -20,9 +32,27 @@ const WAKE_LAYOUT_MS = 1600;
 const WAKE_INPUT_MS = 400;
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
-export type PresseRsStats = { info: string; frames: number; glyphs: number; databaseQuads:number; rebuilds: number; layoutMs: number; initMs: number; wasmBytes: number };
+export type PresseRsStats = {
+  info: string;
+  frames: number;
+  glyphs: number;
+  databaseQuads: number;
+  fold: number;
+  seasonalFrames: number;
+  rebuilds: number;
+  layoutMs: number;
+  initMs: number;
+  wasmBytes: number;
+  paper: { pages: number; triangles: number; painted: number };
+};
 export type PresseRs = {
   engine: { readonly asleep: boolean; loseDevice(): void; stats(): PresseRsStats } | null;
+  fold?(progress: number, anchor: number): void;
+  measurePaper?(
+    effect: [number, number, number, number],
+    reraster: boolean,
+    timing?: boolean,
+  ): Promise<{ gpuMs: number | null; queueMs: number }>;
   wake(ms?: number): void;
   relayout(): void;
   /** Carnet, papier éclairé : mêmes valeurs que settings.paperLight du moteur TypeScript. */
@@ -97,7 +127,9 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   const text = new TextLayer(sink);
   try {
     const [meta, blob] = await Promise.all([
-      fetch(new URL("./sdf/text.json", document.baseURI)).then((r) => (r.ok ? (r.json() as Promise<BakedAtlas>) : null)),
+      fetch(new URL("./sdf/text.json", document.baseURI)).then((r) =>
+        r.ok ? (r.json() as Promise<BakedAtlas>) : null,
+      ),
       fetch(new URL("./sdf/text.png", document.baseURI)).then((r) => (r.ok ? r.blob() : null)),
     ]);
     if (meta && blob) {
@@ -112,7 +144,9 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   let msdf: { w: number; h: number; data: Uint8Array } | null = null;
   try {
     const [meta, blob] = await Promise.all([
-      fetch(new URL("./msdf/display.json", document.baseURI)).then((r) => (r.ok ? (r.json() as Promise<MsdfMeta>) : null)),
+      fetch(new URL("./msdf/display.json", document.baseURI)).then((r) =>
+        r.ok ? (r.json() as Promise<MsdfMeta>) : null,
+      ),
       fetch(new URL("./msdf/display.png", document.baseURI)).then((r) => (r.ok ? r.blob() : null)),
     ]);
     if (meta && blob) {
@@ -124,6 +158,31 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
     console.warn("[presse-rs] atlas MTSDF indisponible", e);
   }
 
+  let atlas: Awaited<ReturnType<typeof rgbaOf>> | null = null;
+  let art: PaperArt | null = null;
+  const installArt = () => {
+    if (!atlas) return;
+    pw.setStickerAtlas(atlas.w, atlas.h, atlas.data);
+    art = new PaperArt(pw, atlas.h);
+  };
+  try {
+    const response = await fetch(new URL("./sdf/stickers.png", document.baseURI));
+    if (response.ok) {
+      atlas = await rgbaOf(await response.blob());
+      installArt();
+    }
+  } catch (e) {
+    console.warn("[presse-rs] atlas du décor", e);
+  }
+  let fold = 0,
+    anchor = 0.5,
+    seasonalFrames = 0;
+  // L4.6 conditionne le pli tactile à la cadence réelle d'une semaine sur cet appareil.
+  let turnReady = !matchMedia("(pointer:coarse)").matches,
+    lastWeekFrame = 0;
+  const weekFrames: number[] = [];
+  let benchmark: [number, number, number, number] | null = null;
+  let rasterBench = false;
   let paper = readPaper();
   let layoutMs = 0;
   const uploadGlyphs = () => pw.setGlyphs(new Uint8Array(text.glyphData, 0, text.glyphCount * GLYPH_STRIDE));
@@ -142,6 +201,7 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   let awakeUntil = performance.now() + WAKE_LAYOUT_MS;
   let needLayout = true;
   let rebuilds = 0;
+  const adapterInfo = pw.info();
   let rebuilding = false;
   let elemData = new Float32Array(0);
   const start = performance.now();
@@ -149,6 +209,9 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   async function rebuild() {
     if (rebuilding) return;
     rebuilding = true;
+    art?.clear();
+    art = null;
+    document.querySelector("[data-gpu-season]")?.removeAttribute("data-gpu-season");
     try {
       pw.free();
     } catch {
@@ -159,12 +222,15 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
       pw.writeAtlas(0, 0, ATLAS_SIZE, ATLAS_SIZE, mirror);
       if (msdf) pw.setMsdf(msdf.w, msdf.h, msdf.data);
       uploadGlyphs();
+      installArt();
       rebuilds++;
       rebuilding = false;
       wake(WAKE_LAYOUT_MS);
     } catch (e) {
       // Plus d'appareil du tout : la page reste son HTML.
       console.warn("[presse-rs] reconstruction impossible", e);
+      api.engine = null;
+      api.measurePaper = undefined;
       root.classList.remove("gl-on");
       canvas.remove();
     }
@@ -174,7 +240,17 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
     raf = 0;
     if (rebuilding) return;
     const now = performance.now();
-    if (!o.onDemand || now < awakeUntil) raf = requestAnimationFrame(frame);
+    if (!turnReady && !benchmark && document.querySelector('button[data-view="week"][aria-pressed="true"]')) {
+      if (lastWeekFrame && now - lastWeekFrame < 100) {
+        weekFrames.push(now - lastWeekFrame);
+        if (weekFrames.length > 48) weekFrames.shift();
+      } else weekFrames.length = 0;
+      if (weekFrames.length === 48) turnReady = [...weekFrames].sort((a, b) => a - b)[45]! < 17.5;
+      lastWeekFrame = now;
+    } else lastWeekFrame = 0;
+    if (benchmark) {
+      /* image du banc pilotée par la file GPU */
+    } else if (!o.onDemand || now < awakeUntil) raf = requestAnimationFrame(frame);
     else if (restFullScale()) raf = requestAnimationFrame(frame);
     else {
       asleep = true;
@@ -202,15 +278,58 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
       const reveal = reduced ? 1 : e.revealStart < 0 ? 0 : Math.min(1, (now - e.revealStart) / dur);
       const ms = text.morphSince.get(e.el);
       const morph = ms === undefined || reduced ? 1 : Math.min(1, (now - ms) / MORPH_MS);
-      elemData.set([r.left, r.top, ease(reveal), e.fx, e.count, e.el.isConnected ? 1 : 0, morph, e.kin, ...matOf(e, wallNow, reduced)], i * ELEM_FLOATS);
+      elemData.set(
+        [
+          r.left,
+          r.top,
+          ease(reveal),
+          e.fx,
+          e.count,
+          e.el.isConnected ? 1 : 0,
+          morph,
+          e.kin,
+          ...matOf(e, wallNow, reduced),
+        ],
+        i * ELEM_FLOATS,
+      );
       if (!reduced && matBusy(e, wallNow)) matsBusy = true;
     });
     pw.setElems(elemData.subarray(0, elems.length * ELEM_FLOATS));
     if (matsBusy) awakeUntil = Math.max(awakeUntil, performance.now() + 120);
     const { light: L, lamp: P } = settings.paperLight;
     pw.setLight(L[0], L[1], L[2], L[3], P[0], P[1], P[2], P[3]);
+    const season = document.querySelector<HTMLElement>(".cn-season-opening[data-season]");
+    const age = season
+      ? Math.min(1, (now - Number(season.dataset.started)) / Math.max(1, Number(season.dataset.duration)))
+      : 0;
+    const motif = season ? ["", "printemps", "ete", "automne", "hiver"].indexOf(season.dataset.season ?? "") : 0;
+    if (season && !reduced) {
+      season.dataset.gpuSeason = "";
+      if (age < 1) awakeUntil = Math.max(awakeUntil, now + 80);
+    }
+    const fx = benchmark ?? ([fold, Math.max(0, motif), age, anchor] as const);
+    pw.setPaperEffects(...fx);
+    if (!reduced && fx[1] > 0 && fx[2] > 0 && fx[2] < 1) seasonalFrames++;
     try {
-      pw.render(canvas.clientWidth, cssH, dprNow(), (now - start) / 1000, reduced, motionScale(), paper[0], paper[1], paper[2], o.grain === false ? 0 : 1);
+      if (art?.frame(dprNow(), reduced, rasterBench)) awakeUntil = Math.max(awakeUntil, now + 80);
+    } catch (e) {
+      art?.clear();
+      art = null;
+      console.warn("[presse-rs] décors SVG", e);
+    }
+    try {
+      pw.render(
+        canvas.clientWidth,
+        cssH,
+        dprNow(),
+        (now - start) / 1000,
+        reduced,
+        motionScale(),
+        paper[0],
+        paper[1],
+        paper[2],
+        o.grain === false ? 0 : 1,
+      );
     } catch (e) {
       console.warn("[presse-rs]", e);
       void rebuild();
@@ -223,19 +342,35 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
       asleep = false;
       setGovernorIdle(false);
     }
-    if (!raf && !rebuilding) raf = requestAnimationFrame(frame);
+    if (!raf && !rebuilding && !benchmark) raf = requestAnimationFrame(frame);
   }
   const relayout = () => {
     needLayout = true;
     wake(WAKE_LAYOUT_MS);
   };
-  for (const ev of ["scroll", "wheel", "pointermove", "pointerdown", "pointerup", "keydown", "resize", "focusin"] as const) {
+  for (const ev of [
+    "scroll",
+    "wheel",
+    "pointermove",
+    "pointerdown",
+    "pointerup",
+    "keydown",
+    "resize",
+    "focusin",
+  ] as const) {
     addEventListener(ev, () => wake(), { passive: true });
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) wake(WAKE_LAYOUT_MS);
   });
-  document.addEventListener("scroll",ev=>{if(ev.target instanceof Element && ev.target.closest(".db-host"))relayout();},true);
+  document.addEventListener("carnet-paper", () => wake(600));
+  document.addEventListener(
+    "scroll",
+    (ev) => {
+      if (ev.target instanceof Element && ev.target.closest(".db-host")) relayout();
+    },
+    true,
+  );
   new ResizeObserver(relayout).observe(document.body);
   // Thème clair ↔ sombre : couleurs de l'encre et du papier relues (aucune mutation du DOM ne le signale).
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", relayout);
@@ -253,14 +388,52 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   raf = requestAnimationFrame(frame);
   const initMs = performance.now() - t0;
 
+  api.fold = (value, y) => {
+    fold = turnReady ? value : 0;
+    anchor = y;
+    wake();
+  };
+  api.measurePaper = async (effect, reraster, timing = true) => {
+    if (rebuilding || benchmark) throw new Error("GPU occupé");
+    cancelAnimationFrame(raf);
+    raf = 0;
+    benchmark = effect;
+    rasterBench = reraster;
+    try {
+      const clock = timing && pw.startTiming();
+      const before = performance.now();
+      frame();
+      const gpuMs = clock ? await pw.endTiming() : null;
+      if (timing && !clock) await pw.workDone();
+      return { gpuMs, queueMs: performance.now() - before };
+    } finally {
+      benchmark = null;
+      rasterBench = false;
+    }
+  };
   api.wake = wake;
   api.relayout = relayout;
   api.engine = {
     get asleep() {
       return asleep;
     },
-    loseDevice: () => pw.loseDevice(),
-    stats: () => ({ info: pw.info(), frames: pw.frames(), glyphs: pw.glyphCount(), databaseQuads:text.databaseQuads, rebuilds, layoutMs: Math.round(layoutMs * 10) / 10, initMs: Math.round(initMs), wasmBytes }),
+    loseDevice: () => {
+      pw.loseDevice();
+      wake();
+    },
+    stats: () => ({
+      fold,
+      seasonalFrames,
+      paper: art?.stats() ?? { pages: 0, triangles: 0, painted: 0 },
+      info: adapterInfo,
+      frames: rebuilding ? 0 : pw.frames(),
+      glyphs: text.glyphCount,
+      databaseQuads: text.databaseQuads,
+      rebuilds,
+      layoutMs: Math.round(layoutMs * 10) / 10,
+      initMs: Math.round(initMs),
+      wasmBytes,
+    }),
   };
   return api;
 }

@@ -49,6 +49,11 @@ export function dailyOpening() {
       }, { once: true });
       active.add(node);
       document.body.append(node);
+      if(kind==="saison"){
+        node.dataset.started=String(performance.now());
+        node.dataset.duration=String(Number(node.firstElementChild?.getAnimations()[0]?.effect?.getTiming().duration)||2000);
+        node.dispatchEvent(new Event("carnet-paper",{bubbles:true}));
+      }
     };
     // Deux fenêtres qui ouvrent le carnet ensemble partagent le même passage du jour.
     if (navigator.locks) {
@@ -70,6 +75,7 @@ export function dailyOpening() {
     season(day: string, theme: Theme) {
       once("saison", day, () => {
         const margin = el("div", "cn-season-opening");
+        margin.dataset.season=theme.season;
         margin.style.cssText = paletteStyle(theme.season);
         for (let i = 0; i < 6; i++) {
           const mark = el("span");

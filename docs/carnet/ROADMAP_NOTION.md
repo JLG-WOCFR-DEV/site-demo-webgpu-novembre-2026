@@ -45,15 +45,14 @@ Si « NHS » voulait dire autre chose, seule la partie § 3 change.
 - Core yrs (CRDT) en Rust : entrées (`text` = `Y.Text`, offsets UTF-16), migrations, collections, suivis,
   humeur, préférences, recherche (repli des accents), vues jour/semaine/mois/année. Pages graphiques
   (autocollants, traits, photos) en documents séparés.
-- Rendu : `presse-rs` (wgpu 30, WebGPU) imprime papier et lettres ; effets sans état (crayon, encre fraîche,
-  lumière de l'heure).
+- Le moteur WebGPU `presse-rs` peint le papier, les lettres, les traits et les autocollants. Il anime
+  l’absorption de l’encre, le pli et les particules de saison.
 - Coquille TypeScript : vue réconciliée par clé, dessin au stylet (formes, lasso, annuler), thèmes du mois,
   Réglages, barre basse téléphone, glisser-migrer (comportements `@ui-sdk/core`), copie dans Claude.
 - L’éditeur de blocs conserve les marques, la structure et l’ordre des entrées dans yrs. Le manuel
   et le catalogue des libellés français accompagnent la coquille.
 - La CI locale couvre la saisie, le stockage, les vues, le rendu et la convergence entre répliques.
-- Les pages imbriquées, les bases de données, la palette globale et l’import de carnets entiers
-  relèvent des jalons suivants.
+- Les pages imbriquées, la palette globale et les bases de données fonctionnent hors ligne (P9 et P10).
 
 ---
 
@@ -236,17 +235,26 @@ Sur 10 000 lignes, le p95 est de **2,282 ms** sur Mac ARM64 pour un budget de 10
 
 ---
 
-## 7. P11 — WebGPU : tout ce qui se voit — 3 sessions
+## 7. P11 — WebGPU : tout ce qui se voit — rendu livré, mesure Android en attente
 
-Reprend et étend P5 et P7-L4 dans `presse-rs` (wgpu, WGSL, même code web et bureau).
-- [ ] **Traits et autocollants sur le GPU** (aujourd'hui SVG) : traits en maillage (perfect-freehand porté en
-      Rust), autocollants en atlas SDF ; 1 000 traits à 60 i/s ; le SVG reste en repli sans WebGPU.
-- [ ] **Encre qui diffuse** dans le papier (simulation dans une texture d'état par page, cache borné,
+Reprend et étend P5 et P7-L4 dans `presse-rs` (wgpu et WGSL).
+
+- [x] **Traits et autocollants sur le GPU**. Le moteur triangule les traits avec le port Rust de
+      perfect-freehand et dessine les autocollants depuis un atlas SDF. Sans WebGPU, le carnet utilise le SVG.
+- [x] **Encre qui diffuse** dans le papier (simulation dans une texture d'état par page, cache borné,
       reconstruction après perte de l'appareil) — le « laissé pour P1 » de P5.
-- [ ] **Tourner la page** au GPU : pli et ombre dans `post.wgsl`, piloté par le geste (P7 L4.6), avec
+- [x] **Tourner la page** au GPU : pli et ombre dans `post.wgsl`, piloté par le geste (P7 L4.6), avec
       ressort (`solveSpring` de ui-sdk ou équivalent Rust).
-- [ ] Effets de saison (P7 L9) en particules GPU, une fois par jour, coût mesuré.
+- [x] Effets de saison (P7 L9) en particules GPU, une fois par jour, coût mesuré.
 - [ ] Banc GPU : temps de trame p95 par scène sur le téléphone de référence ; budget 8 ms.
+
+Le banc du carnet propose **Mesurer le papier WebGPU** et **Copier les résultats**. Le parcours
+automatisé vérifie aussi la reconstruction après perte d’appareil, le repli SVG, la proximité
+visuelle des deux peintres, le balayage et la réouverture hors ligne. [Contrat de rendu](effets.md)
+
+Sur Mac Apple M4, les trois scènes de 1 000 traits et un autocollant tiennent **60 i/s**. Le temps GPU au
+95ᵉ percentile atteint **3,459 ms** pour la scène la plus coûteuse, celle des particules de saison.
+Le budget de 8 ms reste à vérifier sur le téléphone de référence. [Mesures par scène](bench-papier.json)
 
 ---
 
@@ -340,6 +348,7 @@ nouvelle version publiée de GPUI.
 | Pages et recherche (P9) | Arborescence, rétroliens, palette, historique et modèles de période disponibles hors ligne. |
 | Éditeur de blocs (P8b) | Édition riche, classement, presse-papiers et annulation locale disponibles. La commande `/` propose aussi le bloc « Vue de base ». |
 | Bases de données et vues (P10) | Une collection devient une base éditable et consultable hors ligne, avec des vues enregistrées et intégrables. Le banc de requêtes respecte le budget de 10 ms. |
+| Rendu WebGPU (P11) | Traits et autocollants, diffusion de l’encre, pli des pages et effets de saison intégrés. Le banc mesure chaque scène. La validation sur le téléphone de référence reste ouverte. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
 | Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |

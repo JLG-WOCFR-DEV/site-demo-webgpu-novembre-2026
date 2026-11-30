@@ -14,7 +14,14 @@ const outIdx = process.argv.indexOf("--out");
 const blocks = process.argv.includes("--blocs");
 const pw = "/opt/pw-browsers";
 const exe = [process.env.PLI_CHROMIUM, ...(existsSync(pw) ? readdirSync(pw).filter((d) => /^chromium-\d+$/.test(d)).map((d) => `${pw}/${d}/chrome-linux64/chrome`) : [])].find((x) => x && existsSync(x));
-const b = await chromium.launch({ headless: true, executablePath: exe, args: ["--ignore-gpu-blocklist","--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"] });
+const b = await chromium.launch({
+  headless: true,
+  executablePath: exe,
+  args: [
+    "--ignore-gpu-blocklist", "--enable-unsafe-webgpu",
+    "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader",
+  ],
+});
 
 /** Compare deux captures PNG dans la page (décodage par le navigateur, rien de lourd côté Node). */
 const compare = (page, a, b) =>
@@ -43,11 +50,14 @@ const compare = (page, a, b) =>
 const results = [];
 for (const dpr of [1, 2]) {
   const ctx = await b.newContext({ viewport: { width: 1200, height: 860 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
+  await ctx.addInitScript(() => {
+    if (!new URL(location.href).searchParams.has("rendu")) Object.defineProperty(navigator, "gpu", { value: undefined });
+  });
   const page = await ctx.newPage();
   // Initialiser une seule fois les décors et les préférences du premier lancement.
   // Les deux moteurs relisent ensuite le même carnet enregistré.
   await page.goto(url);
-  await page.locator(".cn-day.is-today .cn-ink path[data-id]").first().waitFor({ state: "attached" });
+  await page.locator(".cn-day.is-today .cn-ink path[data-id]").first().waitFor({ state: "attached", timeout: 120000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
     await window.__carnet.store.flushPages();
@@ -55,7 +65,7 @@ for (const dpr of [1, 2]) {
   });
   const shots = {};
   for (const r of ["ts", "rs"]) {
-    await page.goto(`${url}?rendu=${r}${blocks ? "&vue=jour&date=2034-03-18&lumiere=non" : ""}`);
+    await page.goto(`${url}?rendu=${r}&lumiere=non${blocks ? "&vue=jour&date=2034-03-18" : ""}`);
     if (blocks) {
       await page.waitForFunction(() => window.__carnet?.core);
       if (r === "ts") {
@@ -76,10 +86,20 @@ for (const dpr of [1, 2]) {
       }
       await page.locator('[data-block-type="heading2"] [data-highlight]').waitFor();
     }
+    // Les décors ont leur comparaison maillage/SDF contre SVG dans carnet-gpu-papier.
+    // Garder le même décor pour isoler la parité du texte et du papier, après le dernier chargement.
+    await page.addStyleTag({
+      content: ".cn-paper-art{display:none!important}.cn-ink path[data-id],.cn-sticker svg{visibility:visible!important}",
+    });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const region = blocks ? page.locator('.cn-day[data-day="2034-03-18"] .cn-row[data-block-type="heading2"]').first() : null;
+    if (region) await region.evaluate((el) => el.scrollIntoView({ block: "nearest", behavior: "instant" }));
     await page.waitForFunction(() => /endormi/.test(document.querySelector("#cn-gpu")?.textContent ?? ""), null, { timeout: 120000 });
     await page.waitForTimeout(500);
-    const region = blocks ? page.locator('.cn-day[data-day="2034-03-18"] .cn-row[data-block-type="heading2"]').first() : page;
-    const capture = await region.screenshot();
+    // Une capture d’élément peut refaire défiler la page et réveiller le peintre après la mesure.
+    const clip = region ? await region.boundingBox() : undefined;
+    if (region && !clip) throw new Error("Bloc absent à la capture");
+    const capture = await page.screenshot({ clip: clip ?? undefined, timeout: 120000 });
     shots[r] = capture.toString("base64");
     if (blocks && outIdx > 0 && dpr === 2) writeFileSync(process.argv[outIdx+1].replace(/\.json$/, "-" + r + ".png"), capture);
   }

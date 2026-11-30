@@ -26,6 +26,7 @@ import { setMotionLevel } from "../motion-scale.ts";
 import type { Presse } from "../presse/lib.ts";
 import type { PresseRs } from "../presse/rs-host.ts";
 
+let paperReport: Awaited<ReturnType<typeof import("./paper-bench.ts").paperBench>> | undefined;
 const TS = new URLSearchParams(location.search).get("rendu") === "ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -202,6 +203,7 @@ async function testInk() {
 }
 async function runAll() {
   if (!p?.engine) return;
+  paperReport=undefined;
   rows.length = 0;
   tbody.replaceChildren();
   for (const b of document.querySelectorAll<HTMLButtonElement>("button")) b.disabled = true;
@@ -249,7 +251,7 @@ async function runBattery() {
 $("#run-all").addEventListener("click", () => void runAll());
 $("#run-battery").addEventListener("click", () => void runBattery());
 $("#copy").addEventListener("click", () => {
-  const data = JSON.stringify({ device: $("#device").textContent, rendu: TS ? "ts" : "rs", ua: navigator.userAgent, dpr: devicePixelRatio, screen: [screen.width, screen.height], governor: governorState(), rows }, null, 2);
+  const data = JSON.stringify({ device: $("#device").textContent, rendu: TS ? "ts" : "rs", ua: navigator.userAgent, dpr: devicePixelRatio, screen: [screen.width, screen.height], governor: governorState(), rows, paper: paperReport }, null, 2);
   navigator.clipboard.writeText(data).then(
     () => (status.textContent = mesures.resultatsCopies),
     () => (status.textContent = mesures.copieRefuseeParLeNavigateur),
@@ -277,12 +279,44 @@ void started.then((x) => {
   if (TS) pts = x as Presse;
   if (!x.engine) {
     status.textContent = mesures.renduDeSecours;
-    for (const b of document.querySelectorAll<HTMLButtonElement>("#run-all, #run-battery")) b.disabled = true;
+    for (const b of document.querySelectorAll<HTMLButtonElement>("#run-all, #run-battery, #run-paper")) b.disabled = true;
     return;
   }
+  const button = $<HTMLButtonElement>("#run-paper");
+  button.hidden = TS;
+  button.onclick = async () => {
+    if (!("measurePaper" in x)) return;
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
+    buttons.forEach((b) => (b.disabled = true));
+    paperReport = undefined;
+    rows.length = 0;
+    tbody.replaceChildren();
+    status.textContent = mesures.gpuEnCours;
+    try {
+      const { paperBench } = await import("./paper-bench.ts");
+      paperReport = await paperBench(x);
+      for (const r of paperReport.results) {
+        show({
+          test: r.scene,
+          fps: r.fps,
+          p95: r.frameP95Ms,
+          jank: r.jankPercent,
+          gpu: r.gpuP95Ms,
+          scale: governorState().scale,
+          verdict: (r.gpuP95Ms ?? r.queueP95Ms) <= r.budgetMs ? mesures.tenu : mesures.tropLourd,
+          note: mesures.budgetPapier(r.queueP95Ms),
+        });
+      }
+      status.textContent = mesures.testsTermines;
+    } catch (error) {
+      status.textContent = String(error);
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  };
   fillSource(20);
   status.textContent = mesures.pret;
-  (window as unknown as { __banc: object }).__banc = { runAll, rows, presse: x };
+  (window as unknown as { __banc: object }).__banc = { runAll, rows, presse: x, get paper() { return paperReport; } };
 });
 
 registerPwa();

@@ -46,9 +46,17 @@ fn vnoise(p: vec2f) -> f32 {
 
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4f {
-  let px = in.uv * u.res.xy;
-  let crease=cfx_page_turn(in.uv,u.effects.x,u.effects.w);
-  var col=mix(textureSampleLevel(scene,samp,crease.xy,0.).rgb,u.paper.rgb,crease.w)*crease.z;
+  let px = in.clip.xy;
+  var coord = px;
+  var crease = vec4f(in.uv, 1.0, 0.0);
+  if (u.effects.x != 0.0) {
+    crease = cfx_page_turn(in.uv, u.effects.x, u.effects.w);
+    coord = crease.xy * u.res.xy;
+  }
+  var col = textureSampleLevel(scene, samp, coord / u.res.xy, 0.0).rgb;
+  if (u.effects.x != 0.0) {
+    col = mix(col, u.paper.rgb, crease.w) * crease.z;
+  }
   // Six particules analytiques dans la marge. Aucune allocation entre deux images.
   if(u.effects.y>0. && in.uv.x>0.80){
     let t=u.effects.z;

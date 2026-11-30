@@ -208,6 +208,9 @@ export const archives = {
 } as const;
 
 export const mesures = {
+  traitsGpu:"1 000 traits et autocollant", pliGpu:"Pli de la page", saisonGpu:"Particules de saison",
+  gpuEnCours:"Mesure du papier en cours…",
+  budgetPapier:(ms:number)=>`Envoi et lecture de la file au p95 · ${nombreFr(ms)} ms`,
   adaptateurInconnu: "adaptateur inconnu",
   adaptateurSansNom: "adaptateur sans nom",
   appareil: (description: string) => `Appareil : ${description}`,
@@ -1005,6 +1008,7 @@ export const guide = {
 } as const;
 
 export const pageBanc = {
+  papierGpu:"Mesurer le papier WebGPU",
   actions: "Actions",
   appareilLecture: "Appareil : lecture…",
   banc: "Banc",
