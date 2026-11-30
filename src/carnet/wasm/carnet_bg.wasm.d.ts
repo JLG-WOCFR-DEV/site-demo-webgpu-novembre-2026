@@ -97,6 +97,7 @@ export const carnetpage_new: () => number;
 export const carnetpage_restoreItem: (a: number, b: number, c: number) => [number, number];
 export const carnetpage_takeUpdates: (a: number) => any;
 export const carnetpage_transform: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const importRows: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_free: (a: number, b: number, c: number) => void;

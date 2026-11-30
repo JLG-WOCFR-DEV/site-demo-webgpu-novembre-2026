@@ -1,7 +1,7 @@
 # Carnet sur le Play Store (TWA)
 
 Une TWA (Trusted Web Activity) est la PWA de Carnet ouverte par Chrome en plein écran, sans barre
-d'adresse, livrée comme une application Android. Aucun code applicatif de plus : un petit projet
+d'adresse, livrée comme une application Android. Le widget natif « Aujourd’hui » complète le projet
 Android généré par Bubblewrap, signé, et lié au site par Digital Asset Links (roadmap D2).
 
 ## Ce qui est prêt dans le dépôt
@@ -31,6 +31,9 @@ cd android
 npx @bubblewrap/cli@1 init --manifest https://DOMAINE/carnet/manifest.webmanifest
 #    (ou : npx @bubblewrap/cli@1 update, qui relit twa-manifest.json)
 
+# Installer le widget après chaque génération ou mise à jour Bubblewrap.
+python3 widget/install.py .
+
 # 3. Construire et signer (crée la clé d'envoi à la première fois : la garder hors du dépôt)
 npx @bubblewrap/cli@1 build
 
@@ -50,6 +53,8 @@ adb install app-release-signed.apk
 - [ ] Ouverture hors ligne, après une première ouverture en ligne
 - [ ] Bouton retour : quitte l'application depuis la semaine, revient en arrière ailleurs
 - [ ] Barres d'état et de navigation aux couleurs du papier, clair et sombre
+- [ ] Partager un lien et une photo depuis Android et retrouver les deux dans le jour
+- [ ] Ajouter le widget « Aujourd’hui » et ouvrir le jour depuis l’écran d’accueil
 - [ ] Raccourcis de l'icône (appui long) : Aujourd'hui, Le mois
 - [ ] Recette TalkBack et clavier (carnet-recette.html) dans l'application installée
 - [ ] Sauvegarde `.carnet` : le fichier se télécharge et se restaure

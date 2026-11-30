@@ -1,0 +1,18 @@
+# Emporter son carnet sur mobile
+
+Ouvre **Plus → Réglages → Importer des documents**. Sur ordinateur, les mêmes commandes sont dans les réglages. Après la première ouverture en ligne et la mise en cache de l’application, ces opérations fonctionnent sur l’appareil.
+
+| Source | À sélectionner | Résultat dans Carnet |
+| --- | --- | --- |
+| Notion | L’export « Markdown et CSV » en ZIP | Une page par document et une base par CSV. Les colonnes deviennent des propriétés texte, ce qui conserve les zéros initiaux. |
+| Obsidian ou Markdown | Le dossier, son ZIP ou des fichiers Markdown | Pages et sous-pages. Les liens entre pages du lot sont reconnus, y compris les liens Obsidian dont le nom désigne une seule page. |
+| Apple Notes | Des notes exportées en HTML | Les paragraphes, titres et mises en forme compatibles sont convertis en blocs. |
+| Day One ou Journal | Un JSON contenant un tableau ou une liste `entries` | Chaque note rejoint son jour d’origine selon `creationDate` ou `date`. Le texte peut venir de `text`, `body` ou `content`. |
+
+Le rapport indique le résultat par fichier. Les documents identiques sont reconnus à leur chemin et à leur contenu. Les pièces jointes de ces exports sont signalées comme ignorées. La sélection est limitée à 64 Mio après décompression.
+
+**Exporter les pages en Markdown et CSV** produit un ZIP lisible dans un éditeur ou un tableur. Pour retrouver aussi les dessins, les photos et les réglages du carnet, utilise la sauvegarde complète **Exporter**. Pour un PDF, choisis le mois, touche **Imprimer le mois ou enregistrer un PDF**, puis sélectionne l’enregistrement en PDF dans le dialogue d’impression.
+
+**Rappels des tâches datées et horaires** demande l’autorisation d’afficher des notifications sur cet appareil. Carnet vérifie les tâches ouvertes pendant que la page fonctionne. Au retour dans l’application, il peut signaler une échéance des dernières 24 heures si les rappels étaient déjà actifs. Une application fermée ne programme pas d’alarme système.
+
+Sur Android, choisis **Carnet** dans le menu de partage pour ajouter du texte, un lien ou des photos JPEG, PNG ou WebP au jour courant (32 Mio de photos par partage). Sur l’écran d’accueil Android, le widget **Aujourd’hui** ouvre directement cette page. Sa construction est décrite dans le [guide Android](twa.md).

@@ -300,17 +300,15 @@ nouvelle version publiée de GPUI.
 
 ---
 
-## 10. P14 — Vivre avec : mobile, rappels, import — 3 sessions
+## 10. P14 — Imports, exports et rappels sur mobile
 
-- [ ] **Import** : Notion (export Markdown+CSV en zip → pages, bases, propriétés), Markdown/Obsidian (dossier,
-      `[[liens]]`), Apple Notes (HTML), Day One / Journal (JSON) ; rapport d'import lisible ; conversion en Rust.
-- [ ] **Export** : Markdown (un fichier par page, bases en CSV), PDF imprimable d'un mois (mise en page carnet),
-      `.carnet` (inchangé).
-- [ ] **Rappels** : sur une tâche datée et heurée (Notification API dans la TWA Android ; sur le web quand la
-      page est ouverte) ; sans serveur tant que la synchro n'existe pas.
-- [ ] Android : partage vers Carnet (texte, lien, photo → ligne du jour), raccourcis, widget « aujourd'hui »
-      (TWA : à vérifier, sinon application compagnon).
-- [ ] Hors ligne complet hors artefact (service worker déjà là) ; état clair « sur cet appareil / copié ».
+- [x] Importer une archive Notion Markdown + CSV, un dossier Markdown/Obsidian, des notes HTML et un journal JSON. Le rapport détaille les lignes importées et les documents ignorés.
+- [x] Exporter les pages en Markdown, les bases en CSV et imprimer un mois avec ses décors. La sauvegarde complète utilise le format `.carnet`.
+- [x] Recevoir un rappel local pour une tâche ouverte, datée et horaire lorsque Carnet est ouvert.
+- [x] Recevoir du texte, un lien ou une photo dans le jour via le partage Android. Le projet TWA comprend les raccourcis et le widget « Aujourd’hui ».
+- [x] Ouvrir le carnet et utiliser les outils de transfert hors ligne après une première installation. L’interface indique où l’enregistrement a eu lieu.
+
+La [prise en main](imports-exports-rappels.md) détaille les formats et les limites. La [recette de distribution Android](twa.md) reste à réaliser avec le domaine et la signature définitifs.
 
 ---
 
@@ -345,6 +343,7 @@ nouvelle version publiée de GPUI.
 | Bases de données et vues (P10) | Une collection devient une base éditable et consultable hors ligne, avec des vues enregistrées et intégrables. Le banc de requêtes respecte le budget de 10 ms. |
 | Rendu WebGPU (P11) | Traits et autocollants, diffusion de l’encre, pli des pages et effets de saison intégrés. Le banc mesure chaque scène. La validation sur le téléphone de référence reste ouverte. |
 | Bureau GPUI (P12) | Journal et bases en fenêtres natives, dessin et échange de sauvegardes avec le web. Vérifications avec lecteurs d’écran et tablettes physiques en attente. |
+| Imports, exports et rappels (P14) | Transférer ses documents, imprimer le mois et recevoir ses rappels locaux. |
 | Tes appareils (P13) | Synchronisation chiffrée facultative par relais personnel, récupération et liens de lecture. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
@@ -353,7 +352,7 @@ nouvelle version publiée de GPUI.
 Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
 dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. P8b conserve ces traces et couvre les blocs, les marques et l’annulation par ses tests de compatibilité.
 
-Les lots P8 à P14 décrivent les options à plus long terme. Les bases et le bureau GPUI sont disponibles. Les imports de P14 seront arbitrés séparément. Les sauvegardes locales restent disponibles indépendamment de la synchronisation P13.
+Les lots P8 à P14 décrivent les options à plus long terme. Les bases et le bureau GPUI sont disponibles. Les sauvegardes locales restent disponibles indépendamment de la synchronisation P13.
 
 ## 13. Risques
 

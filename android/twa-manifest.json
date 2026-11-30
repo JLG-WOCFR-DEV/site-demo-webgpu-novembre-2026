@@ -10,14 +10,16 @@
   "navigationColor": "#f5f3ee",
   "navigationColorDark": "#1d1c1a",
   "backgroundColor": "#f5f3ee",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/carnet.html",
   "iconUrl": "https://CHOISIR-LE-DOMAINE/carnet/icon-512.png",
   "maskableIconUrl": "https://CHOISIR-LE-DOMAINE/carnet/icon-maskable-512.png",
   "webManifestUrl": "https://CHOISIR-LE-DOMAINE/carnet/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
@@ -25,9 +27,42 @@
   "appVersionName": "0.1.0",
   "appVersionCode": 1,
   "shortcuts": [
-    { "name": "Aujourd’hui", "shortName": "Jour", "url": "/carnet.html?vue=jour", "chosenIconUrl": "https://CHOISIR-LE-DOMAINE/carnet/icon-192.png" },
-    { "name": "Le mois", "shortName": "Mois", "url": "/carnet.html?vue=mois", "chosenIconUrl": "https://CHOISIR-LE-DOMAINE/carnet/icon-192.png" }
+    {
+      "name": "Aujourd’hui",
+      "shortName": "Jour",
+      "url": "/carnet.html?vue=jour",
+      "chosenIconUrl": "https://CHOISIR-LE-DOMAINE/carnet/icon-192.png"
+    },
+    {
+      "name": "Le mois",
+      "shortName": "Mois",
+      "url": "/carnet.html?vue=mois",
+      "chosenIconUrl": "https://CHOISIR-LE-DOMAINE/carnet/icon-192.png"
+    }
   ],
-  "signingKey": { "path": "./carnet-upload.keystore", "alias": "carnet" },
-  "generatorApp": "bubblewrap-cli"
+  "signingKey": {
+    "path": "./carnet-upload.keystore",
+    "alias": "carnet"
+  },
+  "generatorApp": "bubblewrap-cli",
+  "shareTarget": {
+    "action": "https://CHOISIR-LE-DOMAINE/carnet-recevoir",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "photos",
+          "accept": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    }
+  }
 }

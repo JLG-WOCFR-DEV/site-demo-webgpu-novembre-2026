@@ -71,5 +71,25 @@
   ],
   "display_override": [
     "standalone"
-  ]
+  ],
+  "share_target": {
+    "action": "../carnet-recevoir",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "photos",
+          "accept": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    }
+  }
 }

@@ -95,6 +95,19 @@
         <button class="cn-set-row" id="cn-restore" type="button">{{interfaceCarnet.importerUneSauvegarde}}</button>
         <input id="cn-restore-file" type="file" accept=".carnet,.zip,application/zip" hidden />
       </section>
+      <section class="cn-set" aria-labelledby="cn-transfer-title">
+        <h3 id="cn-transfer-title">{{portage.documents}}</h3>
+        <button type="button" class="cn-set-row" id="cn-import-doc">{{portage.documents}}</button>
+        <input hidden type="file" id="cn-doc-files" multiple accept=".md,.markdown,.csv,.zip,.json,.html,.htm">
+        <button type="button" class="cn-set-row" id="cn-import-dir">{{portage.dossier}}</button>
+        <input hidden type="file" id="cn-dir-files" multiple webkitdirectory>
+        <output id="cn-import-report" aria-label="{{portage.rapport}}" aria-live="polite"></output>
+        <button type="button" class="cn-set-row" id="cn-export-md">{{portage.markdown}}</button>
+        <label>{{portage.mois}} <input id="cn-print-period" type="month"></label>
+        <button type="button" class="cn-set-row" id="cn-print-month">{{portage.imprimer}}</button>
+        <button type="button" class="cn-set-row" id="cn-reminders" aria-pressed="false">{{portage.rappels}}</button>
+        <p class="cn-set-note">{{portage.aide}}</p>
+      </section>
       <section class="cn-set" id="cn-set-cloud" aria-labelledby="cn-set-cloud-h" hidden>
         <h3 id="cn-set-cloud-h">{{interfaceCarnet.copieDansClaude}}</h3>
         <button class="cn-set-row" id="cn-cloud" type="button" aria-pressed="true">{{interfaceCarnet.garderUneCopieDansClaude}}</button>

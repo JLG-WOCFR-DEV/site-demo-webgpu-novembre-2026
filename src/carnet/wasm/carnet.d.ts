@@ -180,6 +180,11 @@ export class CarnetPage {
     transform(id: string, rot: number, scale: number): void;
 }
 
+/**
+ * Frontière des formats d'échange. Les blocs Markdown et HTML passent par readClipboard.
+ */
+export function importRows(source: string, format: string): any;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -280,6 +285,7 @@ export interface InitOutput {
     readonly carnetpage_restoreItem: (a: number, b: number, c: number) => [number, number];
     readonly carnetpage_takeUpdates: (a: number) => any;
     readonly carnetpage_transform: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly importRows: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

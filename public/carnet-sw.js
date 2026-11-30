@@ -7,7 +7,7 @@
  *   fermées, pour ne jamais faire tourner une page ouverte avec un worker plus récent qu'elle
  *   (roadmap § 3.3). La page propose de recharger quand une version attend.
  */
-const VERSION = "carnet-appareils-1";
+const VERSION = "carnet-mobile-1";
 const SHELL = ["./carnet.html", "./carnet-manuel.html", "./carnet-recette.html", "./carnet-banc.html", "./carnet/manifest.webmanifest", "./carnet/icon-192.png", "./sdf/text.json", "./sdf/text.png", "./sdf/stickers.png", "./msdf/display.json", "./msdf/display.png"];
 
 // Les noms des fichiers construits changent à chaque build : on les lit dans les pages, puis dans leurs
@@ -114,4 +114,34 @@ self.addEventListener("fetch", (event) => {
       ),
     );
   }
+});
+
+// Le POST du partage Android survit à la navigation et à une ouverture hors ligne.
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "POST" || url.href !== new URL("./carnet-recevoir", self.location).href) return;
+  event.respondWith(
+    (async () => {
+      const source = await event.request.formData();
+      const images = source.getAll("photos").filter((f) => f instanceof File);
+      if (
+        images.some((f) => !["image/jpeg", "image/png", "image/webp"].includes(f.type)) ||
+        images.reduce((n, f) => n + f.size, 0) > 32 * 1024 * 1024
+      )
+        return new Response("Format de photo non pris en charge ou partage supérieur à 32 Mio.", { status: 400 });
+      const id = crypto.randomUUID();
+      const cache = await caches.open("partages-carnet-v1");
+      await cache.put(new URL("./partages/" + id, self.location), new Response(source));
+      const page = new URL("./carnet.html", self.location);
+      page.searchParams.set("vue", "jour");
+      page.searchParams.set("partage", id);
+      return Response.redirect(page.href, 303);
+    })(),
+  );
+});
+self.addEventListener("notificationclick",event=>{
+  const day=event.notification.data?.day;
+  if(!/^\d{4}-\d\d-\d\d$/.test(day))return;
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL("./carnet.html?vue=jour&date="+day,self.location).href));
 });

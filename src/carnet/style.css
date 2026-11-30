@@ -2618,3 +2618,15 @@ body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan
   max-height: 80dvh;
   overflow-y: auto;
 }
+
+#cn-import-report { display:block; white-space:pre-wrap; max-height:12rem; overflow:auto; overflow-wrap:anywhere; }
+.cn-print-month { display:none; }
+@media print {
+  body:has(> .cn-print-month) > :not(.cn-print-month) {display:none!important}
+  body:has(> .cn-print-month) {display:block!important; overflow:visible!important;height:auto;background:white;color:#1d2840}
+  .cn-print-month {display:block;font:12pt/1.5 Georgia,serif;padding:10mm}
+  .cn-print-month section {border-top:1px solid #bbb;margin-top:1em}
+  .cn-print-month h2 {break-after:avoid;font-size:15pt}
+  .cn-print-month img {max-width:100%;max-height:22cm;object-fit:contain}
+  .cn-print-month p {white-space:pre-wrap;overflow-wrap:anywhere}
+}

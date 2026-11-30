@@ -751,3 +751,56 @@ impl Default for CarnetPage {
         Self::new()
     }
 }
+
+/// Frontière des formats d'échange. Les blocs Markdown et HTML passent par readClipboard.
+#[wasm_bindgen(js_name = importRows)]
+pub fn import_rows(source: &str, format: &str) -> Result<JsValue, JsError> {
+    let source = source.trim_start_matches('\u{feff}');
+    match format {
+        "csv" => {
+            let mut reader = csv::ReaderBuilder::new()
+                .has_headers(false)
+                .from_reader(source.as_bytes());
+            let rows = reader
+                .records()
+                .map(|record| record.map(|r| r.iter().map(str::to_owned).collect::<Vec<_>>()))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(err)?;
+            to_js(&rows)
+        }
+        "json" => {
+            let doc: serde_json::Value = serde_json::from_str(source).map_err(err)?;
+            let entries = doc
+                .as_array()
+                .or_else(|| doc.get("entries").and_then(|v| v.as_array()))
+                .ok_or_else(|| err("Liste d’entrées de journal absente"))?;
+            let rows: Vec<_> = entries
+                .iter()
+                .map(|e| {
+                    let text = e["text"]
+                        .as_str()
+                        .or(e["body"].as_str())
+                        .or(e["content"].as_str())
+                        .unwrap_or("");
+                    let title = e["title"].as_str().unwrap_or("");
+                    let date = e["creationDate"]
+                        .as_str()
+                        .or(e["date"].as_str())
+                        .unwrap_or("");
+                    let body = [title, text]
+                        .into_iter()
+                        .filter(|s| !s.trim().is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n");
+                    (
+                        date,
+                        body,
+                        e["uuid"].as_str().or(e["id"].as_str()).unwrap_or(""),
+                    )
+                })
+                .collect();
+            to_js(&rows)
+        }
+        _ => Err(err("Format de journal inconnu")),
+    }
+}

@@ -642,14 +642,20 @@ await step("glisser une ligne vers un autre jour (souris, doigt) : elle migre", 
   const cdp2 = await m.newCDPSession(p2);
   const n2 = await p2.evaluate(() => window.__carnet.ctx.now);
   const row2 = p2.locator(`[data-block="day:${n2}"] .cn-row:not(.cn-ghost)`, { hasText: "Course" });
-  await row2.scrollIntoViewIfNeeded();
+  // Placer la ligne au milieu pour atteindre aussi le jour précédent sur un petit écran.
+  await row2.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
   const a = await row2.locator(".cn-text").boundingBox();
   const dest = await p2.evaluate((n) => {
     const bs = [...document.querySelectorAll('#spread [data-block^="day:"]')];
     const i = bs.findIndex((b) => b.dataset.block === `day:${n}`);
-    const b = bs[i - 1] ?? bs[i + 1];
-    const r = b.getBoundingClientRect();
-    return { day: b.dataset.block.slice(4), x: r.left + r.width / 2, y: r.top + 30 };
+    for (const b of [bs[i-1],bs[i+1]].filter(Boolean)) {
+      const r=b.getBoundingClientRect();
+      const y=(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;
+      const x=r.left+r.width/2;
+      if(document.elementFromPoint(x,y)?.closest("[data-block]")===b)
+        return {day:b.dataset.block.slice(4),x,y};
+    }
+    throw Error("Aucun jour voisin accessible au doigt");
   }, n2);
   const pt = (x, y) => [{ x, y, id: 0, radiusX: 4, radiusY: 4, force: 0.5 }];
   await cdp2.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt(a.x + 20, a.y + a.height / 2) });

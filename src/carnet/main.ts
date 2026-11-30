@@ -1,4 +1,4 @@
-import { appareils } from "./textes.ts";
+import { appareils, portage } from "./textes.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
@@ -324,7 +324,7 @@ function showSave(s: SaveState) {
     // Rien sous 300 ms : une écriture rapide ne doit pas faire clignoter l'interface.
     saveT = window.setTimeout(() => (n.textContent = edition.enregistrement), 300);
   } else if (s === "saved") {
-    n.textContent = edition.enregistre;
+    n.textContent = portage.local;
     scheduleCloud();
   }
   else if (s === "error") {
@@ -1391,7 +1391,7 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
     const payload = sealed ? zip([{ name, data }]) : data;
     try {
       await dl.save({ filename: name.replace(/\.carnet$/, ".zip"), data: new Blob([payload as Uint8Array<ArrayBuffer>], { type: "application/zip" }) });
-      markExported();
+      if (name.endsWith(".carnet")) markExported();
       toast(sauvegardes.sauvegardeEnregistree);
     } catch (e) {
       const code = (e as { code?: string }).code;
@@ -1404,7 +1404,7 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
   if (matchMedia("(pointer: coarse)").matches && nav.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: sauvegardes.sauvegardeCarnet });
-      markExported();
+      if (name.endsWith(".carnet")) markExported();
       toast(sauvegardes.sauvegardePartagee);
     } catch (e) {
       if ((e as DOMException).name !== "AbortError") toast(sauvegardes.partageImpossible(e instanceof Error ? e.message : String(e)));
@@ -1416,8 +1416,99 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  markExported();
+  if (name.endsWith(".carnet")) markExported();
   toast(sauvegardes.sauvegardeTelechargee);
+}
+const incomingShare = new URL(location.href).searchParams.get("partage");
+async function takeMobileShare(id: string) {
+  if (!/^[a-f0-9-]{36}$/.test(id) || readOnly) return;
+  await navigator.locks.request("carnet:share:" + id, async () => {
+    const cache = await caches.open("partages-carnet-v1");
+    const path = new URL("./partages/" + id, location.href);
+    const response = await cache.match(path);
+    if (!response) return;
+    const marker = "mobile-share:" + id;
+    if (!core.isDismissed(marker)) {
+      const target = core;
+      const data = await response.formData();
+      const text = ["title", "text", "url"].map((k) => data.get(k)).filter((v): v is string => typeof v === "string" && !!v.trim());
+      const images: string[] = [];
+      for (const f of data.getAll("photos")) if (f instanceof File) images.push(await putMedia((await prepare(f)).blob));
+      const stage = await createCore();
+      try {
+        if (target !== core || readOnly) throw Error(readOnly || portage.documents);
+        stage.apply([core.encodeState()]);
+        const before = stage.stateVector();
+        const place = dayPlace(today());
+        if (text.length) stage.add(place, { kind: "note", text: [...new Set(text)].join("\n") });
+        for (const sha of images) {
+          const line = stage.add(place, { kind: "note", text: portage.photo });
+          stage.setBlockType(line, "image");
+          stage.setBlockOption(line, "image", sha);
+        }
+        stage.dismiss(marker);
+        const update = stage.diff(before);
+        core.apply([update]);
+        store.append([update]);
+        draw();
+      } finally {
+        stage.free();
+      }
+    }
+    await store.flush();
+    await cache.delete(path);
+  });
+}
+function mobileTools() {
+  const report = $("#cn-import-report");
+  for (const [trigger, picker] of [
+    ["#cn-import-doc", "#cn-doc-files"],
+    ["#cn-import-dir", "#cn-dir-files"],
+  ] as const) {
+    const field = $<HTMLInputElement>(picker);
+    $(trigger).onclick = () => field.click();
+    field.onchange = async () => {
+      const files = Array.from(field.files || []);
+      field.value = "";
+      try {
+        await navigator.locks.request("carnet:import", async () => {
+          if (readOnly) throw Error(readOnly);
+          const target = core;
+          const { planImport } = await import("./portability.ts");
+          const { update, report: lines } = await planImport(target, files);
+          if (target !== core || readOnly) throw Error(readOnly || portage.documents);
+          core.apply([update]);
+          store.append([update]);
+          await store.flush();
+          draw();
+          report.textContent = lines.join("\n");
+        });
+      } catch (e) {
+        report.textContent = String(e);
+      }
+    };
+  }
+  $("#cn-export-md").onclick = async () => {
+    try {
+      const { markdownArchive } = await import("./portability.ts");
+      await exportNow(markdownArchive(core, monthOf(ctx.cur)), "carnet-pages-" + today() + ".zip");
+    } catch (e) {
+      toast(String(e));
+    }
+  };
+  const month = $<HTMLInputElement>("#cn-print-period");
+  month.value = monthOf(ctx.cur);
+  $("#cn-print-month").onclick = async () => {
+    try {
+      await store.flushPages();
+      const docs = await pages.all();
+      const { printMonth } = await import("./mobile-tools.ts");
+      const { sharedArt } = await import("./shared-art.ts");
+      await printMonth(core, month.value, (key) => sharedArt(docs.get(key)?.items() || []));
+    } catch (e) {
+      toast(String(e));
+    }
+  };
 }
 $("#cn-backup").addEventListener("click", () => void exportNow());
 
@@ -1969,7 +2060,10 @@ async function boot() {
   $("#cn-draw").addEventListener("click", () => decor!.toggleDraw());
   initShell({
     writeToday,
-    settingsOpened: buildAppearance,
+    settingsOpened: () => {
+      buildAppearance();
+      $<HTMLInputElement>("#cn-print-period").value = monthOf(ctx.cur);
+    },
     pen: { get: () => decor!.penEverywhere, set: (on) => (decor!.penEverywhere = on) },
   });
   const route = readRoute(new URL(location.href), today());
@@ -2035,6 +2129,9 @@ async function boot() {
     showSeason();
   }
   if (seeded) decorateSample();
+  mobileTools();
+  if (incomingShare) void takeMobileShare(incomingShare).catch(e => toast(String(e)));
+  void import("./mobile-tools.ts").then(m => m.reminders(() => core, () => !readOnly, toast));
   void startCloud();
   const pollDevices = () => { if (!document.hidden && navigator.onLine) void exchangeDevices(); };
   pollDevices();

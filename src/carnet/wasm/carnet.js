@@ -1541,6 +1541,31 @@ export class CarnetPage {
     }
 }
 if (Symbol.dispose) CarnetPage.prototype[Symbol.dispose] = CarnetPage.prototype.free;
+
+/**
+ * Frontière des formats d'échange. Les blocs Markdown et HTML passent par readClipboard.
+ * @param {string} source
+ * @param {string} format
+ * @returns {any}
+ */
+export function importRows(source, format) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(source, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(format, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.importRows(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

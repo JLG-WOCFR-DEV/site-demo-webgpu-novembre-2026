@@ -12,7 +12,7 @@
  * Zip minimal : écriture sans compression (le document yrs se compresse peu), lecture des entrées
  * stockées ou compressées (deflate, via DecompressionStream).
  */
-import { archives } from "./textes.ts";
+import { archives, portage } from "./textes.ts";
 import type { Core, PageCore } from "./core.ts";
 
 export const FORMAT = "carnet";
@@ -101,7 +101,7 @@ export function zip(files: { name: string; data: Uint8Array }[]): Uint8Array {
 }
 
 /** Lit un zip (entrées stockées ou deflate) depuis son répertoire central. */
-export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+export async function unzip(bytes: Uint8Array, budget = Infinity): Promise<Map<string, Uint8Array>> {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let e = bytes.length - 22;
   while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
@@ -115,6 +115,9 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
     const method = v.getUint16(p + 10, true);
     const crc = v.getUint32(p + 16, true);
     const csize = v.getUint32(p + 20, true);
+    const expected = v.getUint32(p + 24, true);
+    if (expected > budget) throw Error(portage.archiveGrande);
+    budget -= expected;
     const nlen = v.getUint16(p + 28, true);
     const xlen = v.getUint16(p + 30, true);
     const clen = v.getUint16(p + 32, true);
@@ -126,9 +129,22 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
     let data = bytes.slice(start, start + csize);
     if (method === 8) {
       const s = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-      data = new Uint8Array(await new Response(s).arrayBuffer());
+      const reader = s.getReader();
+      const parts: Uint8Array<ArrayBuffer>[] = [];
+      let size = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > expected) {
+          await reader.cancel();
+          throw Error(archives.fichierAbime(name));
+        }
+        parts.push(value.slice());
+      }
+      data = new Uint8Array(await new Blob(parts).arrayBuffer());
     } else if (method !== 0) throw new Error(archives.compression(method, name));
-    if (crc32(data) !== crc) throw new Error(archives.fichierAbime(name));
+    if (data.length !== expected || crc32(data) !== crc) throw new Error(archives.fichierAbime(name));
     out.set(name, data);
     p += 46 + nlen + xlen + clen;
   }

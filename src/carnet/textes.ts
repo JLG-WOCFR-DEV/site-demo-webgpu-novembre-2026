@@ -1142,3 +1142,24 @@ export const appareils = {
   verrouillee: "Copie chiffrée verrouillée",
   lireCopie: "Copie chiffrée · déverrouille-la pour la lire.",
 };
+
+export const portage = {
+  formatIgnore: (chemin:string) => chemin + " · format ignoré",
+  dejaImporte: (chemin:string) => chemin + " · déjà importé",
+  lignesImportees: (chemin:string, n:number, ignores:number) =>
+    chemin+" · "+n+(n>1?" lignes":" ligne")+(ignores?" · "+ignores+" entrée(s) ou lien(s) ignorés":""),
+  decor:"Décor et photos",
+  archiveGrande:"Archive trop volumineuse.",
+  selectionGrande:"La sélection dépasse 64 Mio.",
+  fichierGrand:"Le fichier dépasse 64 Mio.",
+  vide:"Document vide",
+  sansTitre:"Sans titre",
+  choisirMois:"Choisis un mois.",
+  notificationsRefusees:"Notifications indisponibles ou refusées sur cet appareil.",
+
+  photo:"Photo",
+  documents:"Importer des documents", dossier:"Importer un dossier Markdown", markdown:"Exporter les pages en Markdown et CSV",
+  imprimer:"Imprimer le mois ou enregistrer un PDF", mois:"Mois à imprimer", rappels:"Rappels des tâches datées et horaires",
+  aide:"Les rappels utilisent les notifications de cet appareil lorsque Carnet est ouvert.",
+  rapport:"Rapport d’import", local:"Enregistré sur cet appareil",
+};
