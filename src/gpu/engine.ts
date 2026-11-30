@@ -778,7 +778,15 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   let bend = 0;
   let lastNow = clockNow();
   // Profondeur imprimée de chaque chapitre (px css), qui ne fait que croître.
-  const printDepth = new WeakMap<Element, { shown: number; target: number }>();
+  // `encre` : la génération (encreGen) à laquelle tous les éléments DOM encrés du chapitre (DOM_INK) ont été vus
+  // imprimés. La profondeur ne recule jamais : tant que rien ne change (génération), ils le restent — inutile de les
+  // remesurer à chaque image.
+  const printDepth = new WeakMap<Element, { shown: number; target: number; encre?: number }>();
+  // Des éléments ajoutés, une mise en page refaite, la transition allumée ou coupée : chaque chapitre est revu une fois.
+  let encreGen = 0;
+  let encreAvec = true;
+  const encreObs = new MutationObserver(() => void encreGen++);
+  encreObs.observe(document.body, { childList: true, subtree: true });
   // Ce que le DOM peint lui-même (réglages, code, liens) apparaît quand le
   // front d'impression l'atteint. Le focus clavier imprime tout le chapitre.
   const DOM_INK = ".controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button";
@@ -1022,6 +1030,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     }
     if (needLayout) {
       needLayout = false;
+      encreGen++;
       // Le contenu a pu changer : images ajoutées ou retirées (incrémental, les textures chargées restent), papier.
       images.collect();
       readPaper();
@@ -1260,6 +1269,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const printOn = c.print && !reduced && P.style !== TRANSITION_NONE;
     const atBottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
     let nch = 0;
+    if (printOn !== encreAvec) ((encreAvec = printOn), encreGen++);
     const printEase = 1 - Math.exp(-dt * P.speed);
     for (const ch of menuOpen ? [] : document.querySelectorAll(".chapter, .colophon, [data-gl-print]")) {
       const r = ch.getBoundingClientRect();
@@ -1287,9 +1297,16 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       if (nch < MAX_CHAPTERS && r.bottom > 0 && r.top < cssH) {
         postData.set([r.top * dpr, r.bottom * dpr, st.shown * dpr, 0], PRINT_AT + 4 + nch * 4);
         nch++;
-        for (const el of ch.querySelectorAll<HTMLElement>(DOM_INK)) {
-          const on = !printOn || el.getBoundingClientRect().top - r.top < st.shown - cssH * 0.08;
-          if (el.classList.contains("is-printed") !== on) el.classList.toggle("is-printed", on);
+        // Chapitre dont tout a été vu imprimé à cette génération : rien à remesurer (une requête, et une mesure par
+        // élément, à chaque image, pour rien au repos).
+        if (st.encre !== encreGen) {
+          let tous = true;
+          for (const el of ch.querySelectorAll<HTMLElement>(DOM_INK)) {
+            const on = !printOn || el.getBoundingClientRect().top - r.top < st.shown - cssH * 0.08;
+            if (el.classList.contains("is-printed") !== on) el.classList.toggle("is-printed", on);
+            tous &&= on;
+          }
+          if (tous) st.encre = encreGen;
         }
       }
     }
@@ -1848,6 +1865,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       clearTimeout(attente);
       clearInterval(controle);
       veille.disconnect();
+      encreObs.disconnect();
       for (const e of EVENTS_REVEIL) removeEventListener(e, reveiller, { capture: true });
       document.removeEventListener("visibilitychange", reveiller);
       mqReduit.removeEventListener("change", reveiller);
