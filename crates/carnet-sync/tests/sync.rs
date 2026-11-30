@@ -99,11 +99,8 @@ impl Phone {
             .add(
                 Place::day(day.parse().unwrap()),
                 NewEntry {
-                    kind: None,
                     text: text.into(),
-                    time: None,
-                    priority: false,
-                    idea: false,
+                    ..Default::default()
                 },
             )
             .unwrap();

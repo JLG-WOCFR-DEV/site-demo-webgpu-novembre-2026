@@ -15,7 +15,8 @@
  * suggestion gardée, vol entre les vues) reçoit une fois data-gl-morph-from :
  * ses lettres partent de la source.
  */
-import type { CollectionView, Core, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
+import { el } from "./dom.ts";
+import type { TrackerRow, CollectionView, Core, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
 import { moodName, yearMode } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
 import { describe, skyIcon } from "./weather.ts";
@@ -54,12 +55,6 @@ const STATE_LABEL: Record<Line["state"], string> = { open: "ouverte", done: "fai
 const glyphOf = (e: Line) => (e.departedTo ? (e.scheduled ? "<" : ">") : e.kind === "event" ? "○" : e.kind === "note" ? "–" : GLYPH[e.state]);
 const stateClass = (e: Line) => (e.departedTo ? "migrated" : e.state);
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text != null) n.textContent = text;
-  return n;
-};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function reviewMonthFor(day: Day) {
@@ -569,9 +564,9 @@ function monthPage(host: HTMLElement, mv: MonthView, ctx: RenderCtx, sugIndex: M
   ctx.placeKey = `month:${mv.month}`;
   ctx.dated = true;
   // L'intention du mois : la première note « idée » sans date, en tête, sur la page de garde.
-  const intent = mv.lines.find((e) => e.kind === "note" && e.idea && !e.place.day && !e.departedTo) ?? null;
+  const intent = mv.lines.find((e) => e.kind === "note" && !e.reflection && e.idea && !e.place.day && !e.departedTo) ?? null;
   monthCover(sec, mv.month, intent, ctx);
-  const lines = [...mv.departed, ...mv.lines].filter((e) => e !== intent);
+  const lines = [...mv.departed, ...mv.lines].filter((e) => e !== intent && !isReflection(e));
   const specs = [...mv.suggestions.map((s) => ghostSpec(s, ctx.now)), ...lines.map((e) => entrySpec(e, ctx))];
   ctx.dated = false;
   syncList(sec.querySelector("ol")!, specs);
@@ -641,7 +636,7 @@ function monthCover(sec: HTMLElement, month: string, intent: Line | null, ctx: R
 }
 
 /* ───── Suivis : une grille par mois, une ligne par habitude ───── */
-function trackersBlock(host: HTMLElement, month: string, ctx: RenderCtx) {
+function trackersBlock(host: HTMLElement, month: string, ctx: RenderCtx, rows: TrackerRow[]) {
   let sec = host.querySelector<HTMLElement>(":scope > .cn-trackers");
   if (!sec) {
     sec = el("section", "cn-day cn-trackers");
@@ -664,7 +659,6 @@ function trackersBlock(host: HTMLElement, month: string, ctx: RenderCtx) {
     sec.append(head, wrap, f);
     host.append(sec);
   }
-  const rows = ctx.core.trackers(month);
   const table = sec.querySelector("table")!;
   const n = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate();
   const today = ctx.now.startsWith(month) ? Number(ctx.now.slice(8)) : 0;
@@ -716,6 +710,45 @@ function trackersBlock(host: HTMLElement, month: string, ctx: RenderCtx) {
     tbody.append(tr);
   }
   table.append(cap, thead, tbody);
+}
+
+function isReflection(e: Line) {
+  return e.reflection && e.kind === "note" && !e.place.day && !e.departedTo;
+}
+
+function monthSummary(host: HTMLElement, mv: MonthView, ctx: RenderCtx, trackers: TrackerRow[]) {
+  let details = host.querySelector<HTMLDetailsElement>(".cn-summary");
+  if (!details) {
+    details = el("details", "cn-day cn-summary");
+    details.open = mv.month < monthOf(ctx.now);
+    const title = el("summary", "cn-label", "Bilan");
+    const stats = el("div", "cn-summary-stats");
+    const label = el("label", "cn-summary-label", "Ce que je retiens");
+    label.htmlFor = "in-reflection";
+    const form = el("form", "cn-form cn-reflection-form");
+    form.dataset.reflection = "";
+    form.dataset.month = mv.month;
+    const input = el("input");
+    input.id = label.htmlFor;
+    input.placeholder = "Écrire une note…";
+    input.enterKeyHint = "done";
+    form.append(input);
+    details.append(title, stats, label, el("ol", "cn-log"), form);
+    host.append(details);
+  }
+  const notes = mv.lines.filter(isReflection);
+  syncList(details.querySelector("ol")!, notes.map((e) => entrySpec(e, ctx)));
+  details.querySelector("form")!.hidden = notes.length > 0;
+  const section = details;
+  const refresh = async () => {
+    if (!section.open) return;
+    const { renderSummary } = await import("./summary.ts");
+    if (section.open && section.isConnected && section.ontoggle === refresh) {
+      renderSummary(section.querySelector<HTMLElement>(".cn-summary-stats")!, ctx.core.monthActivity(mv.month), trackers);
+    }
+  };
+  details.ontoggle = refresh;
+  void refresh();
 }
 
 /* ───── Collections : l'index à gauche, la collection ouverte à droite ───── */
@@ -851,7 +884,9 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
     const mv = ctx.core.monthView(monthOf(ctx.cur), ctx.now);
     monthCalendar(left, mv, ctx);
     monthPage(right, mv, ctx, sugIndex);
-    trackersBlock(right, mv.month, ctx);
+    const trackers = ctx.core.trackers(mv.month);
+    trackersBlock(right, mv.month, ctx, trackers);
+    monthSummary(right, mv, ctx, trackers);
   } else if (ctx.view === "year") {
     const yv = ctx.core.yearView(Number(ctx.cur.slice(0, 4)), ctx.now);
     yearModeBar(left);

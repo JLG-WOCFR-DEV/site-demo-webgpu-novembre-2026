@@ -71,12 +71,7 @@ fn belongs(e: &Entry, month: Month) -> bool {
     e.kind == Kind::Task
         && e.state == State::Open
         && e.deleted_at.is_none()
-        && match &e.place.scope {
-            Scope::Day => e.place.day.is_some_and(|d| d.month() == month),
-            Scope::Week(monday) => monday.month() == month,
-            Scope::Month(m) => *m == month,
-            Scope::Collection(_) => false,
-        }
+        && e.place.month() == Some(month)
 }
 
 fn receipt<T: ReadTxn>(meta: &MapRef, txn: &T, key: &str) -> Option<Receipt> {

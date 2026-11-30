@@ -24,6 +24,7 @@ export const carnet_importV0: (a: number, b: number, c: number) => [number, numb
 export const carnet_isDismissed: (a: number, b: number, c: number) => number;
 export const carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const carnet_migrate: (a: number, b: number, c: number, d: any) => [number, number];
+export const carnet_monthActivity: (a: number, b: number, c: number) => [number, number, number];
 export const carnet_monthReview: (a: number, b: number, c: number) => [number, number, number];
 export const carnet_monthView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const carnet_mood: (a: number, b: number, c: number) => [number, number, number];

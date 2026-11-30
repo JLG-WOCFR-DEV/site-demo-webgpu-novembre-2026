@@ -86,7 +86,7 @@ properties » TypeScript ; la cible wasm se construit avec `RUSTC_BOOTSTRAP=1 -Z
 
 ## 2. Lots
 
-Après J1 (L0–L2), L6.1 passe en premier. La recette téléphone, puis un cycle de 30 jours, orientent le choix du lot suivant ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
+Après J1 (L0–L2), la revue L6.1 et le bilan L6.2 ont été réalisés dans cet ordre. La recette téléphone et un cycle de 30 jours orienteront la suite ([ordre révisé](ROADMAP_NOTION.md#12-ordre-et-critères-de-sortie-révision-du-29-novembre-2026)).
 Charge indicative en sessions de travail d'agent (une session ≈ un lot moyen).
 
 ### L0 — Socle : préférences dans le carnet (0,5 session)
@@ -407,13 +407,20 @@ Il vérifie aussi la revue avec
 axe en clair et en sombre. Sur le Mac de développement, la lecture du modèle de revue prend
 0,10 ms en médiane sur le [carnet de référence de 2 952 entrées](bench-core.json).
 
-**L6.2 Bilan du mois** (lecture seule, calculé)
-- [ ] Sur la page du mois, section « Bilan » (repliée tant que le mois n'est pas fini) : tâches faites /
+**L6.2 Bilan du mois** (30 novembre 2026)
+- [x] Sur la page du mois, section « Bilan » (repliée tant que le mois n'est pas fini) : tâches faites /
       ouvertes, événements, jours écrits, humeur moyenne et répartition (5 barres), chaque suivi (jours
       cochés, plus longue série), 3 mots les plus fréquents hors mots vides (liste de mots vides française
       courte dans le module).
-- [ ] Une ligne libre « Ce que je retiens » (entrée note sur la page du mois).
-- [ ] Pas de jugement, pas d'objectif chiffré imposé, pas de notification.
+- [x] Une ligne libre « Ce que je retiens » (entrée note sur la page du mois).
+- [x] Pas de jugement, pas d'objectif chiffré imposé, pas de notification.
+
+Le bilan compte les entrées à leur place actuelle. Une note de semaine appartient au mois de
+son lundi. Un jour écrit correspond à une date qui porte au moins une entrée. La moyenne porte
+sur les humeurs renseignées et les séries de suivi sont limitées au mois affiché.
+La note de bilan se modifie et se retrouve par la recherche comme les autres notes du mois.
+Le parcours automatisé ouvre le bilan hors ligne, modifie la note et la retrouve après
+rechargement. Axe vérifie la section dépliée en clair et en sombre.
 
 **L6.3 Gratitude** (sans changement du core)
 - [ ] Une collection spéciale créée à la demande (« Gratitude »), une ligne par jour proposée au crayon

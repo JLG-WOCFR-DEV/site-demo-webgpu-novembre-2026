@@ -388,6 +388,11 @@ impl Carnet {
         to_js(&self.nb.year_view(year, day(today)?))
     }
 
+    #[wasm_bindgen(js_name = monthActivity)]
+    pub fn month_activity(&self, month: &str) -> Result<JsValue, JsError> {
+        to_js(&self.nb.month_activity(month.parse().map_err(err)?))
+    }
+
     #[wasm_bindgen(js_name = monthView)]
     pub fn month_view(&self, month: &str, today: &str) -> Result<JsValue, JsError> {
         let m: Month = month

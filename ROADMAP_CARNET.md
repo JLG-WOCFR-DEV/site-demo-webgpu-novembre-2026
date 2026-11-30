@@ -437,8 +437,10 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
 
 - [x] **Revue mensuelle L6.1, 29 novembre**. Les tâches des jours, semaines et pages du mois se traitent
       depuis « Faire le point du mois ». Les décisions et leur annulation survivent à la réouverture.
-- [ ] Valider la reprise hors ligne sur téléphone. La recette manuelle Gboard et TalkBack est reportée. Observer
-      un cycle de 30 jours avant de choisir le lot suivant.
+- [x] **Bilan du mois L6.2, 30 novembre**. La page Mois rassemble les compteurs, l’humeur, les séries
+      de suivi et les mots fréquents. « Ce que je retiens » enregistre une note mensuelle modifiable hors ligne.
+- [ ] Valider la reprise sur téléphone et observer un cycle de 30 jours pour orienter la suite.
+      La recette manuelle Gboard et TalkBack est reportée.
 
 #### P8–P14 — « qualité Notion » (à faire, 23 novembre)
 

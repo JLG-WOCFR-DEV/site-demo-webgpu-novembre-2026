@@ -20,6 +20,7 @@ export type Entry = {
   state: State;
   priority: boolean;
   idea: boolean;
+  reflection?: boolean;
   text: string;
   time: string | null;
   place: Place;
@@ -45,6 +46,10 @@ export type DayView = { day: Day; lines: Line[]; departed: Line[]; suggestions: 
 export type WeekView = { monday: Day; days: DayView[]; notes: Line[]; departedNotes: Line[] };
 export type CalendarDay = { day: Day; count: number; headline: string | null };
 export type MonthView = { month: string; calendar: CalendarDay[]; lines: Line[]; departed: Line[]; suggestions: Suggestion[] };
+export type MonthActivity = {
+  done: number; open: number; events: number; writtenDays: number;
+  moods: number[]; texts: string[];
+};
 export type ReviewAction = "carry" | "schedule" | "done" | "cancel";
 export type MonthReview = {
   tasks: Pick<Entry, "id" | "text" | "place">[];
@@ -61,7 +66,7 @@ export type Collection = { id: string; name: string; createdAt: number; count: n
 export type CollectionView = { collection: Collection; lines: Line[]; departed: Line[] };
 export type WeatherDay = { day: Day; code: number; max: number; min: number };
 export type TrackerRow = { id: string; name: string; days: boolean[]; count: number };
-export type NewEntry = { kind?: Kind; text: string; time?: string | null; priority?: boolean; idea?: boolean };
+export type NewEntry = { kind?: Kind; text: string; time?: string | null; priority?: boolean; idea?: boolean; reflection?: boolean };
 export type ImportReport = { imported: number; merged_copies: number; skipped: number };
 
 /** Les signatures typées de la classe générée (qui rend `any` pour les valeurs serde). */
@@ -88,6 +93,7 @@ export interface Core {
   importV0(json: string): ImportReport;
   weekView(anyDay: Day, today: Day): WeekView;
   dayView(day: Day, today: Day, limit: number): DayView;
+  monthActivity(month: string): MonthActivity;
   monthReview(month: string): MonthReview;
   reviewTask(month: string, id: string, action: ReviewAction, date?: Day): void;
   undoReview(month: string, id: string, token: string): void;

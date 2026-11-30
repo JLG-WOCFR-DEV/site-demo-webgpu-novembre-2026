@@ -12,6 +12,7 @@
 //! par `apply_update`.
 
 pub mod review;
+pub mod summary;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -114,6 +115,15 @@ impl Place {
             day: Some(d),
         }
     }
+    fn month(&self) -> Option<Month> {
+        match &self.scope {
+            Scope::Day => self.day.map(|day| day.month()),
+            Scope::Week(monday) => Some(monday.month()),
+            Scope::Month(month) => Some(*month),
+            Scope::Collection(_) => None,
+        }
+    }
+
     fn check(&self) -> Result<(), Error> {
         match (&self.scope, self.day) {
             (Scope::Day, None) => Err(Error::Invalid("une entrée du jour a une date".into())),
@@ -153,6 +163,8 @@ pub struct Entry {
     pub state: State,
     pub priority: bool,
     pub idea: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reflection: bool,
     pub text: String,
     pub time: Option<String>,
     pub place: Place,
@@ -171,6 +183,8 @@ pub struct NewEntry {
     pub priority: bool,
     #[serde(default)]
     pub idea: bool,
+    #[serde(default)]
+    pub reflection: bool,
 }
 
 /// Version du schéma du document que ce code sait écrire. Les migrations vont vers l'avant seulement :
@@ -384,6 +398,7 @@ fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
         state,
         priority: get_bool(m, t, "priority"),
         idea: get_bool(m, t, "idea"),
+        reflection: get_bool(m, t, "reflection"),
         text,
         time: get_str(m, t, "time"),
         place: Place { scope, day },
@@ -603,6 +618,9 @@ impl Notebook {
             }
             if e.priority {
                 m.insert(txn, "priority", true);
+            }
+            if e.reflection {
+                m.insert(txn, "reflection", true);
             }
             if e.idea {
                 m.insert(txn, "idea", true);

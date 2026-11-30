@@ -806,6 +806,74 @@ await step("revue mensuelle sur téléphone : décisions, annuler et reprendre h
   }
 });
 
+await step("bilan du mois : compteurs, humeur, note modifiable et reprise hors ligne", async () => {
+  const mobile = await b.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  try {
+    const q = await mobile.newPage();
+    // Le carnet démarre avec sa vraie horloge. Basculer ensuite sur un mois sans exemples.
+    const selected = url + "?vue=mois&date=2034-03-17";
+    await q.goto(selected);
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await q.clock.setFixedTime(new Date(2034, 2, 17, 12));
+    await q.locator("#today").click();
+    const panel = q.locator("details.cn-summary");
+    const toggle = panel.locator("summary");
+    eq(await panel.evaluate(e => e.open), false, "mois en cours replié");
+    await q.click("#next");
+    eq(await panel.evaluate(e => e.open), false, "mois futur replié");
+    await q.click("#prev");
+    await mobile.setOffline(true);
+    await toggle.click();
+    await panel.getByText("Aucune humeur notée").waitFor();
+    await q.locator("#in-month").fill(". Relire");
+    await q.locator("#in-month").press("Enter");
+    await q.waitForFunction(() => document.querySelector(".cn-summary-totals div:nth-child(2) dd")?.textContent === "1");
+    await q.locator(".cn-mpage .cn-row", { hasText: "Relire" }).locator("[data-act=cycle]").click();
+    await q.waitForFunction(() => document.querySelector(".cn-summary-totals dd")?.textContent === "1");
+    await q.evaluate(() => {
+      const {core, store} = window.__carnet;
+      core.setMood("2034-03-01", 2);
+      core.setMood("2034-03-04", 5);
+      const tracker = core.createTracker("Lire quelques pages");
+      for (const d of ["01", "02", "04"]) core.toggleTracker(tracker, "2034-03-" + d);
+      store.commit();
+    });
+    const field = panel.getByRole("textbox", { name: "Ce que je retiens" });
+    await field.fill(". Garder du temps");
+    await field.press("Enter");
+    await panel.getByText("Humeur moyenne · 3,5 / 5").waitFor();
+    eq(await panel.locator(".cn-summary-moods li > span:last-child").allTextContents(), ["0 jours","1 jour","0 jours","0 jours","1 jour"], "répartition");
+    await panel.getByText("Lire quelques pages · 3 jours cochés · plus longue série de 2 jours").waitFor();
+    const note = panel.getByRole("button", { name: "Modifier : . Garder du temps", exact: true });
+    await note.click();
+    await panel.getByRole("textbox", { name: "Modifier l’entrée" }).fill("Garder mes soirées libres");
+    await q.keyboard.press("Control+Enter");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await q.addScriptTag({ content: readFileSync(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    for (const colorScheme of ["light", "dark"]) {
+      await q.emulateMedia({ colorScheme });
+      eq(await q.evaluate(async () => (await window.axe.run(document.querySelector(".cn-summary"), {
+        runOnly: ["wcag2a", "wcag2aa", "best-practice"],
+      })).violations.map(v => v.id)), [], "accessibilité du bilan " + colorScheme);
+    }
+    ok(await panel.evaluate(e => e.scrollWidth <= e.clientWidth), "débordement du bilan");
+    await q.reload();
+    await q.waitForFunction(() => window.__carnet?.core);
+    eq(await panel.evaluate(e => e.open), false, "mois en cours replié à la réouverture");
+    await q.tap("#cn-more-open");
+    await q.tap('#cn-more [data-proxy="cn-search"]');
+    await q.locator(".cn-search-input").fill("mes soirées libres");
+    await q.locator(".cn-hit").first().click();
+    await panel.getByRole("button", { name: "Modifier : Garder mes soirées libres" }).waitFor();
+    eq(await q.evaluate(() => window.__carnet.core.all().filter(e => e.reflection).map(e => [e.kind, e.place.scope])), [["note", "month:2034-03"]], "une seule note mensuelle après édition");
+    await q.click("#prev");
+    await panel.getByText("Aucune humeur notée").waitFor();
+    eq(await panel.evaluate(e => e.open), true, "mois passé déplié");
+  } finally {
+    await mobile.close();
+  }
+});
+
 await b.close();
 console.log(failed ? `\n${failed} échec(s)` : "\nTout passe.");
 process.exit(failed ? 1 : 0);

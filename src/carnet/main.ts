@@ -306,15 +306,20 @@ spread.addEventListener("submit", (ev) => {
   }
   let raw = input.value;
   let place: Place;
-  if (f.dataset.intent !== undefined && f.dataset.month) {
-    // Intention du mois (page de garde, P7-L2) : une note « idée » sans date sur la page du mois.
+  if ((f.dataset.intent !== undefined || f.dataset.reflection !== undefined) && f.dataset.month) {
     const text = raw.trim();
     if (!text) return;
-    const id = act(() => core.add(monthPlace(f.dataset.month!), { kind: "note", text, time: null, priority: false, idea: true }));
-    if (id === undefined) return;
-    ctx.fresh?.add(id);
-    input.value = "";
-    draw();
+    const place = monthPlace(f.dataset.month);
+    const reflection = f.dataset.reflection !== undefined;
+    const id = act(() => {
+      const id = core.add(place, { kind: "note", text, idea: !reflection, reflection });
+      ctx.fresh?.add(id);
+      return id;
+    });
+    if (id !== undefined && reflection) {
+      spread.querySelector<HTMLElement>(`li[data-id="${id}"] [data-act="edit"]`)?.focus({ preventScroll: true });
+      input.value = "";
+    }
     return;
   }
   if (f.dataset.month) {
@@ -947,6 +952,8 @@ async function reveal(e: Entry) {
   requestAnimationFrame(() => {
     const li = spread.querySelector<HTMLElement>(`li[data-id="${CSS.escape(e.id)}"]`);
     if (!li) return;
+    const details = li.closest("details");
+    if (details) details.open = true;
     li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     li.classList.remove("is-found");
     void li.offsetWidth;

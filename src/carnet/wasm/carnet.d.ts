@@ -55,6 +55,7 @@ export class Carnet {
      */
     keep(key: string, on: string): string;
     migrate(id: string, to: any): void;
+    monthActivity(month: string): any;
     monthReview(month: string): any;
     monthView(month: string, today: string): any;
     /**
@@ -182,6 +183,7 @@ export interface InitOutput {
     readonly carnet_isDismissed: (a: number, b: number, c: number) => number;
     readonly carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly carnet_migrate: (a: number, b: number, c: number, d: any) => [number, number];
+    readonly carnet_monthActivity: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthReview: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_mood: (a: number, b: number, c: number) => [number, number, number];
