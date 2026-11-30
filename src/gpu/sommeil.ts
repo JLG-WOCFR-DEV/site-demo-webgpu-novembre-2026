@@ -22,6 +22,9 @@ export type Sommeil = {
   idem(data: ArrayLike<number>, extra?: number[]): boolean;
   invalidate(): void;
   wake(): void;
+  /** L'image suivante dans `ms` (à l'heure du mur), pas à la prochaine image de l'écran : la boucle reste éveillée
+   *  sans rappel inutile entre deux (cadence film d'un fond animé). Une entrée, une mutation l'avancent aussitôt. */
+  plusTard(ms: number): void;
   stop(): void;
   readonly asleep: boolean;
   /** Vrai pendant la première image après un sommeil : l'écart avec l'image d'avant n'est pas un pas d'image, une
@@ -47,6 +50,8 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
   let stopped = false;
   let sleeping = false;
   let woke = false;
+  let attente: ReturnType<typeof setTimeout> | 0 = 0;
+  let differe = -1;
   const tick = (t: number) => {
     raf = 0;
     if (stopped) return;
@@ -58,6 +63,18 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     // Un wake() pendant l'image (une capture, un fond animé) a déjà demandé la suivante : en demander une seconde
     // doublerait la boucle à chaque image.
     if (raf) return;
+    if (differe >= 0) {
+      const ms = differe;
+      differe = -1;
+      attente = setTimeout(() => {
+        attente = 0;
+        if (stopped || raf) return;
+        // Comme au sortir du sommeil : l'écart n'est pas un pas d'image.
+        woke = true;
+        raf = requestAnimationFrame(tick);
+      }, ms);
+      return;
+    }
     if (same < REST_FRAMES) raf = requestAnimationFrame(tick);
     else sleeping = true;
   };
@@ -68,6 +85,12 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
   };
   const wake = () => {
     same = 0;
+    differe = -1;
+    if (attente) {
+      clearTimeout(attente);
+      attente = 0;
+      woke = true;
+    }
     if (!raf && !stopped) rouse();
   };
   for (const e of EVENTS_REVEIL) addEventListener(e, wake, { capture: true, passive: true });
@@ -76,7 +99,7 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
   mo?.observe(root!, { attributes: true, childList: true, subtree: true, characterData: true });
   // Le passage de contrôle : une seule image ; si elle est identique, la boucle se rendort aussitôt.
   const safety = setInterval(() => {
-    if (document.hidden || raf || stopped) return;
+    if (document.hidden || raf || attente || stopped) return;
     same = REST_FRAMES - 1;
     rouse();
   }, SAFETY_MS);
@@ -99,16 +122,21 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
       wake();
     },
     wake,
+    plusTard(ms) {
+      same = 0;
+      differe = Math.max(0, ms);
+    },
     stop() {
       stopped = true;
       cancelAnimationFrame(raf);
+      clearTimeout(attente);
       for (const e of EVENTS_REVEIL) removeEventListener(e, wake, { capture: true });
       document.removeEventListener("visibilitychange", wake);
       mo?.disconnect();
       clearInterval(safety);
     },
     get asleep() {
-      return !raf;
+      return !raf && !attente;
     },
     get woke() {
       return woke;

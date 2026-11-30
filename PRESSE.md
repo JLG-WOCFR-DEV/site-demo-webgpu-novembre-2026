@@ -34,7 +34,8 @@ p.destroy();                 // démonter : la page revient à son HTML (les com
 simulation, image chargée, données qui changent), chaque image ; une seconde après la dernière entrée et 30 images aux
 données identiques, la **cadence film** : 24 images par seconde, calées sur le grain (qui ne change que 24 fois par
 seconde) — le grain reste le même, les autres animations de fond (vague des lettres, plaques procédurales, effets
-Canvas UI) passent à 24 images par seconde. En mouvement réduit, l'heure ne compte plus : le moteur **dort** (aucun
+Canvas UI) passent à 24 images par seconde ; entre deux, le moteur attend sur une minuterie, sans rappel à chaque
+image de l'écran (de même la galerie au fond animé). En mouvement réduit, l'heure ne compte plus : le moteur **dort** (aucun
 rappel), réveillé par une entrée, une mutation du DOM ou `relayout()`, avec une image de contrôle toutes les 3 s.
 Pour qu'il dorme, les simulations s'arrêtent en mouvement réduit : fluide, lettres de l'ouverture, papier froissé
 (déjà), encre (après un premier étalement), et les matières à traces (`nuages`, `toile`, `gouttes`, `givre`) répondent

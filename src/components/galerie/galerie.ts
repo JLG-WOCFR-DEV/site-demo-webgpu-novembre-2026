@@ -17,9 +17,9 @@
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
 import { loadPhotoArray } from "../../gpu/photos.ts";
 import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
-import { FILM } from "../../gpu/cadence.ts";
+import { FILM, jusquALaTranche } from "../../gpu/cadence.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
-import { frameInterval } from "../../gpu/clock.ts";
+import { frameInterval, timeScale } from "../../gpu/clock.ts";
 import { motionScale } from "../../motion-scale.ts";
 import { claimFlight, type Flight, onArrive, onLeave, onSource, type Source } from "../../presse/flight.ts";
 import { drawCover, onSnapshot, painted } from "../../presse/sweep.ts";
@@ -1256,7 +1256,8 @@ export function mount(root: HTMLElement) {
       }
       const b = box();
       // Échelle du rendu tenue par le gouverneur (D2) : la cadence d'abord, la netteté ensuite.
-      const dpr = Math.min(devicePixelRatio || 1, 2) * renderScale();
+      // Au sortir d'une attente (sommeil, cadence film), l'écart n'est pas une image lente : le gouverneur ne le compte pas.
+      const dpr = Math.min(devicePixelRatio || 1, 2) * renderScale(sleep?.woke);
       const PW = Math.round(b.W * dpr);
       const PH = Math.round(b.H * dpr);
       if (canvas.width !== PW || canvas.height !== PH) {
@@ -1295,11 +1296,12 @@ export function mount(root: HTMLElement) {
       // Rien n'a changé (pas de capture) : ni écriture, ni soumission, et la boucle s'endort. Avec un fond animé, les
       // photos immobiles, seul le fond bouge — des taches qui dérivent en 48 s : la cadence film (24 images par
       // seconde, comme le moteur au calme, src/gpu/cadence.ts), la boucle restant éveillée. Une photo qui bouge
-      // (défilement, survol, ouverture) change l'empreinte : retour à chaque image.
+      // (défilement, survol, ouverture) change l'empreinte : retour à chaque image. Entre deux tranches, la boucle
+      // attend sur une minuterie, sans rappel à chaque image de l'écran.
       if (rec.busy) sleep?.wake();
       else if (sleep?.idem(idata.subarray(0, count * STRIDE), [b.W, b.H, dpr, cfg.perspective, count, wire ? 1 : 0, cfg.shadow])) {
         if (!(cfg.backdrop > 0 && !reduced.matches)) return;
-        sleep.wake();
+        sleep.plusTard(jusquALaTranche(now / 1000) * timeScale());
         if (Math.floor((now / 1000) * FILM) === trancheFond) return;
       }
       trancheFond = Math.floor((now / 1000) * FILM);

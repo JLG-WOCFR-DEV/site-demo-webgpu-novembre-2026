@@ -7,6 +7,10 @@ let file: ((t: number) => void)[] = [];
 let suivant = 1;
 g.requestAnimationFrame = (fn: (t: number) => void) => (file.push(fn), suivant++);
 g.cancelAnimationFrame = () => {};
+// Les minuteries aussi, déroulées à la main.
+let minuteries: { fn: () => void; ms: number; id: number }[] = [];
+g.setTimeout = (fn: () => void, ms: number) => (minuteries.push({ fn, ms, id: suivant }), suivant++);
+g.clearTimeout = (id: number) => void (minuteries = minuteries.filter((m) => m.id !== id));
 g.addEventListener = () => {};
 g.removeEventListener = () => {};
 g.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
@@ -40,5 +44,40 @@ test("sans changement, la boucle s'endort ; wake() la relance", () => {
   s.wake();
   assert.equal(file.length, 1);
   assert.ok(!s.asleep);
+  s.stop();
+});
+
+test("plusTard() : la boucle reste éveillée sans rappel entre deux images ; wake() l'avance", () => {
+  file = [];
+  minuteries = [];
+  const data = new Float32Array([1, 2, 3]);
+  const vus: boolean[] = [];
+  const s = sommeil(() => {
+    vus.push(s.woke);
+    if (s.idem(data)) s.plusTard(40);
+  });
+  image(0);
+  image(16);
+  // Deuxième image identique : aucune image demandée, une minuterie de 40 ms à la place.
+  assert.equal(file.length, 0);
+  assert.equal(minuteries.length, 1);
+  assert.equal(minuteries[0]!.ms, 40);
+  assert.ok(!s.asleep);
+  // La minuterie échue : une image, marquée comme une reprise (l'écart n'est pas un pas d'image).
+  minuteries.shift()!.fn();
+  assert.equal(file.length, 1);
+  image(60);
+  assert.equal(vus.at(-1), true);
+  // Des centaines de tranches : la boucle ne s'endort jamais (le fond bouge toujours).
+  for (let i = 0; i < 200; i++) {
+    assert.equal(minuteries.length, 1);
+    minuteries.shift()!.fn();
+    image(100 + i * 40);
+  }
+  assert.ok(!s.asleep);
+  // Une entrée pendant l'attente : la minuterie tombe, l'image vient aussitôt.
+  s.wake();
+  assert.equal(minuteries.length, 0);
+  assert.equal(file.length, 1);
   s.stop();
 });

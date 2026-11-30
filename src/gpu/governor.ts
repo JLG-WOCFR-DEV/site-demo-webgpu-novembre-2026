@@ -89,13 +89,20 @@ function sample(now: number) {
   }
 }
 
-/** Facteur d'échelle du rendu (multiplie devicePixelRatio) ; l'appel compte comme une image dessinée. */
-export function renderScale() {
+/**
+ * Facteur d'échelle du rendu (multiplie devicePixelRatio) ; l'appel compte comme une image dessinée.
+ * `reprise` : la boucle sort d'une attente voulue (cadence film au repos, src/gpu/cadence.ts) — l'écart avec l'image
+ * d'avant n'est pas une image lente, il ne compte pas (sinon 24 images par seconde passeraient pour un écran qui
+ * rame, et la page perdrait sa netteté au repos).
+ */
+export function renderScale(reprise = false) {
   // L'horodatage de l'image (le même pour toutes les boucles rAF de cette image), pas l'heure de l'appel : sinon deux
   // composants appelés à 5 ms d'écart dans une image lourde donnent un « intervalle » de 5 ms, le gouverneur croit
   // l'écran à 144 Hz, juge toutes les images en retard et descend à la moitié de la netteté (texte pixellisé, v69–v71).
   const t = typeof document !== "undefined" ? (document.timeline?.currentTime as number | null | undefined) : null;
-  sample(typeof t === "number" ? t : performance.now());
+  const now = typeof t === "number" ? t : performance.now();
+  if (reprise) last = now;
+  else sample(now);
   return scale;
 }
 

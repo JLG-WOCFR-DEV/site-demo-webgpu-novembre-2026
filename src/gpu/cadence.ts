@@ -25,6 +25,16 @@ export const CONTROLE_MS = 3000;
 
 export type Decision = "rendre" | "sauter" | "dormir";
 
+/** Marge (ms) : une minuterie échue un rien trop tôt laisserait l'image dans la même tranche, un rappel pour rien. */
+const MARGE_MS = 2;
+/**
+ * Le temps (ms, à l'horloge des animations) jusqu'à la tranche suivante du film, à l'heure `t` (s), marge comprise.
+ * Une boucle au calme l'attend sur une minuterie plutôt que de se réveiller à chaque image de l'écran pour rien.
+ */
+export function jusquALaTranche(t: number, film = FILM) {
+  return Math.max(0, ((Math.floor(t * film) + 1) / film - t) * 1000) + MARGE_MS;
+}
+
 /**
  * Empreinte FNV-1a des envois d'une image. Les flottants sont quantifiés au 1/256 : une inertie qui s'éteint en
  * exponentielle déplace encore les choses d'un milliardième de pixel pendant des secondes (voir sommeil.ts).

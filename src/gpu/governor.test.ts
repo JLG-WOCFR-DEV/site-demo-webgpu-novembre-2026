@@ -61,3 +61,16 @@ test("gouverneur : sur un écran à densité 1, jamais sous un pixel par pixel C
   g.devicePixelRatio = 2;
   assert.equal(s, 1, "le texte resterait sans ses traits");
 });
+
+test("gouverneur : la cadence film au repos (une image par 24e de seconde, après attente) ne baisse pas la netteté", () => {
+  // Un écran à 60 Hz, tenu.
+  frames(200, 16.67);
+  assert.equal(renderScale(), 1);
+  // Puis le repos : une image toutes les 41,7 ms, chacune au sortir d'une attente voulue.
+  let s = 1;
+  for (let i = 0; i < 300; i++) ((T += 1000 / 24), (s = renderScale(true)));
+  assert.equal(s, 1);
+  // Les mêmes images, prises pour des images lentes : la netteté baisserait.
+  for (let i = 0; i < 300; i++) ((T += 1000 / 24), (s = renderScale()));
+  assert.ok(s < 1, `échelle ${s}`);
+});

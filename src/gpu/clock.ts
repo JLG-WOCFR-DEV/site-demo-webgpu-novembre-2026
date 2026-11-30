@@ -30,9 +30,13 @@ let interval = 1000 / 60;
 let lastRaf = -1;
 let presentAt = -1;
 let lastOut = 0;
-/** À appeler en tête de chaque boucle rAF, avec son horodatage. Plusieurs boucles dans la même image : sans effet. */
-export function beginFrame(rafT: number) {
+/**
+ * À appeler en tête de chaque boucle rAF, avec son horodatage. Plusieurs boucles dans la même image : sans effet.
+ * `reprise` : la boucle sort d'une attente voulue (cadence film, sommeil) — l'écart n'est pas un intervalle d'image.
+ */
+export function beginFrame(rafT: number, reprise = false) {
   if (!presentOn || rafT === lastRaf) return;
+  if (reprise) lastRaf = -1;
   // Un horodatage d'une autre base de temps (performance.now() simulé par un outil de test, par exemple) : on l'ignore,
   // l'horloge reste celle de performance.now().
   if (Math.abs(rafT - performance.now()) > 250) {

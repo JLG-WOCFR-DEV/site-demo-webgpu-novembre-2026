@@ -5,13 +5,13 @@ import { MAX_RIPPLES } from "./cui.ts";
 import { TIMED } from "./chain.ts";
 import { coverUV, ImageLayer } from "./images.ts";
 import { Recorder, Snapshot, clockNow, type RecordOptions } from "./recorder.ts";
-import { beginFrame, frameInterval } from "./clock.ts";
+import { beginFrame, frameInterval, timeScale } from "./clock.ts";
 import { PAUSE_EVENT, type PauseDetail } from "./hold.ts";
 import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedAtlas, type MsdfMeta } from "./text.ts";
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
-import { cadence, CONTROLE_MS, Empreinte } from "./cadence.ts";
+import { cadence, CONTROLE_MS, Empreinte, jusquALaTranche } from "./cadence.ts";
 import { EVENTS_REVEIL } from "./sommeil.ts";
 import { SlideTransitionPass, type VagueOptions } from "./slide-transition.ts";
 
@@ -891,6 +891,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // qui avance seul) ne donnent aucune entrée. Un observateur, branché pendant le seul sommeil, le réveille.
   let observe = false;
   const veille = new MutationObserver(() => reveiller());
+  // Cadence film : entre deux tranches, le moteur attend sur une minuterie (aucun rappel à chaque image de l'écran).
+  // `reprise` : la première image après une attente — l'écart n'est ni un intervalle d'image (horloge) ni une image
+  // lente (gouverneur).
+  let attente: ReturnType<typeof setTimeout> | 0 = 0;
+  let reprise = false;
   const reveiller = () => {
     if (destroyed) return;
     raisons.reveils++;
@@ -899,7 +904,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       observe = false;
       veille.disconnect();
     }
-    if (!raf) raf = requestAnimationFrame(frame);
+    if (attente) {
+      clearTimeout(attente);
+      attente = 0;
+    }
+    if (!raf) {
+      reprise = true;
+      raf = requestAnimationFrame(frame);
+    }
   };
   {
     const q = device.queue;
@@ -934,8 +946,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   mqReduit.addEventListener("change", reveiller);
   // Le passage de contrôle : endormi, une image toutes les CONTROLE_MS ; identique, le moteur se rendort aussitôt.
   const controle = setInterval(() => {
-    if (raf || destroyed || document.hidden) return;
+    if (raf || attente || destroyed || document.hidden) return;
     cad.controler();
+    reprise = true;
     raf = requestAnimationFrame(frame);
   }, CONTROLE_MS);
 
@@ -943,7 +956,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
     rappels++;
-    if (rafT !== undefined) beginFrame(rafT);
+    const repris = reprise;
+    reprise = false;
+    if (rafT !== undefined) beginFrame(rafT, repris);
     // En pause, rien n'est demandé au canvas (getCurrentTexture) : il garde sa dernière image, il ne se vide pas.
     // Une capture en cours n'est pas suspendue (son horloge n'avance qu'avec les images rendues).
     if (paused || (holds.size > 0 && !recorder)) {
@@ -958,22 +973,30 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       return;
     }
     // Échelle tenue par le gouverneur (D2) : on perd un peu de netteté plutôt que des images.
-    const nextDpr = Math.min(window.devicePixelRatio || 1, 2) * renderScale();
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2) * renderScale(repris);
     const w = Math.round(cssW * nextDpr);
     const h = Math.round(cssH * nextDpr);
-    // Au calme : ce rappel est sauté (cadence film), ou le moteur s'endort. Le gouverneur a déjà compté l'image
-    // (renderScale) : il voit la cadence de l'écran, pas celle du film, et ne baisse pas la netteté pour si peu.
+    // Au calme : le moteur attend la tranche suivante du film, ou s'endort. Le gouverneur ne compte pas l'image qui
+    // suit une attente (renderScale(repris)) : 24 images par seconde voulues ne sont pas des images lentes.
+    const tFilm = (clockNow() - t0) / 1000;
     const decision = cad.debut(performance.now(), {
       force: needLayout || recorder !== null || snapshot.busy || canvas.width !== w || canvas.height !== h || nextDpr !== dpr,
       temps: !motion.reduced,
-      t: (clockNow() - t0) / 1000,
+      t: tFilm,
     });
     if (decision !== "rendre") {
       raisons.sautees++;
       idle = true;
-      if (decision === "dormir") {
-        cancelAnimationFrame(raf);
-        raf = 0;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (decision === "sauter") {
+        attente = setTimeout(() => {
+          attente = 0;
+          if (destroyed || raf) return;
+          reprise = true;
+          raf = requestAnimationFrame(frame);
+        }, jusquALaTranche(tFilm) * timeScale());
+      } else {
         if (!observe) {
           observe = true;
           veille.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -1761,7 +1784,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         // Moyennes glissantes par image (ms) ; gpu : null sans timestamp-query.
         cpu: cpuAvg,
         gpu: canTime ? avg.reduce((x, y) => x + y, 0) : null,
-        cadence: { ...raisons, calme: cad.calme, dort: !raf },
+        cadence: { ...raisons, calme: cad.calme, dort: !raf && !attente, film: !!attente },
       }),
     });
   }
@@ -1813,6 +1836,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     destroy: () => {
       destroyed = true;
       cancelAnimationFrame(raf);
+      clearTimeout(attente);
       clearInterval(controle);
       veille.disconnect();
       for (const e of EVENTS_REVEIL) removeEventListener(e, reveiller, { capture: true });

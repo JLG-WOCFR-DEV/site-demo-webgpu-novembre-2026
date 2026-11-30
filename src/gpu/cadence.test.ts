@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cadence, Empreinte, CALME, FILM, GRACE_MS } from "./cadence.ts";
+import { cadence, Empreinte, CALME, FILM, GRACE_MS, jusquALaTranche } from "./cadence.ts";
 
 const IMAGE = 1000 / 165;
 
@@ -105,4 +105,16 @@ test("empreinte : quantifiée au 1/256, l'heure masquée, les entiers au bit pr�
   assert.notEqual(h((x) => x.ajouter(1, 0, new Uint32Array([0xff121212]))), h((x) => x.ajouter(1, 0, new Uint32Array([0xff121213]))));
   // Plage : seuls les éléments envoyés comptent.
   assert.equal(h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 7, 7]), 0, 2)), h((x) => x.ajouter(1, 0, new Float32Array([1, 2, 9, 9]), 0, 2)));
+});
+
+test("jusquALaTranche : le temps qui reste avant l'image suivante du film", () => {
+  // 24 images par seconde : tranches de 41,67 ms, plus 2 ms de marge.
+  assert.ok(Math.abs(jusquALaTranche(0) - (1000 / 24 + 2)) < 1e-9);
+  assert.ok(Math.abs(jusquALaTranche(0.01) - (1000 / 24 - 10 + 2)) < 1e-9);
+  // Juste avant la limite : la marge seule.
+  const t = 5 / 24 - 1e-6;
+  assert.ok(jusquALaTranche(t) >= 2 && jusquALaTranche(t) < 2.01);
+  // L'heure atteinte, la tranche est bien la suivante.
+  const u = 3.333;
+  assert.equal(Math.floor((u + jusquALaTranche(u) / 1000 + 1e-9) * 24), Math.floor(u * 24) + 1);
 });
