@@ -14,11 +14,13 @@ export class Carnet {
      */
     add(place_: any, entry: any): string;
     all(): any;
+    applyPeriodTemplate(place_: any, lines: any): boolean;
     /**
      * Applique un lot de mises à jour (lecture du stockage au démarrage, réception d'un autre onglet).
      * Une mise à jour illisible arrête le lot : rien n'est perdu côté stockage, l'erreur dit laquelle.
      */
     apply(updates: Array<any>): void;
+    backlinks(target: string): any;
     breakHistory(): void;
     clearHistory(): void;
     /**
@@ -68,6 +70,7 @@ export class Carnet {
      */
     mood(d: string): number;
     moveBlock(id: string, parent?: string | null, before?: string | null): void;
+    movePage(id: string, parent?: string | null, before?: string | null): void;
     constructor();
     /**
      * Une préférence du carnet, si elle est posée.
@@ -92,6 +95,7 @@ export class Carnet {
      * Schéma qui a écrit ce carnet, et celui que ce module sait écrire.
      */
     schema(): number;
+    searchFiltered(query: string, filter: any, limit: number): any;
     /**
      * Recherche (sans accents ni casse), les plus récentes d'abord.
      */
@@ -103,6 +107,7 @@ export class Carnet {
      * Humeur d'un jour : 1 … 5, ou 0 pour l'effacer. Vrai si quelque chose a changé.
      */
     setMood(d: string, level: number): boolean;
+    setPageDetail(id: string, key: string, value: string): void;
     /**
      * Pose une préférence du carnet (P7), ou la retire (`undefined` / `null`). Vrai si elle a changé.
      */
@@ -176,6 +181,8 @@ export interface InitOutput {
     readonly carnet_add: (a: number, b: any, c: any) => [number, number, number, number];
     readonly carnet_all: (a: number) => [number, number, number];
     readonly carnet_apply: (a: number, b: any) => [number, number];
+    readonly carnet_applyPeriodTemplate: (a: number, b: any, c: any) => [number, number, number];
+    readonly carnet_backlinks: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_breakHistory: (a: number) => void;
     readonly carnet_clearHistory: (a: number) => void;
     readonly carnet_collectionView: (a: number, b: number, c: number) => [number, number, number];
@@ -204,6 +211,7 @@ export interface InitOutput {
     readonly carnet_monthView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_mood: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_moveBlock: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly carnet_movePage: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_new: () => number;
     readonly carnet_pref: (a: number, b: number, c: number) => [number, number];
     readonly carnet_prefs: (a: number) => [number, number, number];
@@ -217,10 +225,12 @@ export interface InitOutput {
     readonly carnet_reviewTask: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly carnet_schema: (a: number) => number;
     readonly carnet_search: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly carnet_searchFiltered: (a: number, b: number, c: number, d: any, e: number) => [number, number, number];
     readonly carnet_setBlockOption: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_setBlockType: (a: number, b: number, c: number, d: any) => [number, number];
     readonly carnet_setMarks: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_setMood: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly carnet_setPageDetail: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_setPref: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnet_setState: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_setText: (a: number, b: number, c: number, d: number, e: number) => [number, number];

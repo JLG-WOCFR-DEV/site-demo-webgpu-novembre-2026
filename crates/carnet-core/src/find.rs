@@ -1,6 +1,11 @@
 //! Recherche dans le carnet, et vue de l'année (le « future log » du bullet journal).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeSet, HashMap, HashSet},
+    rc::Rc,
+};
 
 use crate::date::{Day, Month};
 use crate::notebook::{Entry, Kind, Notebook, Scope, State};
@@ -34,6 +39,13 @@ fn fold(s: &str) -> (String, Vec<(u32, u32)>) {
     let mut u16pos = 0u32;
     for c in s.chars() {
         let w = c.len_utf16() as u32;
+        if ('\u{0300}'..='\u{036f}').contains(&c) {
+            for (_, end) in map.iter_mut().rev().take_while(|(_, end)| *end == u16pos) {
+                *end += w;
+            }
+            u16pos += w;
+            continue;
+        }
         let f = fold_char(c);
         let start = out.len();
         if !f.is_empty() {
@@ -78,52 +90,255 @@ pub struct SearchHit {
     pub ranges: Vec<(u32, u32)>,
 }
 
+#[derive(Clone, Default, Deserialize)]
+pub struct SearchFilter {
+    pub kind: Option<Kind>,
+    pub page: Option<String>,
+    pub from: Option<Day>,
+    pub to: Option<Day>,
+    pub state: Option<State>,
+}
+
+// Un octet sentinelle conserve la longueur du fragment, y compris pour le texte UTF-8.
+fn gram(bytes: &[u8]) -> u32 {
+    bytes
+        .iter()
+        .fold(1, |value, &byte| value << 8 | byte as u32)
+}
+fn grams(text: &str) -> HashSet<u32> {
+    (1..=3)
+        .flat_map(|n| text.as_bytes().windows(n).map(gram))
+        .collect()
+}
+
+type Order = (Reverse<i64>, Rc<str>);
+struct IndexedText {
+    key: Order,
+    folded: String,
+    offsets: Vec<(u32, u32)>,
+    links: HashSet<String>,
+}
+#[derive(Default)]
+pub(crate) struct Index {
+    docs: HashMap<Rc<str>, IndexedText>,
+    postings: HashMap<u32, BTreeSet<Order>>,
+    incoming: HashMap<String, BTreeSet<Order>>,
+    by_page: HashMap<String, BTreeSet<Order>>,
+    by_date: BTreeSet<Order>,
+    order: BTreeSet<Order>,
+    pub(crate) counts: HashMap<String, (usize, usize)>,
+}
+
+fn remove<K: std::hash::Hash + Eq>(map: &mut HashMap<K, BTreeSet<Order>>, k: &K, key: &Order) {
+    if let Some(set) = map.get_mut(k) {
+        set.remove(key);
+        if set.is_empty() {
+            map.remove(k);
+        }
+    }
+}
+
+// Pour une période non datée, le filtre porte sur la page du journal.
+fn period_key(e: &Entry, key: &Order) -> Order {
+    let day = e.place.day.or(match e.place.scope {
+        Scope::Week(d) => Some(d),
+        Scope::Month(m) => Some(m.first()),
+        _ => None,
+    });
+    (
+        Reverse(day.map(|d| d.to_days() * 86_400_000).unwrap_or(key.0 .0)),
+        key.1.clone(),
+    )
+}
+
+impl Index {
+    pub(crate) fn replace(&mut self, old: Option<&Entry>, new: Option<&Entry>) {
+        if let Some(e) = old.filter(|e| e.deleted_at.is_none()) {
+            if let Some(doc) = self.docs.remove(e.id.as_str()) {
+                for g in grams(&doc.folded) {
+                    remove(&mut self.postings, &g, &doc.key);
+                }
+                for link in doc.links {
+                    remove(&mut self.incoming, &link, &doc.key);
+                }
+                self.by_date.remove(&period_key(e, &doc.key));
+                self.order.remove(&doc.key);
+                if let Scope::Collection(id) = &e.place.scope {
+                    remove(&mut self.by_page, id, &doc.key);
+                    if let Some(n) = self.counts.get_mut(id) {
+                        n.0 -= 1;
+                        n.1 -= usize::from(e.kind == Kind::Task && e.state == State::Open);
+                    }
+                }
+            }
+        }
+        let Some(e) = new.filter(|e| e.deleted_at.is_none()) else {
+            return;
+        };
+        let when = e
+            .place
+            .day
+            .map(|d| d.to_days() * 86_400_000)
+            .unwrap_or(e.created_at as i64);
+        let key = (Reverse(when), Rc::<str>::from(e.id.as_str()));
+        let (folded, offsets) = fold(&e.text);
+        for g in grams(&folded) {
+            self.postings.entry(g).or_default().insert(key.clone());
+        }
+        let mut links = HashSet::new();
+        for span in &e.spans {
+            for k in ["page", "date"] {
+                if let Some(target) = span.marks.get(k) {
+                    links.insert(target.clone());
+                }
+            }
+        }
+        if e.block == Some(crate::notebook::blocks::BlockType::PageLink) {
+            if let Some(target) = e.options.get("page") {
+                links.insert(target.clone());
+            }
+        }
+        for target in &links {
+            self.incoming
+                .entry(target.clone())
+                .or_default()
+                .insert(key.clone());
+        }
+        if let Scope::Collection(id) = &e.place.scope {
+            self.by_page
+                .entry(id.clone())
+                .or_default()
+                .insert(key.clone());
+            let n = self.counts.entry(id.clone()).or_default();
+            n.0 += 1;
+            n.1 += usize::from(e.kind == Kind::Task && e.state == State::Open);
+        }
+        self.by_date.insert(period_key(e, &key));
+        self.order.insert(key.clone());
+        self.docs.insert(
+            key.1.clone(),
+            IndexedText {
+                key,
+                folded,
+                offsets,
+                links,
+            },
+        );
+    }
+}
 impl Notebook {
-    /// Entrées vivantes contenant tous les mots de `query` (sans tenir compte des accents ni de la casse).
-    /// Les plus récentes d'abord (jour de la place, sinon création).
     pub fn search(&self, query: &str, limit: usize) -> Vec<SearchHit> {
-        let ts = terms(query);
-        if ts.is_empty() {
+        self.search_filtered(query, &SearchFilter::default(), limit)
+    }
+    pub fn search_filtered(&self, query: &str, f: &SearchFilter, limit: usize) -> Vec<SearchHit> {
+        let terms = terms(query);
+        if limit == 0
+            || (terms.is_empty()
+                && f.kind.is_none()
+                && f.page.is_none()
+                && f.from.is_none()
+                && f.to.is_none()
+                && f.state.is_none())
+        {
             return Vec::new();
         }
-        let mut hits: Vec<(f64, SearchHit)> = Vec::new();
-        for e in self.all() {
-            if e.deleted_at.is_some() {
-                continue;
+        self.refresh();
+        let idx = self.index.borrow();
+        let mut candidates = match &f.page {
+            Some(id) => match idx.by_page.get(id) {
+                Some(set) => set,
+                None => return Vec::new(),
+            },
+            None => &idx.order,
+        };
+        for term in &terms {
+            for g in term.as_bytes().windows(3.min(term.len())).map(gram) {
+                let Some(set) = idx.postings.get(&g) else {
+                    return Vec::new();
+                };
+                if set.len() < candidates.len() {
+                    candidates = set;
+                }
             }
-            let (f, map) = fold(&e.text);
+        }
+        let cache = self.cache.borrow();
+        let archived = self.archived_collections();
+        if f.from.zip(f.to).is_some_and(|(a, b)| a > b) {
+            return Vec::new();
+        }
+        let restrict_date = f.from.is_some() || f.to.is_some();
+        let iter: Box<dyn Iterator<Item = &Order>> = if restrict_date {
+            use std::ops::Bound::{Excluded, Included};
+            let newest =
+                f.to.map(|d| (d.to_days() + 1) * 86_400_000 - 1)
+                    .unwrap_or(i64::MAX);
+            let oldest = f
+                .from
+                .map(|d| d.to_days() * 86_400_000)
+                .unwrap_or(i64::MIN + 1);
+            Box::new(idx.by_date.range((
+                Included((Reverse(newest), Rc::from(""))),
+                Excluded((Reverse(oldest - 1), Rc::from(""))),
+            )))
+        } else {
+            Box::new(candidates.iter())
+        };
+        iter.filter_map(|(_, id)| {
+            let e = cache.get(id.as_ref())?;
+            if matches!(&e.place.scope,Scope::Collection(p) if archived.contains(p))
+                || f.kind.is_some_and(|k| k != e.kind)
+                || f.state
+                    .is_some_and(|s| e.kind != Kind::Task || s != e.state)
+                || f.page
+                    .as_ref()
+                    .is_some_and(|p| !matches!(&e.place.scope,Scope::Collection(id) if id==p))
+            {
+                return None;
+            }
+            let doc = idx.docs.get(id)?;
             let mut ranges = Vec::new();
-            let mut all = true;
-            for t in &ts {
-                let found: Vec<usize> = f.match_indices(t.as_str()).map(|(i, _)| i).collect();
-                if found.is_empty() {
-                    all = false;
-                    break;
+            for term in &terms {
+                let mut found = false;
+                for (at, _) in doc.folded.match_indices(term) {
+                    found = true;
+                    ranges.push((doc.offsets[at].0, doc.offsets[at + term.len() - 1].1));
                 }
-                for i in found {
-                    ranges.push((map[i].0, map[i + t.len() - 1].1));
+                if !found {
+                    return None;
                 }
-            }
-            if !all {
-                continue;
             }
             ranges.sort_unstable();
-            ranges.dedup();
-            // Récence : le jour de la place (rendez-vous à venir compris), sinon la création.
-            let when = e
-                .place
-                .day
-                .map(|d| d.to_days() as f64 * 86_400_000.0)
-                .unwrap_or(e.created_at);
-            hits.push((when, SearchHit { entry: e, ranges }));
-        }
-        hits.sort_by(|a, b| {
-            b.0.total_cmp(&a.0)
-                .then_with(|| a.1.entry.id.cmp(&b.1.entry.id))
-        });
-        hits.into_iter().take(limit).map(|(_, h)| h).collect()
+            let mut merged: Vec<(u32, u32)> = Vec::new();
+            for r in ranges {
+                if let Some(p) = merged.last_mut().filter(|p| p.1 >= r.0) {
+                    p.1 = p.1.max(r.1);
+                } else {
+                    merged.push(r);
+                }
+            }
+            Some(SearchHit {
+                entry: e.clone(),
+                ranges: merged,
+            })
+        })
+        .take(limit)
+        .collect()
     }
-
+    pub fn backlinks(&self, target: &str) -> Vec<Entry> {
+        self.refresh();
+        let archived = self.archived_collections();
+        let cache = self.cache.borrow();
+        self.index
+            .borrow()
+            .incoming
+            .get(target)
+            .into_iter()
+            .flatten()
+            .filter_map(|(_, id)| cache.get(id.as_ref()))
+            .filter(|e| !matches!(&e.place.scope,Scope::Collection(p) if archived.contains(p)))
+            .cloned()
+            .collect()
+    }
     /// L'année : pour chaque mois, la page du mois (future log) et l'activité de chaque jour.
     pub fn year_view(&self, year: i32, today: Day) -> YearView {
         let live: Vec<Entry> = self

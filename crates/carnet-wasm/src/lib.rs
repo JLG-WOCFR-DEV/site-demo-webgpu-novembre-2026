@@ -131,6 +131,20 @@ impl Carnet {
 
     /* ───── Commandes ───── */
 
+    #[wasm_bindgen(js_name = applyPeriodTemplate)]
+    pub fn apply_period_template(
+        &mut self,
+        place_: JsValue,
+        lines: JsValue,
+    ) -> Result<bool, JsError> {
+        self.nb
+            .apply_period_template(
+                place(place_)?,
+                serde_wasm_bindgen::from_value(lines).map_err(err)?,
+            )
+            .map_err(err)
+    }
+
     /// `place` : `{ scope: "day" | "week:AAAA-MM-JJ" | "month:AAAA-MM" | "collection:<id>", day: "AAAA-MM-JJ" | null }`.
     /// `entry` : `{ kind?: "task" | "event" | "note", text, time?: "HH:MM", priority?, idea? }`. Rend l'identifiant.
     pub fn add(&mut self, place_: JsValue, entry: JsValue) -> Result<String, JsError> {
@@ -339,6 +353,40 @@ impl Carnet {
         self.nb.restore_collection(id).map_err(err)
     }
 
+    #[wasm_bindgen(js_name=setPageDetail)]
+    pub fn set_page_detail(&mut self, id: &str, key: &str, value: &str) -> Result<(), JsError> {
+        self.nb.set_page_detail(id, key, value).map_err(err)
+    }
+    #[wasm_bindgen(js_name=movePage)]
+    pub fn move_page(
+        &mut self,
+        id: &str,
+        parent: Option<String>,
+        before: Option<String>,
+    ) -> Result<(), JsError> {
+        self.nb
+            .move_page(id, parent.as_deref(), before.as_deref())
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name=searchFiltered)]
+    pub fn search_filtered(
+        &self,
+        query: &str,
+        filter: JsValue,
+        limit: usize,
+    ) -> Result<JsValue, JsError> {
+        let hits = self.nb.search_filtered(
+            query,
+            &serde_wasm_bindgen::from_value(filter).map_err(err)?,
+            limit,
+        );
+        // Une seule traversée de la frontière pour la liste et ses plages UTF-16.
+        let json = serde_json::to_string(&hits).map_err(err)?;
+        js_sys::JSON::parse(&json).map_err(|_| err("résultats illisibles"))
+    }
+    pub fn backlinks(&self, target: &str) -> Result<JsValue, JsError> {
+        to_js(&self.nb.backlinks(target))
+    }
     pub fn collections(&self) -> Result<JsValue, JsError> {
         to_js(&self.nb.collections())
     }

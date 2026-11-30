@@ -41,7 +41,7 @@ fn rank(e: &Entry) -> String {
 
 // Entre deux clés hexadécimales qui ne finissent jamais par zéro. Le suffixe identifie le bloc
 // même si deux appareils choisissent simultanément le même intervalle.
-fn between(left: &str, right: Option<&str>, id: &str) -> String {
+pub(crate) fn between(left: &str, right: Option<&str>, id: &str) -> String {
     let mut result = String::new();
     let mut upper = right;
     for i in 0.. {
@@ -58,6 +58,34 @@ fn between(left: &str, right: Option<&str>, id: &str) -> String {
         }
     }
     result + &hex_id(id) + "8"
+}
+
+pub(crate) fn cut_cycles<'a>(parents: &mut [Option<usize>], id: impl Fn(usize) -> &'a str) {
+    let mut visited = vec![false; parents.len()];
+    for start in 0..parents.len() {
+        let mut path = Vec::new();
+        let mut in_path = HashMap::new();
+        let mut at = Some(start);
+        while let Some(i) = at {
+            if visited[i] {
+                break;
+            }
+            if let Some(&begin) = in_path.get(&i) {
+                let root = *path[begin..]
+                    .iter()
+                    .min_by_key(|&&j: &&usize| id(j))
+                    .unwrap();
+                parents[root] = None;
+                break;
+            }
+            in_path.insert(i, path.len());
+            path.push(i);
+            at = parents[i];
+        }
+        for i in path {
+            visited[i] = true;
+        }
+    }
 }
 
 pub(crate) fn arrange(rows: &mut [Entry]) {
@@ -82,31 +110,7 @@ pub(crate) fn arrange(rows: &mut [Entry]) {
                 })
         })
         .collect();
-    let mut visited = vec![false; rows.len()];
-    for start in 0..rows.len() {
-        let mut path = Vec::new();
-        let mut in_path = HashMap::new();
-        let mut at = Some(start);
-        while let Some(i) = at {
-            if visited[i] {
-                break;
-            }
-            if let Some(&begin) = in_path.get(&i) {
-                let root = *path[begin..]
-                    .iter()
-                    .min_by_key(|&&j: &&usize| &rows[j].id)
-                    .unwrap();
-                parents[root] = None;
-                break;
-            }
-            in_path.insert(i, path.len());
-            path.push(i);
-            at = parents[i];
-        }
-        for i in path {
-            visited[i] = true;
-        }
-    }
+    cut_cycles(&mut parents, |j| rows[j].id.as_str());
     let mut children: HashMap<Option<usize>, Vec<usize>> = HashMap::new();
     for (i, parent) in parents.iter().enumerate() {
         children.entry(*parent).or_default().push(i);

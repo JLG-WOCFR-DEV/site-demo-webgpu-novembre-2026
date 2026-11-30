@@ -51,6 +51,18 @@ export class Carnet {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * @param {any} place_
+     * @param {any} lines
+     * @returns {boolean}
+     */
+    applyPeriodTemplate(place_, lines) {
+        const ret = wasm.carnet_applyPeriodTemplate(this.__wbg_ptr, place_, lines);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+    /**
      * Applique un lot de mises à jour (lecture du stockage au démarrage, réception d'un autre onglet).
      * Une mise à jour illisible arrête le lot : rien n'est perdu côté stockage, l'erreur dit laquelle.
      * @param {Array<any>} updates
@@ -60,6 +72,19 @@ export class Carnet {
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
+    }
+    /**
+     * @param {string} target
+     * @returns {any}
+     */
+    backlinks(target) {
+        const ptr0 = passStringToWasm0(target, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.carnet_backlinks(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
     }
     breakHistory() {
         wasm.carnet_breakHistory(this.__wbg_ptr);
@@ -477,6 +502,31 @@ export class Carnet {
             throw takeFromExternrefTable0(ret[0]);
         }
     }
+    /**
+     * @param {string} id
+     * @param {string | null} [parent]
+     * @param {string | null} [before]
+     */
+    movePage(id, parent, before) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(parent) ? 0 : passStringToWasm0(parent, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(before) ? 0 : passStringToWasm0(before, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.carnet_movePage(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
     constructor() {
         const ret = wasm.carnet_new();
         this.__wbg_ptr = ret;
@@ -649,6 +699,22 @@ export class Carnet {
         return ret >>> 0;
     }
     /**
+     * @param {string} query
+     * @param {any} filter
+     * @param {number} limit
+     * @returns {any}
+     */
+    searchFiltered(query, filter, limit) {
+        const val2 = +limit;
+        const ptr0 = passStringToWasm0(query, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.carnet_searchFiltered(this.__wbg_ptr, ptr0, len0, filter, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Recherche (sans accents ni casse), les plus récentes d'abord.
      * @param {string} query
      * @param {number} limit
@@ -731,6 +797,31 @@ export class Carnet {
             throw takeFromExternrefTable0(ret[1]);
         }
         return ret[0] !== 0;
+    }
+    /**
+     * @param {string} id
+     * @param {string} key
+     * @param {string} value
+     */
+    setPageDetail(id, key, value) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.carnet_setPageDetail(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
     /**
      * Pose une préférence du carnet (P7), ou la retire (`undefined` / `null`). Vrai si elle a changé.
@@ -1504,6 +1595,10 @@ function __wbg_get_imports() {
             const ret = Date.now();
             return ret;
         },
+        __wbg_parse_c3f72b5a24f83c01: function() { return handleError(function (arg0, arg1) {
+            const ret = JSON.parse(getStringFromWasm0(arg0, arg1));
+            return ret;
+        }, arguments); },
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },

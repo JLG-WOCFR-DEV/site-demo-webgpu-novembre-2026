@@ -17,7 +17,7 @@ mod weather;
 
 pub use collection::{Collection, CollectionView};
 pub use date::{Day, Month};
-pub use find::{SearchHit, YearMonth, YearView};
+pub use find::{SearchFilter, SearchHit, YearMonth, YearView};
 pub use import::ImportReport;
 pub use notebook::{
     text_splice, Departure, Entry, Env, Error, Kind, NewEntry, Notebook, Place, Scope, State,

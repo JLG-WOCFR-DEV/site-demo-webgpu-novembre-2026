@@ -71,7 +71,8 @@ export type MonthReview = {
 export type SearchHit = Entry & { ranges: [number, number][] };
 export type YearMonth = { month: string; lines: Line[]; days: number[]; moods: number[]; events: number; open: number; past: boolean; current: boolean };
 export type YearView = { year: number; months: YearMonth[] };
-export type Collection = { id: string; name: string; createdAt: number; count: number; open: number };
+export type SearchFilter = { kind?: Kind; state?: State; page?: string; from?: Day; to?: Day };
+export type Collection = { parent?: string; icon?: string; cover?: number; intention?: string; id: string; name: string; createdAt: number; count: number; open: number };
 export type CollectionView = { collection: Collection; lines: Line[]; departed: Line[] };
 export type WeatherDay = { day: Day; code: number; max: number; min: number };
 export type TrackerRow = { id: string; name: string; days: boolean[]; count: number };
@@ -129,6 +130,11 @@ export interface Core {
   renameCollection(id: string, name: string): void;
   deleteCollection(id: string): void;
   restoreCollection(id: string): void;
+  applyPeriodTemplate(place: Place, lines: NewEntry[]): boolean;
+  movePage(id: string, parent: string | null, before: string | null): void;
+  setPageDetail(id: string, key: "cover" | "icon" | "intention", value: string): void;
+  searchFiltered(query: string, filter: SearchFilter, limit: number): SearchHit[];
+  backlinks(target: string): Entry[];
   collections(): Collection[];
   collectionView(id: string): CollectionView | null;
   createTracker(name: string): string;

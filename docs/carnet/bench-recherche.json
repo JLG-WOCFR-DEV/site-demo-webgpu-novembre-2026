@@ -1,0 +1,50 @@
+{
+  "entries": 10000,
+  "samplesPerQuery": 100,
+  "budgetMs": 8,
+  "platform": "darwin arm64",
+  "cases": [
+    {
+      "query": "cafe",
+      "filter": [],
+      "p95Ms": 1.186
+    },
+    {
+      "query": "quart",
+      "filter": [],
+      "p95Ms": 2.165
+    },
+    {
+      "query": "\"carnet de voyage\"",
+      "filter": [],
+      "p95Ms": 0.428
+    },
+    {
+      "query": "randon 9997",
+      "filter": [],
+      "p95Ms": 0.059
+    },
+    {
+      "query": "introuvable",
+      "filter": [],
+      "p95Ms": 0.004
+    },
+    {
+      "query": "quart",
+      "filter": [
+        "page",
+        "kind"
+      ],
+      "p95Ms": 0.502
+    },
+    {
+      "query": "carnet",
+      "filter": [
+        "from",
+        "to",
+        "state"
+      ],
+      "p95Ms": 0.575
+    }
+  ]
+}

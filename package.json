@@ -17,7 +17,8 @@
     "carnet:e2e": "node tools/carnet-e2e.mjs",
     "test": "node tools/tokens.mjs --check && node --experimental-strip-types --import ./tools/node-raw.mjs --test 'src/**/*.test.ts'",
     "images": "python3 tools/images.py",
-    "test:visual": "node tools/visual/run.mjs"
+    "test:visual": "node tools/visual/run.mjs",
+    "carnet:bench:recherche": "node --experimental-strip-types tools/carnet-bench-recherche.ts"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

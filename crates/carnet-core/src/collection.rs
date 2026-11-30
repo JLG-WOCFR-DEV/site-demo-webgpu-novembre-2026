@@ -18,6 +18,16 @@ pub struct Collection {
     pub id: String,
     pub name: String,
     pub created_at: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intention: Option<String>,
+    #[serde(skip)]
+    rank: String,
     /// Entrées vivantes, et tâches encore ouvertes parmi elles.
     pub count: usize,
     pub open: usize,
@@ -112,58 +122,168 @@ impl Notebook {
         })
     }
 
-    /// Collections vivantes, par date de création (l'identifiant départage).
-    pub fn collections(&self) -> Vec<Collection> {
-        let raw: Vec<(String, String, f64)> = {
-            let t = self.read_txn();
-            match self.meta_ref().get(&t, "collections") {
-                Some(Out::YMap(cols)) => cols
-                    .iter(&t)
-                    .filter_map(|(k, v)| match v {
-                        Out::YMap(c) if num(&c, &t, "deletedAt").is_none() => Some((
-                            k.to_string(),
-                            text(&c, &t, "name").unwrap_or_default(),
-                            num(&c, &t, "createdAt").unwrap_or(0.0),
-                        )),
-                        _ => None,
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            }
+    pub(crate) fn archived_collections(&self) -> std::collections::HashSet<String> {
+        let t = self.read_txn();
+        let Some(Out::YMap(cols)) = self.meta_ref().get(&t, "collections") else {
+            return Default::default();
         };
-        let live: Vec<_> = self
-            .raw_entries()
-            .into_iter()
-            .filter(|e| e.deleted_at.is_none())
-            .collect();
-        let mut v: Vec<Collection> = raw
-            .into_iter()
-            .map(|(id, name, created_at)| {
-                let scope = Scope::Collection(id.clone());
-                let mine = live.iter().filter(|e| e.place.scope == scope);
-                let (count, open) = mine.fold((0, 0), |(c, o), e| {
-                    (
-                        c + 1,
-                        o + usize::from(
-                            e.kind == crate::Kind::Task && e.state == crate::State::Open,
-                        ),
-                    )
-                });
-                Collection {
-                    id,
-                    name,
+        cols.iter(&t)
+            .filter_map(|(id, v)| match v {
+                Out::YMap(c) if num(&c, &t, "deletedAt").is_some() => Some(id.to_string()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Parents avant enfants. Une ancienne collection est à la racine dans son ordre de création.
+    pub fn collections(&self) -> Vec<Collection> {
+        use crate::notebook::tree::{cut_cycles, Position};
+        use std::collections::HashMap;
+        self.refresh();
+        let idx = self.index.borrow();
+        let t = self.read_txn();
+        let Some(Out::YMap(cols)) = self.meta_ref().get(&t, "collections") else {
+            return Vec::new();
+        };
+        let mut rows: Vec<_> = cols
+            .iter(&t)
+            .filter_map(|(id, v)| {
+                let Out::YMap(c) = v else { return None };
+                if num(&c, &t, "deletedAt").is_some() {
+                    return None;
+                }
+                let pos = text(&c, &t, "position")
+                    .and_then(|p| serde_json::from_str::<Position>(&p).ok());
+                let created_at = num(&c, &t, "createdAt").unwrap_or_default();
+                let (count, open) = idx.counts.get(id).copied().unwrap_or_default();
+                Some(Collection {
+                    id: id.to_owned(),
+                    name: text(&c, &t, "name").unwrap_or_default(),
                     created_at,
                     count,
                     open,
-                }
+                    icon: text(&c, &t, "icon"),
+                    intention: text(&c, &t, "intention"),
+                    cover: text(&c, &t, "cover").and_then(|s| s.parse().ok()),
+                    parent: pos.as_ref().and_then(|p| p.parent.clone()),
+                    rank: pos.map(|p| p.rank).unwrap_or_else(|| {
+                        format!(
+                            "{:016x}{}8",
+                            created_at as u64,
+                            id.as_bytes()
+                                .iter()
+                                .map(|b| format!("{b:02x}"))
+                                .collect::<String>()
+                        )
+                    }),
+                })
             })
             .collect();
-        v.sort_by(|a, b| {
-            a.created_at
-                .total_cmp(&b.created_at)
-                .then_with(|| a.id.cmp(&b.id))
-        });
-        v
+        rows.sort_by(|a, b| a.rank.cmp(&b.rank).then_with(|| a.id.cmp(&b.id)));
+        let ids: HashMap<_, _> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p.id.as_str(), i))
+            .collect();
+        let mut parents: Vec<_> = rows
+            .iter()
+            .map(|p| {
+                p.parent
+                    .as_ref()
+                    .and_then(|id| ids.get(id.as_str()).copied())
+            })
+            .collect();
+        cut_cycles(&mut parents, |i| rows[i].id.as_str());
+        let mut children: HashMap<Option<usize>, Vec<usize>> = HashMap::new();
+        for (i, parent) in parents.iter().enumerate().rev() {
+            children.entry(*parent).or_default().push(i);
+        }
+        let mut pending = children.remove(&None).unwrap_or_default();
+        let mut out = Vec::with_capacity(rows.len());
+        while let Some(i) = pending.pop() {
+            let mut p = rows[i].clone();
+            p.parent = parents[i].map(|j| rows[j].id.clone());
+            out.push(p);
+            if let Some(kids) = children.remove(&Some(i)) {
+                pending.extend(kids);
+            }
+        }
+        out
+    }
+
+    fn page_field(&mut self, id: &str, key: &str, value: Option<&str>) -> Result<(), Error> {
+        self.write(|txn, _, meta| {
+            let cols = Self::collections_map(meta, txn);
+            let Some(Out::YMap(c)) = cols.get(txn, id) else {
+                return Err(Error::NotFound(id.into()));
+            };
+            if num(&c, txn, "deletedAt").is_some() {
+                return Err(Error::Deleted(id.into()));
+            }
+            if let Some(value) = value {
+                c.insert(txn, key, value);
+            } else {
+                c.remove(txn, key);
+            }
+            Ok(())
+        })
+    }
+    pub fn set_page_detail(&mut self, id: &str, key: &str, value: &str) -> Result<(), Error> {
+        let value = value.trim();
+        let valid = match key {
+            "icon" => value.chars().count() <= 12,
+            "intention" => value.chars().count() <= 500,
+            "cover" => value.is_empty() || value.parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)),
+            _ => false,
+        };
+        if !valid {
+            return Err(Error::Invalid("détail de page invalide".into()));
+        }
+        self.page_field(id, key, (!value.is_empty()).then_some(value))
+    }
+
+    pub fn move_page(
+        &mut self,
+        id: &str,
+        parent: Option<&str>,
+        before: Option<&str>,
+    ) -> Result<(), Error> {
+        use crate::notebook::tree::{between, Position};
+        let rows = self.collections();
+        let invalid = || Error::Invalid("destination de page invalide".into());
+        let mut at = parent;
+        while let Some(p) = at {
+            if p == id {
+                return Err(invalid());
+            }
+            at = rows
+                .iter()
+                .find(|r| r.id == p)
+                .ok_or_else(invalid)?
+                .parent
+                .as_deref();
+        }
+        let siblings: Vec<_> = rows
+            .iter()
+            .filter(|p| p.id != id && p.parent.as_deref() == parent)
+            .collect();
+        let i = match before {
+            None => siblings.len(),
+            Some(b) => siblings
+                .iter()
+                .position(|p| p.id == b)
+                .ok_or_else(invalid)?,
+        };
+        let left = i
+            .checked_sub(1)
+            .map(|j| siblings[j].rank.as_str())
+            .unwrap_or("");
+        let rank = between(left, siblings.get(i).map(|p| p.rank.as_str()), id);
+        let pos = Position {
+            parent: parent.map(str::to_owned),
+            rank,
+        };
+        self.page_field(id, "position", Some(&serde_json::to_string(&pos).unwrap()))
     }
 
     /// Une collection et ses lignes : tâches ouvertes d'abord, puis par création.

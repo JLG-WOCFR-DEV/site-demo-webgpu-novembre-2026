@@ -251,7 +251,8 @@ pub struct Notebook {
     /// Entrées déjà lues du document : les vues ne relisent que celles qu'une transaction a touchées
     /// (carnet de référence : 20 ms → moins d'1 ms pour une semaine). Tenu à jour par un observateur
     /// profond sur `entries`, donc aussi pour les mises à jour reçues d'ailleurs.
-    cache: RefCell<HashMap<String, Entry>>,
+    pub(crate) index: RefCell<crate::find::Index>,
+    pub(crate) cache: RefCell<HashMap<String, Entry>>,
     dirty: Arc<Mutex<Dirty>>,
 }
 
@@ -481,6 +482,7 @@ impl Notebook {
             env,
             outbox: Vec::new(),
             deferred: Vec::new(),
+            index: RefCell::default(),
             cache: RefCell::new(HashMap::new()),
             dirty,
         }
@@ -638,38 +640,90 @@ impl Notebook {
         };
         let now = self.env.now_ms();
         let id = Ulid::new(now as u64, self.env.random()).to_string();
+        self.edit(|txn, entries, _| {
+            Self::insert_entry(txn, entries, &id, &place, e, time, now);
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
+    fn insert_entry(
+        txn: &mut TransactionMut,
+        entries: &MapRef,
+        id: &str,
+        place: &Place,
+        e: NewEntry,
+        time: Option<String>,
+        now: f64,
+    ) {
         let kind = match e.kind.unwrap_or(Kind::Note) {
             Kind::Task => "task",
             Kind::Event => "event",
             Kind::Note => "note",
         };
-        let id2 = id.clone();
-        self.edit(move |txn, entries, _| {
-            let m = entries.insert(txn, id2.as_str(), MapPrelim::default());
-            m.insert(txn, "text", TextPrelim::new(e.text));
-            m.insert(txn, "kind", kind);
-            m.insert(txn, "state", "open");
-            m.insert(txn, "scope", String::from(place.scope.clone()));
-            if let Some(d) = place.day {
-                m.insert(txn, "day", d.to_string());
+        let m = entries.insert(txn, id, MapPrelim::default());
+        m.insert(txn, "text", TextPrelim::new(e.text));
+        m.insert(txn, "kind", kind);
+        m.insert(txn, "state", "open");
+        m.insert(txn, "scope", String::from(place.scope.clone()));
+        if let Some(d) = place.day {
+            m.insert(txn, "day", d.to_string());
+        }
+        if let Some(t) = time {
+            m.insert(txn, "time", t);
+        }
+        if e.priority {
+            m.insert(txn, "priority", true);
+        }
+        if e.reflection {
+            m.insert(txn, "reflection", true);
+        }
+        if e.idea {
+            m.insert(txn, "idea", true);
+        }
+        m.insert(txn, "createdAt", now);
+        m.insert(txn, "trail", ArrayPrelim::default());
+    }
+
+    /// Une préparation par période. Les identifiants de ligne sont stables, même si
+    /// deux appareils appliquent le modèle avant d'échanger leurs mises à jour.
+    pub fn apply_period_template(
+        &mut self,
+        place: Place,
+        lines: Vec<NewEntry>,
+    ) -> Result<bool, Error> {
+        place.check()?;
+        let (period, day) = match (&place.scope, place.day) {
+            (Scope::Day, Some(d)) => (1u128, d),
+            (Scope::Week(d), None) => (2, *d),
+            (Scope::Month(m), None) => (3, m.first()),
+            _ => return Err(Error::Invalid("période de modèle invalide".into())),
+        };
+        if lines.is_empty()
+            || lines.len() > 16
+            || lines
+                .iter()
+                .any(|e| e.text.trim().is_empty() || e.time.is_some())
+        {
+            return Err(Error::Invalid("lignes de modèle invalides".into()));
+        }
+        let marker = format!("template:{period}:{day}");
+        let now = self.env.now_ms();
+        self.write(move |txn, entries, meta| {
+            if meta.contains_key(txn, &marker) {
+                return Ok(false);
             }
-            if let Some(t) = time {
-                m.insert(txn, "time", t);
+            for (i, e) in lines.into_iter().enumerate() {
+                let key = Ulid::new(
+                    0xffff_ffff_ffff,
+                    (period << 64) | ((day.to_days() as u32 as u128) << 8) | i as u128,
+                )
+                .to_string();
+                Self::insert_entry(txn, entries, &key, &place, e, None, now + i as f64);
             }
-            if e.priority {
-                m.insert(txn, "priority", true);
-            }
-            if e.reflection {
-                m.insert(txn, "reflection", true);
-            }
-            if e.idea {
-                m.insert(txn, "idea", true);
-            }
-            m.insert(txn, "createdAt", now);
-            m.insert(txn, "trail", ArrayPrelim::default());
-            Ok(())
-        })?;
-        Ok(id)
+            meta.insert(txn, marker.as_str(), true);
+            Ok(true)
+        })
     }
 
     /// Remplace le texte par `new`, en n'envoyant que la différence minimale.
@@ -894,33 +948,38 @@ impl Notebook {
     }
 
     /// Relit dans le document les entrées touchées depuis la dernière lecture.
-    fn refresh(&self) {
+    pub(crate) fn refresh(&self) {
         let dirty = std::mem::replace(
             &mut *self.dirty.lock().unwrap_or_else(|e| e.into_inner()),
             Dirty::Ids(HashSet::new()),
         );
         let t = self.doc.transact();
         let mut cache = self.cache.borrow_mut();
+        let mut index = self.index.borrow_mut();
         match dirty {
             Dirty::All => {
-                *cache = self
-                    .entries
-                    .iter(&t)
-                    .filter_map(|(k, v)| match v {
-                        Out::YMap(m) => read_entry(k, &m, &t).map(|e| (k.to_string(), e)),
-                        _ => None,
-                    })
-                    .collect();
+                cache.clear();
+                *index = Default::default();
+                for (id, value) in self.entries.iter(&t) {
+                    if let Out::YMap(m) = value {
+                        if let Some(e) = read_entry(id, &m, &t) {
+                            index.replace(None, Some(&e));
+                            cache.insert(id.to_owned(), e);
+                        }
+                    }
+                }
             }
             Dirty::Ids(ids) => {
                 for id in ids {
-                    match self.entries.get(&t, &id) {
-                        Some(Out::YMap(m)) => match read_entry(&id, &m, &t) {
-                            Some(e) => cache.insert(id, e),
-                            None => cache.remove(&id),
-                        },
-                        _ => cache.remove(&id),
+                    let entry = match self.entries.get(&t, &id) {
+                        Some(Out::YMap(m)) => read_entry(&id, &m, &t),
+                        _ => None,
                     };
+                    let old = cache.remove(&id);
+                    index.replace(old.as_ref(), entry.as_ref());
+                    if let Some(e) = entry {
+                        cache.insert(id, e);
+                    }
                 }
             }
         }
