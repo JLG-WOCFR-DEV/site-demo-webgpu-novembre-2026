@@ -1,3 +1,4 @@
+import type { DbField,DbView,DbSpec,Query,DbResult,Cell } from "./database-types.ts";
 /**
  * Carnet — le core Rust (carnet-core, via carnet-wasm) vu de TypeScript.
  *
@@ -21,7 +22,7 @@ export type ClipBlock = { text: string; spans?: TextSpan[]; block?: BlockType | 
 export type Entry = {
   spans?: TextSpan[];
   block?: BlockType;
-  options?: Partial<Record<"icon" | "color" | "image" | "page" | "view" | "folded", string>>;
+  options?: Partial<Record<"icon" | "color" | "image" | "page" | "view" | "cover" | "folded", string>>;
   parent?: string;
   depth?: number;
   id: string;
@@ -133,6 +134,14 @@ export interface Core {
   applyPeriodTemplate(place: Place, lines: NewEntry[]): boolean;
   movePage(id: string, parent: string | null, before: string | null): void;
   setPageDetail(id: string, key: "cover" | "icon" | "intention", value: string): void;
+  migrateDatabases(): void;
+  enableDatabase(id:string):void;
+  dbSpec(id:string):DbSpec|null;
+  dbField(id:string,field:DbField):void;
+  dbView(id:string,view:DbView):void;
+  dbCell(id:string,row:string,key:string,value:Cell):void;
+  dbRenameRow(id:string,row:string,title:string):void;
+  dbQuery(id:string,query:Query,month:string,offset:number,limit:number):DbResult;
   searchFiltered(query: string, filter: SearchFilter, limit: number): SearchHit[];
   backlinks(target: string): Entry[];
   collections(): Collection[];

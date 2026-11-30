@@ -368,6 +368,67 @@ impl Carnet {
             .move_page(id, parent.as_deref(), before.as_deref())
             .map_err(err)
     }
+    #[wasm_bindgen(js_name=migrateDatabases)]
+    pub fn migrate_databases(&mut self) -> Result<(), JsError> {
+        self.nb.migrate_databases().map_err(err)
+    }
+    #[wasm_bindgen(js_name=enableDatabase)]
+    pub fn enable_database(&mut self, id: &str) -> Result<(), JsError> {
+        self.nb.enable_database(id).map_err(err)
+    }
+    #[wasm_bindgen(js_name=dbSpec)]
+    pub fn db_spec(&self, id: &str) -> Result<JsValue, JsError> {
+        to_js(&self.nb.db_spec(id))
+    }
+    #[wasm_bindgen(js_name=dbField)]
+    pub fn db_field(&mut self, id: &str, f: JsValue) -> Result<(), JsError> {
+        self.nb
+            .db_field(id, serde_wasm_bindgen::from_value(f).map_err(err)?)
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name=dbView)]
+    pub fn db_view(&mut self, id: &str, v: JsValue) -> Result<(), JsError> {
+        self.nb
+            .db_view(id, serde_wasm_bindgen::from_value(v).map_err(err)?)
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name=dbCell)]
+    pub fn db_cell(&mut self, id: &str, row: &str, key: &str, v: JsValue) -> Result<(), JsError> {
+        self.nb
+            .db_cell(
+                id,
+                row,
+                key,
+                serde_wasm_bindgen::from_value(v).map_err(err)?,
+            )
+            .map_err(err)
+    }
+    #[wasm_bindgen(js_name=dbRenameRow)]
+    pub fn db_rename(&mut self, id: &str, row: &str, title: &str) -> Result<(), JsError> {
+        self.nb.db_rename_row(id, row, title).map_err(err)
+    }
+    #[wasm_bindgen(js_name=dbQuery)]
+    pub fn db_query(
+        &self,
+        id: &str,
+        q: JsValue,
+        month: &str,
+        offset: usize,
+        limit: usize,
+    ) -> Result<JsValue, JsError> {
+        let data = self
+            .nb
+            .db_query(
+                id,
+                &serde_wasm_bindgen::from_value(q).map_err(err)?,
+                month.parse().map_err(err)?,
+                offset,
+                limit,
+            )
+            .map_err(err)?;
+        let json = serde_json::to_string(&data).map_err(err)?;
+        js_sys::JSON::parse(&json).map_err(|_| err("base illisible"))
+    }
     #[wasm_bindgen(js_name=searchFiltered)]
     pub fn search_filtered(
         &self,

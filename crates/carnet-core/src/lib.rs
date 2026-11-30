@@ -3,6 +3,7 @@
 //! Voir `ROADMAP_CARNET.md`, § 3.2 (modèle de données) et § 4.3 (tests de convergence).
 
 mod collection;
+pub mod database;
 pub mod date;
 mod find;
 pub mod id;

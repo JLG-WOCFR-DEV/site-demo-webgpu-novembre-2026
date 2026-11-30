@@ -1086,3 +1086,24 @@ export const pageNav = {
     month: ["Mon intention du mois", "Mon objectif du mois", "Bilan du mois"],
   },
 };
+
+export const bases = {
+  title:"Titre", trackers:"Suivis quotidiens", moods:"Humeur quotidienne", convert:"Ouvrir en base de données",
+  property:"Propriété", addProperty:"Ajouter une propriété", addRow:"Ajouter une ligne", row:"Ligne", newView:"Nouvelle vue",
+  view:"Vue", configure:"Configurer la vue", source:"Base source", name:"Nom", kind:"Type", choices:"Choix (un par ligne)",
+  target:"Base liée", operation:"Calcul", sources:"Propriétés du calcul", sum:"Somme", count:"Compte", percent:"Pourcentage coché",
+  yes:"Oui", no:"Non", save:"Enregistrer", cancel:"Annuler", from:"Début", to:"Fin", hour:"Heure", empty:"Sans valeur",
+  blank:"Aucune ligne dans cette vue.", group:"Grouper par", aggregate:"Calculer sur", none:"Aucun", visible:"Colonnes visibles",
+  sort:"Trier par", addSort:"Ajouter un tri", asc:"Croissant", desc:"Décroissant", remove:"Retirer",
+  filter:"Filtres", all:"Toutes les conditions", any:"Au moins une condition", addFilter:"Ajouter une condition",
+  addGroup:"Ajouter un groupe", condition:"Condition", value:"Valeur", compare:"Comparaison", date:"Propriété de date",
+  kinds:{text:"Texte",number:"Nombre",checkbox:"Case",date:"Date et plage",choice:"Choix",multiChoice:"Choix multiples",person:"Personne (réservé)",page:"Lien vers une page",relation:"Relation",formula:"Formule",created:"Création",modified:"Modification"},
+  layouts:{table:"Tableau",board:"Kanban",month:"Calendrier mensuel",week:"Calendrier hebdomadaire",gallery:"Galerie",list:"Liste",timeline:"Chronologie"},
+  operators:{eq:"Est égal à",ne:"Diffère de",contains:"Contient",gt:"Après ou supérieur à",lt:"Avant ou inférieur à",gte:"Supérieur ou égal à",lte:"Inférieur ou égal à",empty:"Est vide"},
+  layout:"Présentation", close:"Fermer", edit:"Modifier la ligne", previous:"Période précédente", next:"Période suivante",
+  noDate:"Sans date",setDate:"Choisir une propriété Date dans la configuration de la vue.",setGroup:"Choisir une propriété de type Choix ou Case pour répartir les cartes.",dateAnchor:"Période affichée",
+  choose:"Choisir", cover:"Couverture de la carte", photo:"Photo", sticker:"Autocollant",missing:"Cette base ou cette vue n’est plus disponible.",
+  embed:"Choisir une base et une vue",missingTarget:"Référence indisponible", fields:"Propriétés", period:"Période", journal:"Revenir au journal",
+  totals:(n:number)=>n.toLocaleString("fr-FR")+(n===1?" ligne":" lignes"), width:(s:string)=>"Largeur de la colonne "+s,
+  transfer:(name:string,list:string)=>name+" · "+list, on:(d:string)=>"Ouvrir le "+d,
+};

@@ -208,7 +208,7 @@ pub struct NewEntry {
 
 /// Version du schéma du document que ce code sait écrire. Les migrations vont vers l'avant seulement :
 /// un carnet marqué d'un schéma plus récent se lit, mais ne s'écrit plus (roadmap § 3.3).
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -251,6 +251,7 @@ pub struct Notebook {
     /// Entrées déjà lues du document : les vues ne relisent que celles qu'une transaction a touchées
     /// (carnet de référence : 20 ms → moins d'1 ms pour une semaine). Tenu à jour par un observateur
     /// profond sur `entries`, donc aussi pour les mises à jour reçues d'ailleurs.
+    pub(crate) databases: RefCell<crate::database::DatabaseIndex>,
     pub(crate) index: RefCell<crate::find::Index>,
     pub(crate) cache: RefCell<HashMap<String, Entry>>,
     dirty: Arc<Mutex<Dirty>>,
@@ -424,7 +425,7 @@ fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
         parent: None,
         depth: 0,
         spans,
-        options: ["icon", "color", "image", "page", "folded", "view"]
+        options: ["icon", "color", "image", "page", "folded", "view", "cover"]
             .into_iter()
             .filter_map(|key| get_str(m, t, key).map(|v| (key.to_owned(), v)))
             .collect(),
@@ -482,6 +483,7 @@ impl Notebook {
             env,
             outbox: Vec::new(),
             deferred: Vec::new(),
+            databases: RefCell::default(),
             index: RefCell::default(),
             cache: RefCell::new(HashMap::new()),
             dirty,
@@ -620,7 +622,7 @@ impl Notebook {
         }
     }
 
-    fn live_map<T: ReadTxn>(entries: &MapRef, t: &T, id: &str) -> Result<MapRef, Error> {
+    pub(crate) fn live_map<T: ReadTxn>(entries: &MapRef, t: &T, id: &str) -> Result<MapRef, Error> {
         let m = Self::entry_map(entries, t, id)?;
         if get_num(&m, t, "deletedAt").is_some() {
             return Err(Error::Deleted(id.to_string()));
@@ -728,6 +730,7 @@ impl Notebook {
 
     /// Remplace le texte par `new`, en n'envoyant que la différence minimale.
     pub fn set_text(&mut self, id: &str, new: &str) -> Result<(), Error> {
+        let now = self.env_now();
         self.edit(|txn, entries, _| {
             let m = Self::live_map(entries, txn, id)?;
             let Some(Out::YText(t)) = m.get(txn, "text") else {
@@ -735,6 +738,7 @@ impl Notebook {
             };
             let old = t.get_string(txn);
             if let Some((start, del, ins)) = text_splice(&old, new) {
+                m.insert(txn, "dbModified", now);
                 if del > 0 {
                     t.remove_range(txn, start, del);
                 }
@@ -754,12 +758,16 @@ impl Notebook {
         delete: u32,
         insert: &str,
     ) -> Result<(), Error> {
+        let now = self.env_now();
         self.edit(|txn, entries, _| {
             let m = Self::live_map(entries, txn, id)?;
             let Some(Out::YText(t)) = m.get(txn, "text") else {
                 return Err(Error::Invalid("texte absent".into()));
             };
             blocks::check_range(&t.get_string(txn), start, delete)?;
+            if delete > 0 || !insert.is_empty() {
+                m.insert(txn, "dbModified", now);
+            }
             if delete > 0 {
                 t.remove_range(txn, start, delete);
             }
@@ -956,13 +964,20 @@ impl Notebook {
         let t = self.doc.transact();
         let mut cache = self.cache.borrow_mut();
         let mut index = self.index.borrow_mut();
+        let mut databases = self.databases.borrow_mut();
+        let db_row = |e: &Entry, m: &MapRef| {
+            (matches!(e.place.scope, Scope::Collection(_)) && e.deleted_at.is_none())
+                .then(|| crate::database::read_row(e, m, &t))
+        };
         match dirty {
             Dirty::All => {
                 cache.clear();
+                *databases = Default::default();
                 *index = Default::default();
                 for (id, value) in self.entries.iter(&t) {
                     if let Out::YMap(m) = value {
                         if let Some(e) = read_entry(id, &m, &t) {
+                            databases.replace(None, db_row(&e, &m).map(|r| (&e, r)));
                             index.replace(None, Some(&e));
                             cache.insert(id.to_owned(), e);
                         }
@@ -976,6 +991,13 @@ impl Notebook {
                         _ => None,
                     };
                     let old = cache.remove(&id);
+                    let new_row = entry
+                        .as_ref()
+                        .and_then(|e| match self.entries.get(&t, &id) {
+                            Some(Out::YMap(m)) => db_row(e, &m).map(|r| (e, r)),
+                            _ => None,
+                        });
+                    databases.replace(old.as_ref(), new_row);
                     index.replace(old.as_ref(), entry.as_ref());
                     if let Some(e) = entry {
                         cache.insert(id, e);

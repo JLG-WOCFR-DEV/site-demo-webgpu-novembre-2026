@@ -35,11 +35,18 @@ export class Carnet {
      */
     cycleState(id: string): any;
     dayView(d: string, today: string, limit: number): any;
+    dbCell(id: string, row: string, key: string, v: any): void;
+    dbField(id: string, f: any): void;
+    dbQuery(id: string, q: any, month: string, offset: number, limit: number): any;
+    dbRenameRow(id: string, row: string, title: string): void;
+    dbSpec(id: string): any;
+    dbView(id: string, v: any): void;
     deleteCollection(id: string): void;
     deleteTracker(id: string): void;
     delete(id: string): void;
     diff(state_vector: Uint8Array | number[]): Uint8Array;
     dismiss(key: string): void;
+    enableDatabase(id: string): void;
     /**
      * Le document entier, en une mise à jour (checkpoint, sauvegarde `.carnet`).
      */
@@ -61,6 +68,7 @@ export class Carnet {
      */
     keep(key: string, on: string): string;
     makeTask(id: string): void;
+    migrateDatabases(): void;
     migrate(id: string, to: any): void;
     monthActivity(month: string): any;
     monthReview(month: string): any;
@@ -191,11 +199,18 @@ export interface InitOutput {
     readonly carnet_createTracker: (a: number, b: number, c: number) => [number, number, number, number];
     readonly carnet_cycleState: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_dayView: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly carnet_dbCell: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => [number, number];
+    readonly carnet_dbField: (a: number, b: number, c: number, d: any) => [number, number];
+    readonly carnet_dbQuery: (a: number, b: number, c: number, d: any, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly carnet_dbRenameRow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly carnet_dbSpec: (a: number, b: number, c: number) => [number, number, number];
+    readonly carnet_dbView: (a: number, b: number, c: number, d: any) => [number, number];
     readonly carnet_delete: (a: number, b: number, c: number) => [number, number];
     readonly carnet_deleteCollection: (a: number, b: number, c: number) => [number, number];
     readonly carnet_deleteTracker: (a: number, b: number, c: number) => [number, number];
     readonly carnet_diff: (a: number, b: number, c: number) => [number, number, number, number];
     readonly carnet_dismiss: (a: number, b: number, c: number) => [number, number];
+    readonly carnet_enableDatabase: (a: number, b: number, c: number) => [number, number];
     readonly carnet_encodeState: (a: number) => [number, number];
     readonly carnet_formatText: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly carnet_get: (a: number, b: number, c: number) => [number, number, number];
@@ -206,6 +221,7 @@ export interface InitOutput {
     readonly carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly carnet_makeTask: (a: number, b: number, c: number) => [number, number];
     readonly carnet_migrate: (a: number, b: number, c: number, d: any) => [number, number];
+    readonly carnet_migrateDatabases: (a: number) => [number, number];
     readonly carnet_monthActivity: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthReview: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_monthView: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];

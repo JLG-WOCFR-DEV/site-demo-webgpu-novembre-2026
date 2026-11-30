@@ -1,0 +1,8 @@
+{
+  "rows": 10000,
+  "samples": 100,
+  "resultPage": 48,
+  "p95Ms": 2.282,
+  "budgetMs": 10,
+  "platform": "darwin arm64"
+}

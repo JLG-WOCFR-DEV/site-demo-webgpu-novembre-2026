@@ -196,8 +196,19 @@ impl Notebook {
         value: Option<&str>,
     ) -> Result<(), Error> {
         let valid = match (key, value) {
-            ("icon" | "color" | "image" | "page" | "folded" | "view", None) => true,
+            ("icon" | "color" | "image" | "page" | "folded" | "view" | "cover", None) => true,
             ("icon", Some(s)) => !s.is_empty() && s.chars().count() <= 12,
+            ("cover", Some(s)) => {
+                s.strip_prefix("photo:")
+                    .is_some_and(|id| id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+                    || s.strip_prefix("sticker:").is_some_and(|id| {
+                        !id.is_empty()
+                            && id.len() <= 64
+                            && id.bytes().all(|b| {
+                                b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_')
+                            })
+                    })
+            }
             ("color", v) => valid_mark("highlight", v),
             ("image", Some(s)) => s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()),
             ("page" | "view", v) => valid_mark("page", v),
@@ -207,10 +218,17 @@ impl Notebook {
         if !valid {
             return Err(Error::Invalid("option de bloc invalide".into()));
         }
+        let now = self.env_now();
         self.edit(|txn, entries, meta| {
             let m = Self::live_map(entries, txn, id)?;
+            if super::get_str(&m, txn, key).as_deref() == value {
+                return Ok(());
+            }
+            m.insert(txn, "dbModified", now);
             if let Some(s) = value {
-                meta.insert(txn, "schema", 2.);
+                if super::get_num(meta, txn, "schema").unwrap_or(0.) < 2. {
+                    meta.insert(txn, "schema", 2.);
+                }
                 m.insert(txn, key, s);
             } else {
                 m.remove(txn, key);

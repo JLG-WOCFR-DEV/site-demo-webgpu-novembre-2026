@@ -90,6 +90,42 @@ impl Notebook {
         })
     }
 
+    pub(crate) fn tracker_columns(&self) -> Vec<(String, String)> {
+        let t = self.read_txn();
+        let Some(Out::YMap(all)) = self.meta_ref().get(&t, "trackers") else {
+            return vec![];
+        };
+        let mut cols: Vec<_> = all
+            .iter(&t)
+            .filter_map(|(id, v)| {
+                let Out::YMap(m) = v else { return None };
+                if m.contains_key(&t, "deletedAt") {
+                    return None;
+                }
+                Some((id.to_string(), m.get(&t, "name")?.to_string(&t)))
+            })
+            .collect();
+        cols.sort();
+        cols
+    }
+    pub fn set_tracker_day(&mut self, id: &str, day: Day, value: bool) -> Result<(), Error> {
+        self.write(|t, _, meta| {
+            let tr = Self::tracker(&Self::trackers_map(meta, t), t, id)?;
+            if tr.contains_key(t, "deletedAt") {
+                return Err(Error::Deleted(id.into()));
+            }
+            let Some(Out::YMap(done)) = tr.get(t, "done") else {
+                return Err(Error::NotFound(id.into()));
+            };
+            let key = day.to_string();
+            if value {
+                done.insert(t, key, true);
+            } else {
+                done.remove(t, &key);
+            }
+            Ok(())
+        })
+    }
     /// Coche ou décoche un jour ; rend le nouvel état.
     pub fn toggle_tracker(&mut self, id: &str, day: Day) -> Result<bool, Error> {
         self.write(|txn, _, meta| {
