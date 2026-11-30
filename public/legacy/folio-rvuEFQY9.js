@@ -34,6 +34,7 @@ function l(e, t) {
 		haut: p,
 		largeur: u,
 		hauteur: d,
+		visible: v,
 		masque: `inset(${[
 			(v.haut - p) / d,
 			(f + u - v.droite) / u,
@@ -253,23 +254,23 @@ function m(m) {
 				objectFit: r.objectFit,
 				objectPosition: r.objectPosition,
 				clipPath: r.clipPath
-			}), h.insertBefore(n, h.querySelector(":scope > .folio-sortante")), k.add(n), o = n;
-			let s = n.animate([{ opacity: a }, { opacity: 0 }], {
+			}), h.insertBefore(n, h.querySelector(":scope > .folio-sortante")), k.add(n);
+			let s = l(i)?.visible;
+			s && (o = new DOMRect(s.gauche, s.haut, s.droite - s.gauche, s.bas - s.haut));
+			let c = n.animate([{ opacity: a }, { opacity: 0 }], {
 				duration: 420,
 				easing: "ease-in-out"
 			});
-			s.onfinish = () => {
+			c.onfinish = () => {
 				n.remove(), k.delete(n);
 			};
 		}
 		if (U(a), S = e, G(), q(t, n), r && b === "album") {
-			let n = _[e], r = n?.getBoundingClientRect(), i = o?.getBoundingClientRect();
-			J(t, void 0, void 0, !!(i && r && n?.naturalWidth && n.complete && [
-				"left",
-				"top",
-				"width",
-				"height"
-			].every((e) => Math.abs(i[e] - r[e]) < 1)));
+			let n = _[e], r = o && n?.complete ? l(n, o) : void 0, i = r && n ? l(n) : void 0;
+			if (J(t, void 0, void 0, !!(r && i)), n && r && i && r.masque !== i.masque) {
+				let e = n.getBoundingClientRect();
+				W(n, [u(r, e), u(i, e)], 420, 0, "ease-in-out");
+			}
 		}
 		r && K();
 	}

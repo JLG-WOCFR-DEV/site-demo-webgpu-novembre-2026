@@ -164,6 +164,37 @@ try {
     assert.ok(lecture.intact && lecture.masques >= 3);
     assert.ok(lecture.temps[0] < lecture.temps[1] && lecture.temps[1] < lecture.temps[2]);
   }
+  // D'un portrait à un paysage, le centre reste opaque et les marges s'ouvrent.
+  for (const largeur of [390, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 844 });
+    await page.reload();
+    await folio.waitFor();
+    await bouton("Album").focus();
+    await page.keyboard.press("Enter");
+    const cadre = await folio.evaluate(async el => {
+      const [portrait, paysage] = el.querySelectorAll("figure img");
+      portrait.closest("picture")?.querySelectorAll("source").forEach(source => source.remove());
+      portrait.removeAttribute("srcset");
+      portrait.width = 180;
+      portrait.height = 360;
+      portrait.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="360"><rect width="180" height="360" fill="navy"/></svg>');
+      await Promise.all([portrait.decode(), paysage.decode()]);
+      const ancien = portrait.getBoundingClientRect();
+      el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      const ouverture = paysage.getAnimations()[0];
+      ouverture.pause();
+      const poses = [0, 210, 419].map(t => {
+        ouverture.currentTime = t;
+        const style = getComputedStyle(paysage);
+        const valeurs = style.clipPath.match(/[\d.]+/g).map(Number);
+        return { droite: valeurs[1] ?? valeurs[0], opacite: Number(style.opacity) };
+      });
+      return { poses, largeur: paysage.getBoundingClientRect().width, ancienne: ancien.width };
+    });
+    assert.ok(cadre.largeur > cadre.ancienne && cadre.poses.every(p => p.opacite === 1));
+    const [debut, milieu, fin] = cadre.poses;
+    assert.ok(debut.droite > milieu.droite && milieu.droite > fin.droite && fin.droite < 1);
+  }
   assert.deepEqual(erreurs, []);
   console.log("Folio : filtres interrompus, reprise du lancer, feuilletage rapide, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
 } finally {

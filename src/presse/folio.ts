@@ -40,7 +40,7 @@ function cadrage(img: HTMLImageElement, fenetre?: DOMRect) {
   if (visible.droite <= visible.gauche || visible.bas <= visible.haut) return;
   const coupe = [(visible.haut - haut) / hauteur, (gauche + largeur - visible.droite) / largeur,
     (haut + hauteur - visible.bas) / hauteur, (visible.gauche - gauche) / largeur];
-  return { gauche, haut, largeur, hauteur, masque: `inset(${coupe.map(v => (100 * v) + "%").join(" ")})` };
+  return { gauche, haut, largeur, hauteur, visible, masque: `inset(${coupe.map(v => (100 * v) + "%").join(" ")})` };
 }
 
 type Cadrage = NonNullable<ReturnType<typeof cadrage>>;
@@ -280,7 +280,7 @@ function monter(racine: HTMLElement) {
     const fondre = change && anime && !reduit.matches && vue === "album";
     // Le tirage peut encore entrer quand on choisit le suivant. Relever son opacité et sa pose
     // avant d'interrompre ses animations, et laisser finir la couche déjà en train de sortir.
-    let sortante: HTMLImageElement | undefined;
+    let fenetre: DOMRect | undefined;
     if (fondre && ancienne?.complete && ancienne.naturalWidth) {
       // Uniquement les pixels du tirage précédent. La notice et les commandes gardent leur place.
       const boite = ancienne.getBoundingClientRect(), zone = piste!.getBoundingClientRect();
@@ -295,7 +295,8 @@ function monter(racine: HTMLElement) {
       Object.assign(copie.style, { objectFit: style.objectFit, objectPosition: style.objectPosition, clipPath: style.clipPath });
       piste!.insertBefore(copie, piste!.querySelector(":scope > .folio-sortante"));
       sortantes.add(copie);
-      sortante = copie;
+      const visible = cadrage(ancienne)?.visible;
+      if (visible) fenetre = new DOMRect(visible.gauche, visible.haut, visible.droite - visible.gauche, visible.bas - visible.haut);
       const retrait = copie.animate([{ opacity: opacite }, { opacity: 0 }], { duration: 420, easing: "ease-in-out" });
       retrait.onfinish = () => { copie.remove(); sortantes.delete(copie); };
     }
@@ -305,14 +306,15 @@ function monter(racine: HTMLElement) {
     caler(anime, vitesse);
     if (change && vue === "album") {
       const nouvelle = photos[i];
-      const arrivee = nouvelle?.getBoundingClientRect();
-      const depart = sortante?.getBoundingClientRect();
-      // À cadre égal, seul le tirage du dessus se dissout. Le papier ne transparaît
-      // jamais entre les deux photos. Pour deux formats différents, adoucir aussi les bords entrants.
-      const memeCadre = depart && arrivee && nouvelle?.naturalWidth && nouvelle.complete &&
-        (["left", "top", "width", "height"] as const).every(cle =>
-          Math.abs(depart[cle] - arrivee[cle]) < 1);
-      entrer(anime, undefined, undefined, Boolean(memeCadre));
+      // Le nouveau tirage est opaque dans la zone commune. Seuls ses bords
+      // encore hors du cadre se découvrent pendant que l'ancien tirage se dissout.
+      const debut = fenetre && nouvelle?.complete ? cadrage(nouvelle, fenetre) : undefined;
+      const fin = debut && nouvelle ? cadrage(nouvelle) : undefined;
+      entrer(anime, undefined, undefined, Boolean(debut && fin));
+      if (nouvelle && debut && fin && debut.masque !== fin.masque) {
+        const cadre = nouvelle.getBoundingClientRect();
+        jouer(nouvelle, [posePhoto(debut, cadre), posePhoto(fin, cadre)], 420, 0, "ease-in-out");
+      }
     }
     if (change) signaler();
   }
