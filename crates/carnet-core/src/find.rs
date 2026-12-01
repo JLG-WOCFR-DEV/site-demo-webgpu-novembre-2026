@@ -98,6 +98,8 @@ pub struct SearchFilter {
     pub from: Option<Day>,
     pub to: Option<Day>,
     pub state: Option<State>,
+    #[serde(default)]
+    pub priority: bool,
     /// Dernier résultat lu dans cet ordre, même si sa ligne a été supprimée depuis.
     pub after: Option<(i64, String)>,
 }
@@ -237,6 +239,7 @@ impl Notebook {
         let terms = terms(query);
         if limit == 0
             || (terms.is_empty()
+                && !f.priority
                 && f.kind.is_none()
                 && f.page.is_none()
                 && f.from.is_none()
@@ -293,6 +296,7 @@ impl Notebook {
             .filter_map(|(Reverse(time), id)| {
                 let e = cache.get(id.as_ref())?;
                 if matches!(&e.place.scope,Scope::Collection(p) if archived.contains(p))
+                    || (f.priority && !e.priority)
                     || f.kind.is_some_and(|k| k != e.kind)
                     || f.state
                         .is_some_and(|s| e.kind != Kind::Task || s != e.state)

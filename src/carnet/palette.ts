@@ -106,6 +106,8 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   const from = field(words.depuis, el("input")),
     to = field(words.jusque, el("input"));
   from.type = to.type = "date";
+  const priority = field(recherche.prioritaires, el("input"));
+  priority.type = "checkbox";
   const pager = el("div", "cn-search-pager");
   const previous = el("button", "cn-btn", recherche.precedents);
   const next = el("button", "cn-btn", recherche.suivants);
@@ -170,6 +172,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     results.clear();
     state.disabled = kind.value === "note" || kind.value === "event";
     if (state.disabled) state.value = "";
+    if (priority.checked) filter.priority = true;
     if (kind.value) filter.kind = kind.value as Kind;
     if (state.value) filter.state = state.value as State;
     if (page.value) filter.page = page.value;
@@ -280,6 +283,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   filters.onchange = run;
   clear.onclick = () => {
     for (const control of [kind, state, page, from, to]) control.value = "";
+    priority.checked = false;
     run();
     q.focus();
   };

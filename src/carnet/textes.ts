@@ -529,6 +529,7 @@ export const recherche = {
   aideRecherche: "Saisis un ou plusieurs mots. Chaque résultat contient tous tes mots, quels que soient les accents et les majuscules.",
   exempleRecherche: "Rechercher : plombier, « rendez-vous »…",
   jourDuMois: (jour: number) => `, le ${nombreFr(jour)}`,
+  prioritaires: "Priorités uniquement",
   tachesOuvertes: "Voir les tâches ouvertes",
   filtresActifs: (nombre: number) => `Filtres (${nombreFr(nombre)})`,
   effacerFiltres: "Effacer les filtres",

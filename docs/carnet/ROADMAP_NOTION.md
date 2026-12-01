@@ -190,6 +190,8 @@ couverts par les tests du module WebAssembly.
 
 Dans la palette, saisis par exemple **hier**, **lundi dernier**, **après-demain** ou **29/02/2024**, puis appuie sur **Entrée** pour ouvrir ce jour.
 
+Dans **Filtres**, coche **Priorités uniquement** pour retrouver les lignes étoilées du carnet. Tu peux aussi combiner ce filtre avec **Voir les tâches ouvertes**.
+
 **Résultats suivants** et **Résultats précédents** permettent de parcourir les correspondances par groupes de 50, même hors ligne. Les touches **Page suivante** et **Page précédente** fonctionnent depuis le champ de recherche et la liste. Changer les mots ou les filtres ramène au premier groupe.
 
 Sur 10 000 entrées, le p95 le plus élevé des sept recherches est de 2,17 ms sur le Mac de

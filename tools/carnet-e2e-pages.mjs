@@ -148,7 +148,7 @@ export async function testSearchPages(browser, url) {
       core.createCollection("Observatoire");
       for (let i = 0; i < 100; i++) {
         const task = core.add({ scope: "day", day: "2034-03-21" },
-          { kind: i < 50 ? "task" : "note", text: "Observatoire " + i });
+          { kind: i < 50 ? "task" : "note", priority: i < 3, text: "Observatoire " + i });
         if (i === 0) core.setState(task, "done");
         if (i === 1) core.setState(task, "cancelled");
       }
@@ -171,6 +171,9 @@ export async function testSearchPages(browser, url) {
     assert.equal(await state.inputValue(), "open");
     await q.fill("observatoire");
     assert.equal(await hits.count(), 48);
+    const priority = p.getByRole("checkbox", { name: "Priorités uniquement" });
+    await priority.check();
+    assert.deepEqual(await hits.locator(".cn-hit-text").allTextContents(), ["Observatoire 2"]);
     await state.selectOption("done");
     assert.deepEqual(await hits.locator(".cn-hit-text").allTextContents(), ["Observatoire 0"]);
     await p.getByLabel("Type", { exact: true }).selectOption("note");
@@ -178,6 +181,7 @@ export async function testSearchPages(browser, url) {
     assert.equal(await state.inputValue(), "");
     await p.getByRole("button", { name: "Effacer les filtres" }).click();
     assert.equal(await state.isEnabled(), true);
+    assert.equal(await priority.isChecked(), false);
     await p.locator(".cn-search-filters summary").click();
     const first = await keys();
     assert.equal(first.length, 50);

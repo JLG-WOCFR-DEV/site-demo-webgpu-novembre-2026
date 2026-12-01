@@ -2563,6 +2563,8 @@ html.gl-on .cn-text[data-gl-text]:not([data-gl-dom]) a[data-gl-inline-link] { co
 .cn-page-details > button { margin-inline-end: .7rem; }
 .cn-search-filters { margin: .4rem .75rem; }
 .cn-search-filters[open] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.cn-search-filters label:has(input[type="checkbox"]) { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; }
+.cn-search-filters input[type="checkbox"] { order: -1; accent-color: var(--accent); }
 .cn-search-filters summary { grid-column: 1 / -1; cursor: pointer; }
 body > .cn-searchpanel.cn-wxpanel.cn-move { position: fixed; left: 50%; top: min(12vh, 5rem); transform: translateX(-50%); max-height: 80dvh; overflow: auto; z-index: 60; }
 @media (min-width: 1080px) { body:has(#cn-pages:not([hidden])) #cn-main { margin-inline-start: 16rem; } }

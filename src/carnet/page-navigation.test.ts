@@ -155,3 +155,23 @@ test("dates françaises de la palette et jours autour du changement d’année",
     ["29/02/2025", null], ["31/04/2025", null], ["1/2/24", null], ["notes d’hier", null],
   ] as const) assert.equal(naturalDay(query, "2025-01-01"), expected, query);
 });
+
+test("priorités sans mot-clé · pages, modifications et pagination", async () => {
+  const b = await fresh();
+  try {
+    const col = b.createCollection("Archives");
+    const note = b.add(collectionPlace(col), { kind: "note", text: "Relire", priority: true });
+    const event = b.add(dayPlace(day), { kind: "event", text: "Rencontre", priority: true });
+    b.add(dayPlace(day), { kind: "task", text: "Course" });
+    const filter = { priority: true };
+    const [first] = b.searchFiltered("", filter, 1);
+    assert.ok(first);
+    const rest = b.searchFiltered("", { ...filter, after: [first.sortTime, first.id] }, 1);
+    assert.deepEqual(new Set([first.id, ...ids(rest)]), new Set([note, event]));
+    b.setMarks(note, false, false);
+    assert.deepEqual(ids(b.searchFiltered("", filter, 10)), [event]);
+    b.setMarks(note, true, false);
+    b.deleteCollection(col);
+    assert.deepEqual(ids(b.searchFiltered("", filter, 10)), [event]);
+  } finally { b.free(); }
+});
