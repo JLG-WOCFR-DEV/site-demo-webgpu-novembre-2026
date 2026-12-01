@@ -28,15 +28,16 @@ import { commun, dessin } from "./textes.ts";
 import { getStroke } from "perfect-freehand";
 import { announce, createAutoScroll } from "@ui-sdk/core";
 import { arrowGroup } from "./arrows.ts";
-import type { PageItem, PhotoItem, StickerItem, StrokeItem } from "./core.ts";
+import type { PageItem, PhotoItem, StickerItem, StrokeItem, WashiItem } from "./core.ts";
 import { InkHistory, inverse, lassoPick, MultiTap, recognize, straight, type InkOp, type Pt, type ShapeKind } from "./ink.ts";
 import { mediaUrl } from "./media.ts";
 import type { Pages } from "./pages.ts";
 import { ensureDieFilter, GROUPS, paletteStyle, SEASONS, seasonOf, stickerById, STICKERS, stickerSvg, type Season, type StickerGroup } from "./stickers.ts";
+import { WASHI_LENGTH, WASHI_PATTERNS, washiName, washiSegment, washiSize, washiSvg } from "./washi.ts";
 
 const BASE = 56; // côté d'un autocollant à l'échelle 1 (px CSS)
 const PHOTO = 150; // grand côté d'une photo à l'échelle 1
-type Movable = StickerItem | PhotoItem;
+type Movable = StickerItem | PhotoItem | WashiItem;
 const NS = "http://www.w3.org/2000/svg";
 
 export type DecorHooks = {
@@ -132,7 +133,10 @@ export class Decor {
   private armed: { sticker: string; tint: Season } | null = null;
   private selected: { key: string; id: string } | null = null;
   private season: Season;
-  private group: StickerGroup = "saisons";
+  private group: StickerGroup | "washi" = "saisons";
+  private armedWashi: { pattern: string; tint: Season } | null = null;
+  private cancelWashiDrag: (() => void) | null = null;
+  private freshWashi: string | null = null;
   private drawing = false;
   private tool: Tool = "encre";
   private color = "var(--ink)";
@@ -244,6 +248,7 @@ export class Decor {
       seen.add(it.id);
       if (it.type === "sticker") this.syncSticker(layer, key, it, w);
       else if (it.type === "photo") this.syncPhoto(layer, key, it, w);
+      else if (it.type === "washi") this.syncWashi(layer, key, it, w);
       else this.syncStroke(ink, it, w);
     }
     for (const n of [...layer.querySelectorAll<HTMLElement>(".cn-sticker"), ...ink.querySelectorAll<SVGPathElement>("path[data-id]")]) {
@@ -275,6 +280,30 @@ export class Decor {
     el.style.cssText = `${paletteStyle(it.tint)};left:${it.anchor.x * s - size / 2}px;top:${it.anchor.y * s - size / 2}px;width:${size}px;height:${size}px;transform:rotate(${it.rot}deg)`;
     el.setAttribute("aria-label", dessin.manipulerAutocollant(def?.name ?? ""));
     el.classList.toggle("is-selected", this.selected?.id === it.id);
+  }
+
+  private syncWashi(layer: HTMLElement, key: string, it: WashiItem, w: number) {
+    let tape = layer.querySelector<HTMLButtonElement>(`.cn-washi[data-id="${it.id}"]`);
+    if (!tape) {
+      tape = document.createElement("button");
+      tape.type = "button";
+      tape.className = "cn-sticker cn-washi";
+      tape.dataset.id = it.id;
+      tape.dataset.key = key;
+      tape.setAttribute("aria-label", dessin.manipulerWashi(washiName(it.pattern)));
+      tape.innerHTML = washiSvg(it.pattern, it.tint, it.length, it.tear, `cn-washi-${it.id}`);
+      tape.addEventListener("click", () => this.select(key, it.id));
+      if (this.freshWashi === it.id) {
+        tape.classList.add("is-unrolling");
+        tape.addEventListener("animationend", () => tape?.classList.remove("is-unrolling"), { once: true });
+        this.freshWashi = null;
+      }
+      layer.append(tape);
+    }
+    const s = w / it.anchor.w;
+    const { width, height } = washiSize(it.length, it.scale * s);
+    tape.style.cssText = `left:${it.anchor.x * s - width / 2}px;top:${it.anchor.y * s - height / 2}px;width:${width}px;height:${height}px;transform:rotate(${it.rot}deg)`;
+    tape.classList.toggle("is-selected", this.selected?.id === it.id);
   }
 
   /** Une photo collée : un tirage à bord blanc, de travers, comme dans un carnet papier. */
@@ -365,12 +394,14 @@ export class Decor {
     const groups = document.createElement("div");
     groups.className = "cn-tray-groups";
     groups.setAttribute("role", "tablist");
-    for (const g of GROUPS) {
+    for (const g of [...GROUPS, { id: "washi", name: dessin.washi }] as const) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "cn-link";
       b.setAttribute("role", "tab");
       b.dataset.group = g.id;
+      b.id = `cn-tray-tab-${g.id}`;
+      b.setAttribute("aria-controls", "cn-tray-grid");
       b.textContent = g.name;
       b.addEventListener("click", () => {
         this.group = g.id;
@@ -380,9 +411,11 @@ export class Decor {
     }
     const grid = document.createElement("div");
     grid.className = "cn-tray-grid";
+    grid.id = "cn-tray-grid";
     grid.setAttribute("role", "tabpanel");
     const hint = document.createElement("p");
     hint.className = "cn-tray-hint";
+    hint.id = "cn-tray-hint";
     hint.setAttribute("aria-live", "polite");
     t.append(head, seasons, groups, grid, hint);
     this.trayArrows = [arrowGroup(seasons, "button"), arrowGroup(groups, "[role=tab]", { activate: true }), arrowGroup(grid, ".cn-tray-sticker")];
@@ -395,7 +428,11 @@ export class Decor {
     for (const b of t.querySelectorAll<HTMLElement>("[data-season]")) b.setAttribute("aria-pressed", String(b.dataset.season === this.season));
     for (const b of t.querySelectorAll<HTMLElement>("[data-group]")) b.setAttribute("aria-selected", String(b.dataset.group === this.group));
     const grid = t.querySelector<HTMLElement>(".cn-tray-grid")!;
+    grid.setAttribute("aria-labelledby", `cn-tray-tab-${this.group}`);
     grid.replaceChildren();
+    if (this.group === "washi") {
+      this.renderWashiChoices(grid);
+    }
     for (const st of STICKERS.filter((s) => s.group === this.group)) {
       const b = document.createElement("button");
       b.type = "button";
@@ -417,6 +454,23 @@ export class Decor {
     }
     for (const a of this.trayArrows) a.refresh();
     this.hint();
+  }
+
+  private renderWashiChoices(grid: HTMLElement) {
+    for (const pattern of WASHI_PATTERNS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "cn-tray-sticker cn-washi-sample";
+      button.dataset.washi = pattern;
+      button.setAttribute("aria-label", dessin.poserWashi(washiName(pattern)));
+      button.setAttribute("aria-describedby", "cn-tray-hint");
+      button.innerHTML = washiSvg(pattern, this.season, 72, pattern, `cn-washi-sample-${pattern}`);
+      button.addEventListener("click", (ev) => {
+        if (ev.detail === 0) this.placeDefaultWashi(pattern);
+        else this.armWashi(pattern);
+      });
+      grid.append(button);
+    }
   }
 
   /* ───── Glisser-déposer depuis la planche ───── */
@@ -548,17 +602,18 @@ export class Decor {
     const h = this.tray.querySelector<HTMLElement>(".cn-tray-hint");
     if (!h) return;
     const name = this.armed ? stickerById.get(this.armed.sticker)?.name : null;
-    h.textContent = name ? dessin.choisirPage(name) : dessin.aidePlanche;
+    h.textContent = this.group === "washi" ? dessin.aideWashi : name ? dessin.choisirPage(name) : dessin.aidePlanche;
   }
 
   toggleTray(open = this.tray.hidden) {
     if (open && this.drawing) this.toggleDraw(false);
+    this.disarm(false);
     this.tray.hidden = !open;
     document.getElementById("cn-stickers")?.setAttribute("aria-expanded", String(open));
     if (open) {
       this.lastFocusBlock = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-block]")?.dataset.block ?? this.lastFocusBlock;
       this.tray.querySelector<HTMLElement>(".cn-tray-sticker")?.focus({ preventScroll: true });
-    } else this.disarm();
+    }
   }
 
   private arm(sticker: string) {
@@ -584,8 +639,12 @@ export class Decor {
   };
   private reopenTray = false;
 
-  private disarm() {
-    if (this.armed && this.reopenTray) this.tray.hidden = false;
+  private disarm(reopen = this.reopenTray) {
+    if ((this.armed || this.armedWashi) && reopen) this.tray.hidden = false;
+    this.cancelWashiDrag?.();
+    this.armedWashi = null;
+    document.body.classList.remove("is-washi-placing");
+    document.getElementById("cn-stickers")?.setAttribute("aria-expanded", String(!this.tray.hidden));
     this.reopenTray = false;
     this.armed = null;
     removeEventListener("pointermove", this.armedMove);
@@ -599,15 +658,118 @@ export class Decor {
   /** Pose au clavier : sur le bloc qui avait le focus, sinon aujourd'hui, sinon le premier bloc. */
   private placeDefault(sticker: string) {
     if (this.h.readOnly()) return this.h.toast(this.h.readOnly()!);
-    const block =
-      (this.lastFocusBlock && this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(this.lastFocusBlock)}"]`)) ||
-      this.root.querySelector<HTMLElement>(`[data-block="day:${this.h.today()}"]`) ||
-      this.root.querySelector<HTMLElement>("[data-block]");
+    const block = this.focusedBlock();
     if (!block) return this.h.toast(dessin.aucuneCible);
     const w = block.clientWidth;
     const n = this.h.pages.items(block.dataset.block!).length;
     const id = this.place(block, sticker, this.season, w - 48 - (n % 4) * 18, 30 + (n % 3) * 14, false);
     if (id) this.focusSticker(block.dataset.block!, id);
+  }
+
+  private focusedBlock() {
+    return (this.lastFocusBlock && this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(this.lastFocusBlock)}"]`)) ||
+      this.root.querySelector<HTMLElement>(`[data-block="day:${this.h.today()}"]`) ||
+      this.root.querySelector<HTMLElement>("[data-block]");
+  }
+
+  private focusTrayTrigger() {
+    const trigger = document.getElementById("cn-stickers");
+    (trigger?.getClientRects().length ? trigger : document.getElementById("cn-more-open"))?.focus({ preventScroll: true });
+  }
+
+  private armWashi(pattern: string) {
+    if (!this.guard()) return;
+    this.armedWashi = { pattern, tint: this.season };
+    this.reopenTray = !matchMedia("(max-width: 860px)").matches;
+    this.tray.hidden = true;
+    document.getElementById("cn-stickers")?.setAttribute("aria-expanded", "false");
+    document.body.classList.add("is-placing", "is-washi-placing");
+    this.h.toast(dessin.washiArme(washiName(pattern)), { label: commun.annuler, run: () => this.cancelWashi() });
+  }
+
+  private cancelWashi() {
+    const pattern = this.armedWashi?.pattern;
+    this.disarm(true);
+    this.tray.querySelector<HTMLButtonElement>(`[data-washi="${CSS.escape(pattern ?? "")}"]`)?.focus({ preventScroll: true });
+    this.h.toast(dessin.annule);
+  }
+
+  private placeDefaultWashi(pattern: string) {
+    const block = this.focusedBlock();
+    if (!block) return this.h.toast(dessin.aucuneCibleWashi);
+    const start = { x: 12, y: 27 };
+    this.placeWashi(block, { pattern, tint: this.season }, washiSegment(start, {
+      x: Math.min(start.x + WASHI_LENGTH, block.clientWidth - 8), y: start.y,
+    }));
+  }
+
+  private placeWashi(block: HTMLElement, tape: { pattern: string; tint: Season }, segment: ReturnType<typeof washiSegment>) {
+    if (!this.guard()) return;
+    const key = block.dataset.block!;
+    try {
+      const id = this.h.pages.mutate(key, p => p.addWashi(tape.pattern, tape.tint, segment.x, segment.y, block.clientWidth, segment.length, segment.rot, 1));
+      this.freshWashi = id;
+      this.select(key, id);
+      this.refresh(key);
+      this.focusSticker(key, id);
+      this.h.toast(dessin.washiPose, { label: commun.annuler, run: () => {
+        if (!this.guard()) return;
+        this.h.pages.mutate(key, p => p.deleteItem(id));
+        if (this.selected?.id === id) this.select(null, null);
+        this.refresh(key);
+        if (!this.tray.hidden) this.tray.querySelector<HTMLButtonElement>(`[data-washi="${CSS.escape(tape.pattern)}"]`)?.focus({ preventScroll: true });
+        else this.focusTrayTrigger();
+      } });
+    } catch (e) {
+      this.h.toast(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  private stretchWashi(ev: PointerEvent, block: HTMLElement) {
+    const tape = this.armedWashi;
+    if (!tape || this.cancelWashiDrag || !ev.isPrimary || ev.button !== 0 || !this.guard()) return;
+    const point = (e: PointerEvent) => {
+      const r = block.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(block.clientWidth, e.clientX - r.left)),
+        y: Math.max(0, Math.min(block.clientHeight, e.clientY - r.top)) };
+    };
+    const start = point(ev);
+    const preview = document.createElement("div");
+    preview.className = "cn-washi-preview";
+    preview.innerHTML = washiSvg(tape.pattern, tape.tint, WASHI_LENGTH, tape.pattern, "cn-washi-preview-pattern");
+    block.append(preview);
+    block.classList.add("is-drop-target");
+    const drag = new AbortController();
+    const options = { signal: drag.signal };
+    const clear = () => {
+      drag.abort();
+      preview.remove();
+      block.classList.remove("is-drop-target");
+      if (block.hasPointerCapture(ev.pointerId)) block.releasePointerCapture(ev.pointerId);
+      this.cancelWashiDrag = null;
+    };
+    this.cancelWashiDrag = clear;
+    block.setPointerCapture(ev.pointerId);
+    block.addEventListener("pointermove", e => {
+      if (e.pointerId !== ev.pointerId) return;
+      const segment = washiSegment(start, point(e));
+      preview.style.cssText = `left:${start.x}px;top:${start.y}px;width:${segment.length}px;transform:translateY(-50%) rotate(${segment.rot}deg)`;
+    }, options);
+    block.addEventListener("pointerup", e => {
+      if (e.pointerId !== ev.pointerId) return;
+      let segment = washiSegment(start, point(e));
+      if (segment.length < 6) {
+        const length = Math.min(WASHI_LENGTH, block.clientWidth - 16);
+        const x = Math.max(8, Math.min(start.x - length / 2, block.clientWidth - 8 - length));
+        segment = washiSegment({ x, y: start.y }, { x: x + length, y: start.y });
+      }
+      this.disarm();
+      if (block.isConnected && segment.length > 0) this.placeWashi(block, tape, segment);
+    }, options);
+    for (const name of ["pointercancel", "lostpointercapture"] as const) {
+      block.addEventListener(name, e => { if (e.pointerId === ev.pointerId) clear(); }, options);
+    }
+    addEventListener("blur", clear, options);
   }
 
   private place(block: HTMLElement, sticker: string, tint: Season, x: number, y: number, jitter = true): string | null {
@@ -679,7 +841,9 @@ export class Decor {
       btn("↻", dessin.tournerADroite, () => this.turn(15));
       btn("−", dessin.plusPetit, () => this.resize(1 / 1.15));
       btn("+", dessin.plusGrand, () => this.resize(1.15));
-      btn(commun.retirer, dessin.retirerLAutocollant, () => this.remove());
+      const washi = el.classList.contains("cn-washi");
+      this.tools.setAttribute("aria-label", washi ? dessin.washiSelectionne : dessin.autocollantSelectionne);
+      btn(commun.retirer, washi ? dessin.retirerWashi : dessin.retirerLAutocollant, () => this.remove());
     }
     const r = el.getBoundingClientRect();
     this.tools.hidden = false;
@@ -723,14 +887,20 @@ export class Decor {
   private remove() {
     const sel = this.selected;
     if (!sel || !this.guard()) return;
+    const item = this.stickerItem(sel.key, sel.id);
+    const hadFocus = document.activeElement?.closest(`.cn-sticker[data-id="${sel.id}"], .cn-sticker-tools`);
     this.h.pages.mutate(sel.key, (p) => p.deleteItem(sel.id));
     this.select(null, null);
     this.refresh(sel.key);
-    this.h.toast(this.root.querySelector(`.cn-photo[data-id="${sel.id}"]`) ? dessin.photoRetiree : dessin.autocollantRetire, {
+    if (item?.type === "washi" && hadFocus) this.focusTrayTrigger();
+    const message = item?.type === "washi" ? dessin.washiRetire : item?.type === "photo" ? dessin.photoRetiree : dessin.autocollantRetire;
+    this.h.toast(message, {
       label: commun.annuler,
       run: () => {
+        if (!this.guard()) return;
         this.h.pages.mutate(sel.key, (p) => p.restoreItem(sel.id));
         this.refresh(sel.key);
+        if (item?.type === "washi") this.focusSticker(sel.key, sel.id);
       },
     });
   }
@@ -1343,6 +1513,13 @@ export class Decor {
           this.gesture(ev, block, rubber ? "gomme" : this.tool);
           return;
         }
+        if (this.armedWashi) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!block) return this.h.toast(dessin.ciblesAuToucher);
+          this.stretchWashi(ev, block);
+          return;
+        }
         // Le stylet écrit partout, sans passer par « Dessiner » ; le doigt garde ses gestes.
         if (pen && this.penAnywhere && block && !this.armed && !this.h.readOnly() && !target.closest(INTERACTIVE)) {
           ev.preventDefault();
@@ -1473,7 +1650,8 @@ export class Decor {
     });
     addEventListener("keydown", (ev) => {
       if (ev.key !== "Escape") return;
-      if (this.armed) this.disarm();
+      if (this.armedWashi) this.cancelWashi();
+      else if (this.armed) this.disarm();
       else if (this.picked) this.unpick();
       else if (this.drawing) this.toggleDraw(false);
       else if (!this.tray.hidden && this.tray.contains(document.activeElement)) {
@@ -1519,22 +1697,29 @@ export class Decor {
       const block = under?.closest<HTMLElement>("[data-block]");
       if (!it || !block) return this.refresh(from);
       const r = block.getBoundingClientRect();
-      const x = e.clientX - r.left;
-      const y = e.clientY - r.top;
+      const srcBlock = st.closest<HTMLElement>("[data-block]")!;
+      const srcW = srcBlock.clientWidth;
+      const srcRect = srcBlock.getBoundingClientRect();
+      const s = srcW / it.anchor.w;
+      // Le ruban suit son point de prise, même si on le saisit par une extrémité.
+      const x = it.type === "washi" ? srcRect.left + it.anchor.x * s + e.clientX - x0 - r.left : e.clientX - r.left;
+      const y = it.type === "washi" ? srcRect.top + it.anchor.y * s + e.clientY - y0 - r.top : e.clientY - r.top;
       const to = block.dataset.block!;
       if (to === from) {
-        this.h.pages.mutate(to, (p) => p.moveItem(id, x, y, block.clientWidth));
+        const scale = it.type === "washi" ? s : 1;
+        this.h.pages.mutate(to, (p) => p.moveItem(id, x / scale, y / scale, it.type === "washi" ? it.anchor.w : block.clientWidth));
         this.refresh(to);
         this.select(to, id);
       } else {
         // Changer de bloc, c'est changer de page : retiré ici, reposé là, même dessin.
-        this.h.pages.mutate(from, (p) => p.deleteItem(id));
         // Même taille à l'écran : l'échelle se rapporte à la largeur du nouveau bloc.
-        const srcW = this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(from)}"]`)?.clientWidth ?? it.anchor.w;
-        const k = (it.scale * srcW) / it.anchor.w;
-        const nid = this.h.pages.mutate(to, (p) =>
-          it.type === "photo" ? p.addPhoto(it.sha, it.ratio, it.approx, x, y, block.clientWidth, it.rot, k) : p.addSticker(it.sticker, it.tint, x, y, block.clientWidth, it.rot, k),
-        );
+        const scale = it.scale * s;
+        const nid = this.h.pages.mutate(to, (p) => {
+          if (it.type === "washi") return p.addWashi(it.pattern, it.tint, x / s, y / s, block.clientWidth / s, it.length, it.rot, it.scale, it.tear);
+          if (it.type === "photo") return p.addPhoto(it.sha, it.ratio, it.approx, x, y, block.clientWidth, it.rot, scale);
+          return p.addSticker(it.sticker, it.tint, x, y, block.clientWidth, it.rot, scale);
+        });
+        this.h.pages.mutate(from, (p) => p.deleteItem(id));
         this.refresh(from);
         this.refresh(to);
         this.select(to, nid);

@@ -91,6 +91,7 @@ export const carnet_yearView: (a: number, b: number, c: number, d: number) => [n
 export const carnetpage_addPhoto: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
 export const carnetpage_addSticker: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
 export const carnetpage_addStroke: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
+export const carnetpage_addWashi: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
 export const carnetpage_apply: (a: number, b: any) => [number, number];
 export const carnetpage_deleteItem: (a: number, b: number, c: number) => [number, number];
 export const carnetpage_encodeState: (a: number) => [number, number];

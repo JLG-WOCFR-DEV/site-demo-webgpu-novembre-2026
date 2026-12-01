@@ -260,23 +260,20 @@ dans `main.ts`).
 - [ ] Animation : le surlignage passe de gauche à droite en 320 ms (`clip-path: inset(0 100% 0 0)` → 0).
 
 **L3.3 Washi tape** (objet de page)
-- [ ] Core `page.rs` : type `tape` (`pattern`, `tint`, `x`, `y`, `w` ancre, `len`, `rot`, `z`),
-      `add_tape`, déplacement et suppression par les fonctions existantes (`move_item`, `transform`,
-      `delete_item`). wasm : `addTape`. `PageItem` dans `core.ts`.
-- [ ] `src/carnet/washi.ts` : 10 motifs originaux en `pattern` SVG (rayures, pois, vichy, chevrons,
-      feuilles, étoiles, vagues, carreaux, traits de crayon, uni kraft), teintés par la palette ; bords
-      déchirés (chemin en dents irrégulières aux deux bouts), opacité 0,86, `multiply`.
-- [ ] Planche d'autocollants : onglet « Washi ». Pose : choisir, puis **glisser** sur la page (le ruban
-      s'étire du point de départ au point d'arrivée, angle aimanté à 0° / 90° / ±45° à 6° près) ; au
-      clavier : Entrée pose un ruban horizontal de 160 px en haut du bloc qui avait le focus.
-- [ ] Sélection, déplacement, rotation, suppression, annulation : mêmes gestes et mêmes outils que les
-      autocollants (`decor.ts`), y compris le lasso de L-dessin s'il s'y prête (sinon hors champ).
-- [ ] Animation de pose : le ruban se déroule depuis son origine (largeur 0 → longueur, 260 ms
-      `--ease-spring`), petite ombre qui s'écrase.
 
-**Tests** : unitaires (motifs, aimantation d'angle) ; Rust (tape : ancre invalide refusée, convergence) ;
-e2e (surligner au clavier et au pointeur ; poser un washi en glissant, le retrouver après rechargement,
-l'annuler) ; axe (pastilles nommées).
+Livré dans [P15 A2](ROADMAP_PAPETERIE.md#lot-a--scrapbooking-25-sessions).
+
+- [x] Objet de page `washi` avec motif, teinte, ancre, longueur et angle. Pose via `addWashi`,
+  transformation et retrait via les fonctions communes aux décors.
+- [x] Dix motifs SVG teintés par la palette. Déchirures aux deux bouts, tirées du même identifiant
+  après déplacement. Ruban translucide avec fusion `multiply`.
+- [x] Onglet « Washi » dans la planche. Étirement sur la page, aimantation des angles à 6° près,
+  pose horizontale au toucher et pose de 160 px au clavier sur le bloc actif.
+- [x] Sélection, déplacement, rotation, taille et retrait avec les outils de la planche.
+  Annulation de la pose ou du retrait. Le lasso continue de manipuler les traits.
+- [x] Déroulement depuis l’origine en 260 ms, avec pose immédiate si le mouvement est réduit.
+
+**Tests** : motifs, aimantation, convergence, clavier, souris, toucher, sauvegarde hors ligne et axe.
 
 ### L4 — Le mouvement du carnet (2 sessions)
 

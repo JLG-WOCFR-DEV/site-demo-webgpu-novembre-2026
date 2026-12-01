@@ -12,6 +12,7 @@ import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
+import { testWashi } from "./carnet-e2e-washi.mjs";
 import { testRepeats } from "./carnet-e2e-repetitions.mjs";
 import { chromium, devices } from "playwright";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -1428,6 +1429,8 @@ await step("titres dessinés : cinq décors, même tracé en jour et semaine, re
     eq(await path.count(), 0, "retrait du décor");
   } finally { await c.close(); }
 });
+
+await step("washi : pose souris, doigt et clavier, retrait, annulation et reprise hors ligne", () => testWashi(b, url));
 
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });

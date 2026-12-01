@@ -181,6 +181,7 @@ export class CarnetPage {
     addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number): string;
     addSticker(sticker: string, tint: string, x: number, y: number, w: number, rot: number, scale: number): string;
     addStroke(tool: string, color: string, width: number, x: number, y: number, w: number, points: Float32Array | number[]): string;
+    addWashi(pattern: string, tint: string, x: number, y: number, w: number, length: number, rot: number, scale: number, tear?: string | null): string;
     apply(updates: Array<any>): void;
     deleteItem(id: string): void;
     encodeState(): Uint8Array;
@@ -296,6 +297,7 @@ export interface InitOutput {
     readonly carnetpage_addPhoto: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly carnetpage_addSticker: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly carnetpage_addStroke: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
+    readonly carnetpage_addWashi: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
     readonly carnetpage_apply: (a: number, b: any) => [number, number];
     readonly carnetpage_deleteItem: (a: number, b: number, c: number) => [number, number];
     readonly carnetpage_encodeState: (a: number) => [number, number];

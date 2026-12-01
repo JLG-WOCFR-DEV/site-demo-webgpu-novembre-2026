@@ -243,3 +243,50 @@ fn unknown_page_item_survives_edit_and_snapshot() {
         Some(Out::Any("future-decoration".into()))
     );
 }
+
+#[test]
+fn washi_round_trip_and_concurrent_transform() {
+    let c = clock(1_700_000_000_000.0);
+    let mut a = page(1, &c);
+    assert!(a
+        .add_washi("vichy", "hiver", at(0.0, 0.0), f64::NAN, 0.0, 1.0, None)
+        .is_err());
+    let id = a
+        .add_washi("vichy", "hiver", at(50.0, 30.0), 160.0, -45.0, 1.0, None)
+        .unwrap();
+    let mut b = page(2, &c);
+    sync(&mut a, &mut b);
+    a.move_item(&id, at(55.0, 40.0)).unwrap();
+    b.transform(&id, 90.0, 1.2).unwrap();
+    sync(&mut a, &mut b);
+    assert_eq!(a.items(), b.items());
+    let items = a.items();
+    let Item::Washi {
+        anchor,
+        length,
+        rot,
+        scale,
+        tear,
+        pattern,
+        tint,
+        ..
+    } = &items[0]
+    else {
+        panic!("ruban attendu");
+    };
+    assert_eq!(
+        (*anchor, *length, *rot, *scale),
+        (at(55.0, 40.0), 160.0, 90.0, 1.2)
+    );
+    assert_eq!(
+        (tear.as_str(), pattern.as_str(), tint.as_str()),
+        (id.as_str(), "vichy", "hiver")
+    );
+    b.delete_item(&id).unwrap();
+    sync(&mut a, &mut b);
+    assert!(a.items().is_empty());
+    a.restore_item(&id).unwrap();
+    let mut restored = page(3, &c);
+    restored.apply_update(&a.encode_state()).unwrap();
+    assert_eq!(restored.items(), items);
+}

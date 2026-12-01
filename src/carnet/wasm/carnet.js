@@ -1515,6 +1515,56 @@ export class CarnetPage {
         }
     }
     /**
+     * @param {string} pattern
+     * @param {string} tint
+     * @param {number} x
+     * @param {number} y
+     * @param {number} w
+     * @param {number} length
+     * @param {number} rot
+     * @param {number} scale
+     * @param {string | null} [tear]
+     * @returns {string}
+     */
+    addWashi(pattern, tint, x, y, w, length, rot, scale, tear) {
+        let deferred11_0;
+        let deferred11_1;
+        try {
+            const val4 = +x;
+            const val5 = +y;
+            const val6 = +w;
+            const val7 = +length;
+            const val8 = +rot;
+            const val9 = +scale;
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passStringToWasm0(pattern, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(tint, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = isLikeNone(tear) ? 0 : passStringToWasm0(tear, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.carnetpage_addWashi(this.__wbg_ptr, ptr0, len0, ptr1, len1, val4, val5, val6, val7, val8, val9, ptr2, len2);
+            var ptr10 = ret[0];
+            var len10 = ret[1];
+            if (ret[3]) {
+                ptr10 = 0; len10 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred11_0 = ptr10;
+            deferred11_1 = len10;
+            return getStringFromWasm0(ptr10, len10);
+        } finally {
+            wasm.__wbindgen_free(deferred11_0, deferred11_1, 1);
+        }
+    }
+    /**
      * @param {Array<any>} updates
      */
     apply(updates) {

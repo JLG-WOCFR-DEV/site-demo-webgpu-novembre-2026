@@ -66,6 +66,21 @@ pub enum Item {
         z: f64,
     },
     #[serde(rename_all = "camelCase")]
+    Washi {
+        id: String,
+        pattern: String,
+        tint: String,
+        anchor: Anchor,
+        /// Longueur et angle du segment centré sur l'ancre.
+        length: f64,
+        rot: f64,
+        scale: f64,
+        /// Identifiant de la première pose, conservé si le ruban change de bloc.
+        tear: String,
+        created_at: f64,
+        z: f64,
+    },
+    #[serde(rename_all = "camelCase")]
     Stroke {
         id: String,
         tool: String,
@@ -83,12 +98,18 @@ pub enum Item {
 impl Item {
     pub fn id(&self) -> &str {
         match self {
-            Item::Sticker { id, .. } | Item::Photo { id, .. } | Item::Stroke { id, .. } => id,
+            Item::Sticker { id, .. }
+            | Item::Photo { id, .. }
+            | Item::Stroke { id, .. }
+            | Item::Washi { id, .. } => id,
         }
     }
     fn z(&self) -> f64 {
         match self {
-            Item::Sticker { z, .. } | Item::Photo { z, .. } | Item::Stroke { z, .. } => *z,
+            Item::Sticker { z, .. }
+            | Item::Photo { z, .. }
+            | Item::Stroke { z, .. }
+            | Item::Washi { z, .. } => *z,
         }
     }
 }
@@ -145,6 +166,18 @@ fn read_item<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Item> {
             anchor,
             rot: num(m, t, "rot").unwrap_or(0.0),
             scale: num(m, t, "scale").unwrap_or(1.0),
+            created_at,
+            z,
+        }),
+        "washi" => Some(Item::Washi {
+            id: id.to_string(),
+            pattern: text(m, t, "pattern")?,
+            tint: text(m, t, "tint").unwrap_or_default(),
+            anchor,
+            length: num(m, t, "length").filter(|n| n.is_finite() && *n > 0.0)?,
+            rot: num(m, t, "rot").unwrap_or(0.0),
+            scale: num(m, t, "scale").unwrap_or(1.0),
+            tear: text(m, t, "tear").unwrap_or_else(|| id.to_string()),
             created_at,
             z,
         }),
@@ -313,6 +346,46 @@ impl Page {
             m.insert(txn, "w", at.w);
             m.insert(txn, "rot", rot);
             m.insert(txn, "scale", scale.clamp(0.25, 4.0));
+            m.insert(txn, "createdAt", now);
+            m.insert(txn, "z", z);
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_washi(
+        &mut self,
+        pattern: &str,
+        tint: &str,
+        at: Anchor,
+        length: f64,
+        rot: f64,
+        scale: f64,
+        tear: Option<&str>,
+    ) -> Result<String, Error> {
+        check_anchor(&at)?;
+        if pattern.is_empty()
+            || !(length.is_finite() && length > 0.0 && rot.is_finite() && scale.is_finite())
+        {
+            return Err(Error::Invalid("ruban washi invalide".into()));
+        }
+        let (id, now) = self.new_id();
+        self.write(|txn, items| {
+            let z = Self::next_z(items, txn);
+            let m = items.insert(txn, id.as_str(), MapPrelim::default());
+            m.insert(txn, "type", "washi");
+            m.insert(txn, "pattern", pattern.to_string());
+            m.insert(txn, "tint", tint.to_string());
+            m.insert(txn, "x", at.x);
+            m.insert(txn, "y", at.y);
+            m.insert(txn, "w", at.w);
+            m.insert(txn, "length", length);
+            m.insert(txn, "rot", rot.rem_euclid(360.0));
+            m.insert(txn, "scale", scale.clamp(0.25, 4.0));
+            if let Some(tear) = tear {
+                m.insert(txn, "tear", tear.to_string());
+            }
             m.insert(txn, "createdAt", now);
             m.insert(txn, "z", z);
             Ok(())

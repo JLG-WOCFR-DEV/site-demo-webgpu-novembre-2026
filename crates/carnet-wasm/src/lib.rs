@@ -758,6 +758,33 @@ impl CarnetPage {
             .map_err(err)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = addWashi)]
+    pub fn add_washi(
+        &mut self,
+        pattern: &str,
+        tint: &str,
+        x: f64,
+        y: f64,
+        w: f64,
+        length: f64,
+        rot: f64,
+        scale: f64,
+        tear: Option<String>,
+    ) -> Result<String, JsError> {
+        self.p
+            .add_washi(
+                pattern,
+                tint,
+                Anchor { x, y, w },
+                length,
+                rot,
+                scale,
+                tear.as_deref(),
+            )
+            .map_err(err)
+    }
+
     /// Les SHA-256 des photos référencées (corbeille comprise).
     pub fn media(&self) -> Vec<String> {
         self.p.media()

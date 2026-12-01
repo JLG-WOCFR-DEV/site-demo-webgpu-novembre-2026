@@ -309,6 +309,18 @@ export const copies = {
 } as const;
 
 export const dessin = {
+  washi: "Washi",
+  aucuneCibleWashi: "Aucune page où poser le washi ici.",
+  motifsWashi: { rayures: "Rayures", pois: "Pois", vichy: "Vichy", chevrons: "Chevrons", feuilles: "Feuilles",
+    etoiles: "Étoiles", vagues: "Vagues", carreaux: "Carreaux", crayon: "Traits de crayon", kraft: "Kraft" },
+  aideWashi: "Choisis un motif, puis étire le ruban sur la page ou touche pour le poser à plat. Entrée pose le ruban sur le bloc actif.",
+  washiArme: (nom: string) => `Washi « ${nom} » : étire le ruban sur la page ou touche pour le poser à plat. Échap pour annuler.`,
+  poserWashi: (nom: string) => `Poser un washi ${nom.toLocaleLowerCase("fr")}`,
+  manipulerWashi: (nom: string) => `Washi ${nom.toLocaleLowerCase("fr")}. Flèches pour déplacer, crochets pour tourner, plus et moins pour la taille, Suppr pour retirer.`,
+  washiSelectionne: "Washi sélectionné",
+  retirerWashi: "Retirer le washi",
+  washiRetire: "Washi retiré",
+  washiPose: "Washi posé",
   aideCrayon: "Incline le stylet pour élargir le trait.",
   aideEncre: "Garde la pointe immobile à la fin du trait pour former une ligne, un cercle ou un rectangle. Maintiens Maj pour tracer droit.",
   aideGomme: "Passe la gomme sur les traits à effacer. Tu peux aussi utiliser la gomme ou le bouton du stylet.",

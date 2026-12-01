@@ -21,7 +21,7 @@ function inkColor(css: string) {
 function vertices(items: PageItem[], width: number, height: number, atlasHeight: number) {
   const data: number[] = [];
   const colors = new Map<string, Uint8ClampedArray>();
-  const mixed = items.some((i) => i.type === "photo" || (i.type === "sticker" && !catalog.has(i.sticker)));
+  const mixed = items.some((i) => i.type === "photo" || i.type === "washi" || (i.type === "sticker" && !catalog.has(i.sticker)));
   for (const it of items) {
     if (it.type !== "stroke") continue;
     const tool = it.tool === "surligneur" ? 2 : it.tool === "crayon" ? 1 : 0;
@@ -49,7 +49,7 @@ function vertices(items: PageItem[], width: number, height: number, atlasHeight:
       );
   }
   const split = data.length / 8;
-  // Une photo peut être intercalée entre deux autocollants : conserver leur pile DOM sur cette page.
+  // Un décor DOM peut être intercalé entre deux autocollants : conserver leur pile DOM sur cette page.
   if (!mixed)
     for (const it of items) {
       if (it.type !== "sticker") continue;

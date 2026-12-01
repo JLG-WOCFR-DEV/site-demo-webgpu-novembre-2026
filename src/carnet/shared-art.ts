@@ -1,6 +1,7 @@
 import type { PageItem } from "./core.ts";
 import { strokePath } from "./decor.ts";
 import { mediaUrl } from "./media.ts";
+import { WASHI_HEIGHT, washiSize, washiSvg } from "./washi.ts";
 import { paletteStyle, stickerSvg } from "./stickers.ts";
 
 /** Une image de cette seule page. Aucun identifiant de média ni lien vers le carnet dans la copie. */
@@ -18,7 +19,7 @@ export async function sharedArt(items: PageItem[]) {
                 0,
               ) +
               i.width * 4
-            : 150 * i.scale;
+            : i.type === "washi" ? Math.hypot(i.length, WASHI_HEIGHT) * i.scale / 2 : 150 * i.scale;
         return ((i.anchor.y + tail) * width) / i.anchor.w;
       }),
     ),
@@ -39,6 +40,16 @@ export async function sharedArt(items: PageItem[]) {
       ctx.globalAlpha =
         item.tool === "surligneur" ? 0.32 : item.tool === "crayon" ? 0.72 : 1;
       ctx.fill(new Path2D(strokePath(item, s)));
+    } else if (item.type === "washi") {
+      const img = new Image();
+      const svg = washiSvg(item.pattern, item.tint, item.length, item.tear, "washi", "#fcf8ed");
+      img.src = "data:image/svg+xml," + encodeURIComponent(svg);
+      await img.decode();
+      const { width, height } = washiSize(item.length, item.scale * s);
+      ctx.rotate(item.rot * Math.PI / 180);
+      ctx.globalAlpha = 0.86;
+      ctx.globalCompositeOperation = "multiply";
+      ctx.drawImage(img, -width / 2, -height / 2, width, height);
     } else {
       const img = new Image();
       const svg =

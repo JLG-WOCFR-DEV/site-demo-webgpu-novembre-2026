@@ -199,7 +199,11 @@ export type Anchor = { x: number; y: number; w: number };
 export type StickerItem = { type: "sticker"; id: string; sticker: string; tint: string; anchor: Anchor; rot: number; scale: number; createdAt: number; z: number };
 export type StrokeItem = { type: "stroke"; id: string; tool: string; color: string; width: number; anchor: Anchor; points: number[]; createdAt: number; z: number };
 export type PhotoItem = { type: "photo"; id: string; sha: string; ratio: number; approx: boolean; anchor: Anchor; rot: number; scale: number; createdAt: number; z: number };
-export type PageItem = StickerItem | StrokeItem | PhotoItem;
+export type WashiItem = {
+  type: "washi"; id: string; pattern: string; tint: string; anchor: Anchor;
+  length: number; rot: number; scale: number; tear: string; createdAt: number; z: number;
+};
+export type PageItem = StickerItem | StrokeItem | PhotoItem | WashiItem;
 
 export interface PageCore {
   apply(updates: Uint8Array[]): void;
@@ -209,6 +213,7 @@ export interface PageCore {
   addSticker(sticker: string, tint: string, x: number, y: number, w: number, rot: number, scale: number): string;
   addStroke(tool: string, color: string, width: number, x: number, y: number, w: number, points: Float32Array): string;
   addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number): string;
+  addWashi(pattern: string, tint: string, x: number, y: number, w: number, length: number, rot: number, scale: number, tear?: string): string;
   media(): string[];
   moveItem(id: string, x: number, y: number, w: number): void;
   transform(id: string, rot: number, scale: number): void;

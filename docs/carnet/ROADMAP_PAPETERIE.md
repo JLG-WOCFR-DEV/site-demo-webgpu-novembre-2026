@@ -54,6 +54,11 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
   et en [bannière](p15/banniere.png).
 - **A2 Washi** (L3.3) : objet de page `washi` (deux points, motif, teinte), glisser de A à B, déchirure
   tirée de l'identifiant, fusion `multiply`.
+  **Livré le 2 décembre.** Dans Autocollants → Washi, dix motifs reprennent les palettes de la planche.
+  Étirer le ruban donne sa longueur et son orientation. Un toucher le pose horizontalement, Entrée
+  le pose sur le bloc actif. Le ruban garde sa déchirure quand il change de bloc et après réouverture.
+  Le WASM d’A1 conserve un vrai washi quand il modifie et sauvegarde sa page.
+  Captures du même jour [avant la pose](p15/washi-avant.png) et [avec le ruban](p15/washi-apres.png).
 - **A3 Tampons** : objet `stamp` (modèle, teinte, manque d'encre tiré de l'identifiant). Dateur du jour,
   « Fait », météo, lune. **Sceau « Mois rangé »** posé par la revue mensuelle.
 - **A4 Tirages** : bord blanc, légère inclinaison, date de prise de vue en bas ; coins ou washi au choix.
@@ -62,7 +67,7 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
   **Prérequis vérifié sur le lecteur précédant A2** : `unknown_page_item_survives_edit_and_snapshot`
   injecte un objet de type inconnu, ajoute un autocollant avec le lecteur actuel et vérifie que
   l’instantané restauré contient encore le type et le motif d’origine. La porte de fin de lot
-  reste à tester avec les vrais objets washi et tampon.
+  reste à tester avec le futur objet tampon.
 
 ### Lot B — L'objet (2 sessions)
 - **B1 Tranche et onglets** : feuilles empilées sur les bords, épaisseur selon la date dans l'année, douze
