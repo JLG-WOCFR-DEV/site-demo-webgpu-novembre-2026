@@ -345,9 +345,10 @@ La [prise en main](imports-exports-rappels.md) détaille les formats et les limi
 | Bureau GPUI (P12) | Journal et bases en fenêtres natives, dessin et échange de sauvegardes avec le web. Vérifications avec lecteurs d’écran et tablettes physiques en attente. |
 | Imports, exports et rappels (P14) | Transférer ses documents, imprimer le mois et recevoir ses rappels locaux. |
 | Tes appareils (P13) | Synchronisation chiffrée facultative par relais personnel, récupération et liens de lecture. |
+| Répétitions au crayon · réalisées le 1er décembre | Depuis les actions d’une ligne du jour, choisir un rythme. Le jour venu, la ligne est proposée au crayon : la garder, l’écarter pour cette fois ou arrêter la répétition. Une occurrence manquée ne s’accumule pas. Liste dans Réglages → Écriture. |
 | Recette terrain · en parallèle de l’hébergement HTTPS | Le redémarrage de Chrome hors ligne a été vérifié sous HTTPS local en profil Pixel 7. Sur l’Android de référence, refaire le parcours depuis l’icône installée et consigner le modèle, le résultat et tout obstacle dans « Recette téléphone ». La recette manuelle Gboard et TalkBack est reportée. |
 | Un cycle mensuel d’usage | Pendant 30 jours, noter les captures abandonnées, les tâches recopiées et les notes difficiles à retrouver. Chronométrer la revue en indiquant le nombre de tâches. |
-| Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recopie vers les récurrences au crayon, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |
+| Décision après le cycle | Choisir le lot d’après les difficultés rencontrées. Une capture trop lente oriente vers la saisie rapide, la recherche laborieuse vers les liens ou l’index. La recette téléphone reste à consigner pour l’usage réel de l’éditeur. |
 
 Le premier jalon utilise le schéma 1. Chaque nouveau déplacement garde son geste et sa destination
 dans la trace de départ. Une ancienne trace sans geste conserve le signe `>`. P8b conserve ces traces et couvre les blocs, les marques et l’annulation par ses tests de compatibilité.

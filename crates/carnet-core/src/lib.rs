@@ -12,6 +12,7 @@ mod mood;
 pub mod notebook;
 pub mod page;
 mod prefs;
+mod recurrence;
 mod tracker;
 pub mod view;
 mod weather;
@@ -25,6 +26,7 @@ pub use notebook::{
     SCHEMA, TRASH_MS,
 };
 pub use page::{Anchor, Item, Page};
+pub use recurrence::{Every, Repeat, REPEATS_MAX};
 pub use tracker::TrackerRow;
 pub use view::{CalendarDay, DayView, Line, MonthView, Suggestion, SuggestionKind, WeekView};
 pub use weather::Weather;

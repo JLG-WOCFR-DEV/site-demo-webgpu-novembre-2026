@@ -11,6 +11,7 @@
 import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
+import { testRepeats } from "./carnet-e2e-repetitions.mjs";
 import { chromium, devices } from "playwright";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 
@@ -1434,6 +1435,7 @@ await step("manuel : composants, erreurs, contraste renforcé et texte à 200 %"
 });
 
 await step("blocs : clavier, imbrication, deux onglets, annuler, collage riche et reprise", () => testBlocks(b, url));
+await step("répétitions : régler, retrouver au crayon, garder, écarter, arrêter, Réglages", () => testRepeats(b, url));
 await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));
 await step("budget de la palette sur 10 000 entrées", () => benchPalette(b, url));
 await step("bases : cellules, sept vues, glisser, grille virtuelle, GPU et bloc hors ligne", () => testDatabases(b,url));

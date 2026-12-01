@@ -26,6 +26,7 @@ import type { TrackerRow, CollectionView, Core, DayView, Line, MonthView, Sugges
 import { moodName, yearMode } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
 import { describe, skyIcon } from "./weather.ts";
+import { rhythmLabel } from "./repeat.ts";
 import { collectionStarters, templateOf, templates } from "./templates.ts";
 import { headerSvg, THEMES, type Theme } from "./themes.ts";
 
@@ -241,8 +242,12 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
 
 const placeLabel = (day: Day | null) => (day ? fLong.format(parseDay(day)) : pages.uneAutrePage);
 
+/** Rythme de chaque répétition, par identifiant : relu à chaque rendu. */
+let rhythms = new Map<string, string>();
+
 /** D'où vient une suggestion, en mots. */
 function sourceOf(s: Suggestion, day: Day) {
+  if (s.kind === "repeat") return rhythms.get(s.entryId) ?? pages.reportee;
   if (s.kind === "prompt") return pages.questionDuJour;
   if (s.kind === "gratitude") return pages.sourceGratitude;
   if (s.kind === "starter") return pages.amorce;
@@ -289,6 +294,10 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       const text = marginText(li.querySelector(".cn-mark")!, s.text, signs);
       const tx = li.querySelector(".cn-text")!;
       if (tx.textContent !== text) tx.textContent = text;
+      // Une répétition peut changer de rythme sans changer de clé.
+      const src = li.querySelector(".cn-src")!;
+      const source = sourceOf(s, day);
+      if (src.textContent !== source) src.textContent = source;
     },
   };
 }
@@ -888,6 +897,7 @@ function collectionPage(host: HTMLElement, cv: CollectionView | null, ctx: Rende
 /** Rend la double page. Renvoie l'index des suggestions visibles. */
 export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestion> {
   const sugIndex = new Map<string, Suggestion>();
+  rhythms = new Map(ctx.core.repeats().map(r => [r.id, rhythmLabel(r.every, r.start).toLocaleLowerCase("fr")]));
   const left = root.querySelector<HTMLElement>(".cn-left")!;
   const right = root.querySelector<HTMLElement>(".cn-right")!;
   ctx.signs = readSigns(ctx.core);

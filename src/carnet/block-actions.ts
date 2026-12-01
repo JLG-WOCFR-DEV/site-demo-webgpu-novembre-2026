@@ -1,8 +1,9 @@
 import { blockGestures } from "./block-gestures.ts";
-import { blocs, commun } from "./textes.ts";
+import { blocs, commun, repetitions } from "./textes.ts";
 import { blockTypes, highlights } from "./block-text.ts";
 import { el } from "./dom.ts";
-import type { BlockType, Core, Line } from "./core.ts";
+import type { BlockType, Core, Every, Line } from "./core.ts";
+import { repeatChoices } from "./repeat.ts";
 import { mediaUrl, prepare, putMedia } from "./media.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { today } from "./model.ts";
@@ -291,6 +292,27 @@ export function installBlockActions(root: HTMLElement, h: Hooks) {
         change(() => group.forEach((r) => core.migrate(r.dataset.id!, dest))),
       );
     });
+    // Répéter : une ligne d'un jour revient au crayon, au rythme choisi.
+    if (group.length === 1 && e.place.scope === "day" && e.place.day && e.text.trim()) {
+      const rule = core.repeatOf(id);
+      const repeat = el("select");
+      repeat.setAttribute("aria-label", repetitions.repeter);
+      repeat.dataset.repeat = "";
+      repeat.add(new Option(repetitions.jamais, ""));
+      const choices = repeatChoices(e.place.day);
+      for (const [every, label] of choices) repeat.add(new Option(label, every));
+      repeat.value = rule && choices.some(([every]) => every === rule.every) ? rule.every : "";
+      repeat.onchange = () => {
+        const every = repeat.value as Every | "";
+        const label = repeat.selectedOptions[0]!.text;
+        change(() => {
+          if (every) core.repeatEntry(id, every);
+          else if (rule) core.removeRepeat(rule.id);
+        });
+        h.notify(every ? repetitions.posee(label) : repetitions.retiree);
+      };
+      menu.append(repeat);
+    }
     action(blocs.copy, () => {
       const entries = group.map((r) => core.get(r.dataset.id!)!);
       const [html, md] = core.writeClipboard(entries);

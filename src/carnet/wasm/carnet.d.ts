@@ -93,8 +93,24 @@ export class Carnet {
      */
     purge(): number;
     readClipboard(source: string, html: boolean): any;
+    /**
+     * Retire une répétition ; les lignes déjà gardées restent.
+     */
+    removeRepeat(id: string): boolean;
     renameCollection(id: string, name: string): void;
     renameTracker(id: string, name: string): void;
+    /**
+     * Fait revenir une ligne d'un jour : "day", "weekday", "week", "twoWeeks", "month" ou "year".
+     */
+    repeatEntry(id: string, every: string): string;
+    /**
+     * La répétition liée à une ligne (son origine, ou une occurrence gardée), sinon `null`.
+     */
+    repeatOf(id: string): any;
+    /**
+     * Les répétitions du carnet, dans l'ordre de leur création.
+     */
+    repeats(): any;
     restoreCollection(id: string): void;
     restoreTracker(id: string): void;
     restore(id: string): void;
@@ -238,8 +254,12 @@ export interface InitOutput {
     readonly carnet_prefs: (a: number) => [number, number, number];
     readonly carnet_purge: (a: number) => [number, number, number];
     readonly carnet_readClipboard: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly carnet_removeRepeat: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_renameCollection: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_renameTracker: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly carnet_repeatEntry: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly carnet_repeatOf: (a: number, b: number, c: number) => [number, number, number];
+    readonly carnet_repeats: (a: number) => [number, number, number];
     readonly carnet_restore: (a: number, b: number, c: number) => [number, number];
     readonly carnet_restoreCollection: (a: number, b: number, c: number) => [number, number];
     readonly carnet_restoreTracker: (a: number, b: number, c: number) => [number, number];

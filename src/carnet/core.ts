@@ -42,7 +42,11 @@ export type Entry = {
 export type Line = Entry & { departedTo: Place | null; scheduled: boolean };
 
 /** Les questions (prompt, gratitude) viennent de la coquille. */
-export type SuggestionKind = "carry" | "plan" | "yearAgo" | "monthCarry" | "prompt" | "gratitude" | "starter";
+export type SuggestionKind = "carry" | "plan" | "yearAgo" | "monthCarry" | "repeat" | "prompt" | "gratitude" | "starter";
+/** Rythme d'une répétition (crates/carnet-core/src/recurrence.rs). */
+export type Every = "day" | "weekday" | "week" | "twoWeeks" | "month" | "year";
+/** Une ligne qui revient : proposée au crayon le jour venu, jamais écrite d'office. */
+export type Repeat = { id: string; text: string; kind: Kind; time: string | null; every: Every; start: Day; entry: string | null };
 export type Suggestion = {
   key: string;
   kind: SuggestionKind;
@@ -127,6 +131,10 @@ export interface Core {
   get(id: string): Entry | null;
   all(): Entry[];
   isDismissed(key: string): boolean;
+  repeats(): Repeat[];
+  repeatOf(id: string): Repeat | null;
+  repeatEntry(id: string, every: Every): string;
+  removeRepeat(id: string): boolean;
   createCollection(name: string): string;
   renameCollection(id: string, name: string): void;
   deleteCollection(id: string): void;

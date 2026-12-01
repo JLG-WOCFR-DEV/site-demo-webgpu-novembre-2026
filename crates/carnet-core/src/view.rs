@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::date::{Day, Month};
 use crate::notebook::{Entry, Error, Kind, NewEntry, Notebook, Place, Scope, State};
+use crate::recurrence::Every;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +30,8 @@ pub enum SuggestionKind {
     YearAgo,
     /// Tâche ouverte de la page du mois précédent.
     MonthCarry,
+    /// Occurrence d'une répétition (aujourd'hui ou à venir).
+    Repeat,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -174,6 +177,27 @@ impl Notebook {
                 .into_iter()
                 .map(|e| mk(format!("plan:{}", e.id), SuggestionKind::Plan, e)),
         );
+        // Répétitions : aujourd'hui et après. Une occurrence manquée ne revient pas.
+        let mut repeated: Vec<(Kind, String)> = Vec::new();
+        if d >= today {
+            let due: Vec<_> = self
+                .repeats()
+                .into_iter()
+                .filter(|r| r.occurs(d))
+                // Un rythme quotidien ne remplit pas d'avance toute la semaine : il se propose le jour même.
+                .filter(|r| d == today || !matches!(r.every, Every::Day | Every::Weekday))
+                .collect();
+            repeated = due.iter().map(|r| (r.kind, r.text.clone())).collect();
+            out.extend(due.into_iter().map(|r| Suggestion {
+                key: r.key(d),
+                kind: SuggestionKind::Repeat,
+                entry_id: r.id,
+                text: r.text,
+                entry_kind: r.kind,
+                time: r.time,
+                from: Place::day(d),
+            }));
+        }
         // Reportées : seulement aujourd'hui.
         if d == today {
             let from = today.add_days(-14);
@@ -183,6 +207,11 @@ impl Notebook {
                     e.place.scope == Scope::Day && e.kind == Kind::Task && e.state == State::Open
                 })
                 .filter(|e| e.place.day.is_some_and(|x| x < today && x >= from))
+                // La même ligne revient déjà aujourd'hui par sa répétition : une seule proposition.
+                .filter(|e| {
+                    let line = e.text.lines().next().unwrap_or("").trim();
+                    !repeated.iter().any(|(k, t)| *k == e.kind && t == line)
+                })
                 .collect();
             carry.sort_by(|a, b| a.place.day.cmp(&b.place.day).then_with(|| by_time(a, b)));
             out.extend(
@@ -336,13 +365,32 @@ impl Notebook {
     ///
     /// - reportée, prévue ce mois : migration vers `day` (même entrée, place quittée dans `trail`) ;
     /// - il y a un an : une note nouvelle « Il y a un an : … » ;
-    /// - mois précédent : migration vers la page du mois.
+    /// - mois précédent : migration vers la page du mois ;
+    /// - répétition : une ligne nouvelle, ce jour-là.
     pub fn keep(&mut self, key: &str, day: Day) -> Result<String, Error> {
         let mut parts = key.splitn(3, ':');
         let (kind, id) = (
             parts.next().unwrap_or(""),
             parts.next().unwrap_or("").to_string(),
         );
+        if kind == "rec" {
+            let rule = self
+                .repeats()
+                .into_iter()
+                .find(|r| r.id == id)
+                .ok_or_else(|| Error::NotFound(id.clone()))?;
+            let out = self.add(
+                Place::day(day),
+                NewEntry {
+                    kind: Some(rule.kind),
+                    text: rule.text,
+                    time: rule.time,
+                    ..Default::default()
+                },
+            )?;
+            self.dismiss(key)?;
+            return Ok(out);
+        }
         let e = self.get(&id).ok_or_else(|| Error::NotFound(id.clone()))?;
         let out = match kind {
             "carry" | "plan" => {

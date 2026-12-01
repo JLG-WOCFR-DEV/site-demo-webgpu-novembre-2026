@@ -615,6 +615,32 @@ impl Carnet {
     pub fn is_dismissed(&self, key: &str) -> bool {
         self.nb.is_dismissed(key)
     }
+
+    /* ───── Répétitions ───── */
+
+    /// Les répétitions du carnet, dans l'ordre de leur création.
+    pub fn repeats(&self) -> Result<JsValue, JsError> {
+        to_js(&self.nb.repeats())
+    }
+
+    /// La répétition liée à une ligne (son origine, ou une occurrence gardée), sinon `null`.
+    #[wasm_bindgen(js_name = repeatOf)]
+    pub fn repeat_of(&self, id: &str) -> Result<JsValue, JsError> {
+        to_js(&self.nb.repeat_of(id))
+    }
+
+    /// Fait revenir une ligne d'un jour : "day", "weekday", "week", "twoWeeks", "month" ou "year".
+    #[wasm_bindgen(js_name = repeatEntry)]
+    pub fn repeat_entry(&mut self, id: &str, every: &str) -> Result<String, JsError> {
+        let every = serde_wasm_bindgen::from_value(every.into()).map_err(err)?;
+        self.nb.repeat_entry(id, every).map_err(err)
+    }
+
+    /// Retire une répétition ; les lignes déjà gardées restent.
+    #[wasm_bindgen(js_name = removeRepeat)]
+    pub fn remove_repeat(&mut self, id: &str) -> Result<bool, JsError> {
+        self.nb.remove_repeat(id).map_err(err)
+    }
 }
 
 impl Default for Carnet {

@@ -1,4 +1,5 @@
-import { appareils, portage } from "./textes.ts";
+import { appareils, portage, repetitions } from "./textes.ts";
+import { rhythmLabel } from "./repeat.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
@@ -136,6 +137,7 @@ function draw() {
   helpCard();
   entryDrag.bindRows();
   reviewPanel?.refresh();
+  drawRepeats();
   drawPageNavigation();
   syncDatabases(spread,{core,anchor:ctx.cur,write:fn=>act(()=>{fn();return true;})===true,draw,
     journal:id=>{ctx.journalBase=id;if(id)draw();},visit:visitPage,notify:toast});
@@ -509,8 +511,12 @@ function keepSuggestion(s: Suggestion) {
   if (s.kind === "prompt") return writePrompt(s);
   const day = spread.querySelector<HTMLElement>(`.cn-ghost[data-sug="${CSS.escape(s.key)}"]`)?.closest<HTMLElement>(".cn-day")?.dataset.day ?? ctx.now;
   // Le crayon devient encre : les lettres de la ligne partent de la suggestion.
-  ctx.from.set(`e:${s.entryId}`, `g:${s.key}`);
-  act(() => core.keep(s.key, day));
+  // Une répétition gardée est une ligne nouvelle : son identifiant n'existe qu'après l'écriture.
+  if (s.kind === "repeat") act(() => { ctx.from.set(`e:${core.keep(s.key, day)}`, `g:${s.key}`); });
+  else {
+    ctx.from.set(`e:${s.entryId}`, `g:${s.key}`);
+    act(() => core.keep(s.key, day));
+  }
   focusNextGhost();
 }
 /** Relit les écritures des autres onglets avant de conserver une amorce ou d’ouvrir une note. */
@@ -590,6 +596,14 @@ async function writeGratitude(s: Suggestion) {
 }
 function dropSuggestion(s: Suggestion) {
   act(() => core.dismiss(s.key));
+  // Écarter passe cette occurrence ; la répétition elle-même s'arrête d'ici, sans passer par les Réglages.
+  if (s.kind === "repeat") {
+    const notebook = core;
+    toast(repetitions.ecartee, { label: repetitions.nePlusRepeter, run: () => {
+      if (notebook !== core) return;
+      if (act(() => core.removeRepeat(s.entryId))) toast(repetitions.retiree);
+    } });
+  }
   if (s.kind === "starter" && !spread.querySelector(".cn-ghost")) focusById("in-col");
   else focusNextGhost();
 }
@@ -1174,6 +1188,44 @@ $<HTMLInputElement>("#cn-ics-file").addEventListener("change", async (ev) => {
   if (already) parts.push(agenda.dejaPresents(already));
   if (r.unsupported) parts.push(agenda.repetitionsNonImportees(r.unsupported));
   toast(agenda.resultatImport(parts.join(", ")));
+});
+
+/* ───── Répétitions (Réglages) ───── */
+function drawRepeats() {
+  const list = $("#cn-repeat-list");
+  const rules = core.repeats();
+  const signature = JSON.stringify(rules);
+  if (list.dataset.signature === signature) return;
+  list.dataset.signature = signature;
+  const row = (text: string, cls = "") => {
+    const span = document.createElement("span");
+    span.className = cls;
+    span.textContent = text;
+    return span;
+  };
+  list.replaceChildren(...rules.map(rule => {
+    const li = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "cn-link";
+    remove.dataset.repeat = rule.id;
+    remove.textContent = repetitions.retirerCourt;
+    remove.setAttribute("aria-label", repetitions.retirer(rule.text));
+    li.append(row(rule.text, "cn-repeat-text"), row(rhythmLabel(rule.every, rule.start), "cn-repeat-rhythm"), remove);
+    return li;
+  }));
+  if (!rules.length) {
+    const empty = document.createElement("li");
+    empty.className = "cn-set-note";
+    empty.textContent = repetitions.aucune;
+    list.append(empty);
+  }
+}
+$("#cn-repeat-list").addEventListener("click", ev => {
+  const id = (ev.target as HTMLElement).closest<HTMLElement>("[data-repeat]")?.dataset.repeat;
+  if (!id) return;
+  if (act(() => core.removeRepeat(id))) toast(repetitions.retiree);
+  $("#cn-repeats summary").focus();
 });
 
 /* ───── Question du jour ───── */

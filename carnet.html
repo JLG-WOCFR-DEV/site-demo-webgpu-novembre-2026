@@ -86,6 +86,11 @@
         <h3 id="cn-set-write">{{commun.ecriture}}</h3>
         <button class="cn-set-row" id="cn-review-open" type="button">{{commun.faireLePointDuMois}}</button>
         <button class="cn-set-row" id="cn-prompts" type="button" aria-pressed="true">{{interfaceCarnet.questionsDuJourEtGratitudeDuSoir}}</button>
+        <details class="cn-repeats" id="cn-repeats">
+          <summary class="cn-set-row">{{repetitions.titre}}</summary>
+          <p class="cn-set-note">{{repetitions.aide}}</p>
+          <ul id="cn-repeat-list"></ul>
+        </details>
         <p class="cn-set-note">{{interfaceCarnet.saisieRapide}} <kbd>.</kbd> {{interfaceCarnet.tache}}, <kbd>o</kbd> {{interfaceCarnet.evenement}}, <kbd>-</kbd> {{interfaceCarnet.note}}, <kbd>*</kbd> {{interfaceCarnet.priorite}}, <kbd>14:00</kbd> {{interfaceCarnet.heure}}.</p>
       </section>
       <section class="cn-set" aria-labelledby="cn-set-save">

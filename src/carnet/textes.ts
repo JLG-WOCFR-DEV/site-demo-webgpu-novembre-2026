@@ -1163,3 +1163,24 @@ export const portage = {
   aide:"Les rappels utilisent les notifications de cet appareil lorsque Carnet est ouvert.",
   rapport:"Rapport d’import", local:"Enregistré sur cet appareil",
 };
+
+export const repetitions = {
+  titre: "Répétitions",
+  repeter: "Répéter cette ligne",
+  jamais: "Ne pas répéter",
+  chaqueJour: "Chaque jour",
+  joursOuvres: "Du lundi au vendredi",
+  chaqueSemaine: (jour: string) => `Chaque ${jour}`,
+  uneSemaineSurDeux: (jour: string) => `Un ${jour} sur deux`,
+  chaqueMois: (quantieme: number) => `Le ${quantieme === 1 ? "1er" : quantieme} de chaque mois`,
+  chaqueAnnee: (date: string) => `Chaque ${date}`,
+  premier: "1er",
+  posee: (rythme: string) => `${rythme} : la ligne reviendra au crayon.`,
+  retiree: "Cette ligne ne reviendra plus.",
+  ecartee: "Écartée pour cette fois.",
+  nePlusRepeter: "Ne plus répéter",
+  aucune: "Aucune répétition. Ouvre les actions d’une ligne du jour, puis choisis un rythme.",
+  retirer: (texte: string) => `Retirer la répétition : ${texte}`,
+  retirerCourt: "Retirer",
+  aide: "Une ligne répétée est proposée au crayon le jour venu. Tu la gardes ou tu l’écartes ; rien ne s’accumule.",
+};
