@@ -49,7 +49,8 @@ export function zipBytes(files: { name: string; data: Uint8Array }[], when = new
     locals.push(new Uint8Array(head.buffer), name, f.data);
     const cen = new DataView(new ArrayBuffer(46));
     cen.setUint32(0, 0x02014b50, true);
-    cen.setUint16(4, 20, true);
+    cen.setUint16(4, 0x0314, true); // Hôte Unix : les anciens unzip respectent alors le nom UTF-8.
+    cen.setUint32(38, 0o100644 * 65536, true);
     cen.setUint16(6, 20, true);
     cen.setUint16(8, 0x0800, true);
     cen.setUint16(10, 0, true);

@@ -69,7 +69,8 @@ export function zip(files: { name: string; data: Uint8Array }[]): Uint8Array {
     parts.push(new Uint8Array(local.buffer), name, f.data);
     const cd = new DataView(new ArrayBuffer(46));
     cd.setUint32(0, 0x02014b50, true);
-    cd.setUint16(4, 20, true);
+    cd.setUint16(4, 0x0314, true); // Hôte Unix : les anciens unzip respectent alors le nom UTF-8.
+    cd.setUint32(38, 0o100644 * 65536, true);
     cd.setUint16(6, 20, true);
     cd.setUint16(8, 0x0800, true);
     cd.setUint16(10, 0, true);
