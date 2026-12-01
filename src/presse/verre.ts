@@ -54,7 +54,7 @@ export type Materiau = (typeof MATERIAUX)[number];
  * `css` : backdrop-filter + SVG (défaut, aucun canvas) ; `liquide` : la couche WebGL2 de Liquid Glass UI (option) ;
  * `optique` : l'optique physique de liquid-glass-web, en filtres SVG et masques cuits (option).
  */
-export const MOTEURS = ["css", "liquide", "optique"] as const;
+export const MOTEURS = ["css", "liquide", "optique", "webgpu"] as const;
 export type Moteur = (typeof MOTEURS)[number];
 /** Profil du bord (moteur optique) : `cercle` (quart de cercle), `c2` (courbure continue), `superellipse`. */
 export const PROFILS = ["cercle", "c2", "superellipse"] as const;
@@ -383,6 +383,12 @@ const ATTRS = [
   "data-verre", "data-verre-groupe", "data-verre-moteur", "data-verre-vivant", "data-verre-voile", "data-verre-refraction", "data-verre-flou", "data-verre-biseau",
   "data-verre-ressort", "data-verre-teinte", "data-verre-indice", "data-verre-epaisseur", "data-verre-profil", "data-verre-lumiere", "data-verre-encre", "data-verre-fusion",
 ];
+
+/** Réarme les surfaces ajoutées sans remonter le contrôleur du document. */
+export function assurerVerre() {
+  if (instance) instance.rafraichir();
+  else initVerre();
+}
 
 export function initVerre(racine: ParentNode = document): CtrlVerre {
   instance?.detruire();

@@ -12,6 +12,7 @@ import { definition, definitions } from "./bibliotheque.ts";
 import { validerReglages, valeursParDefaut, type Connu, type Reglages } from "./schema.ts";
 import { IDS_CATEGORIES, IDS_COLLECTIONS, IDS_PHOTOS, IDS_PRODUITS } from "./donnees.ts";
 import { JETONS_DEFAUT, lireJetons, type Jetons } from "./jetons.ts";
+import { validerCatalogue } from "./source-catalogue.ts";
 import type { DocumentVitrine, Plan, Section } from "./types.ts";
 
 export const FORMAT = "presse-vitrine" as const;
@@ -199,7 +200,9 @@ export function migrer(brut: unknown): { document: DocumentVitrine; rapport: Rap
   const plan = validerPlan(planBrut, rapport);
   const j = lireJetons(jetonsBrut ?? {});
   for (const c of j.corrections) rapport.corrections.push(`jetons · ${c}`);
-  return { document: documentDe(plan, j.jetons, typeof o.depuis === "string" ? o.depuis : undefined), rapport };
+  const document = documentDe(plan, j.jetons, typeof o.depuis === "string" ? o.depuis : undefined);
+  if (o.catalogue !== undefined) document.catalogue = validerCatalogue(o.catalogue);
+  return { document, rapport };
 }
 
 export const serialiser = (d: DocumentVitrine, indent = 2) => JSON.stringify(d, null, indent);

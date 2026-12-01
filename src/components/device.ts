@@ -8,33 +8,64 @@
  */
 // État partagé par toutes les copies du module (en développement, Vite peut en réimporter une seconde, horodatée) :
 // une page = un appareil, une liste d'abonnés.
-type DeviceState = { promise: Promise<GPUDevice> | null; listeners: Set<(reason: string) => void> };
-const S: DeviceState = ((globalThis as { __presseDevice?: DeviceState }).__presseDevice ??= { promise: null, listeners: new Set() });
+type Session = { appareil: Promise<GPUDevice>; moteurs: number; composants: boolean; pertes: Set<(raison: string) => void> };
+type DeviceState = { session: Session | null; listeners: Set<(reason: string) => void> };
+const S: DeviceState = ((globalThis as { __presseDevice?: DeviceState }).__presseDevice ??= { session: null, listeners: new Set() });
 const lostListeners = S.listeners;
 
-export function getDevice() {
-  S.promise ??= (async () => {
+function perdre(session: Session, raison: string) {
+  if (S.session !== session) return;
+  S.session = null;
+  for (const fn of [...session.pertes, ...lostListeners]) {
+    try { fn(raison); } catch (e) { console.warn("[presse] reprise après perte", e); }
+  }
+}
+
+function sessionPartagee(moteur: boolean) {
+  if (S.session) return S.session;
+  const appareil = (async () => {
     if (!navigator.gpu) throw new Error("WebGPU absent");
-    const adapter = await navigator.gpu.requestAdapter();
+    const adapter = await navigator.gpu.requestAdapter(moteur ? { powerPreference: "high-performance" } : {});
     if (!adapter) throw new Error("Aucun adaptateur WebGPU");
-    const device = await adapter.requestDevice();
-    const mine = S.promise;
-    void device.lost.then((info) => {
-      // Seul l'appareil courant compte : un ancien, déjà remplacé, ne relance rien.
-      if (S.promise === mine) S.promise = null;
-      if (info.reason === "destroyed") return;
-      console.warn("[presse] appareil WebGPU perdu :", info.message || info.reason);
-      for (const fn of [...lostListeners]) {
-        try {
-          fn(info.message || String(info.reason));
-        } catch (e) {
-          console.warn("[presse] reprise après perte", e);
-        }
-      }
-    });
-    return device;
+    return adapter.requestDevice({ requiredFeatures: adapter.features.has("timestamp-query") ? ["timestamp-query"] : [] });
   })();
-  return S.promise;
+  const session: Session = { appareil, moteurs: 0, composants: false, pertes: new Set() };
+  S.session = session;
+  void appareil.then(device => device.lost.then(info => {
+    if (info.reason === "destroyed") {
+      if (S.session === session) S.session = null;
+      return;
+    }
+    console.warn("[presse] appareil WebGPU perdu :", info.message || info.reason);
+    perdre(session, info.message || String(info.reason));
+  }), () => {
+    if (S.session === session) S.session = null;
+  });
+  return session;
+}
+
+export function getDevice() {
+  const session = sessionPartagee(false);
+  session.composants = true;
+  return session.appareil;
+}
+
+/** Le dernier moteur rend l'appareil si aucun composant ne l'a demandé. Sinon seuls ses propres objets sont libérés. */
+export async function appareilMoteur(perdu: (raison: string) => void) {
+  const session = sessionPartagee(true);
+  session.moteurs++;
+  session.pertes.add(perdu);
+  const device = await session.appareil;
+  return {
+    device,
+    liberer() {
+      if (!session.pertes.delete(perdu)) return;
+      session.moteurs--;
+      if (S.session !== session || session.moteurs || session.composants) return;
+      S.session = null;
+      device.destroy();
+    },
+  };
 }
 
 /** Prévient quand l'appareil partagé est perdu ; renvoie de quoi se désabonner. */
@@ -48,11 +79,12 @@ export function onDeviceLost(fn: (reason: string) => void) {
  * « destroyed », que l'on ignore ; on prévient donc les abonnés à la main).
  */
 export async function simulateDeviceLoss() {
-  if (!S.promise) return false;
-  const d = await S.promise;
-  S.promise = null;
-  d.destroy();
-  for (const fn of [...lostListeners]) fn("simulée");
+  const session = S.session;
+  if (!session) return false;
+  const device = await session.appareil;
+  if (S.session !== session) return false;
+  perdre(session, "simulée");
+  device.destroy();
   return true;
 }
 

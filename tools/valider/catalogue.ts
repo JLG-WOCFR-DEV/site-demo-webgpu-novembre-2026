@@ -218,6 +218,10 @@ export function lireSur(brut: string): Sur {
   }
   const MOTS: Record<string, string[]> = { lien: ["a"], "lien, bouton": ["a", "button"], section: ["section"], nav: ["nav"] };
   if (MOTS[t]) sur.balises.push(...MOTS[t]!);
+  if (t === "`img` ou `video`") {
+    sur.balises = ["img", "video"];
+    sur.stricte = true;
+  }
   if (/deux images/.test(t)) sur.images = 2;
   if (/une img ou une vidéo/.test(t)) sur.media = true;
   return sur;
@@ -500,7 +504,7 @@ export function lireCode(racine: string): Map<string, string[]> {
     const abs = path.join(racine, dir);
     if (!fs.existsSync(abs)) return;
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
-      const rel = path.join(dir, e.name);
+      const rel = path.posix.join(dir, e.name);
       if (e.isDirectory() && e.name !== "essais") parcourir(rel);
       else if (/\.ts$/.test(e.name) && !/\.test\.ts$/.test(e.name)) fichiers.push(rel);
     }

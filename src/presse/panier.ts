@@ -145,6 +145,8 @@ export interface OptionsMagasin {
   idsConnus?: Iterable<string>;
   /** Stockage (défaut localStorage ; null pour aucun). */
   stockage?: Storage | null;
+  /** Durée de vie des écoutes DOM et inter-onglets pour une boutique remontable. */
+  signal?: AbortSignal;
 }
 
 function stockageSur(): Storage | null {
@@ -195,7 +197,7 @@ export function creerMagasin(opts: OptionsMagasin = {}): Magasin {
       if (ev.key !== cle) return;
       etat = lireEtat(ev.newValue, ids);
       publier("synchro", false);
-    });
+    }, { signal: opts.signal });
   }
 
   return {
@@ -238,8 +240,9 @@ export function initPanier(root: ParentNode = document, magasin?: Magasin, opts?
     ev.preventDefault();
     ev.stopPropagation();
     m.basculerFavori(b.dataset.favori ?? "");
-  });
-  m.ecouter(peindre);
+  }, { signal: opts?.signal });
+  const desabonner = m.ecouter(peindre);
+  opts?.signal?.addEventListener("abort", desabonner, { once: true });
   peindre();
   // rafraichir() : à appeler après avoir ajouté des compteurs ou des boutons au DOM.
   return Object.assign(Object.create(m) as Magasin, m, { rafraichir: peindre });

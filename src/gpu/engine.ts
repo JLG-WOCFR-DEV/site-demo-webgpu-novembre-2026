@@ -1,8 +1,12 @@
+import { appareilMoteur } from "../components/device.ts";
+import { ressourcesMoteur } from "./ressources-moteur.ts";
 import { motionScale } from "../motion-scale.ts";
 import { menuGL } from "../menu.ts";
 import { cuiRipples, motion, pointer, pushRipple, settings, TRANSITION_NONE } from "../state.ts";
 import { MAX_RIPPLES } from "./cui.ts";
 import { TIMED } from "./chain.ts";
+import { creerPlansVideo, suivreVideo } from "./video.ts";
+import type { creerVerreHdr } from "./verre-hdr.ts";
 import { coverUV, ImageLayer } from "./images.ts";
 import { Recorder, Snapshot, clockNow, type RecordOptions } from "./recorder.ts";
 import { beginFrame, frameInterval, timeScale } from "./clock.ts";
@@ -104,39 +108,52 @@ function inlineOpacity(el: HTMLElement) {
   return a;
 }
 
+// Un démarrage arrêté peut finir après celui qui le remplace sur le même canvas.
+const occupants = new WeakMap<HTMLCanvasElement, GPUDevice>();
+
 export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks = {}) {
   readPaper();
-  if (!navigator.gpu) throw new Error("WebGPU absent de ce navigateur");
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
-  if (!adapter) throw new Error("Aucun adaptateur WebGPU");
-  const canTime = adapter.features.has("timestamp-query");
-  const device = await adapter.requestDevice({ requiredFeatures: canTime ? ["timestamp-query"] : [] });
-  // Un démarrage qui échoue après l'obtention du device (pipeline refusée, erreur de validation) le rend : sinon il
-  // reste vivant jusqu'au ramasse-miettes, avec ses textures et ses pipelines (lot 8, essai-repli-html).
+  const bail = await appareilMoteur(raison => hooks.onLost?.(raison));
+  const ressources = ressourcesMoteur(bail.device);
+  const nettoyages: (() => void)[] = [];
+  const liberer = () => {
+    for (const fn of nettoyages.splice(0).reverse()) fn();
+    ressources.liberer();
+    bail.liberer();
+  };
   try {
-    return await monter(canvas, hooks, device, canTime);
+    const moteur = await monter(canvas, hooks, ressources.device, bail.device, nettoyages);
+    const detruire = moteur.destroy;
+    moteur.destroy = () => {
+      try { detruire(); } finally { liberer(); }
+    };
+    return moteur;
   } catch (e) {
-    device.destroy();
+    liberer();
     throw e;
   }
 }
 
-async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPUDevice, canTime: boolean) {
+async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPUDevice, natif: GPUDevice, nettoyages: (() => void)[]) {
   let destroyed = false;
-  // Installé dès l'obtention du device : une perte pendant l'initialisation
-  // est traitée comme les autres.
-  void device.lost.then((info) => {
-    if (destroyed || info.reason === "destroyed") return;
-    hooks.onLost?.(info.message || "perte du device");
-  });
-
+  const canTime = natif.features.has("timestamp-query");
   const context = canvas.getContext("webgpu");
   if (!context) throw new Error("Contexte webgpu indisponible");
   const format = navigator.gpu.getPreferredCanvasFormat();
   // COPY_SRC : la leçon 10.2 relit l'image finale pour en mesurer le contraste.
-  context.configure({ device, format, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  context.configure({ device: natif, format, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
 
+  occupants.set(canvas, device);
+  nettoyages.push(() => {
+    destroyed = true;
+    if (occupants.get(canvas) === device) {
+      occupants.delete(canvas);
+      context.unconfigure();
+    }
+  });
   device.pushErrorScope("validation");
+  let porteeOuverte = true;
+  nettoyages.push(() => { if (porteeOuverte) void device.popErrorScope(); });
 
   /* ───── Layouts ───── */
   const frameLayout = device.createBindGroupLayout({
@@ -230,7 +247,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   const procMod = device.createShaderModule({ label: "proc", code: PROC });
   const inkMod = device.createShaderModule({ label: "ink", code: INK });
   // Ensemble : chaque module se traduit de son côté, aucun n'attend le précédent (lot 7b).
-  await Promise.all(
+  const modulesValides = Promise.all(
     [planeMod, glyphMod, boxMod, bloomMod, postMod, simMod, inkMod, layersMod, sheetMod, traceMod, fireMod, procMod].map(async (m) => {
       const info = await m.getCompilationInfo();
       const errors = info.messages.filter((x) => x.type === "error");
@@ -422,6 +439,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   // Pendant que le pilote compile (lot 7b) : les photos, les pipelines du fluide et les atlas précalculés partent tout
   // de suite, au lieu d'attendre la fin du lot. Un échec est relu plus bas, au même endroit qu'avant.
   const images = new ImageLayer(device, texLayout, linear);
+  nettoyages.push(() => images.destroy());
   images.collect();
   const fluid$ = createFluid(device, linear);
   fluid$.catch(() => undefined);
@@ -436,9 +454,11 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   atlasTitres$.catch(() => undefined);
 
   // Compilés ensemble, hors du fil principal : la page reste vive pendant que le pilote travaille (D2).
-  const [shadowPipe, planePipe, peelFlatPipe, peelCurlPipe, glyphPipe, boxPipe, prePipe, downPipe, upPipe, postPipe, simPipe, inkSimPipe, inkDrawPipe, layersPipe, tracePipe, firePipe, procPipe, sheetPipe] = await Promise.all([shadowPipe$, planePipe$, peelFlatPipe$, peelCurlPipe$, glyphPipe$, boxPipe$, prePipe$, downPipe$, upPipe$, postPipe$, simPipe$, inkSimPipe$, inkDrawPipe$, layersPipe$, tracePipe$, firePipe$, procPipe$, sheetPipe$]);
-  const validation = await device.popErrorScope();
-  if (validation) throw new Error(`Validation : ${validation.message}`);
+  porteeOuverte = false;
+  const porteeValide = device.popErrorScope().then(erreur => {
+    if (erreur) throw new Error(`Validation : ${erreur.message}`);
+  });
+  const [shadowPipe, planePipe, peelFlatPipe, peelCurlPipe, glyphPipe, boxPipe, prePipe, downPipe, upPipe, postPipe, simPipe, inkSimPipe, inkDrawPipe, layersPipe, tracePipe, firePipe, procPipe, sheetPipe] = await Promise.all([shadowPipe$, planePipe$, peelFlatPipe$, peelCurlPipe$, glyphPipe$, boxPipe$, prePipe$, downPipe$, upPipe$, postPipe$, simPipe$, inkSimPipe$, inkDrawPipe$, layersPipe$, tracePipe$, firePipe$, procPipe$, sheetPipe$, modulesValides, porteeValide]);
   // Les pipelines de composition prêtes, par masque, et celles en cours. Le masque demandé ne fait que croître
   // (`compositionVoulue`) : une page qui a montré un filtre puis une matière compile {filtre} puis {filtre, matière},
   // jamais plus de quatre fois. Une compilation longue en cours retient le processus GPU, jusqu'à la page suivante
@@ -712,7 +732,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       label: "scene",
       size: [w, h],
       format: SCENE_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     const bw = Math.max(1, w >> 1);
     const bh = Math.max(1, h >> 1);
@@ -1068,6 +1088,37 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       raf = requestAnimationFrame(frame);
     }
   };
+  let verre: Awaited<ReturnType<typeof creerVerreHdr>> | undefined;
+  let videos: Awaited<ReturnType<typeof creerPlansVideo>> | undefined;
+  let verreDemande = false;
+  let videosDemandees = false;
+  const reveillerMedia = () => {
+    scenePrec = null;
+    reveiller();
+  };
+  const activerOptique = () => {
+    if (!verreDemande && document.querySelector('[data-verre-moteur="webgpu" i]')) {
+      verreDemande = true;
+      void import("./verre-hdr.ts").then(m => m.creerVerreHdr(device, SCENE_FORMAT, linear, reveillerMedia)).then(v => {
+        if (destroyed) return v.detruire();
+        verre = v;
+        reveillerMedia();
+      }).catch(e => console.warn("[presse] verre conservé en HTML", e));
+    }
+    if (!videosDemandees && document.querySelector("video[data-gl-img]") && typeof device.importExternalTexture === "function") {
+      videosDemandees = true;
+      void creerPlansVideo(device, frameLayout, planeLayout, linear, SCENE_FORMAT, premul).then(v => {
+        if (destroyed) return;
+        videos = v;
+        reveillerMedia();
+      }).catch(e => console.warn("[presse] vidéo conservée en HTML", e));
+    }
+  };
+  const attributsOptiques = new MutationObserver(() => {
+    needLayout = true;
+    reveiller();
+  });
+  attributsOptiques.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-gl-img", "data-verre-moteur", "controls"] });
   {
     const q = device.queue;
     const ecrire = q.writeBuffer.bind(q);
@@ -1229,7 +1280,8 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       needLayout = false;
       encreGen++;
       // Le contenu a pu changer : images ajoutées ou retirées (incrémental, les textures chargées restent), papier.
-      images.collect();
+      images.collect(video => suivreVideo(video, reveillerMedia));
+      activerOptique();
       readPaper();
       relayout(dpr);
     }
@@ -1240,6 +1292,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     // Sommaire ouvert : la page est masquée (inert), le GPU ne peint que les feuilles.
     const menuOpen = menuGL.open;
     if (menuOpen) menuGL.step?.(now);
+    verre?.preparer(cssW, cssH, menuOpen);
     // Vitesse de défilement : les plaques glissent quand le papier court.
     // Un saut (ancre, sommaire) n'est pas un geste : on l'ignore.
     if (idle) {
@@ -1318,11 +1371,11 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     if (elemBuf && elems.length) device.queue.writeBuffer(elemBuf, 0, elemData, 0, elems.length * 16);
 
     /* Plans */
-    type Job = { offset: number; bind: GPUBindGroup; shadow: boolean; peel: boolean };
+    type Job = { offset: number; bind: GPUBindGroup; shadow: boolean; peel: boolean; video?: HTMLVideoElement };
     let fluidPlate: { plate: (typeof images.plates)[number]; rect: DOMRect } | null = null;
     const jobs: Job[] = [];
     let slot = 0;
-    const pushPlane = (rect: DOMRect, uv: readonly number[], params: number[], flags: number[], bind: GPUBindGroup, shadow: boolean, peel = 0, fx: readonly number[] = [0, 0, 1, 0]) => {
+    const pushPlane = (rect: DOMRect, uv: readonly number[], params: number[], flags: number[], bind: GPUBindGroup, shadow: boolean, peel = 0, fx: readonly number[] = [0, 0, 1, 0], video?: HTMLVideoElement) => {
       if (slot >= MAX_PLANES) return;
       const o = (slot * PLANE_STRIDE) / 4;
       planeData.set([rect.left, rect.top, rect.width, rect.height], o);
@@ -1331,17 +1384,30 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       planeData.set(flags, o + 12);
       planeData.set([peel, 0, 0, 0], o + 16);
       planeData.set(fx, o + 20);
-      jobs.push({ offset: slot * PLANE_STRIDE, bind, shadow, peel: peel > 0.001 });
+      jobs.push({ offset: slot * PLANE_STRIDE, bind, shadow, peel: peel > 0.001, video });
       slot++;
     };
     let procs = 0;
+    let videoEnLecture = false;
     for (const p of menuOpen ? [] : images.plates) {
       const r = p.img.getBoundingClientRect();
       const visible = r.bottom > -80 && r.top < cssH + 80 && r.width > 0;
       const over = pointer.inside && pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
       p.hover += ((over ? 1 : 0) - p.hover) * (reduced ? 1 : 0.12);
       if (settings.dom.boxes && visible) boxes.push(r.left, r.top, r.width, r.height, 0.894, 0, 0.486, 0.95);
-      if (!visible || !p.bind) continue;
+      if (!visible || !r.height) continue;
+      const video = p.img instanceof HTMLVideoElement ? p.img : undefined;
+      if (video && (r.right <= 0 || r.left >= cssW)) continue;
+      const bind = video ? videos?.importer(video) : p.bind;
+      if (!bind) continue;
+      if (video) {
+        p.width = video.videoWidth;
+        p.height = video.videoHeight;
+        if (!video.paused && !video.ended) {
+          sceneAnimee = true;
+          videoEnLecture = true;
+        }
+      }
       if (settings.filter.source > 0 && p.img.closest('[data-gl-stage="filtre"], [data-gl-source]')) {
         // Une source animée remplace la photo du chapitre 06.
         if (procs < MAX_PROCS) procData.set([r.left, r.top, r.width, r.height, settings.filter.source, 0, 0, 0], (procs++ * PLANE_STRIDE) / 4);
@@ -1371,12 +1437,12 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       // Chapitre 02 : l'épreuve se décolle au réglage, et d'un souffle au survol.
       const wantPeel = p.quad ? Math.max(q.peel, reduced || !q.hoverPeel ? 0 : p.hover * 0.22) : 0;
       p.peel += (wantPeel - p.peel) * (reduced ? 1 : 1 - Math.exp(-dt * 7));
-      if (p.peel > 0.001) {
+      if (!video && p.peel > 0.001) {
         // Dessous : la plaque offset, en négatif ; dessus : l'épreuve maillée.
-        pushPlane(r, uv, [radius, shadow * shadowK, lift, 1], [0, 2, p.hover, 0], p.bind, shadow > 0.01, 0, fx);
-        pushPlane(r, uv, [radius, 0, lift, 1], [0, 0, p.hover, 1.6], p.bind, false, p.peel, fx);
+        pushPlane(r, uv, [radius, shadow * shadowK, lift, 1], [0, 2, p.hover, 0], bind, shadow > 0.01, 0, fx);
+        pushPlane(r, uv, [radius, 0, lift, 1], [0, 0, p.hover, 1.6], bind, false, p.peel, fx);
       } else {
-        pushPlane(r, uv, [radius, shadow * shadowK, lift, inlineOpacity(p.img)], [p.quad && q.wire ? 1 : 0, 0, p.hover, 1.6], p.bind, shadow > 0.01, 0, fx);
+        pushPlane(r, uv, [radius, shadow * shadowK, lift, inlineOpacity(p.img)], [p.quad && q.wire ? 1 : 0, 0, p.hover, video ? 0 : 1.6], bind, !video && shadow > 0.01, 0, fx, video);
       }
     }
 
@@ -1860,7 +1926,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
           scenePass.draw(PEEL_X * PEEL_Y * 6);
           continue;
         }
-        scenePass.setPipeline(planePipe);
+        scenePass.setPipeline(j.video ? videos!.pipeline : planePipe);
         scenePass.draw(4);
       }
       if (procs) {
@@ -1904,6 +1970,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
         }
       }
       scenePass.end();
+      verre?.dessiner(enc, scene!);
 
       const runStep = (s: BloomStep, group: number, edge: "start" | "end" | "both" | "none") =>
         (() => {
@@ -1992,12 +2059,17 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     recorder?.copy(enc, outTex);
     snapshot.copy(enc, outTex);
     device.queue.submit([enc.finish()]);
+    verre?.afficher();
+    if (videosDemandees) {
+      const dessinees = new Set(jobs.map(j => j.video));
+      for (const p of images.plates) if (p.img instanceof HTMLVideoElement) p.img.toggleAttribute("data-gl-video-active", dessinees.has(p.img));
+    }
     enImage = false;
     if (televerse) raisons.televersement++;
     else if (simule || traceOn) raisons.simulation++;
     else if (empreinte.valeur !== empreintePrec) raisons.donnees++;
     empreintePrec = empreinte.valeur;
-    cad.fin(empreinte.valeur, { agite: televerse || simule || traceOn, t: time });
+    cad.fin(empreinte.valeur, { agite: televerse || simule || traceOn || videoEnLecture, t: time });
     snapshot.after();
     if (recorder) {
       recorder.afterSubmit();
@@ -2108,7 +2180,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   }
 
   return {
-    device,
+    device: natif,
     canTime,
     relayout: () => {
       needLayout = true;
@@ -2168,7 +2240,8 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       removeEventListener("focusin", onFocus);
       pointeurs.abort();
       for (const el of document.querySelectorAll(".is-printed")) el.classList.remove("is-printed");
-      images.destroy();
+      attributsOptiques.disconnect();
+      verre?.detruire();
       text.texture.destroy();
       msdfTex.destroy();
       contrastBuf?.destroy();
@@ -2183,7 +2256,6 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       dropBuf.destroy();
       scene?.destroy();
       bloomTex?.destroy();
-      device.destroy();
     },
   };
 }

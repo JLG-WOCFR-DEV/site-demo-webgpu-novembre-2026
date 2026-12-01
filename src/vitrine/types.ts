@@ -39,6 +39,7 @@ export interface DocumentVitrine {
   depuis?: string;
   plan: Plan;
   jetons: Jetons;
+  catalogue?: readonly ProduitVitrine[];
 }
 
 export interface Variante {
@@ -86,6 +87,7 @@ export interface DefinitionSection {
 export interface Contexte {
   marque: string;
   devise: Devise;
+  catalogue?: readonly ProduitVitrine[];
   /** Préfixe des chemins d'images (`""` dans le site, une URL absolue dans l'export). */
   base: string;
   /** Le lien d'une carte produit. Phase 1 : `#apercu-<id>` (ouvre l'aperçu rapide). Phase 2 : la fiche. */

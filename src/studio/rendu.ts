@@ -1,7 +1,13 @@
 /** Studio — le rendu d'un effet dit pour une puce : ce qu'il faut au navigateur, et si on l'a ici. */
-import type { Manifeste } from "../registre/effets.ts";
+import { EFFETS, type Manifeste } from "../registre/effets.ts";
 
-export function puceRendu(m: Pick<Manifeste, "rendu">, gpu: boolean): { texte: string; classe: string; titre: string } {
+export function puceRendu(m: Pick<Manifeste, "rendu" | "repliWebGPU" | "moteurOptionnel">, gpu: boolean): { texte: string; classe: string; titre: string } {
+  if (m.moteurOptionnel) return { texte: `${m.rendu} · ${m.moteurOptionnel} en option`, classe: "st-puce-dom", titre: `Rendu principal en ${m.rendu}. Le moteur ${m.moteurOptionnel} peut être activé dans les réglages.` };
+  if (m.repliWebGPU) return {
+    texte: gpu ? `${m.rendu} · fonctionne sans WebGPU` : "Repli sans WebGPU",
+    classe: gpu ? "st-puce-gpu" : "st-puce-gpu st-puce-repli",
+    titre: `Fonctionne sans WebGPU. ${m.repliWebGPU}`,
+  };
   if (m.rendu === "DOM") return { texte: "DOM", classe: "st-puce-dom", titre: "Rendu DOM : marche partout, sans carte graphique." };
   if (m.rendu === "canvas 2D") return { texte: "Canvas 2D", classe: "st-puce-dom", titre: "Rendu canvas 2D : marche partout." };
   if (m.rendu === "WebGL2") return { texte: "WebGL2", classe: "st-puce-gpu", titre: "Rendu WebGL2." };
@@ -35,7 +41,9 @@ export function gpuDisponible(): Promise<boolean> {
 export async function majPucesRendu(racine: ParentNode): Promise<void> {
   const ok = await gpuDisponible();
   for (const el of racine.querySelectorAll<HTMLElement>("[data-puce-rendu]")) {
-    const r = puceRendu({ rendu: el.dataset.rendu as Manifeste["rendu"] }, ok);
+    const m = EFFETS.find((effet) => effet.id === el.dataset.puceRendu);
+    if (!m) continue;
+    const r = puceRendu(m, ok);
     el.className = `st-puce ${r.classe}`;
     el.title = r.titre;
     const t = el.querySelector("span");

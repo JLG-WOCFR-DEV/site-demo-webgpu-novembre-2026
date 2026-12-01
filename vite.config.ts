@@ -1,3 +1,4 @@
+import { vitrineAutonome } from "./presse/build/vitrine-autonome.ts";
 import { defineConfig } from "vite";
 import { presseImages } from "./presse/build/images.ts";
 import { presseComponents } from "./presse/build/plugin.ts";
@@ -17,7 +18,7 @@ export default defineConfig({
   // qui préchargent le HTML des pages liées ; sans la variable, le HTML construit ne change pas.
   // Presse : les balises <x-…> sont déroulées en HTML statique, puis les
   // images préparées (tools/images.py) passent en AVIF/WebP aux bonnes tailles.
-  plugins: [presseComponents(), presseImages(import.meta.dirname), presseFlight({ transition: "ascii" }), presseWgsl(), presseHead(), presseExport(), presseCatalog(import.meta.dirname), presseRedirections(), pressePrechargement(modePrechargement(process.env.PRESSE_PRECHARGER))],
+  plugins: [vitrineAutonome(import.meta.dirname), presseComponents(), presseImages(import.meta.dirname), presseFlight({ transition: "ascii" }), presseWgsl(), presseHead(), presseExport(), presseCatalog(import.meta.dirname), presseRedirections(), pressePrechargement(modePrechargement(process.env.PRESSE_PRECHARGER))],
   build: {
     target: "es2022",
     assetsInlineLimit: 0,
@@ -25,6 +26,6 @@ export default defineConfig({
     // Le manifeste du build (dist/.vite/manifest.json) : lu par tools/mesurer-effets.mjs et tools/valider/budget.ts.
     manifest: true,
     // Deux pages : la démo PLI et l'idée Kerguéhennec, 1910.
-    rollupOptions: { input: { main: "index.html", kerguehennec: "kerguehennec.html", regards: "kerguehennec-styles.html", sampler: "sampler.html", liquide: "liquide.html", grille: "grille.html", galerie: "galerie.html", atelier: "atelier.html", presse: "presse.html", orbite: "orbite.html", matieres: "matieres.html", defilement: "defilement.html", fluide: "fluide.html", tissu: "tissu.html", lave: "lave.html", createur: "createur.html", "createur-apercu": "createur-apercu.html", "createur-site": "createur-site.html", conference: "conference.html", "diapo-demos": "diapo-demos.html", "diapo-createur": "diapo-createur.html", goo: "goo.html", metal: "metal.html", voix: "voix.html", ruban: "ruban.html", folio: "folio.html", "verre-optique": "verre-optique.html", typo: "typo.html", rouleau: "rouleau.html", boutique: "boutique.html", cinetique: "cinetique.html", couloir: "couloir.html", logos: "logos.html", variations: "variations.html", vitrine: "vitrine.html", "vitrine-apercu": "vitrine-apercu.html", "vitrine-maison": "vitrine-maison.html", "vitrine-district": "vitrine-district.html", "vitrine-tribus": "vitrine-tribus.html", courbes: "courbes.html", "sampler-presse": "sampler-presse.html", "studio-effet": "studio-effet.html", "studio-apercu": "studio-apercu.html" } },
+    rollupOptions: { input: { main: "index.html", experiences: "experiences.html", kerguehennec: "kerguehennec.html", regards: "kerguehennec-styles.html", sampler: "sampler.html", liquide: "liquide.html", grille: "grille.html", galerie: "galerie.html", atelier: "atelier.html", presse: "presse.html", orbite: "orbite.html", matieres: "matieres.html", defilement: "defilement.html", parallaxe: "parallaxe.html", fluide: "fluide.html", tissu: "tissu.html", lave: "lave.html", createur: "createur.html", "createur-apercu": "createur-apercu.html", "createur-site": "createur-site.html", conference: "conference.html", "diapo-demos": "diapo-demos.html", "diapo-createur": "diapo-createur.html", goo: "goo.html", metal: "metal.html", voix: "voix.html", ruban: "ruban.html", folio: "folio.html", "verre-optique": "verre-optique.html", typo: "typo.html", rouleau: "rouleau.html", boutique: "boutique.html", cinetique: "cinetique.html", couloir: "couloir.html", logos: "logos.html", variations: "variations.html", vitrine: "vitrine.html", "vitrine-apercu": "vitrine-apercu.html", "vitrine-maison": "vitrine-maison.html", "vitrine-district": "vitrine-district.html", "vitrine-tribus": "vitrine-tribus.html", courbes: "courbes.html", "sampler-presse": "sampler-presse.html", "studio-effet": "studio-effet.html", "studio-apercu": "studio-apercu.html" } },
   },
 });

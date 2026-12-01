@@ -1,0 +1,48 @@
+.experiences {
+  margin: 0;
+  background: #f7f4ec;
+  color: #24261f;
+  font: 1rem/1.5 "Archivo Variable", system-ui, sans-serif;
+}
+.experiences * { box-sizing: border-box }
+.experiences a { color: inherit; text-underline-offset: .24em }
+.experiences a:focus-visible { outline: 2px solid #883222; outline-offset: 4px }
+.ex-barre, .experiences main { width: min(91%, 95rem); margin-inline: auto }
+.ex-barre { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid #b9b5a9; padding: 1rem 0 }
+.ex-barre nav { display: flex; flex-wrap: wrap; column-gap: 1.5rem; row-gap: .35rem; font-size: .88rem }
+.ex-marque { font-weight: 720; text-decoration: none }
+.ex-intro { display: grid; grid-template-columns: auto minmax(12rem, 19rem); align-items: end; gap: 1.5rem; padding: clamp(2.5rem, 7vw, 8rem) 0 2.5rem }
+.ex-intro h1, .experiences h2, .ex-carte strong { font-family: "Bodoni Moda Variable", Georgia, serif; font-weight: 500 }
+.ex-intro h1 { margin: 0; font-size: clamp(3rem, 9.5vw, 11rem); line-height: .96; letter-spacing: -.075em }
+.ex-intro p { margin: 0; color: #55574b; max-width: 29ch }
+.experiences h2 { margin: 0 0 .6em; font-size: clamp(1.9rem, 4vw, 3.8rem); line-height: 1.1 }
+.ex-grille { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1px; background: #b9b5a9; border: 1px solid #b9b5a9 }
+.ex-carte { display: grid; align-content: start; background: #f7f4ec; text-decoration: none }
+.ex-carte img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1.18; object-fit: cover; background: #ded8cb }
+.ex-carte.ex-grande { grid-row: span 2 }
+.ex-carte.ex-grande img { aspect-ratio: 4 / 4.65 }
+.ex-carte span { padding: .8rem 1rem 1rem; display: grid; gap: .1rem }
+.ex-carte strong { font-size: clamp(1.65rem, 4vw, 4rem); line-height: 1.05 }
+.ex-carte small { color: #55574b }
+.ex-liens { margin: clamp(3rem, 8vw, 8rem) 0 }
+.ex-liens ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid #b9b5a9 }
+.ex-liens a { padding-block: .9rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem 1rem; border-bottom: 1px solid #b9b5a9; text-decoration: none; font-weight: 600 }
+.ex-liens a span { font-size: .85rem; font-weight: 400; color: #55574b }
+@media (hover: hover) and (pointer: fine) {
+  .ex-carte:hover strong, .ex-liens a:hover { text-decoration: underline }
+}
+@media (max-width: 750px) {
+  .ex-intro { grid-template-columns: 1fr }
+  .ex-grille { grid-template-columns: 1fr 1fr }
+  .ex-carte.ex-grande { grid-row: auto }
+  .ex-carte.ex-grande img { aspect-ratio: 1 / 1.18 }
+}
+.ex-menus { display: flex; flex-wrap: wrap; align-items: start; gap: .7rem 2rem }
+.ex-menus [data-menu-organique] a { border-bottom: 0 }
+
+button.ex-marque { min-height: 36px; border: 0; background: transparent; padding: 0; font: inherit; font-weight: 720; cursor: pointer }
+.ex-verre { position: relative; margin-bottom: .6rem }
+.ex-verre video { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover }
+.ex-lentilles { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .45rem; pointer-events: none }
+.ex-lentilles span { width: clamp(2.5rem, 11vw, 10rem); aspect-ratio: 1; border-radius: 50%; background-color: #fff3; border: 1px solid #fff9 }
+.ex-lecture { min-height: 40px; padding: .3rem .85rem; border: 1px solid; background: transparent; color: inherit; cursor: pointer }

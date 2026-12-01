@@ -5,7 +5,7 @@
  */
 import type { Champ } from "../schema.ts";
 import type { Contexte, DefinitionSection, Section } from "../types.ts";
-import { attrs, bouton, cls, e, img, prix } from "../html.ts";
+import { collectionImportee, attrs, bouton, cls, e, img, prix } from "../html.ts";
 import { icone } from "../icones.ts";
 import { collection, LIBELLES_BADGES, PRODUITS, produit, produitsDe, recommandes, type ProduitVitrine } from "../donnees.ts";
 import { avecCommuns, champCollection, enveloppe, idTitre, inter, r, teteSection, texte } from "./communs.ts";
@@ -40,8 +40,8 @@ export function carte(p: ProduitVitrine, ctx: Contexte, o: OptionsCarte): string
   const h = o.niveau ?? 3;
   const detouree = o.presentation === "detouree";
   const alt = `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`.replace(/, $/, "");
-  const premiere = img(p.photo, ctx, { alt, sizes: o.sizes, cadrage: detouree ? undefined : p.cadrage, classe: "v-carte-img", detouree });
-  const seconde = o.survol === "seconde" ? img(p.photo, ctx, { alt: "", sizes: o.sizes, cadrage: detouree ? p.cadrage : undefined, classe: "v-carte-img v-carte-img--2", detouree: !detouree }) : "";
+  const premiere = img(p.photo, ctx, { alt, sizes: o.sizes, cadrage: detouree ? undefined : p.cadrage, classe: "v-carte-img", url: p.photoUrl, detouree });
+  const seconde = o.survol === "seconde" && !p.photoUrl ? img(p.photo, ctx, { alt: "", sizes: o.sizes, cadrage: detouree ? p.cadrage : undefined, classe: "v-carte-img v-carte-img--2", detouree: !detouree }) : "";
   const badges = o.badges && p.badges.length ? `<ul class="v-badges" aria-label="Étiquettes">${p.badges.slice(0, 2).map((b) => `<li class="v-badge v-badge--${b}">${e(libelleBadge(p, b))}</li>`).join("")}</ul>` : "";
   const fav = o.favoris ? `<button type="button" class="v-fav" data-favori="${e(p.id)}" aria-pressed="false" aria-label="${e(`Favori : ${p.nom}`)}">${icone("coeur", 20)}</button>` : "";
   const rapide =
@@ -184,7 +184,7 @@ const CHAMPS_COLLECTION: Champ[] = avecCommuns([
 function rendreCollection(s: Section, ctx: Contexte): string {
   const g = s.reglages;
   const cols = g.colonnes as number;
-  const ps = produitsDe(g.collection as string, g.nombre as number);
+  const ps = ctx.catalogue ? collectionImportee(g.collection as string, ctx.catalogue).slice(0, g.nombre as number) : produitsDe(g.collection as string, g.nombre as number);
   const col = collection(g.collection as string);
   const lien = g.lienTout ? { texte: "Tout voir", href: ctx.lienCollection(col.id) } : undefined;
   const sizes = `(max-width: 700px) ${g.colonnesMobile === "1" ? "90vw" : "48vw"}, ${Math.round(100 / cols)}vw`;
@@ -253,13 +253,13 @@ function rendreSelection(s: Section, ctx: Contexte): string {
   let ps: ProduitVitrine[];
   let vide = "";
   if (s.variante === "recents") {
-    ps = ctx.recents.map(produit).filter((p): p is ProduitVitrine => !!p).slice(0, n);
+    ps = ctx.recents.map((id) => ctx.catalogue ? ctx.catalogue.find((p) => p.id === id) : produit(id)).filter((p): p is ProduitVitrine => !!p).slice(0, n);
     if (!ps.length) {
       if (!ctx.edition) return enveloppe(s, "", { etiquette: "Vus récemment", extra: { hidden: true, "data-v-recents": "" } });
-      ps = produitsDe("meilleures-ventes", n);
+      ps = ctx.catalogue?.slice(0, n) ?? produitsDe("meilleures-ventes", n);
       vide = `<p class="v-note-edition">${icone("info", 16)} Aperçu : la liste se remplit avec les produits que le visiteur ouvre.</p>`;
     }
-  } else ps = recommandes(r(s, "produit"), n);
+  } else ps = ctx.catalogue?.filter((p) => p.id !== r(s, "produit")).slice(0, n) ?? recommandes(r(s, "produit"), n);
   const titre = r<string>(s, "titre");
   const cartes = ps.map((p) => carte(p, ctx, optionsCarte(s, "(max-width: 700px) 48vw, 22vw"))).join("");
   const corps = teteSection(s, titre) + vide + carrousel(cartes, { fleches: "tete", points: false, curseur: false, etiquette: titre, classe: "v-carrousel--rail" });

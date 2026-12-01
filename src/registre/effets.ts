@@ -22,6 +22,20 @@ import COUTS from "./couts.json" with { type: "json" };
 export type Categorie = "texte" | "image" | "matiere" | "interface" | "transition" | "forme" | "dessin" | "page";
 export type Rendu = "DOM" | "canvas 2D" | "WebGL2" | "WebGPU" | "DOM + WebGPU";
 export type Statut = "stable" | "essai";
+/** Un effet peut répondre à plusieurs intentions, quelle que soit sa catégorie technique. */
+export const USAGES = {
+  collection: "Parcourir une collection d’images ou de cartes",
+  titre: "Faire apparaître un titre",
+  matiere: "Appliquer une matière à un élément",
+  pointeur: "Réagir au pointeur",
+  navigation: "Naviguer entre des vues",
+  commande: "Animer une commande",
+  son: "Réagir au son",
+  revelation: "Révéler un contenu",
+  theme: "Composer un thème de page",
+} as const;
+export type Usage = keyof typeof USAGES;
+type AccesStudio = "réglages" | "démo" | "variations";
 /**
  * Le coût GPU d'un effet, estimé à la main d'après son rendu (pas mesuré : le GPU à l'écran ne se mesure pas ici) :
  *   aucun   DOM / SVG / canvas 2D, rien sur la carte graphique ;
@@ -49,6 +63,11 @@ export type Manifeste<M = unknown> = {
   /** Nom affiché (français). */
   nom: string;
   categorie: Categorie;
+  usages: readonly Usage[];
+  accesStudio?: AccesStudio;
+  /** Ce que garde le visiteur lorsque le moteur WebGPU est indisponible. */
+  repliWebGPU?: string;
+  moteurOptionnel?: "WebGL2";
   /** Sélecteur CSS qui déclenche l'armement : un élément de la page qui y répond, et le module est chargé. */
   selecteur: string;
   /** Les attributs du module, documentés dans PRESSE.md : ceux du sélecteur d'abord, puis leurs options. */
@@ -84,10 +103,28 @@ export type Manifeste<M = unknown> = {
 type Saisie<M> = Omit<Manifeste<M>, "cout"> & { gpu: CoutGpu };
 
 /** Garde l'inférence du type du module entre `charger` et `armer`, et pose le coût (GPU saisi, JS mesuré). */
-const effet = <M>({ gpu, ...m }: Saisie<M>): Manifeste<M> => ({ ...m, cout: { gpu, js: MESURES[m.id]?.js ?? null, differe: MESURES[m.id]?.differe ?? null } });
+const effet = <M>({ gpu, ...m }: Saisie<M>): Manifeste<M> => ({
+  ...m,
+  accesStudio: m.accesStudio ?? (m.parametres ? "réglages" : undefined),
+  cout: { gpu, js: MESURES[m.id]?.js ?? null, differe: MESURES[m.id]?.differe ?? null },
+});
+
+export function actionStudio(m: Pick<Manifeste, "accesStudio" | "id" | "exemple">) {
+  if (m.accesStudio === "variations" && m.exemple) return { libelle: "Ouvrir Variations", href: m.exemple };
+  if (m.accesStudio === "démo") return { libelle: "Voir la démo", href: `studio-effet.html?effet=${m.id}` };
+  if (m.accesStudio === "réglages") return { libelle: "Ouvrir dans le Studio", href: `studio-effet.html?effet=${m.id}` };
+}
+
+export function motsDuCatalogue(m: Pick<Manifeste, "usages" | "rendu" | "repliWebGPU" | "moteurOptionnel">): string[] {
+  const mots: string[] = m.usages.map((usage) => USAGES[usage]);
+  mots.push(m.rendu);
+  if (m.repliWebGPU) mots.push("fonctionne sans WebGPU", m.repliWebGPU);
+  if (m.moteurOptionnel) mots.push(`${m.moteurOptionnel} en option`);
+  return mots;
+}
 
 /** Modules importés statiquement par src/pages-nav.ts : armés sur chaque page, sans condition (ordre des imports). */
-export const TOUJOURS: readonly string[] = ["presentation", "flight", "cursor", "intro", "look", "scroll", "timeline", "tokens", "sweep", "script"];
+export const TOUJOURS: readonly string[] = ["presentation", "flight", "cursor", "intro", "look", "scroll", "timeline", "tokens", "sweep", "script", "ambiance"];
 
 /** Dans l'ordre d'armement de pages-nav (l'ordre des demandes de morceaux). Chaque manifeste a son type de module. */
 export const EFFETS: readonly Manifeste<any>[] = [
@@ -95,6 +132,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // par-dessus les couleurs, fontes, look et mouvement de la page. Armé tôt, avant le rideau d'entrée.
   effet({
     id: "systeme",
+    usages: ["theme"],
+    accesStudio: "variations",
     nom: "Système de design",
     categorie: "page",
     selecteur: "[data-systeme]",
@@ -115,6 +154,9 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "lightbox",
+    usages: ["collection"],
+    accesStudio: "démo",
+    repliWebGPU: "La visionneuse conserve le zoom et les gestes sur les images HTML.",
     nom: "Visionneuse",
     categorie: "image",
     selecteur: "[data-lightbox]",
@@ -133,6 +175,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "vague",
+    usages: ["navigation"],
+    repliWebGPU: "Un fondu enchaîné relie les deux vues.",
     nom: "La vague entre deux vues",
     categorie: "transition",
     selecteur: "[data-vague]",
@@ -150,7 +194,28 @@ export const EFFETS: readonly Manifeste<any>[] = [
     parametres: () => import("./parametres/vague.ts"),
   }),
   effet({
+    id: "menu-organique",
+    usages: ["navigation", "commande"],
+    accesStudio: "réglages",
+    nom: "Menu organique",
+    categorie: "interface",
+    selecteur: "[data-menu-organique]",
+    attributs: ["data-menu-organique"],
+    charger: () => import("../presse/menu-organique.ts"),
+    armer: (m, racine) => m.initMenuOrganique(racine),
+    rendu: "DOM + WebGPU",
+    repliWebGPU: "Les commandes restent accessibles en HTML.",
+    gpu: "léger",
+    statut: "essai",
+    module: "src/presse/menu-organique.ts",
+    resume: "Dock de verre, menu radial ou tiroir à tirer, avec des commandes HTML.",
+    exemple: "experiences.html",
+    parametres: () => import("./parametres/menu-organique.ts"),
+  }),
+  effet({
     id: "goo",
+    usages: ["commande"],
+    repliWebGPU: "Les pièces gardent leurs trajets et leurs ressorts sans fusionner.",
     nom: "Goo",
     categorie: "interface",
     selecteur: "[data-goo]",
@@ -171,6 +236,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "metal",
+    usages: ["matiere"],
+    repliWebGPU: "Un dégradé CSS statique conserve la couleur du métal.",
     nom: "Métal",
     categorie: "matiere",
     selecteur: "[data-metal], [data-metal-texte], [data-metal-badge]",
@@ -190,6 +257,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "voix",
+    usages: ["son", "commande"],
+    repliWebGPU: "La lueur CSS suit le niveau du micro.",
     nom: "La voix",
     categorie: "interface",
     selecteur: "[data-voix]",
@@ -210,6 +279,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // Ruban (bande d'images en 3D) et typographie, d'après Aristide Benoist.
   effet({
     id: "ruban",
+    usages: ["collection"],
+    repliWebGPU: "La bande défile en CSS avec aimantation des images.",
     nom: "Ruban",
     categorie: "image",
     selecteur: "[data-ruban]",
@@ -229,6 +300,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "typo",
+    usages: ["titre"],
+    repliWebGPU: "Encre et Fragments utilisent leur variante CSS. Les autres entrées restent identiques.",
     nom: "Typographie cinétique",
     categorie: "texte",
     selecteur: "[data-typo]",
@@ -247,6 +320,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "rouleau",
+    usages: ["navigation"],
+    repliWebGPU: "Les titres défilent devant une image fixe.",
     nom: "Menu roulant à image-tissu",
     categorie: "interface",
     selecteur: "[data-rouleau]",
@@ -267,6 +342,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // Une rangée d'images en perspective fuyante (DOM, matrix3d).
   effet({
     id: "couloir",
+    usages: ["collection", "pointeur"],
     nom: "Couloir",
     categorie: "image",
     selecteur: "[data-couloir]",
@@ -292,6 +368,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // Une matière animée (Paper Shaders, WebGL2) sur un logo ; le rendu se charge à la demande.
   effet({
     id: "logo",
+    usages: ["matiere"],
     nom: "Logo",
     categorie: "matiere",
     selecteur: "[data-logo]",
@@ -327,6 +404,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // Ses huit composants (roule, marque, défilé…) arment le même module.
   effet({
     id: "cinetique",
+    usages: ["titre"],
     nom: "Typographie cinétique en DOM",
     categorie: "texte",
     selecteur: "[data-cinetique], [data-roule], [data-marque], [data-defile], [data-reflet], [data-cercle], [data-coupe], [data-brouille], [data-frappe]",
@@ -352,6 +430,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // data-presse-manuel sur <html>.
   effet({
     id: "dechirure",
+    usages: ["pointeur"],
     nom: "Déchirure",
     categorie: "forme",
     selecteur: "[data-dechirure], [data-dechirure-coupe]",
@@ -373,6 +452,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "forme",
+    usages: ["revelation"],
     nom: "Forme-masque",
     categorie: "forme",
     selecteur: "[data-forme]",
@@ -393,6 +473,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "autocollant",
+    usages: ["pointeur"],
     nom: "Autocollant",
     categorie: "interface",
     selecteur: "[data-autocollant]",
@@ -413,6 +494,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "folio",
+    usages: ["collection"],
     nom: "Folio",
     categorie: "image",
     selecteur: "[data-folio]",
@@ -429,6 +511,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   }),
   effet({
     id: "rail",
+    usages: ["collection"],
     nom: "Rail",
     categorie: "interface",
     selecteur: "[data-rail]",
@@ -450,6 +533,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // Dessin technique qui se trace (cotes, hachures, lignes de construction).
   effet({
     id: "trace",
+    usages: ["revelation"],
     nom: "Dessin technique",
     categorie: "dessin",
     selecteur: "[data-trace]",
@@ -472,6 +556,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // Micro-interactions légères et optionnelles (d'après Emil Kowalski) : CSS d'abord, armées en dernier.
   effet({
     id: "douceur",
+    usages: ["commande", "revelation"],
     nom: "Douceur",
     categorie: "interface",
     selecteur:
@@ -499,6 +584,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
   // ou l'optique de liquid-glass-web (MIT, src/vendor/liquid-glass-web/).
   effet({
     id: "verre",
+    usages: ["matiere", "commande"],
+    moteurOptionnel: "WebGL2",
     nom: "Verre",
     categorie: "interface",
     selecteur: "[data-verre], [data-verre-groupe]",
@@ -506,7 +593,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
       "data-verre", "data-verre-groupe", "data-verre-moteur", "data-verre-vivant", "data-verre-voile", "data-verre-refraction", "data-verre-flou",
       "data-verre-biseau", "data-verre-ressort", "data-verre-teinte", "data-verre-etat", "data-verre-mat", "data-verre-appui",
       "data-verre-arme", "data-verre-indice", "data-verre-epaisseur", "data-verre-profil", "data-verre-lumiere", "data-verre-encre", "data-verre-fusion",
-      "data-verre-optique", "data-verre-encre-etat", "data-verre-fondu", "data-verre-lueur", "data-verre-union",
+      "data-verre-optique", "data-verre-encre-etat", "data-verre-fondu", "data-verre-lueur", "data-verre-union", "data-verre-gpu-actif",
     ],
     charger: () => import("../presse/verre.ts"),
     armer: (m, racine) => m.initVerre(racine),

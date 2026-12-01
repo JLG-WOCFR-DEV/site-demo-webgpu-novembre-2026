@@ -20,6 +20,8 @@ import { EFFETS } from "./registre/effets.ts";
 import { PAGES as PAGES_TAXONOMIE } from "./nav/taxonomie.ts";
 import { CSS_MENU, monterMenu } from "./nav/menu.ts";
 import { ecouterPalette, ouvrirPalette, prechargerPalette, touchesPalette } from "./nav/declencheur.ts";
+import { initAmbiance } from "./presse/ambiance.ts";
+import "./presse/menu-organique.css";
 import { appliquerTheme } from "./nav/theme.ts";
 
 /** Les pages du menu (API publique, historique) : la taxonomie (src/nav/taxonomie.ts) les range par groupe. */
@@ -84,6 +86,7 @@ export function mountPagesNav(base = "./") {
   // Sur chaque page : l'arbre présenté (__presse.tree) et le joueur de scripts (?presse-script).
   mountScript();
   // Entre les pages : la photo qui passe, le balayage ASCII (si la page le demande).
+  initAmbiance();
   initTokens();
   initLook();
   // Un système de design (variations.html) demandé par l'adresse (?systeme=) ou par la page (data-systeme) : il passe
@@ -110,7 +113,31 @@ export function mountPagesNav(base = "./") {
     trigger.type = "button";
     trigger.className = "pages-pill";
     trigger.innerHTML = 'Pages <span aria-hidden="true">▾</span>';
-    document.body.prepend(trigger);
+    const dock = document.createElement("div");
+    dock.className = "presse-dock";
+    dock.dataset.menuOrganique = "dock";
+    dock.dataset.goo = "";
+    dock.dataset.gooFixe = "";
+    dock.dataset.gooOuvert = "";
+    dock.dataset.gooFill = "#231e19";
+    dock.dataset.gooFusion = "14";
+    const studio = document.createElement("a");
+    studio.href = base + "experiences.html#studio";
+    studio.textContent = "Studio";
+    const palette = document.createElement("button");
+    palette.type = "button";
+    palette.textContent = "⌕";
+    palette.setAttribute("aria-label", `Rechercher (${touchesPalette()})`);
+    palette.addEventListener("click", () => void ouvrirPalette(palette));
+    for (const bouton of [trigger, studio, palette]) {
+      bouton.dataset.gooItem = "";
+      bouton.dataset.verre = "teinte";
+      bouton.dataset.verreMoteur = "optique";
+      bouton.dataset.verreEncre = "auto";
+      dock.append(bouton);
+    }
+    document.body.prepend(dock);
+    void import("./presse/menu-organique.ts").then((m) => m.initMenuOrganique(dock.parentNode ?? document));
   }
   const pop = document.createElement("nav");
   pop.id = "pages-pop";

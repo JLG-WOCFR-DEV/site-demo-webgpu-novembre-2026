@@ -134,7 +134,8 @@ html.gl-on [data-gl-text] a,
 html.gl-on [data-gl-text] .code-inline {
   color: var(--ink);
 }
-html.gl-on img[data-gl-img] {
+html.gl-on img[data-gl-img],
+html.gl-on video[data-gl-video-active] {
   opacity: 0;
 }
 html.gl-on .plate,
@@ -2272,3 +2273,10 @@ html.gl-on .menu[data-style="planche"] .sheet {
   background: var(--paper);
   color: var(--ink);
 }
+
+/* Le spécimen dans une carte du Catalogue conserve ses commandes utiles dans un cadre étroit. */
+body.sp-apercu-carte :is(.bar, .sp-side, .sp-page, .footer) { display: none }
+.sp-apercu-carte .sampler { display: block; padding: 8px }
+.sp-apercu-carte .sp-main { gap: 8px }
+.sp-apercu-carte .sp-stage { min-height: 120px; padding: 12px; gap: 8px }
+.sp-apercu-carte .sp-card-title { font-size: clamp(14px, 5vw, 36px) }

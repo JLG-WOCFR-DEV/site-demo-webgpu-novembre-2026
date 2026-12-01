@@ -23,7 +23,8 @@ const attrs = (o: Record<string, string>) => (a: string) => o[a] ?? null;
 test("verre : réglages par défaut, bornés, valeurs inconnues ou illisibles ramenées au défaut", () => {
   assert.deepEqual(reglagesDe(attrs({})), { materiau: "clair", moteur: "css", vivant: false, refraction: 44, flou: 6, biseau: 18, ressort: 0.42, teinte: "#7aa8ff" });
   assert.equal(reglagesDe(attrs({ "data-verre-moteur": "Liquide" })).moteur, "liquide");
-  assert.equal(reglagesDe(attrs({ "data-verre-moteur": "webgpu" })).moteur, "css", "moteur inconnu : css");
+  assert.equal(reglagesDe(attrs({ "data-verre-moteur": "webgpu" })).moteur, "webgpu");
+  assert.equal(reglagesDe(attrs({ "data-verre-moteur": "inconnu" })).moteur, "css", "moteur inconnu : css");
   assert.equal(reglagesDe(attrs({ "data-verre-vivant": "" })).vivant, true, "vivant sans valeur : oui");
   assert.equal(reglagesDe(attrs({ "data-verre-vivant": "non" })).vivant, false);
   assert.equal(reglagesDe(attrs({ "data-verre": "" })).materiau, "clair", "sans valeur : clair");
@@ -69,7 +70,7 @@ test("verre : moteur liquide — un réglage laissé au défaut garde l'allure d
   const lire = lectureDe(d.querySelector("#a")! as unknown as Lisible);
   assert.equal(reglagesDe(lire).moteur, "liquide", "le moteur s'hérite du groupe");
   assert.deepEqual(optionsLiquide(lire), { material: "tinted", live: false, blur: 3, optics: {} });
-  assert.deepEqual([...MOTEURS], ["css", "liquide", "optique"]);
+  assert.deepEqual([...MOTEURS], ["css", "liquide", "optique", "webgpu"]);
 });
 
 test("verre : moteur optique — défauts de la bibliothèque, réglages écrits traduits et bornés à ses bornes", () => {

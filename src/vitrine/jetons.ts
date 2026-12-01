@@ -44,6 +44,12 @@ export const CHAMPS_JETONS: readonly Champ[] = [
     ],
   },
   { cle: "largeur", type: "curseur", libelle: "Largeur de page", icone: "largeur", min: 1080, max: 1680, pas: 20, defaut: 1360, unite: "px", groupe: "Forme" },
+  { cle: "matiere", type: "selecteur", libelle: "Matière de boutique", icone: "calque", groupe: "Mouvement", defaut: "neutre", affichage: "liste",
+    options: [
+      { valeur: "neutre", libelle: "Neutre" }, { valeur: "luxe-verre", libelle: "Maison · Verre" },
+      { valeur: "organique", libelle: "District · Organique" }, { valeur: "editorial", libelle: "Tribus · Papier" },
+      { valeur: "studio", libelle: "Atelier · Studio" },
+    ] },
   { cle: "mouvement", type: "curseur", libelle: "Vitesse des animations", icone: "mouvement", min: 0.5, max: 2, pas: 0.1, defaut: 1, unite: "×", groupe: "Mouvement", aide: "Multiplie les durées ; le mouvement réduit du système reste respecté." },
 ];
 
@@ -66,6 +72,7 @@ export interface Jetons {
   bouton: "plein" | "contour" | "souligne";
   largeur: number;
   mouvement: number;
+  matiere: "neutre" | "luxe-verre" | "organique" | "editorial" | "studio";
 }
 
 export const JETONS_DEFAUT = valeursParDefaut(CHAMPS_JETONS) as unknown as Jetons;

@@ -963,6 +963,8 @@ export async function openLightbox(group: HTMLElement, index: number, selector =
   wake();
 }
 
+const documentsObserves = new WeakSet<Document>();
+
 /** Arme toutes les visionneuses de la page ([data-lightbox]) et celles qui arrivent ensuite. */
 export function initLightbox(root: ParentNode = document) {
   if (typeof document === "undefined") return;
@@ -993,9 +995,10 @@ export function initLightbox(root: ParentNode = document) {
     }
   };
   root.querySelectorAll<HTMLElement>("[data-lightbox]").forEach(arm);
-  if (root === document) {
+  if (root === document && !documentsObserves.has(document)) {
     new MutationObserver((ms) => {
       for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement) (n.matches("[data-lightbox]") ? arm(n) : n.querySelectorAll<HTMLElement>("[data-lightbox]").forEach(arm));
     }).observe(document.body, { childList: true, subtree: true });
+    documentsObserves.add(document);
   }
 }

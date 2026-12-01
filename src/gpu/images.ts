@@ -5,8 +5,9 @@ import { BLIT } from "./wgsl.ts";
  * directe vers la texture (copyExternalImageToTexture, sans getImageData),
  * puis chaîne de mipmaps générée sur le GPU par réductions successives.
  */
+export type Media = HTMLImageElement | HTMLVideoElement;
 export type Plate = {
-  img: HTMLImageElement;
+  img: Media;
   /** Source au moment du chargement (src|srcset) : une source changée recharge la texture. */
   src: string;
   loading: boolean;
@@ -32,18 +33,19 @@ export type Plate = {
   revealT0: number;
   /** Le chargement en cours ou fini (voir `visibles`). */
   charge?: Promise<void>;
+  arreterVideo?: () => void;
 };
 
 export const HOVER_MODES = ["", "deplacement", "rvb", "onde", "pixels"];
 export const REVEAL_MODES = ["", "rideau", "dissolution", "pixels", "tri", "etirement"];
 
 /** Le cadre d'une image : son parent, en sautant le <picture> de la chaîne d'images. */
-export const frameOf = (img: HTMLImageElement): Element => {
+export const frameOf = (img: Media): Element => {
   const p = img.parentElement;
   return (p?.tagName === "PICTURE" ? p.parentElement : p) ?? img;
 };
 
-const srcKey = (img: HTMLImageElement) => `${img.getAttribute("src") ?? ""}|${img.getAttribute("srcset") ?? ""}`;
+const srcKey = (img: Media) => `${img.getAttribute("src") ?? ""}|${img.getAttribute("srcset") ?? ""}`;
 
 export class ImageLayer {
   plates: Plate[] = [];
@@ -74,8 +76,8 @@ export class ImageLayer {
    * image retirée de la page libère la sienne ; une nouvelle se charge. Appelé à chaque nouvelle mise en page : le
    * contenu peut changer (CMS, script, le Créateur qui remplace un bloc) sans recharger la page.
    */
-  collect() {
-    const imgs = [...document.querySelectorAll<HTMLImageElement>("img[data-gl-img]")];
+  collect(suivre?: (video: HTMLVideoElement) => () => void) {
+    const imgs = [...document.querySelectorAll<Media>("img[data-gl-img], video[data-gl-img]")];
     const old = new Map(this.plates.map((p) => [p.img, p]));
     const next: Plate[] = [];
     for (const img of imgs) {
@@ -90,7 +92,10 @@ export class ImageLayer {
     }
     for (const p of old.values()) this.drop(p);
     this.plates = next;
-    for (const p of next) if (!p.texture && !p.loading) p.charge = this.load(p);
+    for (const p of next) {
+      if (p.img instanceof HTMLVideoElement) p.arreterVideo ??= suivre?.(p.img);
+      else if (!p.texture && !p.loading) p.charge = this.load(p, p.img);
+    }
   }
 
   /**
@@ -107,7 +112,7 @@ export class ImageLayer {
     clearTimeout(t);
   }
 
-  private plateOf(img: HTMLImageElement): Plate {
+  private plateOf(img: Media): Plate {
     return {
       img,
       src: srcKey(img),
@@ -115,8 +120,8 @@ export class ImageLayer {
       gone: false,
       texture: null,
       bind: null,
-      width: img.naturalWidth || Number(img.getAttribute("width")) || 1,
-      height: img.naturalHeight || Number(img.getAttribute("height")) || 1,
+      width: (img instanceof HTMLVideoElement ? img.videoWidth : img.naturalWidth) || Number(img.getAttribute("width")) || 1,
+      height: (img instanceof HTMLVideoElement ? img.videoHeight : img.naturalHeight) || Number(img.getAttribute("height")) || 1,
       // Le <picture> de la chaîne d'images est transparent à la mise en page : on lit le vrai cadre.
       radius: Number.parseFloat(getComputedStyle(frameOf(img)).borderTopLeftRadius) || 0,
       quad: img.hasAttribute("data-gl-quad"),
@@ -148,6 +153,7 @@ export class ImageLayer {
 
   private drop(p: Plate) {
     p.gone = true;
+    p.arreterVideo?.();
     if (p.texture) {
       this.bytes -= Math.round(p.width * p.height * 4 * (4 / 3));
       p.texture.destroy();
@@ -156,12 +162,11 @@ export class ImageLayer {
     }
   }
 
-  private async load(p: Plate) {
+  private async load(p: Plate, img: HTMLImageElement) {
     // L'image que le navigateur a déjà choisie (srcset) si elle est assez fine
     // pour sa place à l'écran : elle est en cache, rien à retélécharger. Sinon la
     // texture préparée à la construction (data-gl-tex : AVIF à la plus grande
     // largeur), sinon l'original.
-    const img = p.img;
     p.loading = true;
     await img.decode().catch(() => undefined);
     const need = img.getBoundingClientRect().width * Math.min(devicePixelRatio || 1, 2);
@@ -184,7 +189,7 @@ export class ImageLayer {
     if (!bitmap || p.gone) return void bitmap?.close();
     const levels = Math.floor(Math.log2(Math.max(bitmap.width, bitmap.height))) + 1;
     const texture = this.device.createTexture({
-      label: p.img.alt.slice(0, 40),
+      label: img.alt.slice(0, 40),
       size: [bitmap.width, bitmap.height],
       format: "rgba8unorm",
       mipLevelCount: levels,
@@ -245,7 +250,7 @@ export class ImageLayer {
   }
 
   destroy() {
-    for (const p of this.plates) p.texture?.destroy();
+    for (const p of this.plates) this.drop(p);
     this.plates = [];
   }
 }

@@ -196,15 +196,15 @@ export function mountDebugPanel(anchor?: { parent: HTMLElement; before?: Element
     anchor.parent.insertBefore(btn, anchor.before ?? null);
   } else {
     btn.classList.add("dbg-pill");
-    // À droite de la pastille « Pages », une fois sa largeur connue (polices chargées).
+    // À droite du dock ou de la pastille « Pages », une fois sa largeur connue (polices chargées).
     const place = () => {
-      const pill = document.querySelector<HTMLElement>(".pages-pill");
+      const pill = document.querySelector<HTMLElement>(".presse-dock, .pages-pill");
       const left = pill ? pill.getBoundingClientRect().right + 8 : 10;
       btn.style.left = `max(${left}px, env(safe-area-inset-left))`;
     };
     document.body.prepend(btn);
     place();
-    const pill = document.querySelector<HTMLElement>(".pages-pill");
+    const pill = document.querySelector<HTMLElement>(".presse-dock, .pages-pill");
     if (pill) new ResizeObserver(place).observe(pill);
     addEventListener("resize", place);
   }

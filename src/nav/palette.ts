@@ -11,7 +11,7 @@
  * mouvement réduit, douceur (aucune / subtile / expressive), copier le lien, ouvrir dans le Studio, page précédente / suivante, menu des pages, mode
  * présentation, débogage. Recherche floue sans accents (src/nav/recherche.ts) ; récents gardés (stockage protégé).
  */
-import { EFFETS, type Manifeste } from "../registre/effets.ts";
+import { actionStudio, EFFETS } from "../registre/effets.ts";
 import { afficher } from "../studio/raccourcis.ts";
 import { presenting, setPresenting } from "../presse/presentation.ts";
 import { openDebugPanel } from "../debug-panel.ts";
@@ -204,7 +204,7 @@ function commandes(c: ContextePalette) {
   });
   // « Ouvrir dans le Studio » : les effets réglables dont cette page se sert (ou dont elle est l'exemple).
   if (ici !== "studio-effet.html") {
-    const surPage = EFFETS.filter((e: Manifeste) => e.parametres && (e.exemple === ici || safeQuery(e.selecteur)));
+    const surPage = EFFETS.filter((e) => e.accesStudio === "réglages" && (e.exemple === ici || safeQuery(e.selecteur)));
     for (const e of surPage)
       r.ajouter({ id: `studio:${e.id}`, titre: `Ouvrir dans le Studio : ${e.nom}`, groupe: "Page", texte: "Régler l'effet en direct : inspecteur, courbes, attributs", mots: ["studio", "régler", e.id], icone: "studio", executer: () => aller(`studio-effet.html?effet=${e.id}`) });
   }
@@ -233,14 +233,17 @@ function items(c: ContextePalette, mac: boolean): Item[] {
     out.push({ id: `cmd:${k.id}`, genre: "commande", titre: k.titre, texte: texteDe(k), mots: [...(k.mots ?? []), k.groupe], touches: k.raccourci ? afficher(k.raccourci, mac) : undefined, etiquette: k.groupe, icone: k.icone ?? "effet", commande: k });
   for (const e of entreesAPlat()) {
     const effet = e.id.startsWith("effet:");
-    out.push({ id: e.id, genre: effet ? "effet" : "page", titre: e.nom, texte: e.texte, mots: e.mots, etiquette: nomGroupe[e.groupe], icone: effet ? "effet" : "page", href: e.href });
+    const manifeste = effet ? EFFETS.find((m) => m.id === e.effet) : undefined;
+    const compatibilite = manifeste?.moteurOptionnel ? `${manifeste.moteurOptionnel} en option` : manifeste?.repliWebGPU ? "Fonctionne sans WebGPU" : undefined;
+    out.push({ id: e.id, genre: effet ? "effet" : "page", titre: e.nom, texte: e.texte, mots: e.mots, etiquette: compatibilite ?? nomGroupe[e.groupe], icone: effet ? "effet" : "page", href: e.href });
   }
   const vus = new Set<string>();
   for (const m of EFFETS)
     for (const a of m.attributs) {
       if (vus.has(a)) continue;
       vus.add(a);
-      out.push({ id: `attr:${a}`, genre: "attribut", titre: a, texte: `${m.nom} · ${NOMS_CATEGORIES[m.categorie]}`, mots: [m.nom, m.id], etiquette: m.parametres ? "Studio" : m.exemple?.replace(/\.html$/, ""), icone: "attribut", href: m.parametres ? `studio-effet.html?effet=${m.id}` : m.exemple ?? "presse.html" });
+      const action = actionStudio(m);
+      out.push({ id: `attr:${a}`, genre: "attribut", titre: a, texte: `${m.nom} · ${NOMS_CATEGORIES[m.categorie]}`, mots: [m.nom, m.id], etiquette: m.accesStudio === "réglages" ? "Studio" : action?.libelle, icone: "attribut", href: action?.href ?? m.exemple ?? "presse.html" });
     }
   return out;
 }

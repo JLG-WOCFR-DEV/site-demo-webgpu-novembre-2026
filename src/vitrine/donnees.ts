@@ -3,7 +3,7 @@
  * boutique « pro » (prix barrés, badges, stock, notes, collections, matières), sans rien changer à la boutique.
  *
  * Tout ce qui est ajouté ici est fictif et déterministe (dérivé de l'id) : deux rendus donnent le même résultat,
- * les tests et les captures sont stables. La phase 2 (fiche produit, paniers, filtres) lit ces mêmes produits.
+ * les tests et les captures sont stables. La fiche produit, le panier et les filtres lisent ces mêmes produits.
  *
  * Pur : ni DOM ni réseau.
  */
@@ -18,7 +18,11 @@ export const LIBELLES_BADGES: Record<Badge, string> = { nouveau: "Nouveau", "bie
 
 export type IdMatiere = "coton" | "lin" | "laine" | "denim" | "argent";
 
+export type VarianteVitrine = { id: string; taille: string; couleur: string; stock: number; photoUrl?: string };
+
 export interface ProduitVitrine {
+  photoUrl?: string;
+  variantes?: readonly VarianteVitrine[];
   id: string;
   nom: string;
   categorie: IdCategorie;
@@ -216,9 +220,9 @@ export const PAYS: readonly { id: string; nom: string; devise: Devise }[] = [
 export const TAUX: Readonly<Record<Devise, number>> = { EUR: 1, CHF: 0.94, GBP: 0.85, USD: 1.08 };
 
 const formats = new Map<Devise, Intl.NumberFormat>();
-/** « 54 € », « CHF 51 », « £46 » : arrondi à l'unité (les prix ronds sont ceux d'une boutique). */
+/** « 54 € », « CHF 51 », « £46 » : les centimes restent visibles pour les prix fractionnaires et les conversions. */
 export function formaterMontant(euros: number, devise: Devise = "EUR") {
   let f = formats.get(devise);
-  if (!f) formats.set(devise, (f = new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise, maximumFractionDigits: 0, minimumFractionDigits: 0 })));
-  return f.format(Math.round(euros * TAUX[devise]));
+  if (!f) formats.set(devise, (f = new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise, maximumFractionDigits: 2, minimumFractionDigits: 0 })));
+  return f.format(Math.round(euros * TAUX[devise] * 100) / 100);
 }

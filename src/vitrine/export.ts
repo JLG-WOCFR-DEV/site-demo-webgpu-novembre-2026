@@ -3,7 +3,7 @@
  * absolue), le JSON du document, le lien partageable.
  */
 import cssVitrine from "./vitrine.css?raw";
-import autonome from "./autonome.js?raw";
+import cssMarchand from "./marchand.css?raw";
 import { cssJetons, policesDe, systemeDe } from "./jetons.ts";
 import { contexte, htmlPage } from "./rendu.ts";
 import { e } from "./html.ts";
@@ -69,10 +69,12 @@ export async function policesEnLigne(doc: DocumentVitrine, source: Document = do
 export async function htmlAutonome(doc: DocumentVitrine, o: { base?: string; titre?: string; polices?: Document } = {}): Promise<string> {
   const base = o.base ?? new URL(".", location.href).href;
   const plan = doc.plan;
-  const ctx = contexte(plan, { base });
+  const ctx = contexte(plan, { base, catalogue: doc.catalogue });
+  const { default: autonome, styles } = await import("virtual:vitrine-autonome");
+  const donnees = JSON.stringify({ plan, base, jetons: doc.jetons, catalogue: doc.catalogue }).replace(/</g, "\\u003c");
   const racine = ".vitrine";
   // Les jetons, et les variables du système sur :root (les fenêtres et le fond de page en héritent aussi).
-  const css = `${await policesEnLigne(doc, o.polices)}\n${cssJetons(doc.jetons, racine)}\n${cssVitrine}\nhtml, body { margin: 0; background: ${variables(systemeVide(doc))["--presse-papier"]}; }`;
+  const css = `${await policesEnLigne(doc, o.polices)}\n${cssJetons(doc.jetons, racine)}\n${cssVitrine}\n${cssMarchand}\n${styles}\nhtml, body { margin: 0; background: ${variables(systemeVide(doc))["--presse-papier"]}; }`;
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -89,8 +91,9 @@ ${css}
 <div class="vitrine" data-v-bouton="${e(doc.jetons.bouton)}">
 ${htmlPage(plan, ctx)}
 </div>
+<script id="v-document" type="application/json">${donnees}</script>
 <script>
-${autonome}
+${autonome.replace(/<\/script/gi, "<\\/script")}
 </script>
 </body>
 </html>

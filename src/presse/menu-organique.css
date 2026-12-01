@@ -1,0 +1,89 @@
+[data-menu-organique] :where(button, a, summary) {
+  min-height: 36px;
+  min-width: 36px;
+}
+[data-menu-organique] :where(button, a, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+[data-menu-organique="dock"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  isolation: isolate;
+}
+[data-menu-organique="dock"] :where(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  padding: 0 .76em;
+  border: 0;
+  border-radius: 999px;
+  background: #231e19;
+  color: #f7f1e4;
+  font: 600 .82rem/1 system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.presse-dock {
+  position: fixed;
+  z-index: 50;
+  inset: max(8px, env(safe-area-inset-top)) auto auto max(8px, env(safe-area-inset-left));
+}
+.presse-dock .pages-pill { position: relative; inset: auto; margin: 0 }
+.presse-dock [data-goo-item] { z-index: 1 }
+[data-menu-organique="radial"], [data-menu-organique="tiroir"] {
+  position: relative;
+  color: #f7f1e4;
+}
+[data-menu-organique] > summary {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  padding: .5em 1em;
+  background: #231e19;
+  cursor: pointer;
+}
+[data-menu-organique="tiroir"] > summary {
+  touch-action: none;
+  translate: 0 var(--menu-traction, 0px);
+}
+[data-menu-organique] > ul { list-style: none; margin: .4rem 0 0; padding: 0 }
+[data-menu-organique="radial"] > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .28rem;
+  padding-block: .2rem;
+}
+[data-menu-organique="radial"] > ul > :nth-child(even) { margin-top: .55rem }
+[data-menu-organique="tiroir"] > ul { display: grid; gap: .25rem; max-width: 18rem }
+[data-menu-organique] > ul a {
+  display: inline-flex;
+  align-items: center;
+  padding: .4em .8em;
+  border-radius: 1.2em;
+  background: #231e19;
+  color: inherit;
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-menu-organique] :where(button, a, summary):hover { box-shadow: inset 0 0 0 1px currentColor }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-menu-organique="dock"] :where(button, a) { border: 1px solid currentColor }
+}
+
+[data-menu-organique="tiroir"] > summary { position: relative; isolation: isolate }
+[data-menu-organique="tiroir"] > summary::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: auto 14% 40%;
+  height: max(0px, var(--menu-traction, 0px));
+  border-radius: 50% 50% 25% 25%;
+  background: #231e19;
+}

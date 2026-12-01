@@ -46,6 +46,8 @@ test("recherche : sur la taxonomie — pages, effets, mots-clés", () => {
   assert.equal(premier("sampler presse"), "page:sampler-presse.html");
   assert.equal(premier("data-goo"), "effet:goo");
   assert.equal(premier("dechirure"), "effet:dechirure");
+  const collection = chercher("parcourir une collection", e, (x) => ({ titre: x.nom, mots: x.mots, texte: x.texte }));
+  assert.deepEqual(collection.map((r) => r.item.effet).sort(), ["couloir", "folio", "lightbox", "rail", "ruban"]);
 });
 
 test("recherche : découpage pour le surlignage", () => {

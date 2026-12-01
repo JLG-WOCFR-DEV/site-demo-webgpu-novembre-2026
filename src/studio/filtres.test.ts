@@ -1,7 +1,7 @@
 /** Studio — les filtres du Sampler Presse (src/studio/filtres.ts), sur le vrai registre. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EFFETS } from "../registre/effets.ts";
+import { EFFETS, USAGES } from "../registre/effets.ts";
 import { ecrireFiltres, filtrer, FILTRES_VIDES, lireFiltres } from "./filtres.ts";
 
 test("filtres : sans filtre, tout le registre ; chaque effet a un résumé", () => {
@@ -14,8 +14,13 @@ test("filtres : catégorie, rendu (WebGPU réunit DOM + WebGPU), statut, Studio,
   assert.ok(ids({ categorie: "texte" }).includes("cinetique"));
   assert.ok(ids({ rendu: "WebGPU" }).includes("typo"), "typo est DOM + WebGPU");
   assert.ok(!ids({ rendu: "DOM" }).includes("typo"));
-  // E7a : chaque effet du registre a sa fiche (le filtre « Studio » les garde tous).
-  assert.deepEqual(ids({ studio: true }).sort(), EFFETS.map((e) => e.id).sort());
+  assert.ok(!ids({ studio: true }).includes("lightbox"));
+  assert.ok(!ids({ studio: true }).includes("systeme"));
+  assert.deepEqual(ids({ usage: "collection" }), ["lightbox", "ruban", "couloir", "folio", "rail"]);
+  assert.deepEqual(ids({ usage: "titre" }), ids({ q: USAGES.titre }));
+  assert.deepEqual(ids({ q: "appliquer une matiere" }), ["metal", "logo", "verre"]);
+  assert.deepEqual(ids({ rendu: "WebGL2" }), ["logo", "verre"]);
+  assert.deepEqual(ids({ usage: "collection", rendu: "repli" }), ["lightbox", "ruban"]);
   assert.ok(ids({ q: "MÉTAL" }).includes("metal"), "Métal trouvé par « MÉTAL » comme par « metal »");
   assert.deepEqual(ids({ q: "chrome liquide" }), ["metal"]);
   assert.ok(ids({ q: "data-couloir-fuite" }).length === 0);
@@ -25,8 +30,17 @@ test("filtres : catégorie, rendu (WebGPU réunit DOM + WebGPU), statut, Studio,
 });
 
 test("filtres : adresse — écrire puis relire, valeurs inconnues écartées", () => {
-  const f = { q: "ruban", categorie: "image" as const, rendu: "WebGPU" as const, statut: "stable" as const, studio: true };
-  assert.deepEqual(lireFiltres(ecrireFiltres(f)), f);
-  assert.equal(ecrireFiltres(FILTRES_VIDES), "");
-  assert.deepEqual(lireFiltres("?categorie=nimporte&rendu=Vulkan&statut=x&studio=oui"), FILTRES_VIDES);
+  const f = { q: "ruban", usage: "collection", categorie: "image", rendu: "repli", statut: "stable", studio: true } as const;
+  const adresse = "https://exemple.test/sampler-presse.html?systeme=abc&x=1&x=2&q=ancien#effets";
+  const url = ecrireFiltres(f, adresse);
+  assert.deepEqual(lireFiltres(url.search), f);
+  assert.equal(ecrireFiltres(FILTRES_VIDES, url.href).href, adresse.replace("&q=ancien", ""));
+  assert.deepEqual(lireFiltres("?usage=constructor&categorie=nimporte&rendu=Vulkan&statut=x&studio=oui"), FILTRES_VIDES);
+});
+
+test("Studio : le filtre des effets réglables correspond aux champs réels des fiches", async () => {
+  for (const m of EFFETS) {
+    const fiche = (await m.parametres?.())?.default;
+    assert.equal(m.accesStudio === "réglages", !!fiche?.parametres.length, m.id);
+  }
 });

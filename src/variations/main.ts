@@ -1062,6 +1062,8 @@ const lienPage = $<HTMLSelectElement>("[data-vr-lien-page]");
 const lien = $<HTMLAnchorElement>("[data-vr-lien]");
 const urlSysteme = () => new URL(`./${ui.lienPage}?systeme=${encoderSysteme(courant)}`, location.href).href;
 function majLien() {
+  const vitrine = document.querySelector<HTMLAnchorElement>("#vr-vitrine");
+  if (vitrine) vitrine.href = `vitrine.html?direction=${encoderSysteme(courant)}`;
   lienPage.value = ui.lienPage;
   lien.href = urlSysteme();
   lien.setAttribute("aria-label", `Ouvrir ${lienPage.selectedOptions[0]?.textContent ?? "la page"} avec ce système (nouvel onglet)`);

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { RACINE_DEPOT } from "./coeur.ts";
+import { IDS_EFFETS, RACINE_DEPOT } from "./coeur.ts";
 import { copierDepot, PAGE_ESSAI } from "./depot-temporaire.ts";
 
 const MCP = path.join(RACINE_DEPOT, "tools/presse/mcp.mjs");
@@ -132,7 +132,8 @@ test("mcp : ressources — skill presse-page, catalogue, registre", async () => 
   const cat = JSON.parse((await serveur.requete("resources/read", { uri: "presse://catalogue" })).result.contents[0].text);
   assert.equal(cat.version, 1);
   assert.ok(cat.attributes.some((a: { name: string }) => a.name.includes("data-goo")));
-  assert.equal(JSON.parse((await serveur.requete("resources/read", { uri: "presse://registre" })).result.contents[0].text).length, 20);
+  const registre = JSON.parse((await serveur.requete("resources/read", { uri: "presse://registre" })).result.contents[0].text) as { id: string }[];
+  assert.deepEqual(registre.map((effet) => effet.id), IDS_EFFETS);
   assert.equal((await serveur.requete("resources/read", { uri: "presse://rien" })).error?.code, -32002);
   assert.deepEqual((await serveur.requete("resources/templates/list")).result, { resourceTemplates: [] });
 });

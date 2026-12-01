@@ -3,6 +3,8 @@
  * Sert aux pages de démonstration (`<div class="vitrine" data-vitrine="maison">`), à l'aperçu de l'éditeur et à l'export.
  */
 import "./vitrine.css";
+import "./marchand.css";
+import { poserMatiereBoutique, retirerMatiereBoutique } from "./matiere.ts";
 import { chargerPolices } from "../presse/systeme.ts";
 import { cssJetons, systemeDe, type Jetons } from "./jetons.ts";
 import { contexte, htmlPage, rendreSection } from "./rendu.ts";
@@ -38,9 +40,14 @@ function poserJetons(racine: HTMLElement, j: Jetons) {
 export function monter(racine: HTMLElement, doc: DocumentVitrine, o: OptionsArmer & { edition?: boolean; ctx?: Partial<Contexte> } = {}): Montage {
   racine.classList.add("vitrine");
   poserJetons(racine, doc.jetons);
-  const ctx = contexte(doc.plan, { edition: !!o.edition, recents: o.edition ? [] : lireRecents(), devise: o.edition ? "EUR" : devisePreferee(), ...o.ctx });
+  let jetons = doc.jetons;
+  const matiere = () => poserMatiereBoutique(racine, jetons);
+  const ids = doc.catalogue ? new Set(doc.catalogue.map(p => p.id)) : undefined;
+  const ctx = contexte(doc.plan, { catalogue: doc.catalogue, edition: !!o.edition, recents: o.edition ? [] : lireRecents(ids), devise: o.edition ? "EUR" : devisePreferee(), ...o.ctx });
   racine.innerHTML = htmlPage(doc.plan, ctx);
   const armement = armer(racine, ctx, o);
+  racine.addEventListener("vitrine:vue", matiere);
+  matiere();
   return {
     racine,
     ctx,
@@ -53,6 +60,7 @@ export function monter(racine: HTMLElement, doc: DocumentVitrine, o: OptionsArme
       const neuf = rendreSection(s, ctx);
       ancien.replaceWith(neuf);
       armement.armerSection(neuf);
+      matiere();
     },
     majPlan(plan) {
       ctx.plan = plan;
@@ -60,13 +68,20 @@ export function monter(racine: HTMLElement, doc: DocumentVitrine, o: OptionsArme
       for (const el of racine.querySelectorAll<HTMLElement>("[data-v-section]")) armement.desarmerSection(el.dataset.vSection!);
       const garde = [...racine.querySelectorAll(":scope > .v-panneau, :scope > .v-rapide, :scope > [role=status]")];
       racine.innerHTML = htmlPage(plan, ctx);
+      racine.removeAttribute("data-vm-active");
       racine.append(...garde);
       for (const el of racine.querySelectorAll<HTMLElement>("[data-v-section]")) armement.armerSection(el);
+      matiere();
     },
     majJetons(j) {
+      jetons = j;
       poserJetons(racine, j);
+      matiere();
     },
     detruire() {
+      retirerMatiereBoutique(racine);
+      racine.removeEventListener("vitrine:vue", matiere);
+      racine.removeAttribute("data-vm-active");
       armement.detruire();
       document.head.querySelector(`style[data-v-jetons="${racine.dataset.vRacine}"]`)?.remove();
       racine.replaceChildren();

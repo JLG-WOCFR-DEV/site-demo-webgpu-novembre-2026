@@ -6,9 +6,9 @@
  *   v.armerSection(el);                   // une section rendue à nouveau (l'éditeur) ; rend sa fonction de nettoyage
  *   v.desarmerSection(id);
  *
- * POINTS D'EXTENSION (phase 2) — événements sur `document` :
+ * POINTS D'EXTENSION — événements sur `document` :
  *   vitrine:ajout           detail { id, taille, couleur, qte, source }      après chaque ajout au panier
- *   vitrine:ouvrir-panier   detail { declencheur }  annulable : preventDefault() remplace le mini-panier de la phase 1
+ *   vitrine:ouvrir-panier   detail { declencheur }  annulable : preventDefault() remplace le tiroir du panier
  *   vitrine:apercu          detail { id, declencheur } annulable : remplace l'aperçu rapide (ex. aller à la fiche)
  *   vitrine:vu              detail { id }           un produit regardé (vus récemment)
  *   vitrine:devise          detail { devise, pays }
@@ -16,8 +16,11 @@
  */
 import { creerFocusItinerant, creerPopup, type Popup } from "../presse/comportements/index.ts";
 import { mouvementReduit } from "../presse/comportements/commun.ts";
-import { cleLigne, creerMagasin, formaterCentimes, initPanier, nombreArticles, QTE_MAX, totalCentimes, type Magasin } from "../presse/panier.ts";
-import { aDetoure, cheminDetoure, cheminPhoto, formaterMontant, IDS_PRODUITS, PAYS, produit, rechercher, sansAccents, type Devise, type ProduitVitrine } from "./donnees.ts";
+import { creerMagasin, formaterCentimes, initPanier, nombreArticles, type Magasin } from "../presse/panier.ts";
+import { COLLECTIONS, formaterMontant, IDS_PRODUITS, PAYS, PRODUITS, sansAccents, type Devise, type ProduitVitrine } from "./donnees.ts";
+import { armerCollection, armerFiche, htmlCollection, htmlFiche, rechercheCatalogue, selectionCollection, stockVariante, type EtatCollection } from "./marchand-collection.ts";
+import { ouvrirAvecVol } from "./marchand-vol.ts";
+import { margeVariante, parcoursPanier } from "./marchand-panier.ts";
 import { e, img, prix } from "./html.ts";
 import { icone } from "./icones.ts";
 import { formulaireAchat } from "./sections/avant.ts";
@@ -26,18 +29,18 @@ import type { Contexte } from "./types.ts";
 export const CLE_PANIER = "vitrine:panier";
 export const CLE_RECENTS = "vitrine:recents";
 export const CLE_PAYS = "vitrine:pays";
-export const SEUIL_LIVRAISON = 120;
+export { SEUIL_LIVRAISON } from "./marchand-panier.ts";
 
-const lire = (k: string, s: Storage | undefined = globalThis.localStorage) => {
+const lire = (k: string, s: Storage | undefined = undefined) => {
   try {
-    return s?.getItem(k) ?? null;
+    return (s ?? globalThis.localStorage)?.getItem(k) ?? null;
   } catch {
     return null;
   }
 };
-const ecrire = (k: string, v: string, s: Storage | undefined = globalThis.localStorage) => {
+const ecrire = (k: string, v: string, s: Storage | undefined = undefined) => {
   try {
-    s?.setItem(k, v);
+    (s ?? globalThis.localStorage)?.setItem(k, v);
   } catch {
     /* stockage refusé : rien de grave */
   }
@@ -51,17 +54,17 @@ const session = () => {
 };
 
 /** Les produits vus récemment (du plus récent au plus ancien), lus sans jamais lever. */
-export function lireRecents(): string[] {
+export function lireRecents(ids: ReadonlySet<string> = IDS_PRODUITS): string[] {
   try {
     const x = JSON.parse(lire(CLE_RECENTS) ?? "[]");
-    return Array.isArray(x) ? x.filter((i): i is string => typeof i === "string" && IDS_PRODUITS.has(i)).slice(0, 12) : [];
+    return Array.isArray(x) ? x.filter((i): i is string => typeof i === "string" && ids.has(i)).slice(0, 12) : [];
   } catch {
     return [];
   }
 }
-export function memoriserVu(id: string) {
-  if (!IDS_PRODUITS.has(id)) return;
-  ecrire(CLE_RECENTS, JSON.stringify([id, ...lireRecents().filter((x) => x !== id)].slice(0, 12)));
+export function memoriserVu(id: string, ids: ReadonlySet<string> = IDS_PRODUITS) {
+  if (!ids.has(id)) return;
+  ecrire(CLE_RECENTS, JSON.stringify([id, ...lireRecents(ids).filter((x) => x !== id)].slice(0, 12)));
   document.dispatchEvent(new CustomEvent("vitrine:vu", { detail: { id } }));
 }
 /** La devise mémorisée (pays choisi), EUR sinon. */
@@ -72,9 +75,9 @@ export function devisePreferee(): Devise {
 
 export interface OptionsArmer {
   magasin?: Magasin;
-  /** Remplace le mini-panier de la phase 1. */
+  /** Remplace le tiroir du panier. */
   ouvrirPanier?: (declencheur?: HTMLElement | null) => void;
-  /** Remplace l'aperçu rapide (phase 2 : la fiche produit). */
+  /** Remplace l’ouverture de la fiche ou de l’aperçu rapide. */
   ouvrirProduit?: (id: string, declencheur?: HTMLElement | null) => void;
 }
 
@@ -92,7 +95,13 @@ export interface Armement {
 type Nettoyage = () => void;
 
 export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}): Armement {
-  const magasin = initPanier(racine, o.magasin ?? creerMagasin({ cle: CLE_PANIER, idsConnus: IDS_PRODUITS }));
+  const catalogue = ctx.catalogue ?? PRODUITS;
+  const parId = new Map(catalogue.map(p => [p.id, p]));
+  const ids = new Set(parId.keys());
+  const produit = (id: string) => parId.get(id);
+  const cycle = new AbortController();
+  const cle = ctx.catalogue ? `${CLE_PANIER}:catalogue:${ctx.marque}` : CLE_PANIER;
+  const magasin = initPanier(racine, o.magasin ?? creerMagasin({ cle, idsConnus: ids, signal: cycle.signal }), { signal: cycle.signal });
   const nettoyages = new Map<string, Nettoyage>();
   const globaux: Nettoyage[] = [];
   const reduit = mouvementReduit;
@@ -107,7 +116,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
   };
   const desabonner = magasin.ecouter(() => {
     peindreCompteurs();
-    if (panneau.el.open && panneau.mode === "panier") peindrePanier();
+    rafraichirPaniers();
     if (panneau.el.open && panneau.mode === "favoris") peindreFavoris();
   });
   globaux.push(desabonner);
@@ -118,7 +127,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     devise = d;
     ctx.devise = d;
     for (const el of racine.querySelectorAll<HTMLElement>("[data-v-prix]")) el.textContent = formaterMontant(Number(el.dataset.vPrix), d);
-    if (panneau.el.open && panneau.mode === "panier") peindrePanier();
+    rafraichirPaniers();
   }
   const surPays = (ev: Event) => {
     const s = ev.target as HTMLSelectElement;
@@ -193,15 +202,15 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
   function ouvrirApercu(id: string, declencheur?: HTMLElement | null) {
     const p = produit(id);
     if (!p) return;
-    memoriserVu(id);
+    memoriserVu(id, ids);
     const ev = new CustomEvent("vitrine:apercu", { detail: { id, declencheur }, cancelable: true });
     document.dispatchEvent(ev);
     if (ev.defaultPrevented) return;
     if (o.ouvrirProduit) return o.ouvrirProduit(id, declencheur);
     const couleur = declencheur?.closest<HTMLElement>(".v-carte")?.dataset.vCouleur;
-    panneau.corps.innerHTML = `${img(p.photo, ctx, { alt: `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`, sizes: "480px", classe: "v-panneau-img", cadrage: p.cadrage, chargement: "eager" })}
+    panneau.corps.innerHTML = `${img(p.photo, ctx, { alt: `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`, sizes: "480px", url: p.photoUrl, classe: "v-panneau-img", cadrage: p.cadrage, chargement: "eager" })}
 <p class="v-panneau-nom">${e(p.nom)}</p><p class="v-phare-prix">${prix(p, ctx)}</p>${p.stock <= 5 ? `<p class="v-stock v-stock--bas"><span class="v-stock-point" aria-hidden="true"></span>Plus que ${p.stock} en stock</p>` : ""}
-<p class="v-phare-desc">${e(p.description)}</p><p class="v-phare-matiere">${icone("feuille", 16)} ${e(p.matiere)}</p>${formulaireAchat(p, "v-apercu", ctx)}`;
+<p class="v-phare-desc">${e(p.description)}</p><p class="v-phare-matiere">${icone("feuille", 16)} ${e(p.matiere)}</p>${formulaireAchat(p, "v-apercu", ctx)}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}">Voir la fiche complète</a>`;
     if (couleur) {
       const r = panneau.corps.querySelector<HTMLInputElement>(`input[name="couleur"][value="${CSS.escape(couleur)}"]`);
       if (r) r.checked = true;
@@ -214,26 +223,15 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     panneau.corps.querySelector<HTMLElement>('input[name="taille"]')?.focus();
   }
 
+  const commerce = parcoursPanier(ctx, magasin, catalogue, rafraichirPaniers);
+  function rafraichirPaniers() {
+    if (panneau.el.open && panneau.mode === "panier") peindrePanier();
+    const page = racine.querySelector<HTMLElement>("[data-vm-panier]");
+    if (page) { page.innerHTML = commerce.html(true); commerce.armer(page); }
+  }
   function peindrePanier() {
-    const etat = magasin.etat();
-    const prixDe = (id: string) => produit(id)?.prix;
-    const total = totalCentimes(etat, prixDe);
-    const reste = Math.max(0, SEUIL_LIVRAISON * 100 - total);
-    const enDevise = (c: number) => formaterMontant(c / 100, devise);
-    if (!etat.lignes.length) {
-      panneau.corps.innerHTML = `<p class="v-panier-vide">Votre panier est vide.</p><button type="button" class="v-btn" data-v-fermer data-v-focus>Continuer mes achats</button>`;
-      return;
-    }
-    panneau.corps.innerHTML = `<div class="v-panier-livraison"><p>${reste > 0 ? `Plus que <strong>${e(enDevise(reste))}</strong> pour la livraison offerte.` : "<strong>La livraison est offerte.</strong>"}</p><progress max="${SEUIL_LIVRAISON * 100}" value="${Math.min(total, SEUIL_LIVRAISON * 100)}" aria-label="Progression vers la livraison offerte"></progress></div>
-<ul class="v-panier-lignes">${etat.lignes
-      .map((l) => {
-        const p = produit(l.id)!;
-        const cle = cleLigne(l);
-        return `<li class="v-panier-ligne" data-cle="${e(cle)}">${img(p.photo, ctx, { alt: "", sizes: "64px", cadrage: p.cadrage })}<div><p><strong>${e(p.nom)}</strong></p><p class="v-carte-variante">${e(l.couleur)} · ${e(l.taille)}</p><div class="v-panier-qte" role="group" aria-label="${e(`Quantité de ${p.nom}`)}"><button type="button" data-action="moins" aria-label="Retirer un">${icone("moins", 16)}</button><output aria-live="polite">${l.qte}</output><button type="button" data-action="plus" aria-label="Ajouter un"${l.qte >= QTE_MAX ? " disabled" : ""}>${icone("plus", 16)}</button></div></div><div><p>${e(enDevise(Math.round(p.prix * 100) * l.qte))}</p><button type="button" class="v-lien-discret" data-action="retirer" aria-label="${e(`Retirer ${p.nom} du panier`)}">Retirer</button></div></li>`;
-      })
-      .join("")}</ul>
-<p class="v-panier-total"><span>Total</span><span>${e(enDevise(total))}</span></p>
-<button type="button" class="v-btn v-btn--large" data-v-commander data-v-focus>Commander</button><p class="v-nl-mention">Boutique fictive : aucune commande n'est passée. Les paniers complets (tiroir, page, collant) arrivent en phase 2.</p>`;
+    panneau.corps.innerHTML = commerce.html(false);
+    commerce.armer(panneau.corps);
   }
   function peindreFavoris() {
     const ids = magasin.etat().favoris;
@@ -241,28 +239,14 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       ? `<ul class="v-panier-lignes">${ids
           .map((id) => produit(id))
           .filter((p): p is ProduitVitrine => !!p)
-          .map((p) => `<li class="v-panier-ligne">${img(p.photo, ctx, { alt: "", sizes: "64px", cadrage: p.cadrage })}<div><p><strong>${e(p.nom)}</strong></p><p>${prix(p, ctx)}</p><button type="button" class="v-lien-discret" data-v-apercu-id="${e(p.id)}">Voir et ajouter</button></div><button type="button" class="v-rond v-rond--petit" data-favori="${e(p.id)}" aria-pressed="true" aria-label="${e(`Retirer ${p.nom} des favoris`)}">${icone("fermer", 18)}</button></li>`)
+          .map((p) => `<li class="v-panier-ligne">${img(p.photo, ctx, { alt: "", sizes: "64px", url: p.photoUrl, cadrage: p.cadrage })}<div><p><strong>${e(p.nom)}</strong></p><p>${prix(p, ctx)}</p><button type="button" class="v-lien-discret" data-v-apercu-id="${e(p.id)}">Voir et ajouter</button></div><button type="button" class="v-rond v-rond--petit" data-favori="${e(p.id)}" aria-pressed="true" aria-label="${e(`Retirer ${p.nom} des favoris`)}">${icone("fermer", 18)}</button></li>`)
           .join("")}</ul>`
       : `<p class="v-panier-vide">Aucun favori pour l'instant : touchez le cœur d'une pièce pour la garder ici.</p>`;
   }
   panneau.el.addEventListener("click", (ev) => {
     const t = ev.target as Element;
-    const ligne = t.closest<HTMLElement>(".v-panier-ligne[data-cle]");
-    const action = t.closest<HTMLElement>("[data-action]")?.dataset.action;
-    if (ligne && action) {
-      const cle = ligne.dataset.cle!;
-      const l = magasin.etat().lignes.find((x) => cleLigne(x) === cle);
-      if (!l) return;
-      if (action === "retirer") magasin.retirer(cle);
-      else magasin.changerQuantite(cle, l.qte + (action === "plus" ? 1 : -1));
-      // Le focus reste sur le bouton qui a servi (la liste a été redessinée).
-      const meme = panneau.corps.querySelector<HTMLElement>(`.v-panier-ligne[data-cle="${CSS.escape(cle)}"] [data-action="${action}"]`);
-      (meme ?? panneau.corps.querySelector<HTMLElement>("[data-v-focus], [data-v-fermer]"))?.focus();
-      return;
-    }
     const ap = t.closest<HTMLElement>("[data-v-apercu-id]");
-    if (ap) ouvrirApercu(ap.dataset.vApercuId!, ap);
-    if (t.closest("[data-v-commander]")) toast("Démonstration : le paiement n'est pas branché.");
+    if (ap) allerFiche(ap.dataset.vApercuId!, ap);
   });
 
   function ouvrirPanier(declencheur?: HTMLElement | null) {
@@ -270,6 +254,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     document.dispatchEvent(ev);
     if (ev.defaultPrevented) return;
     if (o.ouvrirPanier) return o.ouvrirPanier(declencheur);
+    commerce.recommencer();
     panneau.mode = "panier";
     peindrePanier();
     ouvrirPanneau("panier", "Panier", declencheur);
@@ -282,13 +267,30 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
 
   /* ───────── Ajouter au panier (formulaire d'achat : pièce phare, aperçu, achat rapide) ───────── */
   function ajouter(id: string, taille: string, couleur: string, source: string) {
+    const p = produit(id);
+    if (!p || !margeVariante(magasin.etat(), p, taille, couleur)) return false;
     magasin.ajouter({ id, taille, couleur });
-    const p = produit(id)!;
     document.dispatchEvent(new CustomEvent("vitrine:ajout", { detail: { id, taille, couleur, qte: 1, source } }));
     toast(`Ajouté : ${p.nom}, ${taille}`, { texte: "Voir le panier", faire: () => ouvrirPanier() });
+    return true;
   }
   function armerAchat(portee: ParentNode, source: string): Nettoyage {
     const formes = [...portee.querySelectorAll<HTMLFormElement>("form[data-v-achat]")];
+    function adapterStock(f: HTMLFormElement) {
+      const p = produit(f.dataset.vAchat!);
+      if (!p) return;
+      const d = new FormData(f);
+      const couleur = String(d.get("couleur") ?? "");
+      let taille = String(d.get("taille") ?? "");
+      for (const r of f.querySelectorAll<HTMLInputElement>('input[type=radio][name=taille]')) {
+        r.disabled = stockVariante(p,r.value,couleur) === 0;
+        if (r.checked && r.disabled) { r.checked = false; taille = ""; }
+      }
+      const n = taille ? stockVariante(p,taille,couleur) : p.tailles.reduce((s,t) => s + stockVariante(p,t,couleur),0);
+      f.querySelector<HTMLButtonElement>("[type=submit]")!.disabled = !n;
+      const disponible = f.parentElement?.querySelector("[data-vm-stock]");
+      if (disponible) disponible.textContent = n ? `${n} pièce${n > 1 ? "s" : ""} disponible${n > 1 ? "s" : ""}${taille ? " dans cette taille" : " dans ce coloris"}.` : "Épuisé dans ce coloris.";
+    }
     const surEnvoi = (ev: SubmitEvent) => {
       ev.preventDefault();
       const f = ev.currentTarget as HTMLFormElement;
@@ -305,13 +307,14 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       }
       f.removeAttribute("data-erreur");
       msg.removeAttribute("data-erreur");
-      msg.textContent = "Ajouté au panier.";
-      ajouter(f.dataset.vAchat!, taille, couleur, source);
+      msg.textContent = ajouter(f.dataset.vAchat!, taille, couleur, source) ? "Ajouté au panier." : "Quantité disponible atteinte pour cette variante.";
+      adapterStock(f);
     };
     const surChange = (ev: Event) => {
       const t = ev.target as HTMLInputElement;
       const f = t.form;
       if (!f) return;
+      adapterStock(f);
       if (t.name === "couleur") {
         const n = f.querySelector<HTMLElement>("[data-v-couleur-nom]");
         if (n) n.textContent = t.value;
@@ -324,6 +327,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       }
     };
     for (const f of formes) {
+      adapterStock(f);
       f.addEventListener("submit", surEnvoi);
       f.addEventListener("change", surChange);
     }
@@ -351,8 +355,8 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
   function ouvrirBulle(id: string, declencheur: HTMLElement) {
     const p = produit(id);
     if (!p) return;
-    memoriserVu(id);
-    bulle.el.innerHTML = `<div class="v-rapide-tete">${img(p.photo, ctx, { alt: "", sizes: "56px", cadrage: p.cadrage })}<div><p class="v-rapide-nom">${e(p.nom)}</p><p>${prix(p, ctx)}</p></div><button type="button" class="v-rapide-fermer" data-v-fermer aria-label="Fermer">${icone("fermer", 18)}</button></div>${formulaireAchat(p, "v-rapide", ctx)}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a>`;
+    memoriserVu(id, ids);
+    bulle.el.innerHTML = `<div class="v-rapide-tete">${img(p.photo, ctx, { alt: "", sizes: "56px", url: p.photoUrl, cadrage: p.cadrage })}<div><p class="v-rapide-nom">${e(p.nom)}</p><p>${prix(p, ctx)}</p></div><button type="button" class="v-rapide-fermer" data-v-fermer aria-label="Fermer">${icone("fermer", 18)}</button></div>${formulaireAchat(p, "v-rapide", ctx)}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a>`;
     bulle.el.setAttribute("aria-label", `Achat rapide : ${p.nom}`);
     const couleur = declencheur.closest<HTMLElement>(".v-carte")?.dataset.vCouleur;
     if (couleur) {
@@ -379,18 +383,24 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
   /* ───────── Délégation : clics de la page ───────── */
   const surClic = (ev: MouseEvent) => {
     const t = ev.target as Element;
-    if (!(t instanceof Element) || panneau.el.contains(t) || bulle.el.contains(t)) return;
+    if (!(t instanceof Element)) return;
+    const ancre = t.closest<HTMLAnchorElement>("a[href^='#']");
+    if (ancre && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey && ev.button === 0) {
+      const cible = ancre.getAttribute("href")!;
+      const identifiant = idFiche(cible);
+      if (identifiant && produit(identifiant)) {
+        ev.preventDefault(); allerFiche(identifiant, ancre, ev); return;
+      }
+      if (cible.startsWith("#collection-") || cible === "#panier" || (cible === "#haut" && vueMarchande())) {
+        ev.preventDefault(); naviguer(cible); return;
+      }
+    }
+    if (panneau.el.contains(t) || bulle.el.contains(t)) return;
     const rapide = t.closest<HTMLElement>("[data-v-rapide]");
     if (rapide) {
       ev.preventDefault();
       if (rapide.dataset.vRapideMode === "panneau") ouvrirApercu(rapide.dataset.vRapide!, rapide);
       else ouvrirBulle(rapide.dataset.vRapide!, rapide);
-      return;
-    }
-    const lien = t.closest<HTMLAnchorElement>("a[data-v-apercu]");
-    if (lien && lien.getAttribute("href")?.startsWith("#apercu-")) {
-      ev.preventDefault();
-      ouvrirApercu(lien.dataset.vApercu!, lien);
       return;
     }
     const pastille = t.closest<HTMLElement>(".v-pastille[data-v-couleur]");
@@ -620,6 +630,16 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     if (panneauR && ouvrirR) {
       popR = creerPopup(panneauR, { sansPosition: true, declencheur: ouvrirR, focusInitial: ["input"], fermerSurPerteFocus: true });
       n.push(armerRecherche(panneauR, popR));
+      ouvrirR.setAttribute("aria-keyshortcuts","/");
+      const raccourci = (ev: KeyboardEvent) => {
+        if (ev.key !== "/" || ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented || document.querySelector("dialog[open]")) return;
+        if ((ev.target as Element)?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+        ev.preventDefault();
+        fermerMega();
+        popR!.ouvrir(ouvrirR);
+      };
+      document.addEventListener("keydown",raccourci);
+      n.push(() => document.removeEventListener("keydown",raccourci));
       ouvrirR.addEventListener("click", () => {
         fermerMega();
         popR!.basculer(ouvrirR);
@@ -646,10 +666,16 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     const options = () => [...liste.querySelectorAll<HTMLElement>("[role=option]")];
     const peindre = () => {
       const q = champ.value.trim();
-      const r = q ? rechercher(q, 6) : { produits: [], suggestions: POPULAIRES };
+      const suggestions = [...new Set(catalogue.flatMap(p => [p.nomCategorie, p.matiere, ...p.couleurs.map(c => c.nom)]))];
+      const r = q ? { produits: rechercheCatalogue(catalogue,q,6), suggestions: suggestions.filter(s => sansAccents(s).includes(sansAccents(q))).slice(0,5) }
+        : { produits: [], suggestions: ctx.catalogue ? suggestions.slice(0,5) : POPULAIRES };
+      const collections = q ? COLLECTIONS.filter(c => sansAccents(c.nom).includes(sansAccents(q)) && selectionCollection(catalogue,c.id).length) : [];
       let html = "";
+      for (const [titre,liens] of [["Collections",collections.filter(c => !c.id.startsWith("matiere:"))],["Matières",collections.filter(c => c.id.startsWith("matiere:"))]] as const) {
+        if (liens.length) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">${titre}</li>` + liens.slice(0,3).map(c => `<li class="v-option" role="option" id="v-opt-c-${e(c.id)}" aria-selected="false" data-collection="${e(c.id)}"><span>${surligner(c.nom,q)}</span></li>`).join("");
+      }
       if (r.suggestions.length) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">${q ? "Suggestions" : "Recherches fréquentes"}</li>` + r.suggestions.map((s, i) => `<li class="v-option v-option-suggestion" role="option" id="v-opt-s${i}" aria-selected="false" data-suggestion="${e(s)}"><span>${surligner(s, q)}</span></li>`).join("");
-      if (q) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">Produits</li>` + (r.produits.length ? r.produits.map((p, i) => `<li class="v-option" role="option" id="v-opt-p${i}" aria-selected="false" data-produit="${e(p.id)}"><img src="${e(ctx.base + (aDetoure(p.photo) ? cheminDetoure(p.photo, p.photo.petit) : cheminPhoto(p.photo, p.photo.petit)))}" alt="" width="48" height="64" loading="lazy"><span><span class="v-option-nom">${surligner(p.nom, q)}</span><span>${e(p.nomCategorie)} · <span data-v-prix="${p.prix}">${e(formaterMontant(p.prix, devise))}</span></span></span></li>`).join("") : `<li class="v-recherche-vide" role="presentation">Aucun produit pour « ${e(q)} ». Essayez « lin » ou « argent ».</li>`);
+      if (q) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">Produits</li>` + (r.produits.length ? r.produits.map((p, i) => `<li class="v-option" role="option" id="v-opt-p${i}" aria-selected="false" data-produit="${e(p.id)}">${img(p.photo,ctx,{ alt:"", sizes:"48px", detouree: !p.photoUrl, url:p.photoUrl })}<span><span class="v-option-nom">${surligner(p.nom, q)}</span><span>${e(p.nomCategorie)} · <span data-v-prix="${p.prix}">${e(formaterMontant(p.prix, devise))}</span></span></span></li>`).join("") : `<li class="v-recherche-vide" role="presentation">Aucun produit pour « ${e(q)} ». Essayez « lin » ou « argent ».</li>`);
       liste.innerHTML = html;
       actif = -1;
       champ.setAttribute("aria-expanded", String(options().length > 0));
@@ -657,13 +683,16 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       etat.textContent = q ? `${r.produits.length} produit${r.produits.length > 1 ? "s" : ""}, ${r.suggestions.length} suggestion${r.suggestions.length > 1 ? "s" : ""}` : "";
     };
     const choisir = (opt: HTMLElement) => {
-      if (opt.dataset.suggestion) {
+      if (opt.dataset.collection) {
+        pop.fermer("programme");
+        naviguer("#collection-" + opt.dataset.collection.replace(":","-"));
+      } else if (opt.dataset.suggestion) {
         champ.value = opt.dataset.suggestion;
         peindre();
         champ.focus();
       } else if (opt.dataset.produit) {
         pop.fermer("programme");
-        ouvrirApercu(opt.dataset.produit, document.querySelector("[data-v-ouvrir-recherche]"));
+        allerFiche(opt.dataset.produit, racine.querySelector("[data-v-ouvrir-recherche]"));
       }
     };
     const marquer = (i: number) => {
@@ -688,9 +717,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     };
     const surEnvoi = (ev: SubmitEvent) => {
       ev.preventDefault();
-      peindre();
-      const premier = liste.querySelector<HTMLElement>("[data-produit]");
-      if (premier) marquer(options().indexOf(premier));
+      if (champ.value.trim()) { pop.fermer("programme"); naviguer("#recherche-" + encodeURIComponent(champ.value.trim())); }
     };
     const surClicListe = (ev: MouseEvent) => {
       const opt = (ev.target as Element).closest<HTMLElement>("[role=option]");
@@ -1040,7 +1067,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       const deja = dlg.dataset.uneFois === "true" && lire(cle, session()) === "1";
       // Une autre fenêtre ouverte (panier, aperçu, menu) : on attend qu'elle se ferme, sans l'interrompre.
       const tenter = () => {
-        if (document.querySelector("dialog[open]") || !bulle.el.hidden) {
+        if (vueMarchande() || document.querySelector("dialog[open]") || !bulle.el.hidden) {
           t = window.setTimeout(tenter, 4000);
           return;
         }
@@ -1059,12 +1086,79 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
   // Toutes les sections déjà rendues.
   for (const el of racine.querySelectorAll<HTMLElement>("[data-v-section]")) armerSection(el);
   if (devise !== "EUR") appliquerDevise(devise);
-  // Une adresse #apercu-<id> ouvre l'aperçu (lien partagé, retour arrière).
-  const depuisAdresse = () => {
-    const m = /^#apercu-([a-z0-9-]+)$/.exec(location.hash);
-    if (m && produit(m[1]!)) ouvrirApercu(m[1]!, null);
-  };
-  if (!ctx.edition) depuisAdresse();
+  let libererVue: Nettoyage | undefined;
+  const memoiresCollection = new Map<string,EtatCollection>();
+  function vueMarchande() { return racine.querySelector<HTMLElement>("[data-vm-page]"); }
+  function idFiche(hash: string) {
+    const m = /^#(?:fiche|apercu)-(.+)$/.exec(hash);
+    if (!m) return "";
+    try { return decodeURIComponent(m[1]!); } catch { return ""; }
+  }
+  function allerFiche(id: string, declencheur?: HTMLElement | null, clic?: MouseEvent) {
+    const ev = new CustomEvent("vitrine:apercu", { detail: { id, declencheur }, cancelable: true });
+    document.dispatchEvent(ev);
+    if (ev.defaultPrevented) return;
+    if (o.ouvrirProduit) return o.ouvrirProduit(id, declencheur);
+    const ouvrir = () => naviguer("#fiche-" + encodeURIComponent(id));
+    const photo = declencheur?.closest(".v-carte")?.querySelector<HTMLImageElement>(".v-carte-img");
+    if (photo && clic) ouvrirAvecVol(racine,photo,clic,ouvrir);
+    else ouvrir();
+  }
+  function naviguer(hash: string) {
+    if (location.hash !== hash && !ctx.edition) history.pushState(null, "", hash);
+    afficherRoute(hash);
+  }
+  function afficherRoute(hash: string, focus = true) {
+    const main = racine.querySelector<HTMLElement>("main");
+    if (!main) return;
+    const ancienne = vueMarchande();
+    libererVue?.();
+    libererVue = undefined;
+    const p = produit(idFiche(hash));
+    const col = COLLECTIONS.find(c => hash === "#collection-" + c.id.replace(":", "-"));
+    let recherche: string | undefined;
+    if (hash.startsWith("#recherche-")) {
+      try { recherche = decodeURIComponent(hash.slice("#recherche-".length)); } catch { recherche = ""; }
+    }
+    const estPanier = hash === "#panier";
+    if (!(p || col || recherche !== undefined || estPanier)) {
+      if (ancienne) { ancienne.remove(); racine.removeAttribute("data-vm-active"); if (focus) main.focus(); }
+      return;
+    }
+    if (panneau.popup.ouvert()) panneau.popup.fermer("programme");
+    if (bulle.popup.ouvert()) bulle.popup.fermer("programme");
+    const page = document.createElement("article");
+    page.className = "v-conteneur vm-page";
+    page.dataset.vmPage = "";
+    if (p) {
+      memoriserVu(p.id, ids);
+      page.innerHTML = htmlFiche(ctx, p, catalogue);
+      armerAchat(page,"fiche"); libererVue = armerFiche(page,p);
+    } else if (estPanier) {
+      commerce.recommencer();
+      page.innerHTML = `<nav class="vm-fil" aria-label="Fil d’Ariane"><a href="#haut">${e(ctx.marque)}</a> / Panier</nav><h1 class="v-titre" tabindex="-1">Panier</h1><div class="vm-page-panier" data-vm-panier></div>`;
+      const panier = page.querySelector<HTMLElement>("[data-vm-panier]")!;
+      panier.innerHTML = commerce.html(true); commerce.armer(panier);
+    } else {
+      const ps = recherche !== undefined ? rechercheCatalogue(catalogue,recherche) : selectionCollection(catalogue,col!.id);
+      page.innerHTML = htmlCollection(ctx,ps,col?.id ?? "tout", recherche);
+      const memoire = memoiresCollection.get(hash) ?? {};
+      memoiresCollection.set(hash,memoire);
+      armerCollection(page,ps,memoire);
+    }
+    ancienne?.remove(); main.append(page);
+    racine.setAttribute("data-vm-active","");
+    racine.dispatchEvent(new Event("vitrine:vue"));
+    magasin.rafraichir();
+    if (focus) page.querySelector<HTMLElement>("h1")?.focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:"instant"});
+  }
+  const depuisAdresse = () => afficherRoute(location.hash);
+  if (!ctx.edition) {
+    afficherRoute(location.hash, false);
+    window.addEventListener("hashchange", depuisAdresse);
+    globaux.push(() => window.removeEventListener("hashchange", depuisAdresse));
+  }
 
   return {
     magasin,
@@ -1074,6 +1168,8 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     ouvrirPanier,
     ouvrirApercu,
     detruire() {
+      cycle.abort();
+      libererVue?.();
       for (const f of nettoyages.values()) f();
       nettoyages.clear();
       globaux.forEach((f) => f());

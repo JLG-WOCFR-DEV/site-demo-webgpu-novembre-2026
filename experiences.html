@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Découvrez les boutiques, récits et interfaces réalisés avec Presse, un framework HTML et WebGPU.">
+  <title>Vitrine &amp; Démos · Presse</title>
+  <script type="module" src="/src/experiences.ts"></script>
+</head>
+<body class="experiences">
+  <header class="ex-barre">
+    <button class="ex-marque" type="button" data-pages-trigger aria-label="Pages du dépôt">Presse</button>
+    <nav aria-label="Pôles Presse">
+      <a href="./sampler-presse.html">Catalogue</a>
+      <a href="#studio">Studio</a>
+      <a href="./presse.html">Laboratoire et guide</a>
+    </nav>
+  </header>
+  <main>
+    <header class="ex-intro">
+      <h1>Vitrine <i>&amp; Démos</i></h1>
+      <p>Explorez des boutiques, des récits et des interfaces construits avec Presse.</p>
+    </header>
+    <section class="ex-boutiques" aria-labelledby="ex-boutiques">
+      <h2 id="ex-boutiques">Boutiques</h2>
+      <div class="ex-grille">
+        <a class="ex-carte ex-grande" href="./vitrine-maison.html">
+          <img src="./boutique/campagne-1000.jpg" width="1000" height="667" alt="" fetchpriority="high">
+          <span><strong>Maison</strong><small>Mode et matières</small></span>
+        </a>
+        <a class="ex-carte" href="./vitrine-district.html">
+          <img src="./boutique/bordeaux-600.jpg" width="600" height="800" alt="" loading="lazy">
+          <span><strong>District</strong><small>Prêt-à-porter contemporain</small></span>
+        </a>
+        <a class="ex-carte" href="./vitrine-tribus.html">
+          <img src="./boutique/echarpe-couleur-750.jpg" width="750" height="1000" alt="" loading="lazy">
+          <span><strong>Tribus</strong><small>Textiles et savoir-faire</small></span>
+        </a>
+        <a class="ex-carte" href="./boutique.html">
+          <img src="./boutique/accueil-couleur.jpg" width="1200" height="800" alt="" loading="lazy">
+          <span><strong>Éclaircie</strong><small>Une collection en papier découpé</small></span>
+        </a>
+      </div>
+    </section>
+    <section class="ex-liens" aria-labelledby="ex-recits">
+      <h2 id="ex-recits">Récits et interfaces</h2>
+      <ul>
+        <li><a href="./kerguehennec.html">Kerguéhennec, 1910 <span>Théâtre de papier</span></a></li>
+        <li><a href="./parallaxe.html">Les Forges <span>Parallaxe au défilement</span></a></li>
+        <li><a href="./conference.html">Conférence <span>Diaporama interactif</span></a></li>
+        <li><a href="./folio.html">Folio <span>Galerie filtrable</span></a></li>
+      </ul>
+    </section>
+    <section class="ex-liens" id="menu-organique" aria-labelledby="ex-menus">
+      <h2 id="ex-menus">Menus organiques</h2>
+      <div class="ex-menus">
+        <nav data-menu-organique="dock" data-goo data-goo-fixe data-goo-ouvert aria-label="Dock">
+          <a data-goo-item data-verre href="./sampler-presse.html">Catalogue</a>
+          <a data-goo-item data-verre href="#studio">Studio</a>
+        </nav>
+        <details data-menu-organique="radial">
+          <summary>Menu radial</summary>
+          <ul><li><a href="./vitrine-maison.html">Maison</a></li><li><a href="./vitrine-district.html">District</a></li><li><a href="./vitrine-tribus.html">Tribus</a></li></ul>
+        </details>
+        <details data-menu-organique="tiroir">
+          <summary>Tiroir à tirer</summary>
+          <ul><li><a href="./presse.html">Guide Presse</a></li><li><a href="./verre-optique.html">Verre optique</a></li></ul>
+        </details>
+      </div>
+    </section>
+    <section class="ex-liens" aria-labelledby="ex-verre">
+      <h2 id="ex-verre">Verre sur vidéo</h2>
+      <div class="ex-verre">
+        <video id="ex-video" data-gl-img muted loop playsinline preload="none" poster="./vitrine/campagne-affiche.jpg" aria-label="Film de campagne Maison">
+          <source src="./vitrine/campagne.webm" type="video/webm">
+        </video>
+        <div class="ex-lentilles" data-verre-groupe data-verre-moteur="webgpu" data-verre-fusion>
+          <span data-verre aria-hidden="true"></span><span data-verre aria-hidden="true"></span><span data-verre aria-hidden="true"></span>
+        </div>
+      </div>
+      <button id="ex-essai-verre" class="ex-lecture" type="button">Jouer le film</button>
+    </section>
+    <section id="studio" class="ex-liens" aria-labelledby="ex-studio">
+      <h2 id="ex-studio">Studio</h2>
+      <ul>
+        <li><a href="./createur.html">Créer un site <span>Créateur</span></a></li>
+        <li><a href="./vitrine.html">Créer une boutique <span>Vitrine</span></a></li>
+        <li><a href="./diapo-createur.html">Créer un diaporama <span>Créateur de diaporama</span></a></li>
+        <li><a href="./variations.html">Composer une direction artistique <span>Variations</span></a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

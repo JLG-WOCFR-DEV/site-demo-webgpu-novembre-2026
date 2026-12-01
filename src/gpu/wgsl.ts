@@ -52,7 +52,7 @@ fn sd_round_box(p: vec2f, b: vec2f, r: f32) -> f32 {
 
 /* ───────────────────────── Plans image ───────────────────────── */
 
-export const PLANE = /* wgsl */ `
+export const planMedia = (video: boolean) => /* wgsl */ `
 ${FRAME_STRUCT}
 
 struct Plane {
@@ -141,7 +141,10 @@ fn fx_uv(local0: vec2f, size: vec2f, ptr: vec2f, hov: f32, t: f32) -> vec3f {
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(0) var<uniform> plane: Plane;
 @group(2) @binding(0) var samp: sampler;
-@group(2) @binding(1) var tex: texture_2d<f32>;
+@group(2) @binding(1) var tex: ${video ? "texture_external" : "texture_2d<f32>"};
+fn lire_media(uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+  return ${video ? "textureSampleBaseClampToEdge(tex, samp, uv)" : "textureSampleGrad(tex, samp, uv, dx, dy)"};
+}
 
 struct VsOut {
   @builtin(position) clip: vec4f,
@@ -217,11 +220,11 @@ fn fs_plane(in: VsOut) -> @location(0) vec4f {
   let fxr = fx_uv(in.local, r.zw, ptr, plane.flags.z, frame.viewport.w);
   let uv0 = mix(plane.uv.xy, plane.uv.zw, in.local);
   let uv = mix(plane.uv.xy, plane.uv.zw, fxr.xy);
-  var col = textureSampleGrad(tex, samp, uv, dpdx(uv0), dpdy(uv0)).rgb;
+  var col = lire_media(uv, dpdx(uv0), dpdy(uv0)).rgb;
   if (u32(plane.fx.x + 0.5) == 2u && plane.flags.z > 0.001) {
     // RVB : les trois couches se séparent dans l'axe du pointeur.
     let dir = normalize((in.local - ptr) * r.zw + vec2f(1e-3)) * 4.5 * plane.flags.z / r.zw * (plane.uv.zw - plane.uv.xy);
-    col = vec3f(textureSampleGrad(tex, samp, uv + dir, dpdx(uv0), dpdy(uv0)).r, col.g, textureSampleGrad(tex, samp, uv - dir, dpdx(uv0), dpdy(uv0)).b);
+    col = vec3f(lire_media(uv + dir, dpdx(uv0), dpdy(uv0)).r, col.g, lire_media(uv - dir, dpdx(uv0), dpdy(uv0)).b);
   }
   if (wire_on(frame)) {
     let l = quad_wire(in.local, r.zw) * plane.params.w;
@@ -235,7 +238,7 @@ fn fs_plane(in: VsOut) -> @location(0) vec4f {
   } else if (plane.flags.y > 0.5) {
     // Atlas de champs de distance : le champ lui-même, en dégradé avec ses
     // courbes de niveau, et le contour tracé en rouge.
-    let v = textureSample(tex, samp, uv).r;
+    let v = lire_media(uv, dpdx(uv), dpdy(uv)).r;
     col = mix(vec3f(0.937, 0.933, 0.910), vec3f(0.36, 0.52, 0.66), clamp(v * 1.6, 0.0, 1.0));
     let lv = fract(v * 8.0);
     let iso = 1.0 - smoothstep(0.0, max(fwidth(v * 8.0) * 1.2, 1e-3), min(lv, 1.0 - lv));
@@ -272,6 +275,8 @@ fn fs_plane(in: VsOut) -> @location(0) vec4f {
   return vec4f(col * a, a);
 }
 `;
+
+export const PLANE = planMedia(false);
 
 /* ───────────────────────── Épreuve qui se décolle ───────────────────────── */
 

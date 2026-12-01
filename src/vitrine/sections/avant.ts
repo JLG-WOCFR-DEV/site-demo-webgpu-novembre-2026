@@ -259,9 +259,9 @@ ${unique ? `<input type="hidden" name="taille" value="${e(p.tailles[0]!)}"><p cl
 
 function rendrePhare(s: Section, ctx: Contexte): string {
   const g = s.reglages;
-  const p = produit(g.produit as string) ?? PRODUITS[0]!;
+  const p = (ctx.catalogue ? ctx.catalogue.find((x) => x.id === g.produit) ?? ctx.catalogue[0] : produit(g.produit as string)) ?? PRODUITS[0]!;
   const titre = (g.titre as string) || p.nom;
-  const media = g.image ? imgPhoto(photoOu(g.image), ctx, { sizes: "(max-width: 700px) 100vw, 50vw", classe: "v-phare-img" }) : img(p.photo, ctx, { alt: `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`, sizes: "(max-width: 700px) 100vw, 50vw", classe: "v-phare-img", cadrage: p.cadrage });
+  const media = g.image ? imgPhoto(photoOu(g.image), ctx, { sizes: "(max-width: 700px) 100vw, 50vw", classe: "v-phare-img" }) : img(p.photo, ctx, { url: p.photoUrl, alt: `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`, sizes: "(max-width: 700px) 100vw, 50vw", classe: "v-phare-img", cadrage: p.cadrage });
   const texteP = (g.texte as string) || p.description;
   const infos = `<div class="v-phare-texte">${g.etiquette ? `<p class="v-etiquette">${e(g.etiquette)}</p>` : ""}<h2 class="v-titre v-titre--grand" id="${idTitre(s)}">${e(titre)}</h2><p class="v-phare-prix">${prix(p, ctx)}</p><p class="v-phare-desc">${e(texteP)}</p><p class="v-phare-matiere">${icone("feuille", 16)} ${e(p.matiere)}</p>${g.achat ? formulaireAchat(p, `v-a-${s.id}`, ctx) : bouton("Voir la pièce", ctx.lienProduit(p))}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a></div>`;
   return enveloppe(s, `<div class="v-conteneur v-phare-grille${s.variante === "classique" && g.cote === "droite" ? " v-phare-grille--inverse" : ""}"><div class="v-phare-media">${media}</div>${infos}</div>`, { titre: true });
@@ -300,17 +300,17 @@ const CHAMPS_LOOKBOOK: Champ[] = avecCommuns([
 
 function rendreLookbook(s: Section, ctx: Contexte): string {
   const g = s.reglages;
-  const points = (g.points as Record<string, unknown>[]).map((pt) => ({ p: produit(String(pt.produit)) ?? PRODUITS[0]!, x: pt.x as number, y: pt.y as number }));
+  const points = (g.points as Record<string, unknown>[]).map((pt) => ({ p: (ctx.catalogue ? ctx.catalogue.find((x) => x.id === pt.produit) ?? ctx.catalogue[0] : produit(String(pt.produit))) ?? PRODUITS[0]!, x: pt.x as number, y: pt.y as number }));
   const boutons = points
     .map(({ p, x, y }, i) => {
       const id = `v-pt-${s.id}-${i}`;
       return `<button type="button" class="v-point" style="left:${x}%;top:${y}%" data-v-point="${id}" aria-expanded="false" aria-controls="${id}" aria-label="${e(`Pièce ${i + 1} : ${p.nom}`)}"><span aria-hidden="true">${i + 1}</span></button>
-<div class="v-point-carte" id="${id}" hidden role="dialog" aria-label="${e(p.nom)}">${img(p.photo, ctx, { alt: "", sizes: "96px", classe: "v-point-img", cadrage: p.cadrage })}<div><p class="v-point-nom">${e(p.nom)}</p><p>${prix(p, ctx)}</p><a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Voir la pièce<span aria-hidden="true"> →</span></a></div></div>`;
+<div class="v-point-carte" id="${id}" hidden role="dialog" aria-label="${e(p.nom)}">${img(p.photo, ctx, { url: p.photoUrl, alt: "", sizes: "96px", classe: "v-point-img", cadrage: p.cadrage })}<div><p class="v-point-nom">${e(p.nom)}</p><p>${prix(p, ctx)}</p><a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Voir la pièce<span aria-hidden="true"> →</span></a></div></div>`;
     })
     .join("");
   const liste =
     s.variante === "liste"
-      ? `<ol class="v-look-liste">${points.map(({ p }, i) => `<li class="v-look-item" data-v-look-item="${i}"><span class="v-look-n" aria-hidden="true">${i + 1}</span>${img(p.photo, ctx, { alt: "", sizes: "80px", classe: "v-look-img", cadrage: p.cadrage })}<span class="v-look-infos"><a class="v-carte-lien" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">${e(p.nom)}</a><span>${prix(p, ctx)}</span></span><button type="button" class="v-rapide-btn v-rapide-btn--ligne" data-v-rapide="${e(p.id)}" data-v-rapide-mode="popover" data-tailles="${e(p.tailles.join("|"))}" data-couleurs="${e(p.couleurs.map((c) => c.nom).join("|"))}" aria-haspopup="dialog" aria-label="${e(`Achat rapide : ${p.nom}`)}">${icone("plus", 18)}</button></li>`).join("")}</ol>`
+      ? `<ol class="v-look-liste">${points.map(({ p }, i) => `<li class="v-look-item" data-v-look-item="${i}"><span class="v-look-n" aria-hidden="true">${i + 1}</span>${img(p.photo, ctx, { url: p.photoUrl, alt: "", sizes: "80px", classe: "v-look-img", cadrage: p.cadrage })}<span class="v-look-infos"><a class="v-carte-lien" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">${e(p.nom)}</a><span>${prix(p, ctx)}</span></span><button type="button" class="v-rapide-btn v-rapide-btn--ligne" data-v-rapide="${e(p.id)}" data-v-rapide-mode="popover" data-tailles="${e(p.tailles.join("|"))}" data-couleurs="${e(p.couleurs.map((c) => c.nom).join("|"))}" aria-haspopup="dialog" aria-label="${e(`Achat rapide : ${p.nom}`)}">${icone("plus", 18)}</button></li>`).join("")}</ol>`
       : "";
   const tete = `<div class="v-look-tete">${g.titre ? `<h2 class="v-titre" id="${idTitre(s)}">${e(g.titre)}</h2>` : ""}${g.texte ? `<p class="v-sous-titre">${e(g.texte)}</p>` : ""}</div>`;
   return enveloppe(s, `<div class="v-conteneur v-look-grille">${s.variante === "liste" ? "" : tete}<div class="v-look-scene" data-v-lookbook>${imgPhoto(photoOu(g.image), ctx, { sizes: "(max-width: 700px) 100vw, 60vw", classe: "v-look-photo" })}${boutons}</div>${s.variante === "liste" ? `<div class="v-look-cote">${tete}${liste}</div>` : ""}</div>`, { titre: !!g.titre, etiquette: "Lookbook" });

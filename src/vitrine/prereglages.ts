@@ -26,7 +26,7 @@ const MAISON: Prereglage = {
   id: "maison",
   nom: "Maison",
   description: "Luxe sobre : blanc, romain léger, bouton « Menu », hero vidéo, grille compacte détourée.",
-  jetons: jetons({ papier: "#ffffff", surface: "#f3f1ed", encre: "#1c1a17", accent: "#7a4e26", titre: "cormorant", texte: "archivo", graisseTitre: 500, capitales: false, approche: 0.005, base: 15, rapport: 1.3, rayon: 0, densite: "aeree", ombre: 0, bouton: "contour", largeur: 1440, mouvement: 1.2 }),
+  jetons: jetons({ papier: "#ffffff", surface: "#f3f1ed", matiere: "luxe-verre", encre: "#1c1a17", accent: "#7a4e26", titre: "cormorant", texte: "archivo", graisseTitre: 500, capitales: false, approche: 0.005, base: 15, rapport: 1.3, rayon: 0, densite: "aeree", ombre: 0, bouton: "contour", largeur: 1440, mouvement: 1.2 }),
   plan: plan("Maison Brume", [
     { type: "annonce", variante: "fixe", reglages: { couleur: "surface", messages: [{ texte: "Livraison et retours offerts", lien: "", cible: "tout" }, { texte: "Emballage cadeau sur demande", lien: "", cible: "tout" }] } },
     {
@@ -76,7 +76,7 @@ const DISTRICT: Prereglage = {
   id: "district",
   nom: "District",
   description: "Mode contemporaine : en-tête collant, mega-menus, badges, stock, achat rapide, prix barrés.",
-  jetons: jetons({ papier: "#ffffff", surface: "#f1f1ef", encre: "#111111", accent: "#d23a1e", titre: "archivo", texte: "archivo", graisseTitre: 800, largeurTitre: 78, capitales: true, approche: 0.005, base: 15, rapport: 1.25, rayon: 4, densite: "compacte", ombre: 0, bouton: "plein", largeur: 1480, mouvement: 0.9 }),
+  jetons: jetons({ papier: "#ffffff", surface: "#f1f1ef", matiere: "organique", encre: "#111111", accent: "#d23a1e", titre: "archivo", texte: "archivo", graisseTitre: 800, largeurTitre: 78, capitales: true, approche: 0.005, base: 15, rapport: 1.25, rayon: 4, densite: "compacte", ombre: 0, bouton: "plein", largeur: 1480, mouvement: 0.9 }),
   plan: plan("Quai Nord", [
     { type: "annonce", variante: "rotatif", reglages: { couleur: "encre", delai: 5, messages: [{ texte: "Livraison offerte dès 120 €", lien: "", cible: "tout" }, { texte: "Jusqu'à −25 % sur une sélection", lien: "En profiter", cible: "promotions" }, { texte: "Retours gratuits sous 30 jours", lien: "", cible: "tout" }] } },
     { type: "entete", variante: "classique", reglages: { collant: true, transparent: false, ouverture: "survol", libelles: "icones", menu: [{ libelle: "Nouveautés", collection: "nouveautes", mega: false, image: "campagne" }, { libelle: "Femme", collection: "tout", mega: true, image: "rouille" }, { libelle: "Accessoires", collection: "categorie:echarpes", mega: true, image: "echarpeCouleur" }, { libelle: "Meilleures ventes", collection: "meilleures-ventes", mega: false, image: "pervenche" }, { libelle: "Promotions", collection: "promotions", mega: false, image: "sapin" }] } },
@@ -113,7 +113,7 @@ const TRIBUS: Prereglage = {
   id: "tribus",
   nom: "Tribus",
   description: "Artisanal : lin et terre cuite, deux visuels, catégories par matière, histoire, avis, lettre −10 %.",
-  jetons: jetons({ papier: "#f6f1e7", surface: "#ebe2d0", encre: "#2a241d", accent: "#9b4a26", titre: "bodoni", texte: "archivo", graisseTitre: 450, capitales: false, approche: -0.01, base: 16, rapport: 1.3, rayon: 14, densite: "normale", ombre: 0.15, bouton: "plein", largeur: 1360, mouvement: 1 }),
+  jetons: jetons({ papier: "#f6f1e7", surface: "#ebe2d0", matiere: "editorial", encre: "#2a241d", accent: "#9b4a26", titre: "bodoni", texte: "archivo", graisseTitre: 450, capitales: false, approche: -0.01, base: 16, rapport: 1.3, rayon: 14, densite: "normale", ombre: 0.15, bouton: "plein", largeur: 1360, mouvement: 1 }),
   plan: plan("Fil & Terre", [
     { type: "annonce", variante: "newsletter", reglages: { couleur: "accent", remise: 10 } },
     { type: "entete", variante: "centre", reglages: { collant: true, ouverture: "survol", libelles: "icones", menu: [{ libelle: "Nouveautés", collection: "nouveautes", mega: false, image: "campagne" }, { libelle: "Meilleures ventes", collection: "meilleures-ventes", mega: false, image: "rouille" }, { libelle: "Vêtements", collection: "tout", mega: true, image: "lilas" }, { libelle: "Accessoires", collection: "categorie:echarpes", mega: true, image: "violetEcharpe" }, { libelle: "Par matière", collection: "matiere:lin", mega: true, image: "sauge" }] } },
@@ -147,7 +147,7 @@ const ATELIER: Prereglage = {
   id: "atelier",
   nom: "Atelier",
   description: "Éditorial : le gris des photos d'Éclaircie, capitales étroites, rouge ; mur en mosaïque, lookbook.",
-  jetons: jetons({ papier: "#e6e2df", surface: "#d6d0cd", encre: "#121014", accent: "#a8121f", titre: "archivo", texte: "archivo", graisseTitre: 800, largeurTitre: 62, capitales: true, approche: -0.01, base: 16, rapport: 1.414, rayon: 0, densite: "normale", ombre: 0, bouton: "souligne", largeur: 1520, mouvement: 1 }),
+  jetons: jetons({ papier: "#e6e2df", surface: "#d6d0cd", matiere: "studio", encre: "#121014", accent: "#a8121f", titre: "archivo", texte: "archivo", graisseTitre: 800, largeurTitre: 62, capitales: true, approche: -0.01, base: 16, rapport: 1.414, rayon: 0, densite: "normale", ombre: 0, bouton: "souligne", largeur: 1520, mouvement: 1 }),
   plan: plan("Éclaircie", [
     { type: "annonce", variante: "defilant", reglages: { couleur: "accent", vitesse: 40, messages: [{ texte: "Le chic après la pluie", lien: "", cible: "tout" }, { texte: "Collection A/H 26", lien: "Voir", cible: "nouveautes" }, { texte: "Livraison offerte dès 120 €", lien: "", cible: "tout" }] } },
     { type: "entete", variante: "classique", reglages: { collant: true, ouverture: "clic", libelles: "texte", pays: false, compte: false, menu: [{ libelle: "Boutique", collection: "tout", mega: true, image: "campagne" }, { libelle: "Rayures", collection: "categorie:rayures", mega: false, image: "rayuresRouges" }, { libelle: "Écharpes", collection: "categorie:echarpes", mega: false, image: "echarpeCouleur" }, { libelle: "Bijoux", collection: "categorie:bijoux", mega: false, image: "bijouFleur" }] } },

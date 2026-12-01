@@ -14,10 +14,12 @@ import { creerPopup, creerReordonner, creerFocusItinerant } from "../presse/comp
 import { definition, definitions } from "./bibliotheque.ts";
 import { ajouterSection, basculerMasque, changerReglage, changerVariante, creerSection, decoder, deplacerSection, documentDe, dupliquerSection, migrer, resumeSection, retirerSection } from "./modele.ts";
 import { PREREGLAGES, prereglage } from "./prereglages.ts";
-import { CHAMPS_JETONS, lireJetons, systemeDe, tirerJetons, type Jetons } from "./jetons.ts";
+import { CHAMPS_JETONS, jetonsDepuisSysteme, lireJetons, systemeDe, tirerJetons, type Jetons } from "./jetons.ts";
 import { rendreInspecteur } from "./inspecteur.ts";
 import { croquisSvg } from "./croquis.ts";
 import { icone } from "./icones.ts";
+import { decoderSysteme, lireSysteme } from "../presse/variations.ts";
+import { sourceFichier, sourceShopify, type SourceCatalogue } from "./source-catalogue.ts";
 import { e } from "./html.ts";
 import { monterCoque } from "../studio/coque.ts";
 import { SCHEMA_VITRINE } from "../studio/coque-plan.ts";
@@ -54,6 +56,14 @@ function documentInitial(): DocumentVitrine {
 }
 
 let doc = documentInitial();
+const direction = new URLSearchParams(location.search).get("direction");
+if (direction && direction.length < 20_000) {
+  try {
+    doc = { ...doc, jetons: jetonsDepuisSysteme(decoderSysteme(direction), doc.jetons) };
+  } catch {
+    // Un lien invalide laisse l’éditeur ouvrir son document.
+  }
+}
 let selection: string | null = doc.plan.sections.find((s) => s.type === "hero")?.id ?? doc.plan.sections[0]?.id ?? null;
 /*
  * La coque commune (src/studio/coque.ts) : sections | aperçu | inspecteur, deux poignées, l'onglet de l'inspecteur,
@@ -167,12 +177,24 @@ function synchroniser(quoi: Quoi) {
   if (selection) api.selectionner(selection, false);
 }
 addEventListener("message", (ev) => {
-  if (ev.origin !== location.origin) return;
-  const d = ev.data as { type?: string; id?: string };
+  if (ev.origin !== location.origin || ev.source !== iframe.contentWindow) return;
+  const d = ev.data as { type?: string; id?: string; vers?: string; titre?: string };
+  if (!d || typeof d !== "object") return;
   if (d.type === "vitrine:pret") {
     api = (iframe.contentWindow as unknown as { vitrineApercu: Api }).vitrineApercu;
     api.charger(doc);
     if (selection) api.selectionner(selection, false);
+  } else if (d.type === "vitrine:titre" && d.id && typeof d.titre === "string") {
+    const s = sectionDe(d.id);
+    if (!s || typeof s.reglages.titre !== "string" || s.reglages.titre === d.titre) return;
+    appliquer(avecPlan(changerReglage(doc.plan, d.id, "titre", d.titre)), { section: d.id });
+  } else if (d.type === "vitrine:deplacement" && d.id && d.vers) {
+    const index = doc.plan.sections.findIndex((s) => s.id === d.id);
+    const vers = doc.plan.sections.findIndex((s) => s.id === d.vers);
+    const a = doc.plan.sections[index], b = doc.plan.sections[vers];
+    if (!a || !b || index === vers || definition(a.type)?.place || definition(b.type)?.place) return;
+    appliquer(avecPlan(deplacerSection(doc.plan, index, vers)), "plan");
+    dire("Section déplacée.");
   } else if (d.type === "vitrine:selection" && d.id && d.id !== selection) {
     selection = d.id;
     onglet = "section";
@@ -499,12 +521,48 @@ function peindreInspecteur() {
 /** Le nom de la marque : un champ de texte du schéma, comme les autres. */
 const CHAMP_MARQUE: Champ = { type: "texte", cle: "marque", libelle: "Nom de la marque", icone: "titre", defaut: "Boutique", max: 40, groupe: "Marque" };
 
+let preparationCatalogue: AbortController | null = null;
+async function chargerCatalogue(source: SourceCatalogue) {
+  preparationCatalogue?.abort();
+  const controleur = new AbortController();
+  preparationCatalogue = controleur;
+  const base = doc;
+  try {
+    const catalogue = await source.charger(controleur.signal);
+    if (controleur.signal.aborted || base !== doc) return;
+    appliquer({ ...doc, catalogue }, "tout");
+    bulle(`${catalogue.length} produit${catalogue.length > 1 ? "s importés" : " importé"}.`);
+  } catch (err) {
+    if (!controleur.signal.aborted) bulle((err as Error).message);
+  }
+}
+
 function peindreStyle(focusId?: string) {
   const { retouches } = systemeDe(doc.jetons);
   insp.innerHTML = `<div class="ve-insp-tete">${icone("pinceau", 22)}<div><h2>Style de la boutique</h2><p>Les jetons : couleurs, typographie, forme, mouvement. Branchés sur les systèmes de Variations.</p></div></div>
 <div id="ve-marque-champ"></div>
 <div class="ve-tirage"><button type="button" class="ve-btn" id="ve-tirer">${icone("de", 18)} Tirer une direction</button><span>couleurs et polices d'un système Variations au hasard ; densité, boutons et largeur gardés</span></div>
 ${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(retouches.join(", "))} ajusté${retouches.length > 1 ? "s" : ""} pour tenir 4,5:1.</p>` : ""}
+<div class="ve-tirage">
+  <button type="button" class="ve-btn" id="ve-systeme-import" aria-label="Importer un système Variations" title="Importer un système Variations">${icone("importer", 18)}</button>
+  <input type="file" id="ve-systeme-fichier" accept=".json,application/json" hidden>
+  <a href="variations.html">Variations</a>
+</div>
+<details class="ve-catalogue">
+  <summary>Catalogue produits</summary>
+  <p>${doc.catalogue ? `${doc.catalogue.length} produit${doc.catalogue.length > 1 ? "s importés" : " importé"}` : "Catalogue de démonstration"}</p>
+  <div class="ve-tirage">
+    <button type="button" class="ve-btn" id="ve-catalogue-import" aria-label="Importer un catalogue JSON ou CSV" title="Importer un catalogue JSON ou CSV">${icone("importer", 18)}</button>
+    <input type="file" id="ve-catalogue-fichier" accept=".json,.csv,application/json,text/csv" hidden>
+    <span>Importer ou déposer un fichier JSON ou CSV</span>
+    ${doc.catalogue ? `<button type="button" class="ve-btn" id="ve-catalogue-reinit" aria-label="Rétablir le catalogue de démo" title="Rétablir le catalogue de démo">${icone("fermer", 16)}</button>` : ""}
+  </div>
+  <form id="ve-shopify">
+    <label for="ve-boutique-shopify">Catalogue public Shopify</label>
+    <input id="ve-boutique-shopify" name="domaine" placeholder="nom.myshopify.com" required>
+    <button type="submit" class="ve-btn" aria-label="Charger le catalogue Shopify" title="Charger le catalogue Shopify">${icone("lien", 18)}</button>
+  </form>
+</details>
 <div id="ve-jetons"></div>`;
   rendreInspecteur($("#ve-marque-champ", insp), {
     champs: [CHAMP_MARQUE],
@@ -518,6 +576,52 @@ ${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(re
   $("#ve-tirer", insp).addEventListener("click", () => {
     appliquer(avecJetons(tirerJetons((Math.random() * 2 ** 32) >>> 0, doc.jetons)), "jetons");
     bulle("Nouvelle direction tirée (Ctrl+Z pour revenir).");
+  });
+  const fichierSysteme = $<HTMLInputElement>("#ve-systeme-fichier", insp);
+  $("#ve-systeme-import", insp).addEventListener("click", () => fichierSysteme.click());
+  fichierSysteme.addEventListener("change", async () => {
+    const f = fichierSysteme.files?.[0];
+    if (!f) return;
+    try {
+      if (f.size > 200_000) throw new Error("Fichier de système trop volumineux.");
+      const systeme = lireSysteme(JSON.parse(await f.text()));
+      appliquer(avecJetons(jetonsDepuisSysteme(systeme, doc.jetons)), "jetons");
+      bulle("Direction artistique importée.");
+    } catch (err) {
+      bulle((err as Error).message);
+    } finally { fichierSysteme.value = ""; }
+  });
+  const fichierCatalogue = $<HTMLInputElement>("#ve-catalogue-fichier", insp);
+  $("#ve-catalogue-import", insp).addEventListener("click", () => fichierCatalogue.click());
+  fichierCatalogue.addEventListener("change", () => {
+    const f = fichierCatalogue.files?.[0];
+    if (f) void chargerCatalogue(sourceFichier(f));
+    fichierCatalogue.value = "";
+  });
+  const zone = $(".ve-catalogue", insp);
+  zone.addEventListener("dragover", (ev) => {
+    if (ev.dataTransfer?.types.includes("Files")) ev.preventDefault();
+  });
+  zone.addEventListener("drop", (ev) => {
+    const f = ev.dataTransfer?.files[0];
+    if (!f) return;
+    ev.preventDefault();
+    void chargerCatalogue(sourceFichier(f));
+  });
+  const shop = $<HTMLFormElement>("#ve-shopify", insp);
+  shop.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    try {
+      void chargerCatalogue(sourceShopify(String(new FormData(shop).get("domaine"))));
+    } catch (err) {
+      bulle((err as Error).message);
+    }
+  });
+  insp.querySelector("#ve-catalogue-reinit")?.addEventListener("click", () => {
+    preparationCatalogue?.abort();
+    const { catalogue: _, ...defaut } = doc;
+    appliquer(defaut, "tout");
+    bulle("Catalogue de démonstration rétabli.");
   });
   rendreInspecteur($("#ve-jetons", insp), {
     champs: CHAMPS_JETONS,

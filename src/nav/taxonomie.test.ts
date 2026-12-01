@@ -46,13 +46,15 @@ test("taxonomie : aucune entrée ne pointe vers une page inexistante ; groupes c
   assert.equal(new Set(plat).size, plat.length);
 });
 
-test("taxonomie : sept groupes non vides ; Studio dans l'ordre Site, Boutique, Diaporama, Courbes, Studio d'effet", () => {
+test("taxonomie : quatre pôles et trois types de projets dans le Studio", () => {
   const t = construireTaxonomie();
-  assert.deepEqual(t.map((g) => g.id), ["studio", "effets", "interfaces", "sites", "outils", "docs", "labs"]);
+  assert.deepEqual(t.map((g) => g.id), ["sites", "catalogue", "studio", "laboratoire"]);
   for (const g of t) assert.ok(g.sections.some((s) => s.entrees.length), `${g.id} vide`);
-  assert.deepEqual(t[0]!.sections[0]!.entrees.map((e) => e.nom), ["Site", "Boutique", "Diaporama", "Courbes", "Studio d'effet"]);
-  const outils = t.find((g) => g.id === "outils")!.sections.flatMap((s) => s.entrees.map((e) => e.nom));
-  for (const n of ["Logos", "Variations", "Sampler Presse", "Sampler PLI"]) assert.ok(outils.includes(n), `Outils : ${n}`);
+  const studio = t.find((g) => g.id === "studio")!;
+  assert.deepEqual(studio.sections[0]!.entrees.map((e) => e.nom), ["Site", "Boutique", "Diaporama"]);
+  for (const n of ["Logos", "Variations", "Courbes", "Studio d'effet"]) {
+    assert.ok(studio.sections[1]!.entrees.some((e) => e.nom === n));
+  }
 });
 
 test("taxonomie : les effets sont DÉRIVÉS du registre (chaque manifeste une fois, dans sa catégorie)", () => {
@@ -62,11 +64,11 @@ test("taxonomie : les effets sont DÉRIVÉS du registre (chaque manifeste une fo
   for (const { g, s, e } of effets) {
     const m = EFFETS.find((x) => x.id === e.effet)!;
     assert.equal(s, `categorie:${m.categorie}`);
-    assert.equal(g, m.categorie === "interface" ? "interfaces" : "effets");
-    assert.equal(!!e.studio, !!m.parametres, `${m.id} : lien Studio ⇔ fiche de paramètres`);
+    assert.equal(g, "catalogue");
+    assert.equal(!!e.studio, m.accesStudio === "réglages", `${m.id} : lien de réglage`);
   }
   // Une page d'effet du groupe Effets / Interfaces est atteinte : par un effet (son exemple) ou dans « Démos ».
-  for (const g of t.filter((x) => x.id === "effets" || x.id === "interfaces")) {
+  for (const g of t.filter((x) => x.id === "catalogue")) {
     const atteintes = new Set(g.sections.flatMap((s) => s.entrees.map((e) => e.page)));
     for (const p of PAGES.filter((x) => x.groupe === g.id)) assert.ok(atteintes.has(p.href), `${p.href} injoignable dans ${g.id}`);
   }

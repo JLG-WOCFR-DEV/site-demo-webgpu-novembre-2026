@@ -145,7 +145,7 @@ const SONDE = (regles) => {
 
   const ROLE = Symbol("role");
   const ra = GPU.prototype.requestAdapter;
-  let adaptateursMoteur = 0;
+  let perteProvoquee = false;
   let retenir = !!regles.retenir;
   E.relacher = () => {
     retenir = false;
@@ -158,11 +158,11 @@ const SONDE = (regles) => {
       ra.call(this, o).then((ad) => {
         if (!ad) return ad;
         ad[ROLE] = role;
-        if (role === "moteur") E.adaptateur ??= `${ad.info?.vendor ?? "?"} ${ad.info?.architecture ?? ""}${ad.info?.isFallbackAdapter ? " (logiciel)" : ""}`;
+        E.adaptateur ??= `${ad.info?.vendor ?? "?"} ${ad.info?.architecture ?? ""}${ad.info?.isFallbackAdapter ? " (logiciel)" : ""}`;
         return ad;
       });
     // La relance du moteur après une perte attend `relacher()` : le temps de contrôler la page au HTML.
-    if (role === "moteur" && adaptateursMoteur++ > 0 && retenir) return new Promise((ok) => E.retenus.push(() => ok(demande())));
+    if (perteProvoquee && retenir) return new Promise((ok) => E.retenus.push(() => ok(demande())));
     return demande();
   };
   const lostReel = Object.getOwnPropertyDescriptor(GPUDevice.prototype, "lost").get;
@@ -201,6 +201,29 @@ const SONDE = (regles) => {
       return dev;
     });
   };
+  // L'appareil partagé peut avoir été demandé par un composant avant le moteur. Son usage se constate sur le canvas.
+  const contextes = new WeakMap();
+  const configurer = GPUCanvasContext.prototype.configure;
+  GPUCanvasContext.prototype.configure = function (desc) {
+    const resultat = configurer.call(this, desc);
+    const f = fiches.get(desc.device);
+    if (f) {
+      contextes.set(this, f);
+      if (moteurCanvas(this.canvas)) {
+        f.role = "moteur";
+        f.attache = true;
+      } else if (this.canvas instanceof HTMLElement && this.canvas.closest("[data-presse-component]")) {
+        f.composants = true;
+      }
+    }
+    return resultat;
+  };
+  const detacher = GPUCanvasContext.prototype.unconfigure;
+  GPUCanvasContext.prototype.unconfigure = function () {
+    const f = contextes.get(this);
+    if (f && moteurCanvas(this.canvas)) f.attache = false;
+    return detacher.call(this);
+  };
   GPUDevice.prototype.destroy = function () {
     const f = fiches.get(this);
     if (f && f.detruit === null) f.detruit = now();
@@ -208,6 +231,7 @@ const SONDE = (regles) => {
   };
   /** Perd les devices vivants (d'un rôle, ou tous) comme un pilote réinitialisé. */
   E.perdre = (role) => {
+    perteProvoquee = true;
     let k = 0;
     for (const f of E.devices) {
       if (f.perdu !== null || f.detruit !== null || (role && f.role !== role)) continue;
@@ -579,7 +603,9 @@ async function navigation(p, page, ko, nom) {
 
 /** Bilan des ressources : un seul moteur vivant, rien de soumis sur un device mort, rien d'installé deux fois. */
 function ressources(e, base, ko, nom, { moteursVivants }) {
-  const vivants = e.devices.filter((d) => d.role === "moteur" && d.perdu === null && d.detruit === null).length;
+  const vivants = e.devices.filter((d) => d.role === "moteur" && d.perdu === null && d.detruit === null && (d.attache || !d.composants)).length;
+  const actifs = e.devices.filter(d => d.perdu === null && d.detruit === null && (d.attache || d.composants));
+  if (actifs.length > 1) ko.push(`${nom} : moteur et composants utilisent ${actifs.length} appareils vivants`);
   if (vivants !== moteursVivants) ko.push(`${nom} : ${vivants} device(s) du moteur vivant(s), ${moteursVivants} attendu(s)`);
   const morts = e.devices.reduce((s, d) => s + (d.imagesMortes ?? 0), 0);
   if (morts) ko.push(`${nom} : ${morts} image(s) rendue(s) sur un device perdu ou détruit (double boucle) : ${e.devices.find((d) => d.pile)?.pile ?? ""}`);
@@ -670,7 +696,7 @@ async function scenario(nav, page, nom) {
         const relais = await capture(p, PREUVES && `${slug(page)}-relais`);
         M.encreRelais = encre(refs[page].ref, relais);
         if (!(M.encreRelais >= 0.8)) ko.push(`reprise : encre ${(M.encreRelais * 100).toFixed(1)} % à la première image (blanc au relais)`);
-        // Les composants (presse.html) se remontent sur leur propre device : on leur laisse le temps.
+        // Les composants (presse.html) se remontent sur l’appareil partagé : on leur laisse le temps.
         await p.waitForTimeout(2500);
         M.apres = await controler(p, page, "gpu", ko, "reprise·gpu");
         const imgApres = await capture(p);

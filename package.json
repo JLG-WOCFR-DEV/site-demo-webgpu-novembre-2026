@@ -5,13 +5,20 @@
   "bin": {
     "presse": "tools/presse/cli.mjs"
   },
+  "exports": {
+    "./core": "./src/presse/index.ts",
+    "./verre": "./src/presse/verre.ts",
+    "./goo": "./src/presse/goo.ts",
+    "./vitrine": "./src/vitrine/page.ts",
+    "./vitrine/catalogue": "./src/vitrine/source-catalogue.ts"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8080",
     "build": "tsc --noEmit && node tools/build-legacy-nav.mjs && vite build",
     "bake": "node tools/bake.mjs && python3 tools/msdf.py && node tools/bake.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 8080",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test 'src/**/*.test.ts' 'tools/presse/*.test.ts' 'tools/gpu-verifier/*.test.ts'",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\" \"tools/presse/*.test.ts\" \"tools/gpu-verifier/*.test.ts\"",
     "images": "python3 tools/images.py",
     "test:visual": "node tools/visual/run.mjs",
     "check": "node tools/presse-check.mjs",

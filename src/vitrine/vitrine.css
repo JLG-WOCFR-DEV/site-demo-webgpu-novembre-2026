@@ -844,3 +844,51 @@
   .v-piste { scroll-behavior: auto; }
   .v-faq-item::details-content { transition: none; }
 }
+
+.vitrine[data-v-matiere="luxe-verre"] .v-entete--collant { background: color-mix(in oklab, var(--v-papier) 92%, transparent) }
+.vitrine[data-v-matiere="organique"] .v-badge--promo { border-radius: 999px }
+.vitrine[data-v-matiere="editorial"] .v-annonce { --v-filet: color-mix(in oklab, currentColor 32%, transparent) }
+.vitrine[data-v-matiere="studio"] .v-hero h1 { letter-spacing: -.045em }
+@media (prefers-reduced-transparency: reduce) {
+  .vitrine[data-v-matiere="luxe-verre"] .v-entete--collant { background: var(--v-papier) }
+}
+
+.v-edition-outils {
+  position: absolute;
+  z-index: 31;
+  inset: .5rem .5rem auto auto;
+  display: flex;
+  gap: .25rem;
+  color: #fff;
+}
+.v-edition-outils > * {
+  display: inline-grid;
+  place-items: center;
+  min-width: 35px;
+  min-height: 35px;
+  border: 1px solid #fff9;
+  border-radius: .4rem;
+  background: #222;
+  color: inherit;
+}
+.v-edition-poignee { cursor: grab }
+.v-edition-cible { outline: 3px dashed #bb3824; outline-offset: -3px }
+[data-v-selection] [contenteditable] { outline: 2px solid currentColor; outline-offset: 3px }
+
+.vitrine :is(.v-entete, .v-achat-collant)[data-verre] { --verre-echelle: 1 }
+
+.v-hero > .v-edition-outils { inset-block-start: max(5.75rem, env(safe-area-inset-top)) }
+
+.v-galerie-matiere { width: min(100% - var(--v-marge) * 2, var(--v-largeur)); margin: 0 auto var(--v-section); border-block: 1px solid var(--v-filet) }
+.v-galerie-matiere summary { padding: .8rem 0; cursor: pointer; font-weight: 650 }
+.v-galerie-matiere > :is(ul, div) { margin: 0; padding: 0; list-style: none }
+
+.v-galerie-matiere > :is(ul, div):not(:has(canvas, .couloir-cible)) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(7rem, 1fr);
+  gap: .5rem;
+  overflow-x: auto;
+  padding-block: .45rem;
+}
+.v-galerie-matiere img { display: block; width: 100%; max-height: 15rem; object-fit: cover; object-position: center; aspect-ratio: 4 / 5 }

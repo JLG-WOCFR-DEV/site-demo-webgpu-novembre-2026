@@ -100,3 +100,11 @@
 :where([data-verre-etat="liquide"][data-glass-ready])::after {
   display: none;
 }
+
+@media not (prefers-reduced-transparency: reduce) {
+  html.gl-on [data-verre][data-verre-gpu-actif] {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

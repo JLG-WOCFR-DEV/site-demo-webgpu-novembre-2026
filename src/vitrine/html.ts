@@ -46,16 +46,17 @@ export interface OptionsImage {
   classe?: string;
   /** La version détourée (WebP à fond transparent). */
   detouree?: boolean;
+  url?: string;
 }
 
 /** Une `<img>` d'une photo du catalogue : srcset aux deux largeurs, `width` / `height`, `alt`, chargement paresseux. */
 export function img(p: Photo, ctx: Contexte, o: OptionsImage): string {
   const ch = o.detouree && aDetoure(p) ? cheminDetoure : cheminPhoto;
   const b = ctx.base;
-  const srcset = p.petit < p.grand ? `${b}${ch(p, p.petit)} ${p.petit}w, ${b}${ch(p, p.grand)} ${p.grand}w` : undefined;
+  const srcset = !o.url && p.petit < p.grand ? `${b}${ch(p, p.petit)} ${p.petit}w, ${b}${ch(p, p.grand)} ${p.grand}w` : undefined;
   return `<img${attrs({
     class: o.classe,
-    src: b + ch(p, p.petit),
+    src: o.url ?? b + ch(p, p.petit),
     srcset,
     sizes: srcset ? o.sizes : undefined,
     alt: o.alt,
@@ -99,4 +100,12 @@ export function etoiles(note: number, taille = 14): string {
 export function titreSection(texte: string, id: string, niveau = 2, classe = "v-titre"): string {
   if (!texte) return "";
   return `<h${niveau} class="${classe}" id="${e(id)}">${e(texte)}</h${niveau}>`;
+}
+
+/** Les collections de la démo continuent de fonctionner avec les mêmes liens sur un catalogue importé. */
+export function collectionImportee(id: string, catalogue: readonly ProduitVitrine[]) {
+  if (id.startsWith("categorie:")) return catalogue.filter((p) => p.categorie === id.slice("categorie:".length));
+  if (id.startsWith("matiere:")) return catalogue.filter((p) => p.idMatiere === id.slice("matiere:".length));
+  if (id === "promotions") return catalogue.filter((p) => p.prixAvant);
+  return [...catalogue];
 }

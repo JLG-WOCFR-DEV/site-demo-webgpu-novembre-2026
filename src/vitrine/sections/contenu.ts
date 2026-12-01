@@ -113,7 +113,7 @@ function rendreAvis(s: Section, ctx: Contexte): string {
   const avis = g.avis as Record<string, unknown>[];
   const items = avis
     .map((a) => {
-      const p = a.produit ? produit(String(a.produit)) : undefined;
+      const p = a.produit ? (ctx.catalogue ? ctx.catalogue.find((p) => p.id === a.produit) : produit(String(a.produit))) : undefined;
       return `<li class="v-avis-carte"><figure>${etoiles(a.note as number, 16)}<blockquote>${paragraphes(String(a.texte ?? ""))}</blockquote><figcaption><span><strong>${e(a.nom)}</strong>${a.ville ? `, ${e(a.ville)}` : ""}</span>${p ? `<span class="v-avis-produit">a acheté <a href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">${e(p.nom)}</a></span>` : ""}<span class="v-avis-verifie">${icone("coche", 14)} Achat vérifié</span></figcaption></figure></li>`;
     })
     .join("");

@@ -2,14 +2,14 @@
   "source": "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
   "effets": {
     "systeme": {
-      "js": 17.1,
+      "js": 17.2,
       "differe": 0.3,
       "fichiers": [
         "assets/slide-transition-Cu84pgtm.js",
         "assets/state-CqJ8_sSg.js",
-        "assets/systeme-BWoOQOQS.js",
-        "assets/systeme-BaIo6Ceh.js",
-        "assets/variations-Hma6QL1h.js"
+        "assets/systeme-CkvgGGJX.js",
+        "assets/systeme-pz5ZBLMi.js",
+        "assets/variations-DRRSaQ0u.js"
       ]
     },
     "lightbox": {
@@ -17,7 +17,7 @@
       "differe": 0,
       "fichiers": [
         "assets/hold-BzG9ibAy.js",
-        "assets/lightbox-D6cWmmNw.js"
+        "assets/lightbox-BTlh-AV8.js"
       ]
     },
     "vague": {
@@ -27,12 +27,19 @@
         "assets/vague-COdR6WZo.js"
       ]
     },
+    "menu-organique": {
+      "js": 1,
+      "differe": 72.4,
+      "fichiers": [
+        "assets/menu-organique-BTmvslFq.js"
+      ]
+    },
     "goo": {
       "js": 9.9,
       "differe": 0,
       "fichiers": [
-        "assets/goo-B7RjueVp.js",
-        "assets/goo-BRvPb8I2.js",
+        "assets/goo-BzEA9c7r.js",
+        "assets/goo-CtFjuFyE.js",
         "assets/schema-BXzSrKdr.js"
       ]
     },
@@ -40,16 +47,16 @@
       "js": 8.8,
       "differe": 0,
       "fichiers": [
-        "assets/metal-CRMFllAd.js",
-        "assets/metal-D-8LwNnf.js"
+        "assets/metal-CP5KKzie.js",
+        "assets/metal-Dt_RX9zL.js"
       ]
     },
     "voix": {
       "js": 10.4,
       "differe": 0,
       "fichiers": [
-        "assets/voix-C7XMXiMq.js",
-        "assets/voix-LlBbLSnY.js"
+        "assets/voix-858kwZt4.js",
+        "assets/voix-DPgrKr0p.js"
       ]
     },
     "ruban": {
@@ -57,16 +64,16 @@
       "differe": 0,
       "fichiers": [
         "assets/gesture-bpaOsbMa.js",
-        "assets/ruban-CHwboKeT.js",
-        "assets/ruban-J26crN0I.js"
+        "assets/ruban-BAv4laN_.js",
+        "assets/ruban-Bmkf9YX6.js"
       ]
     },
     "typo": {
       "js": 12.5,
       "differe": 0,
       "fichiers": [
-        "assets/typo-BGlbImCP.js",
-        "assets/typo-CFAjIf0Y.js"
+        "assets/typo-DAsyk88w.js",
+        "assets/typo-u2k9jkqN.js"
       ]
     },
     "rouleau": {
@@ -74,16 +81,16 @@
       "differe": 0,
       "fichiers": [
         "assets/gesture-bpaOsbMa.js",
-        "assets/rouleau-BHxfIzvE.js",
-        "assets/rouleau-Coqhf6oB.js"
+        "assets/rouleau-Bx0tF_b1.js",
+        "assets/rouleau-DcXGfJE8.js"
       ]
     },
     "couloir": {
       "js": 13.1,
-      "differe": 11.7,
+      "differe": 11.8,
       "fichiers": [
-        "assets/couloir-DNK8FXje.js",
-        "assets/couloir-kX152VCZ.js",
+        "assets/couloir-CF_Dolk1.js",
+        "assets/couloir-CyZGiYUv.js",
         "assets/schema-BXzSrKdr.js"
       ]
     },
@@ -160,10 +167,11 @@
       ]
     },
     "verre": {
-      "js": 4.6,
+      "js": 4.8,
       "differe": 57.6,
       "fichiers": [
-        "assets/verre-B9-guAPH.js"
+        "assets/verre-D9DdH8FF.js",
+        "assets/verre-L9dk-KCE.js"
       ]
     }
   }
