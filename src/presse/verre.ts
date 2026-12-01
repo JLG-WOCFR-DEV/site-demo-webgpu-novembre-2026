@@ -26,6 +26,17 @@
  * chaque image ; `data-verre-voile` (0 à 1) : couvrance du voile du verre clair. Correspondance des réglages :
  * `optionsLiquide` (pure, testée).
  *
+ * Moteur optique, EN OPTION : `data-verre-moteur="optique"` pose le verre de liquid-glass-web (Pavlo Nekrasov, MIT ;
+ * son cœur de calcul est repris tel quel dans src/vendor/liquid-glass-web/, l'adaptateur Presse y est `surface.ts`) :
+ * une optique physique (loi de Snell, indice de réfraction, épaisseur, profil du bord, Fresnel, lumière à deux lobes),
+ * cuite en cartes et en masques une fois par taille ; dans Chromium le fond est déplacé par un filtre SVG
+ * (`data-verre-optique="refracte"`), ailleurs le verre garde son éclairage, sa teinte et son flou (« eclaire »).
+ * Aucun canvas pour un verre seul. `data-verre-fusion` (px) sur un groupe : ses deux verres les plus proches fusionnent
+ * en un seul (minimum lissé, un canvas WebGL2 pour la surface commune). `data-verre-encre="auto"` (sur le verre ou son
+ * groupe) : l'encre passe au clair ou au sombre selon ce qui est derrière, avec un voile juste suffisant pour un
+ * contraste de 4,5:1 (`data-verre-encre-etat`). Réglages : `-indice`, `-epaisseur`, `-profil`, `-lumiere`.
+ * Correspondance : `optionsOptique` et `fusionDe` (pures, testées).
+ *
  * Accessibilité : le module ne change ni rôle ni nom ni ordre de focus ; il n'écoute que le pointeur (jamais
  * d'animation après une action au clavier, comme la douceur). Mouvement réduit : plus d'échelle ni de ressort.
  * Moins de transparence (`prefers-reduced-transparency`) : fond plein, ni flou ni réfraction. Le contraste du texte
@@ -39,9 +50,15 @@
 
 export const MATERIAUX = ["clair", "teinte"] as const;
 export type Materiau = (typeof MATERIAUX)[number];
-/** `css` : backdrop-filter + SVG (défaut, aucun canvas) ; `liquide` : la couche WebGL2 de Liquid Glass UI (option). */
-export const MOTEURS = ["css", "liquide"] as const;
+/**
+ * `css` : backdrop-filter + SVG (défaut, aucun canvas) ; `liquide` : la couche WebGL2 de Liquid Glass UI (option) ;
+ * `optique` : l'optique physique de liquid-glass-web, en filtres SVG et masques cuits (option).
+ */
+export const MOTEURS = ["css", "liquide", "optique"] as const;
 export type Moteur = (typeof MOTEURS)[number];
+/** Profil du bord (moteur optique) : `cercle` (quart de cercle), `c2` (courbure continue), `superellipse`. */
+export const PROFILS = ["cercle", "c2", "superellipse"] as const;
+export type Profil = (typeof PROFILS)[number];
 
 export const DEFAUTS = {
   refraction: 44,
@@ -53,6 +70,12 @@ export const DEFAUTS = {
   echelleAppui: 0.96,
   /** Fréquence propre du ressort (Hz) : raideur fixe, l'amortissement se règle. */
   frequence: 4,
+  /** Moteur optique : indice de réfraction (verre crown N-BK7, raie d), épaisseur du plateau (px), lumière (°). */
+  indice: 1.5168,
+  epaisseur: 22,
+  lumiere: -125,
+  /** Rayon de fusion d'un groupe (px) : celui de la bibliothèque. */
+  fusion: 22,
 } as const;
 
 export const BORNES = {
@@ -60,6 +83,10 @@ export const BORNES = {
   flou: [0, 24],
   biseau: [6, 48],
   ressort: [0.2, 1],
+  indice: [1.15, 1.85],
+  epaisseur: [8, 40],
+  lumiere: [-180, 180],
+  fusion: [0, 60],
 } as const;
 
 export type Reglages = { materiau: Materiau; moteur: Moteur; vivant: boolean; refraction: number; flou: number; biseau: number; ressort: number; teinte: string };
@@ -140,6 +167,67 @@ export function optionsLiquide(lire: (attribut: string) => string | null | undef
     ...(Number.isFinite(voile) ? { tint: voile } : {}),
     optics,
   };
+}
+
+/* ───────────────────────── Moteur optique : correspondance (pure) ───────────────────────── */
+
+/**
+ * Ce que reçoit l'adaptateur de liquid-glass-web : le sous-ensemble de ses `GlassMaterialProps` que Presse règle (noms
+ * de la bibliothèque, pour qu'il passe tel quel à son `resolveGlassConfig`), plus l'encre adaptative.
+ */
+export type OptionsOptique = {
+  variant: "regular" | "tinted";
+  refraction?: number;
+  frost?: number;
+  shapeProfile?: "circle" | "c2squircle" | "squircle";
+  optics: { bezel?: number; thickness?: number; ior?: number; tintColor?: string; bodyOpacity?: number; lightAngle?: number };
+  /** `data-verre-encre="auto"` : encre et voile suivent le fond. */
+  encre: boolean;
+};
+
+const PROFIL_BIBLIOTHEQUE = { cercle: "circle", c2: "c2squircle", superellipse: "squircle" } as const;
+
+/**
+ * Réglages Presse → options de liquid-glass-web. Comme pour le moteur liquide, un réglage laissé à son défaut garde
+ * l'allure de la bibliothèque (variante « regular » : verre presque net, flou 1,4 px, voile sombre à 18 %) ; écrit, il
+ * la règle : `-refraction` en px → force (÷ 44, bornée à 1,3 comme la bibliothèque), `-biseau` → largeur du bord
+ * courbe (6 à 28 px, ses bornes), `-flou` → givre (16 px au plus), `-voile` → opacité du corps (0,85 au plus),
+ * `-indice`, `-epaisseur`, `-profil`, `-lumiere` (angle d'où vient la lumière, ° : −90 en haut). Le verre teinté prend
+ * la variante « tinted » (plus de givre, voile plus couvrant) dans la couleur de `-teinte` ; le verre clair ne prend
+ * cette couleur que si `-teinte` est écrit. Le ressort (ζ) reste celui de Presse (appui en CSS).
+ */
+export function optionsOptique(lire: (attribut: string) => string | null | undefined): OptionsOptique {
+  const r = reglagesDe(lire);
+  const ecrit = (a: string): boolean => (lire(a) ?? "").trim() !== "";
+  const optics: OptionsOptique["optics"] = {};
+  if (ecrit("data-verre-biseau")) optics.bezel = borne(r.biseau, [6, 28]);
+  if (ecrit("data-verre-epaisseur")) optics.thickness = nombre(lire("data-verre-epaisseur"), DEFAUTS.epaisseur, BORNES.epaisseur);
+  if (ecrit("data-verre-indice")) optics.ior = nombre(lire("data-verre-indice"), DEFAUTS.indice, BORNES.indice);
+  if (ecrit("data-verre-lumiere")) optics.lightAngle = nombre(lire("data-verre-lumiere"), DEFAUTS.lumiere, BORNES.lumiere);
+  if (r.materiau === "teinte" || ecrit("data-verre-teinte")) optics.tintColor = r.teinte;
+  const voile = nombre(lire("data-verre-voile"), NaN, [0, 0.85]);
+  if (Number.isFinite(voile)) optics.bodyOpacity = voile;
+  const profil = (lire("data-verre-profil") ?? "").trim().toLowerCase();
+  return {
+    variant: r.materiau === "teinte" ? "tinted" : "regular",
+    ...(ecrit("data-verre-refraction") ? { refraction: Math.min(1.3, r.refraction / DEFAUTS.refraction) } : {}),
+    ...(ecrit("data-verre-flou") ? { frost: Math.min(16, r.flou) } : {}),
+    ...((PROFILS as readonly string[]).includes(profil) ? { shapeProfile: PROFIL_BIBLIOTHEQUE[profil as Profil] } : {}),
+    optics,
+    encre: (lire("data-verre-encre") ?? "").trim().toLowerCase() === "auto",
+  };
+}
+
+/**
+ * Le rayon de fusion d'un groupe (`data-verre-fusion` sur l'élément `data-verre-groupe`) : sans valeur, 22 px (celui
+ * de la bibliothèque) ; un nombre, borné à 0–60 ; `non` ou 0 : pas de fusion. Absent : 0.
+ */
+export function fusionDe(brut: string | null | undefined): number {
+  if (brut == null) return 0;
+  const t = brut.trim().toLowerCase();
+  if (t === "" || t === "oui") return DEFAUTS.fusion;
+  if (t === "non") return 0;
+  return nombre(t, DEFAUTS.fusion, BORNES.fusion);
 }
 
 /* ───────────────────────── Ressort (pur) ───────────────────────── */
@@ -243,7 +331,7 @@ export function moteurRefracte(nav: { userAgent?: string; userAgentData?: { bran
   return /\bChrome\//.test(ua) && !/\bFirefox\//.test(ua);
 }
 
-export type EtatVerre = "refracte" | "flou" | "plat" | "liquide";
+export type EtatVerre = "refracte" | "flou" | "plat" | "liquide" | "optique";
 export function etatDe(moteur: boolean, peuFlouter: boolean, moinsTransparent: boolean, refraction: number): EtatVerre {
   if (moinsTransparent || !peuFlouter) return "plat";
   return moteur && refraction > 0 ? "refracte" : "flou";
@@ -274,11 +362,27 @@ function chargerLiquide(): Promise<ModuleLiquide | null> {
     .then((m) => (liquideCharge = m));
   return liquide;
 }
+type ModuleOptique = typeof import("../vendor/liquid-glass-web/surface.ts");
+/** L'adaptateur de liquid-glass-web, chargé à la première demande (un morceau à part, avec sa feuille). */
+let optique: Promise<ModuleOptique | null> | null = null;
+let optiqueCharge: ModuleOptique | null | undefined;
+function chargerOptique(): Promise<ModuleOptique | null> {
+  optique ??= import("../vendor/liquid-glass-web/surface.ts")
+    .catch((e: unknown) => {
+      console.warn("[verre] moteur optique indisponible", e);
+      return null;
+    })
+    .then((m) => (optiqueCharge = m));
+  return optique;
+}
 let instance: CtrlVerre | null = null;
 let compteur = 0;
 
 const SVG = "http://www.w3.org/2000/svg";
-const ATTRS = ["data-verre", "data-verre-groupe", "data-verre-moteur", "data-verre-vivant", "data-verre-voile", "data-verre-refraction", "data-verre-flou", "data-verre-biseau", "data-verre-ressort", "data-verre-teinte"];
+const ATTRS = [
+  "data-verre", "data-verre-groupe", "data-verre-moteur", "data-verre-vivant", "data-verre-voile", "data-verre-refraction", "data-verre-flou", "data-verre-biseau",
+  "data-verre-ressort", "data-verre-teinte", "data-verre-indice", "data-verre-epaisseur", "data-verre-profil", "data-verre-lumiere", "data-verre-encre", "data-verre-fusion",
+];
 
 export function initVerre(racine: ParentNode = document): CtrlVerre {
   instance?.detruire();
@@ -287,6 +391,10 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
   const vue = doc.defaultView ?? window;
   const moteur = moteurRefracte(vue.navigator as never);
   const mqPlat = vue.matchMedia("(prefers-reduced-transparency: reduce)");
+  // Moteur optique : plus de contraste ou couleurs forcées → verre plein (le palier « frost » de la bibliothèque) ;
+  // mouvement réduit → lentille à moitié de sa force (comme la bibliothèque).
+  const mqContraste = vue.matchMedia("(prefers-contrast: more), (forced-colors: active)");
+  const mqReduit = vue.matchMedia("(prefers-reduced-motion: reduce)");
   const peuFlouter = typeof CSS !== "undefined" && (CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)"));
 
   type Filtre = { id: string; filtre: SVGFilterElement; image: SVGFEImageElement; deplacement: SVGFEDisplacementMapElement; taille: string };
@@ -297,6 +405,14 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
   const retirerCouche = (el: HTMLElement): void => {
     couches.get(el)?.detruire();
     couches.delete(el);
+  };
+  /** Moteur optique : une surface par verre, une fusion par groupe `data-verre-fusion`, une encre par porteur. */
+  const surfaces = new Map<HTMLElement, ReturnType<ModuleOptique["monterSurface"]>>();
+  const fusions = new Map<HTMLElement, ReturnType<ModuleOptique["monterFusion"]>>();
+  const encres = new Map<HTMLElement, ReturnType<ModuleOptique["monterEncre"]>>();
+  const retirerSurface = (el: HTMLElement): void => {
+    surfaces.get(el)?.detruire();
+    surfaces.delete(el);
   };
   const armes = new Map<HTMLElement, () => void>();
   const PROPRIETES = ["--verre-filtre", "--verre-flou", "--verre-teinte", "--verre-ressort", "--verre-duree-ressort", "--verre-lx", "--verre-ly"];
@@ -360,6 +476,20 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
       }
     }
     if (etat !== "liquide") retirerCouche(el);
+    // Moteur optique (option) : idem, chargé à la demande ; avant, le verre CSS reste.
+    if (r.moteur === "optique" && etat !== "plat") {
+      if (mqContraste.matches) etat = "plat";
+      else if (optiqueCharge === undefined) void chargerOptique().then(planifier);
+      else if (optiqueCharge) {
+        const { encre: _encre, ...props } = optionsOptique(lire);
+        const o = { props, chromium: moteur, reduit: mqReduit.matches };
+        const s = surfaces.get(el);
+        if (s) s.regler(o);
+        else surfaces.set(el, optiqueCharge.monterSurface(el, o));
+        etat = "optique";
+      }
+    }
+    if (etat !== "optique") retirerSurface(el);
     el.setAttribute("data-verre-etat", etat);
     el.setAttribute("data-verre-mat", r.materiau);
     el.style.setProperty("--verre-flou", `${r.flou}px`);
@@ -403,6 +533,12 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
       // Moteur liquide : la couche reprise gère l'appui (elle écrit l'échelle de l'hôte).
       if (e.button > 0 || el.matches(":disabled, [aria-disabled='true']") || couches.has(el)) return;
       lacher?.();
+      // Moteur optique : la lueur d'appui naît sous le doigt (au toucher, aucun survol ne l'a placée).
+      if (surfaces.has(el)) {
+        const b = el.getBoundingClientRect();
+        el.style.setProperty("--verre-lx", `${(((e.clientX - b.left) / (b.width || 1)) * 100).toFixed(1)}%`);
+        el.style.setProperty("--verre-ly", `${(((e.clientY - b.top) / (b.height || 1)) * 100).toFixed(1)}%`);
+      }
       el.setAttribute("data-verre-appui", "");
       const fin = (): void => {
         el.removeAttribute("data-verre-appui");
@@ -446,6 +582,43 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
     return [...liste];
   };
 
+  /**
+   * Moteur optique, à l'échelle des groupes : fusion (`data-verre-fusion` sur un groupe, ses verres optiques dont il
+   * est le groupe à fusion le plus proche) et encre (le porteur `data-verre-encre="auto"` le plus proche de chaque
+   * verre optique : le verre lui-même ou son groupe, qui décide alors pour tous).
+   */
+  const poserGroupes = (): void => {
+    const vusF = new Set<HTMLElement>();
+    const vusE = new Set<HTMLElement>();
+    if (optiqueCharge && surfaces.size) {
+      const m = optiqueCharge;
+      const groupes = new Set<HTMLElement>(racine.querySelectorAll<HTMLElement>("[data-verre-fusion]"));
+      if (racine instanceof HTMLElement && racine.matches("[data-verre-fusion]")) groupes.add(racine);
+      for (const g of groupes) {
+        const k = fusionDe(g.getAttribute("data-verre-fusion"));
+        const membres = [...surfaces.keys()].filter((el) => el.parentElement?.closest("[data-verre-fusion]") === g);
+        if (k <= 0 || membres.length < 2) continue;
+        vusF.add(g);
+        let f = fusions.get(g);
+        if (!f) fusions.set(g, (f = m.monterFusion(g)));
+        f.regler(membres, k, surfaces.get(membres[0]!)!.config, moteur, mqReduit.matches);
+      }
+      const parPorteur = new Map<HTMLElement, HTMLElement[]>();
+      for (const el of surfaces.keys()) {
+        const p = el.closest<HTMLElement>("[data-verre-encre]");
+        if (p && (p.getAttribute("data-verre-encre") ?? "").trim().toLowerCase() === "auto") parPorteur.set(p, [...(parPorteur.get(p) ?? []), el]);
+      }
+      for (const [p, cibles] of parPorteur) {
+        vusE.add(p);
+        let e = encres.get(p);
+        if (!e) encres.set(p, (e = m.monterEncre(p)));
+        e.regler(cibles, surfaces.get(cibles[0]!)!.config.tintAlpha, reglagesDe(lectureDe(cibles[0]!)).vivant);
+      }
+    }
+    for (const [g, f] of fusions) if (!vusF.has(g)) (f.detruire(), fusions.delete(g));
+    for (const [p, e] of encres) if (!vusE.has(p)) (e.detruire(), encres.delete(p));
+  };
+
   const ro = new ResizeObserver(() => planifier());
   const balayer = (): void => {
     const vus = new Set(presents());
@@ -461,9 +634,11 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
       nettoyer();
       retirerFiltre(el);
       retirerCouche(el);
+      retirerSurface(el);
       ro.unobserve(el);
       armes.delete(el);
     }
+    poserGroupes();
   };
 
   let cadre = 0;
@@ -476,7 +651,7 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
   }
   const mo = new MutationObserver(planifier);
   mo.observe(racine instanceof Document ? html : (racine as Node), { subtree: true, childList: true, attributes: true, attributeFilter: ATTRS });
-  mqPlat.addEventListener?.("change", planifier);
+  for (const mq of [mqPlat, mqContraste, mqReduit]) mq.addEventListener?.("change", planifier);
 
   const ctrl: CtrlVerre = {
     elements: () => [...armes.keys()],
@@ -485,11 +660,16 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
       mo.disconnect();
       ro.disconnect();
       if (cadre) cancelAnimationFrame(cadre);
-      mqPlat.removeEventListener?.("change", planifier);
+      for (const mq of [mqPlat, mqContraste, mqReduit]) mq.removeEventListener?.("change", planifier);
+      for (const f of fusions.values()) f.detruire();
+      for (const e of encres.values()) e.detruire();
+      fusions.clear();
+      encres.clear();
       for (const [el, nettoyer] of armes) {
         nettoyer();
         retirerFiltre(el);
         retirerCouche(el);
+        retirerSurface(el);
       }
       armes.clear();
       hote?.remove();

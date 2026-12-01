@@ -1,4 +1,4 @@
-// I:/03_Code/Presse-WebGPU/node_modules/@paper-design/shaders/dist/vertex-shader.js
+// node_modules/@paper-design/shaders/dist/vertex-shader.js
 var e = 8294400, t = class {
 	parentElement;
 	canvasElement;
@@ -254,7 +254,7 @@ function s(e) {
 	let t = visualViewport?.scale ?? 1, n = visualViewport?.width ?? window.innerWidth, r = window.innerWidth - e.documentElement.clientWidth, i = t * n + r, a = outerWidth / i, o = Math.round(100 * a);
 	return o % 5 == 0 ? o / 100 : o === 33 ? 1 / 3 : o === 67 ? 2 / 3 : o === 133 ? 4 / 3 : a;
 }
-// I:/03_Code/Presse-WebGPU/node_modules/@paper-design/shaders/dist/shader-sizing.js
+// node_modules/@paper-design/shaders/dist/shader-sizing.js
 var c = {
 	fit: "contain",
 	scale: 1,
@@ -4629,7 +4629,7 @@ function Y(e, t, n, r, i) {
 	for (let e = 0; e < i; e++) o = Ce(a, t, n, r), a = o;
 	return o;
 }
-// I:/03_Code/Presse-WebGPU/node_modules/@paper-design/shaders/dist/shaders/liquid-metal.js
+// node_modules/@paper-design/shaders/dist/shaders/liquid-metal.js
 var we = `#version 300 es
 precision mediump float;
 
@@ -6033,7 +6033,7 @@ var ze = {
 	diamond: 3,
 	metaballs: 4
 };
-// I:/03_Code/Presse-WebGPU/node_modules/@paper-design/shaders/dist/get-shader-color-from-string.js
+// node_modules/@paper-design/shaders/dist/get-shader-color-from-string.js
 function Be(e) {
 	if (Array.isArray(e)) return e.length === 4 ? e : e.length === 3 ? [...e, 1] : $;
 	if (typeof e != "string") return $;
@@ -6101,7 +6101,7 @@ var Q = (e, t, n) => Math.min(Math.max(e, t), n), $ = [
 	.5,
 	1
 ];
-// I:/03_Code/Presse-WebGPU/node_modules/@paper-design/shaders/dist/get-shader-noise-texture.js
+// node_modules/@paper-design/shaders/dist/get-shader-noise-texture.js
 function Ge() {
 	if (typeof window > "u") return;
 	let e = new Image();

@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "node-html-parser";
-import { BORNES, carte, DEFAUTS, echelleCarte, etatDe, lectureDe, MATERIAUX, MOTEURS, moteurRefracte, optionsLiquide, reglagesDe, ressort, ressortCss, type Lisible } from "./verre.ts";
+import { BORNES, carte, DEFAUTS, echelleCarte, etatDe, fusionDe, lectureDe, MATERIAUX, MOTEURS, moteurRefracte, optionsLiquide, optionsOptique, PROFILS, reglagesDe, ressort, ressortCss, type Lisible } from "./verre.ts";
+import { GLASS_VARIANTS, resolveGlassConfig } from "../vendor/liquid-glass-web/core/presets.ts";
+import { GLASS_PHYSICS } from "../vendor/liquid-glass-web/core/motion.ts";
 import { lintCss } from "../../tools/valider/mouvement-statique.ts";
 import { EFFETS } from "../registre/effets.ts";
 import fiche from "../registre/parametres/verre.ts";
@@ -67,7 +69,61 @@ test("verre : moteur liquide — un réglage laissé au défaut garde l'allure d
   const lire = lectureDe(d.querySelector("#a")! as unknown as Lisible);
   assert.equal(reglagesDe(lire).moteur, "liquide", "le moteur s'hérite du groupe");
   assert.deepEqual(optionsLiquide(lire), { material: "tinted", live: false, blur: 3, optics: {} });
-  assert.deepEqual([...MOTEURS], ["css", "liquide"]);
+  assert.deepEqual([...MOTEURS], ["css", "liquide", "optique"]);
+});
+
+test("verre : moteur optique — défauts de la bibliothèque, réglages écrits traduits et bornés à ses bornes", () => {
+  assert.deepEqual(optionsOptique(attrs({})), { variant: "regular", optics: {}, encre: false }, "rien d'écrit : l'allure de la bibliothèque");
+  assert.deepEqual(optionsOptique(attrs({ "data-verre": "teinte" })), { variant: "tinted", optics: { tintColor: "#7aa8ff" }, encre: false }, "teinté : dans la teinte de Presse");
+  const o = optionsOptique(
+    attrs({
+      "data-verre-refraction": "66",
+      "data-verre-biseau": "40",
+      "data-verre-flou": "20",
+      "data-verre-voile": "0,9",
+      "data-verre-indice": "1,33",
+      "data-verre-epaisseur": "50",
+      "data-verre-lumiere": "-90",
+      "data-verre-profil": "Superellipse",
+      "data-verre-encre": "auto",
+    }),
+  );
+  assert.equal(o.refraction, 1.3, "66 px ÷ 44 = 1,5, borné à 1,3 (la bibliothèque)");
+  assert.equal(o.frost, 16, "givre : 16 px au plus");
+  assert.equal(o.shapeProfile, "squircle");
+  assert.deepEqual(o.optics, { bezel: 28, thickness: 40, ior: 1.33, lightAngle: -90, bodyOpacity: 0.85 });
+  assert.equal(o.encre, true);
+  assert.equal(optionsOptique(attrs({ "data-verre-refraction": "22" })).refraction, 0.5);
+  assert.equal(optionsOptique(attrs({ "data-verre-profil": "carre" })).shapeProfile, undefined, "profil inconnu : celui de la bibliothèque");
+  assert.equal(optionsOptique(attrs({ "data-verre-encre": "oui" })).encre, false, "seul « auto » allume l'encre");
+  assert.equal(optionsOptique(attrs({ "data-verre-teinte": "#ff0000" })).optics.tintColor, "#ff0000", "verre clair : teinte seulement si écrite");
+  // La sortie passe telle quelle à la bibliothèque, et ses bornes coïncident avec celles de Presse.
+  const c = resolveGlassConfig(o);
+  assert.equal(c.ior, 1.33);
+  assert.equal(c.thickness, 40);
+  assert.equal(c.bezel, 28);
+  assert.equal(c.profile, "squircle");
+  assert.equal(resolveGlassConfig(optionsOptique(attrs({}))).ior, DEFAUTS.indice, "indice par défaut : celui de la bibliothèque (N-BK7)");
+  assert.equal(GLASS_VARIANTS.regular.thickness, DEFAUTS.epaisseur);
+  assert.equal(GLASS_VARIANTS.regular.lightAngleDeg, DEFAUTS.lumiere);
+  assert.equal(GLASS_PHYSICS.sminMergeRadiusPx, DEFAUTS.fusion);
+  assert.deepEqual([...PROFILS], ["cercle", "c2", "superellipse"]);
+  // Par un groupe.
+  const d = parse(`<nav data-verre-groupe data-verre-moteur="optique" data-verre-indice="1.6" data-verre-encre="auto"><button id="a" data-verre>a</button></nav>`);
+  const lire = lectureDe(d.querySelector("#a")! as unknown as Lisible);
+  assert.equal(reglagesDe(lire).moteur, "optique");
+  assert.equal(optionsOptique(lire).optics.ior, 1.6);
+  assert.equal(optionsOptique(lire).encre, true);
+});
+
+test("verre : rayon de fusion d'un groupe", () => {
+  assert.equal(fusionDe(null), 0, "absent : pas de fusion");
+  assert.equal(fusionDe(""), 22, "sans valeur : celui de la bibliothèque");
+  assert.equal(fusionDe("oui"), 22);
+  assert.equal(fusionDe("non"), 0);
+  assert.equal(fusionDe("30"), 30);
+  assert.equal(fusionDe("500"), 60, "borné");
+  assert.equal(fusionDe("beaucoup"), 22, "illisible : défaut");
 });
 
 test("verre : le ressort dépasse 1 quand ζ < 1, ne dépasse pas quand ζ ≥ 1, finit exactement à 1", () => {
@@ -144,9 +200,19 @@ test("verre : la feuille passe le lint de mouvement sans avertissement et tient 
   assert.match(CSS, /\[data-verre-mat="teinte"\]/, "le matériau hérité d'un groupe teinte aussi");
 });
 
+test("verre : la feuille du moteur optique passe le lint de mouvement, n'anime ni bordure ni mise en page", () => {
+  const f = "src/vendor/liquid-glass-web/surface.css";
+  const css = fs.readFileSync(path.join(RACINE, f), "utf8");
+  assert.deepEqual(lintCss(css, f), []);
+  assert.doesNotMatch(css, /transition:\s*all/);
+  assert.doesNotMatch(css, /border-width:\s*var/, "pas de bordure : la taille de l'élément ne change pas");
+  // Spécificité nulle : chaque règle est dans :where() (le CSS de la page l'emporte).
+  for (const regle of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)) assert.match(regle[1]!.trim(), /^:where\(/, `hors :where : ${regle[1]!.trim()}`);
+});
+
 test("verre : la fiche suit le module (défauts, bornes, attributs, matériaux) et le registre", () => {
   const par = new Map(fiche.parametres.map((p) => [p.cle, p]));
-  for (const cle of ["refraction", "biseau", "flou", "ressort"] as const) {
+  for (const cle of ["refraction", "biseau", "flou", "ressort", "indice", "epaisseur", "lumiere"] as const) {
     const p = par.get(cle)!;
     assert.equal(p.type, "curseur", cle);
     if (p.type !== "curseur") continue;
@@ -162,6 +228,10 @@ test("verre : la fiche suit le module (défauts, bornes, attributs, matériaux) 
   assert.equal(mot.type, "selecteur");
   if (mot.type === "selecteur") assert.deepEqual(mot.options.map((o) => o.valeur), [...MOTEURS]);
   assert.deepEqual(par.get("vivant")!.si, { champ: "moteur", valeurs: ["liquide"] });
+  for (const cle of ["indice", "epaisseur", "lumiere", "profil", "encre"]) assert.deepEqual(par.get(cle)!.si, { champ: "moteur", valeurs: ["optique"] }, cle);
+  const prof = par.get("profil")!;
+  if (prof.type === "selecteur") assert.deepEqual(prof.options.map((o) => o.valeur), [...PROFILS]);
+  assert.equal(par.get("encre")!.attribut, "data-verre-encre");
 
   const e = EFFETS.find((x) => x.id === "verre")!;
   assert.ok(e, "effet « verre » dans le registre");

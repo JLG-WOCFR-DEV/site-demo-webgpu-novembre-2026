@@ -1,0 +1,172 @@
+/* Presse — Verre, moteur optique (surface.ts) : d'après la feuille de liquid-glass-web (styles.css, © 2026 Pavlo
+ * Nekrasov, MIT), récrite pour les attributs de Presse. Écrite pour Presse : ce n'est pas un fichier repris.
+ *
+ * L'adaptateur cuit les masques et pose des variables ; tout le rendu est ici :
+ *   [data-verre-etat="optique"]      le fond : `backdrop-filter` (flou, lentille SVG dans Chromium, saturation…) ;
+ *   [data-verre-optique-cuit]        ::before = le corps (teinte, plus dense où le verre est épais), ::after = la
+ *                                    lumière de bord (deux lobes, Fresnel) ; avant la cuisson, le verre CSS reste ;
+ *   [data-verre-optique="refracte"]  Chromium : masques alpha lus par -webkit-mask-box-image (le chemin rapide de la
+ *                                    bibliothèque) ; « eclaire » (Firefox, Safari) : masques de luminance ;
+ *   [data-verre-lueur]               l'enfant décoratif : voile de lisibilité (couleur) et lueur d'appui (::before) ;
+ *   [data-verre-encre-etat]          encre claire ou sombre, choisie d'après le fond ;
+ *   [data-verre-fusion]              un groupe dont les verres fusionnent ; [data-verre-union] le calque commun,
+ *                                    [data-verre-fondu] les deux verres qu'il remplace.
+ * Variables (posées par surface.ts) : --optique-fond, --optique-ombre, --optique-arete, --optique-lumiere-masque,
+ * --optique-lumiere-couleur, --optique-corps-masque, --optique-corps-couleur, --optique-lueur-r, --optique-voile,
+ * --optique-voile-alpha. Pas de bordure (elle changerait la taille de l'élément) : l'arête est une ombre intérieure.
+ * Sélecteurs dans :where() : spécificité nulle, le CSS de la page l'emporte toujours. */
+
+:where([data-verre-etat="optique"]) {
+  background: transparent;
+  -webkit-backdrop-filter: var(--optique-fond, blur(2px) saturate(1.25));
+  backdrop-filter: var(--optique-fond, blur(2px) saturate(1.25));
+  box-shadow:
+    inset 0 0 0 1px var(--optique-arete, transparent),
+    var(--optique-ombre, 0 1px 3px rgb(15 20 32 / 0.07), 0 8px 22px -6px rgb(15 20 32 / 0.13));
+}
+
+/* Le corps : la teinte, masquée par le champ d'épaisseur (Beer–Lambert). */
+:where([data-verre-etat="optique"][data-verre-optique-cuit])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--optique-corps-couleur, rgb(14 18 28));
+  -webkit-mask-image: var(--optique-corps-masque);
+  mask-image: var(--optique-corps-masque);
+  mask-mode: luminance;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* La lumière de bord : la couleur cuite (border-image) sous le masque cuit. Remplace l'anneau du verre CSS. */
+:where([data-verre-etat="optique"][data-verre-optique-cuit])::after {
+  inset: 0;
+  padding: 0;
+  background: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image-source: var(--optique-lumiere-couleur);
+  border-image-slice: 0 fill;
+  border-image-repeat: stretch;
+  -webkit-mask: none;
+  mask: none;
+  -webkit-mask-image: var(--optique-lumiere-masque);
+  mask-image: var(--optique-lumiere-masque);
+  mask-mode: luminance;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+:where([data-verre-optique="refracte"][data-verre-optique-cuit])::before {
+  -webkit-mask-image: none;
+  mask-image: none;
+  -webkit-mask-box-image: var(--optique-corps-masque) 0 fill;
+}
+:where([data-verre-optique="refracte"][data-verre-optique-cuit])::after {
+  -webkit-mask-image: none;
+  mask-image: none;
+  -webkit-mask-box-image: var(--optique-lumiere-masque) 0 fill;
+}
+
+/* Encre adaptative : la couleur du texte, et le corps du verre clair dans la polarité opposée (comme la bibliothèque). */
+:where([data-verre-encre-etat="clair"]) {
+  --verre-encre: #fff;
+  color: #fff;
+}
+:where([data-verre-encre-etat="sombre"]) {
+  --verre-encre: rgb(10 12 18);
+  color: rgb(10 12 18);
+}
+:where([data-verre-encre-etat="clair"][data-verre-mat="clair"][data-verre-optique-cuit], [data-verre-encre-etat="clair"] [data-verre-mat="clair"][data-verre-optique-cuit])::before {
+  background-color: rgb(12 16 26);
+}
+:where([data-verre-encre-etat="sombre"][data-verre-mat="clair"][data-verre-optique-cuit], [data-verre-encre-etat="sombre"] [data-verre-mat="clair"][data-verre-optique-cuit])::before {
+  background-color: rgb(250 251 254);
+}
+
+/* L'enfant décoratif : le voile (juste assez pour 4,5:1) et, à l'appui, une lueur sous le doigt. Sous le texte. */
+:where([data-verre-lueur]) {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: rgb(var(--optique-voile, 0 0 0) / var(--optique-voile-alpha, 0));
+  transition-property: background-color;
+  transition-duration: 220ms;
+  transition-timing-function: var(--presse-ease-sortie);
+}
+:where([data-verre-lueur])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    circle var(--optique-lueur-r, 64px) at var(--verre-lx, 50%) var(--verre-ly, 50%),
+    rgb(255 255 255 / 0.28) 0%,
+    rgb(255 255 255 / 0.1) 44%,
+    rgb(255 255 255 / 0) 78%
+  );
+  transition-property: opacity;
+  transition-duration: 160ms;
+  transition-timing-function: var(--presse-ease-sortie);
+}
+:where([data-verre-appui] > [data-verre-lueur])::before {
+  opacity: 1;
+  transition-property: opacity;
+  transition-duration: 100ms;
+}
+
+/* Fusion : le groupe porte un calque commun sous ses verres ; les deux verres fondus cèdent leur propre verre. */
+:where([data-verre-fusion]) {
+  position: relative;
+  isolation: isolate;
+}
+:where([data-verre-fusion] > :not([data-verre-union])) {
+  position: relative;
+  z-index: 1;
+}
+:where([data-verre-union]) {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+:where([data-verre-union-fond]) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-backdrop-filter: var(--optique-fond, blur(2px) saturate(1.25));
+  backdrop-filter: var(--optique-fond, blur(2px) saturate(1.25));
+}
+:where([data-verre-union-surface]) {
+  position: absolute;
+  inset: -28px;
+  display: block;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
+  pointer-events: none;
+}
+:where([data-verre-fondu]) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:where([data-verre-fondu])::before,
+:where([data-verre-fondu])::after {
+  visibility: hidden;
+}

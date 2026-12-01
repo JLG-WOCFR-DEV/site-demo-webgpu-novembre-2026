@@ -18,7 +18,8 @@ test("liquid-glass : engine.ts et dom-snapshot.ts sont l'original, plus une lign
   assert.equal(EMPREINTES.depot, "https://github.com/bilalgursen/liquid-glass");
   assert.match(EMPREINTES.commit, /^[0-9a-f]{40} /);
   for (const nom of ["engine.ts", "dom-snapshot.ts"]) {
-    const brut = fs.readFileSync(path.join(ICI, nom));
+    // Fins de ligne : un dépôt extrait sous Windows (core.autocrlf) est en CRLF ; l'empreinte est celle du texte en LF.
+    const brut = Buffer.from(fs.readFileSync(path.join(ICI, nom), "utf8").replace(/\r\n/g, "\n"));
     const entete = Buffer.from(ENTETE);
     assert.ok(brut.subarray(0, entete.length).equals(entete), `${nom} : en-tête`);
     const original = brut.subarray(entete.length);

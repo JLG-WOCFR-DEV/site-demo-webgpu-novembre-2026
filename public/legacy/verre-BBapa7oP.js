@@ -24,16 +24,23 @@ var e = {
 			libelle: "Moteur",
 			groupe: "Verre",
 			affichage: "segments",
-			options: [{
-				valeur: "css",
-				libelle: "CSS"
-			}, {
-				valeur: "liquide",
-				libelle: "Liquid Glass"
-			}],
+			options: [
+				{
+					valeur: "css",
+					libelle: "CSS"
+				},
+				{
+					valeur: "liquide",
+					libelle: "Liquid Glass"
+				},
+				{
+					valeur: "optique",
+					libelle: "Optique"
+				}
+			],
 			defaut: "css",
 			attribut: "data-verre-moteur",
-			aide: "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste."
+			aide: "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste. Optique : l'optique physique de liquid-glass-web (MIT), en filtres SVG et masques cuits."
 		},
 		{
 			cle: "vivant",
@@ -67,6 +74,23 @@ var e = {
 				valeurs: ["liquide"]
 			},
 			aide: "Couvrance du voile du verre clair : 0 laisse tout passer, 1 couvre. Blanc sur une page claire, noir sur une page sombre (ou la teinte)."
+		},
+		{
+			cle: "encre",
+			type: "interrupteur",
+			libelle: "Encre adaptative",
+			groupe: "Verre",
+			defaut: !1,
+			attribut: "data-verre-encre",
+			si: {
+				champ: "moteur",
+				valeurs: ["optique"]
+			},
+			ecriture: {
+				oui: "auto",
+				non: null
+			},
+			aide: "L'encre passe au clair ou au sombre selon ce qui est derrière, avec juste assez de voile pour un contraste de 4,5:1."
 		},
 		{
 			cle: "teinte",
@@ -119,6 +143,84 @@ var e = {
 			defaut: 6,
 			attribut: "data-verre-flou",
 			aide: "Flou du fond, appliqué après la déformation."
+		},
+		{
+			cle: "indice",
+			type: "curseur",
+			libelle: "Indice",
+			groupe: "Optique",
+			min: 1.15,
+			max: 1.85,
+			pas: .01,
+			defaut: 1.5168,
+			attribut: "data-verre-indice",
+			si: {
+				champ: "moteur",
+				valeurs: ["optique"]
+			},
+			aide: "Indice de réfraction (loi de Snell) : 1,33 l'eau, 1,52 le verre crown, 1,8 un verre très dense. Plus haut, le bord courbe davantage le fond."
+		},
+		{
+			cle: "epaisseur",
+			type: "curseur",
+			libelle: "Épaisseur",
+			groupe: "Optique",
+			min: 8,
+			max: 40,
+			pas: 1,
+			unite: "px",
+			defaut: 22,
+			attribut: "data-verre-epaisseur",
+			si: {
+				champ: "moteur",
+				valeurs: ["optique"]
+			},
+			aide: "Hauteur du plateau de verre : plus épais, la lentille du bord porte plus loin et le corps s'assombrit un peu."
+		},
+		{
+			cle: "profil",
+			type: "selecteur",
+			libelle: "Profil du bord",
+			groupe: "Optique",
+			affichage: "segments",
+			options: [
+				{
+					valeur: "cercle",
+					libelle: "Cercle"
+				},
+				{
+					valeur: "c2",
+					libelle: "Continu"
+				},
+				{
+					valeur: "superellipse",
+					libelle: "Superellipse"
+				}
+			],
+			defaut: "cercle",
+			attribut: "data-verre-profil",
+			si: {
+				champ: "moteur",
+				valeurs: ["optique"]
+			},
+			aide: "La coupe du bord : un quart de cercle, une courbure continue, ou une superellipse (le bord plus tendu, le pli plus franc)."
+		},
+		{
+			cle: "lumiere",
+			type: "curseur",
+			libelle: "Lumière",
+			groupe: "Optique",
+			min: -180,
+			max: 180,
+			pas: 5,
+			unite: "°",
+			defaut: -125,
+			attribut: "data-verre-lumiere",
+			si: {
+				champ: "moteur",
+				valeurs: ["optique"]
+			},
+			aide: "D'où vient la lumière du reflet de bord : −90° en haut, −125° en haut à gauche."
 		},
 		{
 			cle: "ressort",

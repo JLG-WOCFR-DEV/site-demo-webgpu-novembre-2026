@@ -495,7 +495,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
     exemple: "vitrine-maison.html",
     parametres: () => import("./parametres/douceur.ts"),
   }),
-  // Surfaces de verre qui réfractent le fond (d'après Liquid Glass UI, MIT) : CSS et SVG ; en option, leur moteur WebGL2.
+  // Surfaces de verre qui réfractent le fond (d'après Liquid Glass UI, MIT) : CSS et SVG ; en option, leur moteur WebGL2,
+  // ou l'optique de liquid-glass-web (MIT, src/vendor/liquid-glass-web/).
   effet({
     id: "verre",
     nom: "Verre",
@@ -504,7 +505,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
     attributs: [
       "data-verre", "data-verre-groupe", "data-verre-moteur", "data-verre-vivant", "data-verre-voile", "data-verre-refraction", "data-verre-flou",
       "data-verre-biseau", "data-verre-ressort", "data-verre-teinte", "data-verre-etat", "data-verre-mat", "data-verre-appui",
-      "data-verre-arme",
+      "data-verre-arme", "data-verre-indice", "data-verre-epaisseur", "data-verre-profil", "data-verre-lumiere", "data-verre-encre", "data-verre-fusion",
+      "data-verre-optique", "data-verre-encre-etat", "data-verre-fondu", "data-verre-lueur", "data-verre-union",
     ],
     charger: () => import("../presse/verre.ts"),
     armer: (m, racine) => m.initVerre(racine),
@@ -513,7 +515,8 @@ export const EFFETS: readonly Manifeste<any>[] = [
     gpu: "aucun",
     statut: "essai",
     module: "src/presse/verre.ts",
-    resume: "Verre qui réfracte le fond : reflet de bord, ressort à l'appui ; en option, le moteur WebGL2 de Liquid Glass UI.",
+    resume: "Verre qui réfracte le fond, ressort à l'appui ; en option, Liquid Glass UI (WebGL2) ou l'optique physique de liquid-glass-web.",
+    exemple: "verre-optique.html",
     parametres: () => import("./parametres/verre.ts"),
   }),
 ];
