@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cadence, Empreinte, CALME, FILM, GRACE_MS, garderScene, jusquALaTranche, type EtatScene } from "./cadence.ts";
+import { cadence, Empreinte, CALME, CONTROLE_FILM_MS, FILM, GRACE_MS, garderScene, imageLegere, LEGERES_MAX, jusquALaTranche, type EtatLeger, type EtatScene } from "./cadence.ts";
 
 const IMAGE = 1000 / 165;
 
@@ -181,4 +181,37 @@ test("attendre : après une image au calme, la suivante attend la tranche ; pas 
   // Des données qui changent : retour à chaque image.
   c.fin(8, { agite: false, t: 1 });
   assert.equal(c.attendre(GRACE_MS, true), false);
+});
+
+test("image légère : au calme après une scène gardée, jusqu'au contrôle ; chaque condition seule la rend complète", () => {
+  const ok: EtatLeger = {
+    permis: true,
+    depuisComplete: 100,
+    legeresDepuis: 0,
+    miseEnPage: false,
+    capture: false,
+    reduit: false,
+    transition: false,
+    sommaire: false,
+    calme: true,
+    forcee: false,
+  };
+  assert.equal(imageLegere(ok), true);
+  assert.equal(imageLegere({ ...ok, depuisComplete: CONTROLE_FILM_MS - 1 }), true);
+  // Cinq images légères, puis la sixième tranche du film est complète.
+  assert.equal(LEGERES_MAX, 5);
+  assert.equal(imageLegere({ ...ok, legeresDepuis: LEGERES_MAX - 1 }), true);
+  const contraires: Partial<EtatLeger>[] = [
+    { permis: false },
+    { depuisComplete: CONTROLE_FILM_MS },
+    { legeresDepuis: LEGERES_MAX },
+    { miseEnPage: true },
+    { capture: true },
+    { reduit: true },
+    { transition: true },
+    { sommaire: true },
+    { calme: false },
+    { forcee: true },
+  ];
+  for (const c of contraires) assert.equal(imageLegere({ ...ok, ...c }), false, JSON.stringify(c));
 });

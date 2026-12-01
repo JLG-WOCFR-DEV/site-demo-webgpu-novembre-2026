@@ -11,7 +11,7 @@ import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedA
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
-import { cadence, CONTROLE_MS, Empreinte, garderScene, jusquALaTranche, type SceneRendue } from "./cadence.ts";
+import { cadence, CONTROLE_MS, Empreinte, garderScene, imageLegere, jusquALaTranche, type SceneRendue } from "./cadence.ts";
 import { EVENTS_REVEIL } from "./sommeil.ts";
 import { SlideTransitionPass, type VagueOptions } from "./slide-transition.ts";
 import { A11Y_AT, CASSE_AT, CREASE_AT, CUI_AT, GRID_AT, HEURE, LENSM_AT, MATTER_AT, PFK_AT, PFX_AT, PLANE_STRIDE, PRINT_AT, SCREEN_AT, TAILLES, TEAR_AT } from "./tampons.ts";
@@ -886,11 +886,29 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   };
   // Pourquoi le moteur rend (mesure : __presse.moteur().cadence).
   // `gardees` : images dont la scène a été gardée (seul l'effet final rejoué, voir garderScene).
-  const raisons = { reveils: 0, horsImage: 0, donnees: 0, simulation: 0, televersement: 0, sautees: 0, gardees: 0 };
+  // `legeres` : images légères (sans relire le DOM, voir imageLegere) ; `images` compte les deux sortes d'images.
+  const raisons = { reveils: 0, horsImage: 0, donnees: 0, simulation: 0, televersement: 0, sautees: 0, gardees: 0, legeres: 0 };
   // La dernière scène rendue (taille, empreinte) : une image au calme qui la retrouve identique la garde.
   let scenePrec: SceneRendue | null = null;
   // Débogage : ?presse-scene=rendue rend la scène à chaque image (comparaison au pixel avec la scène gardée).
   const sceneForcee = new URLSearchParams(location.search).get("presse-scene") === "rendue";
+  // Image légère (imageLegere, cadence.ts) : permise après une image complète qui a gardé sa scène, jusqu'à ce que
+  // quelque chose bouge. Les entrées passent par reveiller ; ce qui change sans entrée (une classe posée par une
+  // minuterie, une transition ou une animation CSS qui part, la fin d'un défilement) est vu par la vigie et les
+  // événements ci-dessous : l'image suivante est alors complète, et la scène redessinée si elle a changé.
+  let legerPermis = false;
+  // Débogage : ?presse-image=complete n'a que des images complètes (la scène reste gardée ; comparaison de coût).
+  const completeForcee = new URLSearchParams(location.search).get("presse-image") === "complete";
+  let debutComplete = 0;
+  let legeresDepuis = 0;
+  let nBoxesPrec = 0;
+  let cpuLegere = 0;
+  let cpuComplete = 0;
+  const finLeger = () => void (legerPermis = false);
+  let vigieBranchee = false;
+  const vigie = new MutationObserver(finLeger);
+  const EVENTS_LEGERS = ["transitionrun", "animationstart", "scrollend"] as const;
+  for (const e of EVENTS_LEGERS) document.addEventListener(e, finLeger, { capture: true, passive: true });
   // Endormi, le moteur ne voit plus le DOM bouger : une classe ou un style changés par une minuterie (un diaporama
   // qui avance seul) ne donnent aucune entrée. Un observateur, branché pendant le seul sommeil, le réveille.
   let observe = false;
@@ -915,6 +933,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const reveiller = () => {
     if (destroyed) return;
     raisons.reveils++;
+    legerPermis = false;
     cad.reveiller(performance.now());
     if (observe) {
       observe = false;
@@ -1014,6 +1033,60 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       }
       return;
     }
+    const legere = imageLegere({
+      permis: legerPermis,
+      depuisComplete: performance.now() - debutComplete,
+      legeresDepuis,
+      miseEnPage: needLayout || canvas.width !== w || canvas.height !== h || nextDpr !== dpr,
+      capture: recorder !== null || snapshot.busy,
+      reduit: motion.reduced,
+      transition: slideTr.active,
+      sommaire: menuGL.open,
+      calme: cad.calme,
+      forcee: sceneForcee || completeForcee,
+    });
+    if (legere) {
+      // Image légère : rien n'a bougé depuis la scène gardée. L'heure seule avance (l'effet final et les boîtes la
+      // lisent : Post.res.w, Frame.viewport.w), l'effet final est rejoué ; ni collecte, ni lecture du DOM.
+      const now = clockNow();
+      const time = (now - t0) / 1000;
+      rendered++;
+      raisons.legeres++;
+      legeresDepuis++;
+      // La prochaine image complète repart d'un pas d'image ordinaire : rien n'a changé entre-temps.
+      lastNow = now;
+      frameData[HEURE.Frame] = time;
+      postData[HEURE.Post] = time;
+      // Dans l'image : ces envois ne réveillent pas le moteur (l'empreinte, remise à zéro par l'image complète
+      // suivante, n'est pas lue).
+      enImage = true;
+      device.queue.writeBuffer(frameBuf, 0, frameData);
+      device.queue.writeBuffer(postBuf, 0, postData);
+      enImage = false;
+      const enc = device.createCommandEncoder({ label: "image légère" });
+      const post = enc.beginRenderPass({
+        label: "composite",
+        colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [PAPER[0], PAPER[1], PAPER[2], 1] }],
+      });
+      post.setPipeline(postPipe);
+      post.setBindGroup(0, postBind!);
+      post.draw(3);
+      if (nBoxesPrec) {
+        post.setPipeline(boxPipe);
+        post.setBindGroup(0, frameBind);
+        post.setBindGroup(1, boxBind);
+        post.draw(4, nBoxesPrec);
+      }
+      post.end();
+      device.queue.submit([enc.finish()]);
+      cad.fin(empreintePrec, { agite: false, t: time });
+      fpsCount++;
+      cpuLegere = cpuLegere * 0.9 + (performance.now() - cpuStart) * 0.1;
+      if (cad.attendre(performance.now(), true)) attendreTranche(time);
+      return;
+    }
+    debutComplete = cpuStart;
+    legeresDepuis = 0;
     empreinte.debut();
     enImage = true;
     televerse = false;
@@ -1466,6 +1539,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     device.queue.writeBuffer(postBuf, 0, postData);
 
     const nBoxes = Math.min(MAX_BOXES, boxes.length / 8);
+    nBoxesPrec = nBoxes;
     if (nBoxes) {
       boxData.set(boxes.slice(0, nBoxes * 8));
       device.queue.writeBuffer(boxBuf, 0, boxData, 0, nBoxes * 8);
@@ -1839,6 +1913,15 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     }
 
     cpuAvg = cpuAvg * 0.9 + (performance.now() - cpuStart) * 0.1;
+    cpuComplete = cpuComplete * 0.9 + (performance.now() - cpuStart) * 0.1;
+    // Scène gardée : les images suivantes peuvent être légères, la vigie guette ce qui changerait sans entrée. Une
+    // mutation faite pendant cette image arrive après (rappel de l'observateur) et rend la suivante complète.
+    legerPermis = garde && !motion.reduced;
+    if (legerPermis !== vigieBranchee) {
+      vigieBranchee = legerPermis;
+      if (legerPermis) vigie.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+      else vigie.disconnect();
+    }
     fpsCount++;
     if (now - fpsT > 1000) {
       fps = (fpsCount * 1000) / (now - fpsT);
@@ -1868,6 +1951,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         pour: [...holds],
         // Moyennes glissantes par image (ms) ; gpu : null sans timestamp-query.
         cpu: cpuAvg,
+        // Temps JS par sorte d'image (moyennes glissantes, ms) : images légères, images complètes.
+        cpuLegere,
+        cpuComplete,
         gpu: canTime ? avg.reduce((x, y) => x + y, 0) : null,
         cadence: { ...raisons, calme: cad.calme, dort: !raf && !attente, film: !!attente },
       }),
@@ -1924,6 +2010,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       clearTimeout(attente);
       clearInterval(controle);
       veille.disconnect();
+      vigie.disconnect();
+      for (const e of EVENTS_LEGERS) document.removeEventListener(e, finLeger, { capture: true });
       encreObs.disconnect();
       for (const e of EVENTS_REVEIL) removeEventListener(e, reveiller, { capture: true });
       document.removeEventListener("visibilitychange", reveiller);

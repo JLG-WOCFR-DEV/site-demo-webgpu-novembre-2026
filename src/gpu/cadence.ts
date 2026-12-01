@@ -16,7 +16,8 @@
  * comme mouvement. Ce qui change ailleurs que dans les données, et sans entrée, est rattrapé à la tranche suivante
  * (film) ou au contrôle (sommeil).
  *
- * Au calme, une image du film peut de plus garder sa scène (`garderScene`) : seul l'effet final est rejoué.
+ * Au calme, une image du film peut de plus garder sa scène (`garderScene`) : seul l'effet final est rejoué. Et
+ * l'image qui suit une scène gardée peut être légère (`imageLegere`) : sans relire le DOM, l'heure seule avance.
  *
  * Module sans DOM ni GPU : testé sous node.
  */
@@ -127,6 +128,48 @@ export function garderScene(prec: SceneRendue | null, e: EtatScene): boolean {
   if (prec.w !== e.w || prec.h !== e.h || prec.dpr !== e.dpr || prec.empreinte !== e.empreinte) return false;
   if (e.animee || e.simule || e.traces || e.televerse || e.miseEnPage || e.capture || e.sommaire) return false;
   return e.calme;
+}
+
+/**
+ * Image légère : au calme, quand l'image complète précédente a gardé sa scène, les suivantes ne relisent plus le DOM
+ * (ni collecte, ni mesure) : l'heure de l'effet final avance, l'effet final est rejoué. Une image complète au moins
+ * toutes les CONTROLE_FILM_MS vérifie que rien n'a bougé sans prévenir (une position changée par une police chargée).
+ */
+export const CONTROLE_FILM_MS = 250;
+/**
+ * Au plus tant d'images légères entre deux complètes : la sixième tranche du film est complète (6 / 24 s = 250 ms).
+ * Compté en images plutôt qu'en temps seul, le contrôle ne glisse pas d'une tranche quand un rappel arrive en retard.
+ */
+export const LEGERES_MAX = Math.round((CONTROLE_FILM_MS * FILM) / 1000) - 1;
+
+export type EtatLeger = {
+  /** La dernière image complète a gardé sa scène, et rien ne s'est passé depuis (entrée, mutation, transition CSS). */
+  permis: boolean;
+  /** Temps depuis le début de la dernière image complète (ms). */
+  depuisComplete: number;
+  /** Images légères depuis la dernière image complète. */
+  legeresDepuis: number;
+  /** Mise en page à refaire, ou taille du canevas changée. */
+  miseEnPage: boolean;
+  /** Une capture (vidéo, instantané) est en cours. */
+  capture: boolean;
+  /** Mouvement réduit : l'heure ne compte pas, le moteur dort au lieu de tourner au film. */
+  reduit: boolean;
+  /** Une transition de diapo est demandée ou en cours. */
+  transition: boolean;
+  /** Le sommaire est ouvert. */
+  sommaire: boolean;
+  /** La cadence est au calme. */
+  calme: boolean;
+  /** Le rendu complet est forcé (débogage : `?presse-scene=rendue`). */
+  forcee: boolean;
+};
+
+/** L'image peut-elle être légère ? Au moindre doute, elle est complète. */
+export function imageLegere(e: EtatLeger): boolean {
+  if (!e.permis || e.forcee || !e.calme) return false;
+  if (e.miseEnPage || e.capture || e.reduit || e.transition || e.sommaire) return false;
+  return e.legeresDepuis < LEGERES_MAX && e.depuisComplete < CONTROLE_FILM_MS;
 }
 
 export function cadence(o: { film?: number; grace?: number; calme?: number } = {}) {

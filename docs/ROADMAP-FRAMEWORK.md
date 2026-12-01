@@ -27,7 +27,7 @@ par numéro.
 | Lot | Quoi | D'après | Risque | État |
 |---|---|---|---|---|
 | 1a | Scène gardée : au calme, ne rejouer que l'effet final | PixiJS v8 (calques mis en cache), Three.js | moyen | fait (critères vérifiés le 2026-12-01) |
-| 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | à faire, après 1a mesuré |
+| 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | fait (2026-12-01) |
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | étude d'abord |
@@ -135,6 +135,45 @@ réécrit les tampons : environ 0,6 ms de script par image, soit le plus gros du
 **Risques.** Un mouvement du DOM sans mutation, sans événement et sans animation CSS (une position changée par une
 police qui finit de charger, par exemple) n'est vu qu'au filet : 250 ms de retard au pire. C'est le prix ; s'il se
 voit, on garde 1a seul.
+
+**Fait (2026-12-01).**
+
+- `imageLegere` (`src/gpu/cadence.ts`, pure et testée) : après une image complète qui a gardé sa scène, les images
+  du film sont légères tant que rien ne bouge, cinq au plus (`LEGERES_MAX`) : la sixième tranche, 250 ms après, est
+  complète. Le contrôle compte en images, pas seulement en temps : un rappel en retard ne le repousse pas d'une
+  tranche.
+- `engine.ts` : l'image légère écrit l'heure dans `Frame` et `Post`, rejoue l'effet final (et les boîtes de
+  débogage), et rien d'autre. `reveiller` coupe le régime ; la vigie (un `MutationObserver` branché pendant le régime)
+  et `transitionrun`, `animationstart`, `scrollend` sur `document` rendent l'image suivante complète, sans quitter le
+  calme. Compteur `cadence.legeres` ; `cpuLegere` et `cpuComplete` dans `__presse.moteur()` ;
+  `?presse-image=complete` coupe les seules images légères (comparaison).
+- `tools/mesurer-repos.mjs` : colonnes « légères/s », « cpu lég. », « cpu compl. », option `--images-completes`.
+- `tools/visual/image-legere.mjs` : sur `presse.html`, en régime léger, un changement fait juste après une image
+  complète. Trois essais :
+
+  | Changement | Ce qui le voit | Délai jusqu'à l'image qui le montre |
+  |---|---|---|
+  | A. classe posée par minuterie | la vigie | 30 à 42 ms |
+  | B. transition CSS lancée par le CSSOM | `transitionrun` | 34 à 43 ms |
+  | C. règle CSS insérée, sans transition | le contrôle | 242 ms |
+
+  Le script exige A et B sous 120 ms, C entre 150 et 300 ms. Contre-épreuve : vigie et événements neutralisés, A
+  passe à 249 ms et le script échoue.
+
+**Mesure** (Chrome 158, NVIDIA Lovelace, 1 440 × 900, DPR 1, cinq secondes au repos par page, même build ; le témoin
+est `--images-completes`) :
+
+| Page | Légères/s | Fil ms/s (complètes → légères) | CPU ms/image légère | CPU ms/image complète |
+|---|---:|---|---:|---:|
+| Presse | 20,0 | 31,1 → 20,0 | 0,12 | 0,64 |
+| Presse grain seul | 19,9 | 34,7 → 19,1 | 0,08 | 0,66 |
+| Conférence | 20,0 | 27,3 → 16,4 | 0,10 | 0,51 |
+| Diapo démos | 19,9 | 28,1 → 16,8 | 0,12 | 0,53 |
+| Index | 0,0 | 37,2 → 32,7 | — | 0,75 |
+
+`images/s` reste à 24 : il compte les deux sortes d'images. L'index n'a pas d'image légère (sa scène est animée, pas
+de scène gardée) ; son écart vient d'un relevé unique. Sans effets et bloom seul, l'image reste « fixe » au repos avec
+les images légères : l'effet final rejoué sur les mêmes textures donne la même image.
 
 ---
 

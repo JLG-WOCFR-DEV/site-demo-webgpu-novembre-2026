@@ -2,7 +2,7 @@
 /**
  * Presse — ce que coûte une page immobile : le moteur de page continue-t-il de rendre quand rien ne bouge ?
  *
- *   npm run build && node tools/mesurer-repos.mjs [--logiciel] [--duree 5] [--json sortie.json] [--only regex] [--scene-rendue]
+ *   npm run build && node tools/mesurer-repos.mjs [--logiciel] [--duree 5] [--json sortie.json] [--only regex] [--scene-rendue] [--images-completes]
  *
  * Pour chaque page (et variante), après chargement, on attend que le moteur trouve le calme (cadence au repos,
  * src/gpu/cadence.ts : `calme` dans __presse.moteur().cadence), 20 s au plus, puis 1 s ; « calme » dit après combien de
@@ -10,8 +10,10 @@
  *   rappels/s   rappels requestAnimationFrame du moteur (__presse.moteur().rappels)
  *   images/s    images rendues, donc soumises au GPU (__presse.moteur().images)
  *   gardées/s   images dont la scène a été gardée : seul l'effet final rejoué (__presse.moteur().cadence.gardees)
+ *   légères/s   images légères : sans relire le DOM, l'heure seule avance (__presse.moteur().cadence.legeres)
  *   raf/s       tous les rappels requestAnimationFrame de la page (moteur, composants, modules)
  *   cpu ms/im   temps JS du moteur par image (moyenne glissante du moteur)
+ *   cpu lég.    temps JS d'une image légère, cpu compl. celui d'une image complète (moyennes glissantes)
  *   gpu ms/im   temps GPU par image (timestamp-query ; « — » sans)
  *   fil ms/s    temps du fil principal par seconde (CDP Performance : TaskDuration)
  *   image       l'image change-t-elle au repos ? (deux captures à 1 s d'écart, identiques ou non)
@@ -32,7 +34,8 @@ const duree = +opt("duree", 5);
 const only = opt("only", "") ? new RegExp(opt("only", "")) : null;
 const logiciel = a.includes("--logiciel");
 // --scene-rendue : la scène est rendue à chaque image (?presse-scene=rendue), pour comparer à la scène gardée.
-const requete = a.includes("--scene-rendue") ? "?presse-scene=rendue" : "";
+// --images-completes : pas d'image légère (?presse-image=complete), pour comparer aux images légères.
+const requete = a.includes("--scene-rendue") ? "?presse-scene=rendue" : a.includes("--images-completes") ? "?presse-image=complete" : "";
 
 /** Une variante réécrit l'attribut data-presse-effects de la page servie (null : la page telle quelle). */
 const PAGES = [
@@ -181,8 +184,11 @@ for (const P of PAGES) {
     rappels: (m1.rappels - m0.rappels) / s,
     images: (m1.images - m0.images) / s,
     gardees: typeof m1.cadence?.gardees === "number" ? (m1.cadence.gardees - (m0.cadence?.gardees ?? 0)) / s : null,
+    legeres: typeof m1.cadence?.legeres === "number" ? (m1.cadence.legeres - (m0.cadence?.legeres ?? 0)) / s : null,
     raf: (m1.raf - m0.raf) / s,
     cpu: m1.cpu,
+    cpuLegere: m1.cpuLegere ?? null,
+    cpuComplete: m1.cpuComplete ?? null,
     gpu: m1.gpu,
     fil: ((t1 - t0) * 1000) / s,
     change: !c0.equals(c1),
@@ -202,7 +208,7 @@ const f = (v, d = 1) => (v === null || v === undefined ? "—" : v.toFixed(d));
 console.log(`Navigateur : ${canal} ${version}`);
 console.log(`Adaptateur : ${adaptateur}${logiciel ? " (SwiftShader : temps non représentatifs)" : ""}`);
 console.log(`Fenêtre : ${duree} s sans entrée, une fois le moteur au calme (20 s au plus) ; 1440 × 900, dpr 1.\n`);
-console.log(["page".padEnd(30), "rappels/s", "images/s", "gardées/s", "raf/s", "cpu ms/im", "gpu ms/im", "fil ms/s", " calme", "image"].join("  "));
+console.log(["page".padEnd(30), "rappels/s", "images/s", "gardées/s", "légères/s", "raf/s", "cpu ms/im", "cpu lég.", "cpu compl.", "gpu ms/im", "fil ms/s", " calme", "image"].join("  "));
 for (const l of lignes) {
   if (l.erreur) {
     console.log(`${l.nom.padEnd(30)}  ${l.erreur}`);
@@ -214,8 +220,11 @@ for (const l of lignes) {
       f(l.rappels).padStart(9),
       f(l.images).padStart(8),
       f(l.gardees).padStart(9),
+      f(l.legeres).padStart(9),
       f(l.raf).padStart(5),
       f(l.cpu, 2).padStart(9),
+      f(l.cpuLegere, 2).padStart(8),
+      f(l.cpuComplete, 2).padStart(10),
       f(l.gpu, 2).padStart(9),
       f(l.fil).padStart(8),
       (l.calme === null ? "jamais" : `${l.calme.toFixed(1)} s`).padStart(6),
