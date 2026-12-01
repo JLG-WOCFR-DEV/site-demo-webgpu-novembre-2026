@@ -641,17 +641,12 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
   box-shadow: none;
 }
 /* Calendrier : une ligne par jour, comme le log mensuel du carnet papier. */
-.cn-cal-row {
+.cn-cal-day {
   display: grid;
+  width: 100%;
   grid-template-columns: calc(var(--g) * 2.6) minmax(0, 1fr) auto;
   align-items: center;
-  min-height: var(--g);
-  line-height: var(--g);
-}
-.cn-cal-day {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
+  text-align: start;
   border: 0;
   background: none;
   padding: 0 4px;
@@ -660,9 +655,15 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
   cursor: pointer;
   color: var(--ink-soft);
   font: 500 11px / var(--g) var(--mono);
-  text-transform: uppercase;
   min-height: var(--g);
 }
+.cn-cal-date {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  text-transform: uppercase;
+}
+.cn-sug-toggle > button { min-height: 44px; }
 .cn-cal-day b {
   font: 400 16px / var(--g) var(--serif);
   color: var(--ink);

@@ -870,6 +870,8 @@ export const pages = {
   ecrire: "Écrire",
   ecrireUneNote: "Écrire une note…",
   enregistrerLaNote: "Enregistrer la note",
+  autresPropositions: (n: number) => n === 1 ? "Afficher une autre proposition" : `Afficher les ${nombreFr(n)} autres propositions`,
+  replierPropositions: "Replier les propositions",
   entreesDuJour: (nombre: number) => `, ${nombreFr(nombre)} entrée${pluriel(nombre)}`,
   exempleSaisie: "Écris une ligne…  « . appeler Marc »  « o 14:00 dentiste »",
   exempleSaisieCollection: "« . à voir » · « - une note »",

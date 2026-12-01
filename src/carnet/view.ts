@@ -47,6 +47,7 @@ export type RenderCtx = {
   /** Collection ouverte dans la vue Collections. */
   col: string | null;
   journalBase?: string;
+  expandedSuggestions?: Day;
   signs: Sign[];
   /** Page du mois : la colonne d'heure porte aussi le jour du rendez-vous. */
   dated?: boolean;
@@ -270,7 +271,6 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       li.tabIndex = 0;
       li.dataset.sug = s.key;
       li.classList.toggle("is-prompt", s.kind === "prompt");
-      li.setAttribute("aria-label", question ? pages.commandesQuestion(sourceOf(s, day), s.text) : pages.commandesSuggestion(s.text));
       const b = el("span", "cn-bullet", s.entryKind === "event" ? "○" : s.entryKind === "note" ? "–" : "•");
       const time = el("span", "cn-time", s.time ?? "");
       const body = el("span", "cn-body");
@@ -295,6 +295,9 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       const tx = li.querySelector(".cn-text")!;
       if (tx.textContent !== text) tx.textContent = text;
       // Une répétition peut changer de rythme sans changer de clé.
+      const time = li.querySelector(".cn-time")!;
+      if (time.textContent !== (s.time ?? "")) time.textContent = s.time ?? "";
+      li.setAttribute("aria-label", question ? pages.commandesQuestion(sourceOf(s, day), s.text) : pages.commandesSuggestion(s.time ? `${s.time} · ${s.text}` : s.text));
       const src = li.querySelector(".cn-src")!;
       const source = sourceOf(s, day);
       if (src.textContent !== source) src.textContent = source;
@@ -303,6 +306,8 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
 }
 
 /* ───── Blocs ───── */
+const DAY_PREVIEW = 5;
+
 function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<string, Suggestion>, big = false) {
   const k = v.day;
   let sec = host.querySelector<HTMLElement>(`:scope > .cn-day[data-day="${k}"]`);
@@ -390,6 +395,25 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
   // Les traces « > » d'abord, à leur place dans la journée : ce qui a été fait ici avant de partir.
   const lines = [...v.departed, ...v.lines];
   const specs = [...sugs.map((s) => ghostSpec(s, k, ctx.signs)), ...lines.map((e) => entrySpec(e, ctx))];
+  if (big && v.suggestionCount > DAY_PREVIEW) {
+    const expanded = ctx.expandedSuggestions === k;
+    specs.splice(DAY_PREVIEW, 0, {
+      key: "suggestions-toggle",
+      make: () => {
+        const li = el("li", "cn-sug-toggle");
+        const button = el("button", "cn-link");
+        button.type = "button";
+        button.dataset.toggleSuggestions = k;
+        li.append(button);
+        return li;
+      },
+      update: li => {
+        const button = li.firstElementChild!;
+        button.setAttribute("aria-expanded", String(expanded));
+        button.textContent = expanded ? pages.replierPropositions : pages.autresPropositions(v.suggestionCount - DAY_PREVIEW);
+      }
+    });
+  }
   syncList(sec.querySelector("ol")!, specs);
   // Pages vides (P7-L1) : un jour à venir sans rien prend moins de place ; un jour passé le dit au crayon.
   const empty = !specs.length;
@@ -446,26 +470,29 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
       b.dataset.open = c.day;
       const wd = el("span", "cn-cal-wd");
       const n = el("b");
-      b.append(wd, n);
+      const date = el("span", "cn-cal-date");
+      date.append(wd, n);
       const t = el("span", "cn-cal-text");
       t.dataset.glText = "";
       t.dataset.glMorphId = `c:${c.day}`;
       const count = el("span", "cn-cal-count");
       const headline = el("span", "cn-cal-headline");
       headline.append(el("span"), t);
-      li.append(b, headline, count);
+      b.append(date, headline, count);
+      li.append(b);
       return li;
     },
     update: (li) => {
       const d = parseDay(c.day);
-      const [b, headline, count] = [...li.children] as HTMLElement[];
+      const b = li.firstElementChild!;
+      const [date, headline, count] = [...b.children] as HTMLElement[];
       const [mark, t] = [...headline!.children] as HTMLElement[];
       li.classList.toggle("is-today", c.day === ctx.now);
       li.classList.toggle("is-weekend", d.getDay() === 0 || d.getDay() === 6);
-      b!.firstElementChild!.textContent = fWeekShort.format(d);
-      b!.lastElementChild!.textContent = String(d.getDate());
-      b!.setAttribute("aria-label", pages.ouvrirJourCalendrier(fWeek.format(d), fLong.format(d), c.count ? pages.entreesDuJour(c.count) : ""));
+      date!.firstElementChild!.textContent = fWeekShort.format(d);
+      date!.lastElementChild!.textContent = String(d.getDate());
       const text = marginText(mark!, c.headline ?? "", ctx.signs);
+      b.setAttribute("aria-label", [pages.ouvrirJourCalendrier(fWeek.format(d), fLong.format(d), c.count ? pages.entreesDuJour(c.count) : ""), text].filter(Boolean).join(" · "));
       if (t!.textContent !== text) t!.textContent = text;
       count!.textContent = c.count > 1 ? `+${c.count - 1}` : "";
     },
@@ -913,6 +940,7 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
           : ctx.view === "year"
             ? `year:${ctx.cur.slice(0, 4)}`
             : "collections";
+  if (ctx.view !== "day" || ctx.expandedSuggestions !== ctx.cur) ctx.expandedSuggestions = undefined;
   if (root.dataset.page !== page) {
     left.replaceChildren();
     right.replaceChildren();
@@ -925,7 +953,7 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
     w.days.slice(4).forEach((v) => dayBlock(right, v, ctx, sugIndex));
     notesBlock(right, ws, [...w.departedNotes, ...w.notes], ctx);
   } else if (ctx.view === "day") {
-    dayBlock(left, ctx.core.dayView(ctx.cur, ctx.now, 5), ctx, sugIndex, true);
+    dayBlock(left, ctx.core.dayView(ctx.cur, ctx.now, ctx.expandedSuggestions === ctx.cur ? 0xffffffff : DAY_PREVIEW), ctx, sugIndex, true);
   } else if (ctx.view === "month") {
     const mv = ctx.core.monthView(monthOf(ctx.cur), ctx.now);
     monthCalendar(left, mv, ctx);

@@ -211,3 +211,26 @@ test("ICS · deux appareils gardent la même occurrence hors ligne", async () =>
     b.free();
   }
 });
+
+test("calendrier · priorité, premier rendez-vous et propositions passées", async () => {
+  const { book, load } = await setup();
+  const day = "2026-03-10";
+  const monthDay = (today: string) => book.monthView("2026-03", today).calendar.find(d => d.day === day)!;
+  try {
+    await load(file(
+      event("UID:matin", "DTSTART:20260310T090000", "RRULE:FREQ=DAILY;COUNT=1", "SUMMARY:Visite"),
+      event("UID:soir", "DTSTART:20260310T180000", "SUMMARY:Concert"),
+    ));
+    const preview = book.dayView(day, day, 1);
+    assert.equal(preview.suggestionCount, 2);
+    assert.deepEqual(preview.suggestions.map(s => s.text), ["Visite"]);
+    assert.equal(monthDay(day).headline, "Visite");
+    assert.equal(monthDay("2026-03-11").count, 1);
+    assert.equal(monthDay("2026-03-11").headline, "Concert");
+    book.add({scope:"day", day}, {text:"Penser aux billets", kind:"note", priority:true});
+    assert.equal(monthDay(day).headline, "Penser aux billets");
+    book.keep(preview.suggestions[0]!.key, day);
+    assert.equal(monthDay("2026-03-11").count, 3);
+    assert.equal(book.dayView(day, day, 0).suggestionCount, 1);
+  } finally { book.free(); }
+});

@@ -21,4 +21,6 @@ Sur Android, choisis **Carnet** dans le menu de partage pour ajouter du texte, u
 
 Dans **Réglages → Agenda et météo → Importer un agenda**, choisis un fichier `.ics`. Sur le bureau, utilise **Importer**. Un rendez-vous isolé rejoint la page du mois. Pour une série quotidienne, hebdomadaire, mensuelle ou annuelle, tu peux **Garder** ou **Écarter** chaque occurrence au crayon. Sur le web, **Réglages → Écriture → Répétitions** permet aussi de retirer la série en conservant les lignes déjà gardées.
 
+Dans le calendrier du mois, touche le titre ou le compteur « +N » pour ouvrir la journée. Les propositions avec une heure se lisent dans l’ordre des rendez-vous. Si la liste est longue, **Afficher les autres propositions** permet de les consulter avant de décider lesquelles garder.
+
 L’import couvre les séries de 30 jours avant la lecture du fichier jusqu’à un an après. Réimporter un export récent prolonge cette fenêtre. Les dates de fin, les exceptions, les occurrences déplacées et les changements d’heure sont pris en compte pour les fuseaux IANA reconnus. Une série horaire ou une modification portant sur toutes les occurrences suivantes est signalée dans le nombre d’événements écartés. Le fichier est lu sur l’appareil, sans abonnement à l’agenda.

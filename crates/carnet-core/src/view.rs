@@ -50,6 +50,7 @@ pub struct Suggestion {
 #[serde(rename_all = "camelCase")]
 pub struct DayView {
     pub day: Day,
+    pub suggestion_count: usize,
     pub lines: Vec<Line>,
     pub departed: Vec<Line>,
     pub suggestions: Vec<Suggestion>,
@@ -153,7 +154,7 @@ impl Notebook {
             .collect()
     }
 
-    fn suggestions_for(&self, live: &[Entry], d: Day, today: Day, limit: usize) -> Vec<Suggestion> {
+    fn suggestions_for(&self, live: &[Entry], d: Day, today: Day) -> Vec<Suggestion> {
         let dismissed: std::collections::HashSet<String> = self.dismissed().into_iter().collect();
         let mut out = Vec::new();
         let mk = |key: String, kind: SuggestionKind, e: &Entry| Suggestion {
@@ -188,6 +189,13 @@ impl Notebook {
                 .collect();
             repeated = due.iter().map(|s| (s.entry_kind, s.text.clone())).collect();
             out.extend(due);
+            // Rendez-vous isolés et récurrents se lisent ensemble dans la journée.
+            out.sort_by(|a, b| {
+                a.time
+                    .is_none()
+                    .cmp(&b.time.is_none())
+                    .then_with(|| a.time.cmp(&b.time))
+            });
         }
         // Reportées : seulement aujourd'hui.
         if d == today {
@@ -224,7 +232,6 @@ impl Notebook {
                 .map(|e| mk(format!("otd:{}:{d}", e.id), SuggestionKind::YearAgo, e)),
         );
         out.retain(|s| !dismissed.contains(&s.key));
-        out.truncate(limit);
         out
     }
 
@@ -236,11 +243,15 @@ impl Notebook {
         let here = Place::day(d);
         let mut v: Vec<Entry> = live.iter().filter(|e| e.place == here).cloned().collect();
         sort_day(&mut v);
+        let mut suggestions = self.suggestions_for(live, d, today);
+        let suggestion_count = suggestions.len();
+        suggestions.truncate(limit);
         DayView {
             day: d,
+            suggestion_count,
             lines: v.iter().map(line).collect(),
             departed: departed(live, &here),
-            suggestions: self.suggestions_for(live, d, today, limit),
+            suggestions,
         }
     }
 
@@ -299,21 +310,31 @@ impl Notebook {
                     .cloned()
                     .collect();
                 sort_day(&mut those);
+                let pencil: Vec<_> = imported
+                    .iter()
+                    .filter(|_| d >= today)
+                    .flat_map(|r| r.suggestions(d))
+                    .filter(|s| !hidden.contains(&s.key))
+                    .collect();
+                let events = those
+                    .iter()
+                    .filter(|e| e.kind == Kind::Event)
+                    .map(|e| (&e.time, &e.text))
+                    .chain(pencil.iter().map(|s| (&s.time, &s.text)));
                 let headline = those
                     .iter()
                     .find(|e| e.priority)
-                    .or_else(|| those.iter().find(|e| e.kind == Kind::Event))
-                    .or(those.first())
-                    .map(|e| e.text.clone());
-                let mut pencil = imported
-                    .iter()
-                    .flat_map(|r| r.suggestions(d))
-                    .filter(|s| !hidden.contains(&s.key))
-                    .peekable();
-                let headline = headline.or_else(|| pencil.peek().map(|s| s.text.clone()));
+                    .map(|e| &e.text)
+                    .or_else(|| {
+                        events
+                            .min_by_key(|(time, _)| (time.is_none(), *time))
+                            .map(|(_, text)| text)
+                    })
+                    .or_else(|| those.first().map(|e| &e.text))
+                    .cloned();
                 CalendarDay {
                     day: d,
-                    count: those.len() + pencil.count(),
+                    count: those.len() + pencil.len(),
                     headline,
                 }
             })

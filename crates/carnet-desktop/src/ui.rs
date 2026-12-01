@@ -43,6 +43,7 @@ pub struct Desk {
     day: Day,
     base: Option<String>,
     offset: usize,
+    all_suggestions: bool,
     editor: Entity<InputState>,
     edit: Edit,
     pub(crate) message: String,
@@ -84,6 +85,7 @@ impl Desk {
             day: today(),
             base,
             offset: 0,
+            all_suggestions: false,
             editor,
             edit: Edit::New(Kind::Task),
             message: String::new(),
@@ -231,6 +233,7 @@ impl Desk {
             return;
         }
         self.ink.cancel();
+        self.all_suggestions = false;
         self.day = if n == 0 {
             today()
         } else {
@@ -346,7 +349,13 @@ impl Desk {
     fn day_rows(&self, cx: &Context<Self>) -> Div {
         let book = &self.store.read(cx).book;
         let mut list = div().flex().flex_col().gap_1();
-        let view = book.day_view(self.day, today(), 12);
+        const PREVIEW: usize = 12;
+        let limit = if self.all_suggestions {
+            usize::MAX
+        } else {
+            PREVIEW
+        };
+        let view = book.day_view(self.day, today(), limit);
         for line in view.lines {
             let e = line.entry;
             let id = e.id.clone();
@@ -419,6 +428,20 @@ impl Desk {
                 );
             }
             list = list.child(row);
+        }
+        if view.suggestion_count > PREVIEW {
+            let count = view.suggestion_count - PREVIEW;
+            let label = if self.all_suggestions {
+                "Replier les propositions".into()
+            } else if count == 1 {
+                "Afficher une autre proposition".into()
+            } else {
+                format!("Afficher les {count} autres propositions")
+            };
+            list = list.child(self.button("suggestions-du-jour", label, cx, |v, _, cx| {
+                v.all_suggestions = !v.all_suggestions;
+                cx.notify();
+            }));
         }
         list
     }

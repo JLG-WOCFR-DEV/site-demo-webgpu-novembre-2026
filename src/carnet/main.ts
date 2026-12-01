@@ -703,6 +703,12 @@ spread.addEventListener("click", (ev) => {
     void openView("month", `${om.dataset.openMonth}-01`);
     return;
   }
+  const toggle = t.closest<HTMLButtonElement>("[data-toggle-suggestions]");
+  if (toggle && ctx.view === "day") {
+    ctx.expandedSuggestions = ctx.expandedSuggestions === ctx.cur ? undefined : ctx.cur;
+    draw();
+    return;
+  }
   const open = t.closest<HTMLElement>("[data-open]");
   if (open) {
     void openView(open.dataset.open === "week" ? "week" : "day", open.dataset.open === "week" ? ctx.cur : open.dataset.open!);
