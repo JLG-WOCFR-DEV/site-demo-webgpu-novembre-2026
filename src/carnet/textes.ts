@@ -553,6 +553,7 @@ export const deplacement = {
   collection: "collection",
   dansCollection: (nom: string) => `dans « ${nom} »`,
   dansLesNotesDeLaSemaine: "dans les notes de la semaine",
+  entreeAbsente: "Cette entrée ne figure plus dans le carnet.",
   demain: "Demain",
   deplacer: "Déplacer",
   deplacerVers: "Déplacer vers",
@@ -563,8 +564,10 @@ export const deplacement = {
   lundiProchain: "Lundi prochain",
   moisProchain: "Mois prochain",
   pageDuMois: (mois: string) => `page de ${mois}`,
+  retrouver: "Retrouver l’entrée",
+  retrouverEntree: (texte: string) => `Retrouver « ${texte} »`,
   surLaPageDuMois: "sur la page du mois",
-  surLaPageDuMoisProchain: "sur la page du mois prochain",
+  surLaPageDuMoisDe: (mois: string) => `sur la page de ${mois}`,
 } as const;
 
 export const agenda = {

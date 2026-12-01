@@ -724,6 +724,7 @@ spread.addEventListener("click", (ev) => {
   if (!a || a.dataset.act === "edit") return;
   const row = a.closest<HTMLElement>(".cn-row");
   const id = row?.dataset.id ?? "";
+  if (a.dataset.act === "follow-move") return revealLiveEntry(id);
   const e = core.get(id);
   if (!e || row?.dataset.key?.startsWith("d:")) return;
   if (a.dataset.act === "cycle" && e.kind === "task") {
@@ -837,8 +838,16 @@ function moveEntry(id: string, to: Place) {
         : ctx.view === "day" && to.day === ctx.cur
       : (ctx.view === "month" && to.scope === `month:${monthOf(ctx.cur)}`) || (ctx.view === "collections" && to.scope === `collection:${ctx.col}`);
   if (visible) return;
-  const where = to.day ? deplacement.auJour(fLong.format(parseDay(to.day))) : to.scope.startsWith("month:") ? deplacement.surLaPageDuMoisProchain : deplacement.dansCollection(core.collectionView(to.scope.slice(11))?.collection.name ?? deplacement.laCollection);
-  toast(deplacement.ligneDeplacee(where));
+  const where = to.scope.startsWith("week:")
+    ? deplacement.dansLesNotesDeLaSemaine
+    : to.day ? deplacement.auJour(fLongYear.format(parseDay(to.day)))
+    : to.scope.startsWith("month:") ? deplacement.surLaPageDuMoisDe(placeWords(to))
+    : deplacement.dansCollection(placeWords(to));
+  const book = core;
+  toast(deplacement.ligneDeplacee(where), {
+    label: deplacement.retrouver,
+    run: () => { if (core === book) revealLiveEntry(id); },
+  });
 }
 
 // Renommer une collection : le titre est un champ ; l'écriture part à la validation.
@@ -1334,6 +1343,15 @@ function placeWords(pl: Place, names?: Map<string,string>): string {
   if (sc.startsWith("collection:")) return (names ? names.get(sc.slice(11)) : core.collections().find(c => c.id === sc.slice(11))?.name) ?? recherche.uneCollection;
   return "";
 }
+function revealLiveEntry(id: string) {
+  const entry = core.get(id);
+  if (!entry || entry.deletedAt != null) return toast(deplacement.entreeAbsente);
+  if (entry.place.scope.startsWith("collection:") && !core.collections().some(c => c.id === entry.place.scope.slice(11))) {
+    return toast(pageNav.absente);
+  }
+  void reveal(entry);
+}
+
 /** Ouvre la page d'une entrée, puis la montre (défilement, focus, reflet bref). */
 async function reveal(e: Entry) {
   const sc = e.place.scope;
@@ -1347,7 +1365,7 @@ async function reveal(e: Entry) {
     else await openView("collections", ctx.cur);
   }
   requestAnimationFrame(() => {
-    const li = spread.querySelector<HTMLElement>(`li[data-id="${CSS.escape(e.id)}"]`);
+    const li = spread.querySelector<HTMLElement>(`li[data-key="${CSS.escape(`e:${e.id}`)}"]`);
     if (!li) return;
     // Ouvrir les ancêtres repliés pour rendre visible le résultat sélectionné.
     if (li.hidden && !readOnly) {

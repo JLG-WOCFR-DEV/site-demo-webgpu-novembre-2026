@@ -18,7 +18,7 @@ import { TRACKERS_DB, MOODS_DB, systemBases,systemBase } from "./database-types.
  */
 import { richFragment } from "./block-text.ts";
 import { paintBlock } from "./block-actions.ts";
-import { blocs, commun, nombreFr, pages } from "./textes.ts";
+import { blocs, commun, deplacement, nombreFr, pages } from "./textes.ts";
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
 import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
@@ -163,7 +163,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       const mark = el("span", "cn-mark");
       const b = el("button", "cn-bullet");
       b.type = "button";
-      b.dataset.act = "cycle";
+      b.dataset.act = e.departedTo ? "follow-move" : "cycle";
       const time = el("span", "cn-time");
       const body = el("span", "cn-body");
       const t = el("span", "cn-text");
@@ -214,11 +214,12 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       const [mark, b, time, body, ops] = [...li.children] as HTMLElement[];
       const text = marginText(mark!, e.text, ctx.signs, e.priority ? "★" : e.idea ? "!" : "");
       b!.textContent = glyphOf(e);
-      (b as HTMLButtonElement).disabled = e.kind !== "task" || !!e.departedTo;
+      (b as HTMLButtonElement).disabled = e.kind !== "task" && !e.departedTo;
       b!.setAttribute(
         "aria-label",
-        e.departedTo ? pages.tacheDeplacee(e.scheduled ? pages.planifiee : pages.reportee, placeLabel(e.departedTo.day)) : e.kind === "task" ? pages.changerEtat(STATE_LABEL[e.state]) : e.kind === "event" ? commun.evenement : commun.note,
+        e.departedTo ? deplacement.retrouverEntree(e.text) : e.kind === "task" ? pages.changerEtat(STATE_LABEL[e.state]) : e.kind === "event" ? commun.evenement : commun.note,
       );
+      if (e.departedTo) b!.title = pages.tacheDeplacee(e.scheduled ? pages.planifiee : pages.reportee, placeLabel(e.place.day));
       time!.textContent = dated && e.place.day ? `${Number(e.place.day.slice(8))}${e.time ? ` · ${e.time}` : ""}` : (e.time ?? "");
       const t = body!.firstElementChild as HTMLElement;
       // Pendant l'édition, le champ fait foi : le texte imprimé se met à jour à la fermeture.

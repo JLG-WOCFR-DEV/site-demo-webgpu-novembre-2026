@@ -149,6 +149,24 @@ await step("migration datée : annuler ou confirmer au clavier", async () => {
   ok(await confirm.evaluate(el => el === document.activeElement), "Tab atteint le bouton Déplacer");
   await p.keyboard.press("Enter");
   eq(await place(), { scope: "day", day: "2034-05-04" }, "migration confirmée");
+  const notice = p.locator("#cn-toast");
+  ok((await notice.textContent()).includes("4 mai 2034"), "la confirmation précise la destination");
+  await notice.getByRole("button", { name: "Retrouver l’entrée" }).press("Enter");
+  await p.waitForURL(u => u.searchParams.get("page") === "day:2034-05-04");
+  const liveRow = p.locator(`[data-key="e:${id}"]`);
+  await p.waitForFunction(id => document.activeElement?.closest("li")?.dataset.key === "e:" + id, id);
+
+  // La flèche de la première page suit la ligne après un nouveau déplacement.
+  await liveRow.locator('[data-act="migrate"]').click();
+  await p.getByRole("menuitem", { name: /Mois prochain/ }).click();
+  const latest = await place();
+  ok(latest.scope.startsWith("month:"), "deuxième déplacement");
+  await p.keyboard.press("Alt+ArrowLeft");
+  await p.waitForURL(u => u.searchParams.get("page") === "day:" + original.day);
+  const trace = p.locator(`li.state-migrated[data-id="${id}"]`);
+  await trace.getByRole("button", { name: "Retrouver « Tester Carnet de bout en bout »" }).press("Enter");
+  await p.waitForURL(u => u.searchParams.get("page") === latest.scope + "-01");
+  await p.waitForFunction(id => document.activeElement?.closest("li")?.dataset.key === "e:" + id, id);
 });
 
 await step("humeur du jour, puis l'année en pixels", async () => {
