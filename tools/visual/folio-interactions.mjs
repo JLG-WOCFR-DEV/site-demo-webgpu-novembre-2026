@@ -18,28 +18,40 @@ try {
   const piste = folio.locator("[data-folio-piste]");
   const compteur = folio.locator("output");
 
-  // Un deuxième filtre arrive exactement au milieu de l'entrée d'un tirage.
+  // Filtre : la rangée se dissout sur place, sans qu'aucune carte ne bouge. Un second filtre au milieu de la
+  // dissolution repart de l'opacité peinte. La nouvelle rangée paraît ensuite, se développe de gauche à droite,
+  // et aucun style figé ne reste.
   await bouton("Grille").click();
-  await bouton("Baie").click();
-  const reprise = await folio.evaluate(el => {
+  const dissolution = await folio.evaluate(el => {
     const cliquer = nom => [...el.querySelectorAll(".folio-filtres button")].find(b => b.textContent === nom)
       .dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-    cliquer("Tout");
-    const carte = el.querySelector('figure[data-folio-famille="Reliefs"]');
-    const entree = carte.getAnimations()[0];
-    entree.pause();
-    entree.currentTime = 55;
-    const avant = carte.getBoundingClientRect(), opacite = Number(getComputedStyle(carte).opacity);
+    const cartes = [...el.querySelectorAll("[data-folio-piste] > figure")].filter(f => !f.hidden);
+    const avant = cartes.map(f => f.getBoundingClientRect());
+    cliquer("Baie");
+    const premiere = cartes[0].getAnimations()[0];
+    premiere.pause();
+    premiere.currentTime = 80;
+    const mi = Number(getComputedStyle(cartes[0]).opacity);
+    const pendant = cartes.map(f => f.getBoundingClientRect());
     cliquer("Reliefs");
-    const suite = carte.getAnimations()[0];
+    const suite = cartes[0].getAnimations()[0];
     suite.pause();
     suite.currentTime = 0;
-    const apres = carte.getBoundingClientRect();
-    return { opacite, reprise: Number(getComputedStyle(carte).opacity), dx: apres.left - avant.left, dy: apres.top - avant.top };
+    const reprise = Number(getComputedStyle(cartes[0]).opacity);
+    suite.play();
+    const immobile = avant.every((r, i) => Math.abs(r.left - pendant[i].left) < 0.5 && Math.abs(r.top - pendant[i].top) < 0.5);
+    return { nombre: cartes.filter(f => !f.hidden).length, mi, reprise, immobile };
   });
-  assert.ok(reprise.opacite > 0 && reprise.opacite < 1);
-  assert.ok(Math.abs(reprise.opacite - reprise.reprise) < 0.01);
-  assert.ok(Math.abs(reprise.dx) < 1 && Math.abs(reprise.dy) < 1);
+  assert.equal(dissolution.nombre, 6);
+  assert.ok(dissolution.mi > 0 && dissolution.mi < 1 && Math.abs(dissolution.mi - dissolution.reprise) < 0.01);
+  assert.ok(dissolution.immobile);
+  await page.waitForFunction(() => document.querySelectorAll("[data-folio-piste] > figure:not([hidden])").length === 3);
+  const entree = await folio.evaluate(el => [...el.querySelectorAll("[data-folio-piste] > figure")].filter(f => !f.hidden)
+    .map(f => f.querySelector("img").getAnimations().map(a => a.effect.getTiming().delay)[0] ?? -1));
+  assert.ok(entree.every(d => d >= 0) && entree.every((d, i) => i === 0 || d >= entree[i - 1]) && entree.at(-1) > entree[0]);
+  await page.waitForFunction(() => !document.querySelector(".folio-pret").getAnimations({ subtree: true }).length);
+  assert.ok(await folio.evaluate(el => [...el.querySelectorAll("[data-folio-piste] > figure, [data-folio-piste] > figure *")]
+    .every(n => !n.style.opacity && !n.style.filter && !n.style.clipPath)));
   assert.equal(await piste.locator("figure:visible").count(), 3);
   await bouton("Tout").click();
 
@@ -196,7 +208,8 @@ try {
     assert.ok(cadre.portraitCache && cadre.voile > cadre.ancienne && Math.abs(cadre.voile - cadre.image) < 1 && cadre.hauteur < 1);
   }
 
-  // Une colonne de vignettes qui défile : elle suit la sélection en vague, la plus proche d'abord.
+  // Une colonne de vignettes qui défile : elle suit la sélection en vague, la tête de colonne d'abord, sans
+  // chevauchement ; les vignettes qui entrent se développent ; au repos, la colonne fait un arc vers la photo.
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.reload();
   await folio.waitFor();
@@ -205,11 +218,31 @@ try {
   const vague = await folio.evaluate(el => {
     const index = el.querySelector(".folio-index");
     for (let k = 0; k < 4; k++) el.querySelector(".folio-navigation button:last-child").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-    const choisi = [...index.children].findIndex(b => b.getAttribute("aria-pressed") === "true");
-    return { defile: index.scrollHeight > index.clientHeight, retards: [...index.children].flatMap((b, i) => b.getAnimations().map(a => [Math.abs(i - choisi), a.effect.getTiming().delay])) };
+    const boutons = [...index.children];
+    const choisi = boutons.findIndex(b => b.getAttribute("aria-pressed") === "true");
+    // La colonne monte : la vignette du haut part d'abord, chacune après celle qui la précède.
+    const retards = boutons.flatMap((b, i) => b.getAnimations().filter(a => !(a instanceof CSSTransition)).map(a => [i, a.effect.getTiming().delay]));
+    // Aucune vignette ne passe sur sa voisine pendant la vague.
+    const vagues = boutons.flatMap(b => b.getAnimations().filter(a => !(a instanceof CSSTransition)));
+    vagues.forEach(a => a.pause());
+    let chevauche = false;
+    for (let t = 0; t <= 700; t += 20) {
+      vagues.forEach(a => { a.currentTime = t; });
+      const r = boutons.map(b => b.getBoundingClientRect());
+      for (let k = 1; k < r.length; k++) if (r[k].top < r[k - 1].bottom - 0.5) chevauche = true;
+    }
+    const developpees = boutons.filter(b => b.querySelector("img").getAnimations().some(a => /contrast\(0\)/.test(a.effect.getKeyframes()[0].filter)));
+    // L'arc, une fois posé : la vignette choisie avance le plus vers la photo, ses voisines de moins en moins.
+    for (const a of document.getAnimations()) a.finish();
+    const ecarts = boutons.map(b => b.getBoundingClientRect().left);
+    return { defile: index.scrollHeight > index.clientHeight, retards, developpees: developpees.length, choisi, ecarts, chevauche };
   });
-  assert.ok(vague.defile && vague.retards.length > 1);
+  assert.ok(vague.defile && vague.retards.length > 1 && vague.developpees > 0 && !vague.chevauche, JSON.stringify(vague));
   for (const [d1, r1] of vague.retards) for (const [d2, r2] of vague.retards) if (d1 < d2) assert.ok(r1 <= r2);
+  const { ecarts, choisi } = vague;
+  for (let i = 0; i < ecarts.length; i++) for (let j = 0; j < ecarts.length; j++)
+    if (Math.abs(i - choisi) < Math.abs(j - choisi)) assert.ok(ecarts[i] <= ecarts[j] + 0.01, `arc : ${ecarts.join(", ")}`);
+  assert.ok(ecarts[choisi] < Math.max(...ecarts) - 5);
   assert.deepEqual(erreurs, []);
   console.log("Folio : filtres interrompus, reprise du lancer, révélateur, vague des vignettes, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
 } finally {

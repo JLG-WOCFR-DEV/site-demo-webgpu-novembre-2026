@@ -9,10 +9,26 @@ const numero = (n: number) => String(n).padStart(2, "0");
 const sortie = "cubic-bezier(0.23,1,0.32,1)";
 // Album : comme un tirage dans le révélateur. Le tirage précédent s'efface d'un coup ; le cadre du nouveau, à son
 // format, paraît d'abord en papier (PAPIER_MS au moins, le temps que l'image soit décodée), puis l'image y monte en
-// REVELATEUR_MS. Les vignettes suivent la sélection en vague, à CASCADE_MS d'écart, 8 au plus.
+// REVELATEUR_MS. Les vignettes défilent en vague, la tête de colonne d'abord, à CASCADE_MS d'écart, 8 au plus.
 const PAPIER_MS = 90;
 const REVELATEUR_MS = 520;
 const CASCADE_MS = 30;
+// La colonne de vignettes en arc : la vignette de la photo affichée avance vers elle, ses voisines de moins en moins
+// (gaussienne, ARC_PORTEE ≈ trois vignettes de chaque côté). Les vignettes qui entrent dans la colonne en défilant y
+// paraissent en papier puis se développent, la plus haute d'abord.
+const ARC_PORTEE = 3.5;
+const PAPIER_FILTRE = "grayscale(1) contrast(0) brightness(1.86)";
+// Légende : le titre se découvre de haut en bas, sur place ; la notice commence quand il est lisible, une ligne
+// toutes les LIGNE_MS environ.
+const TITRE_MS = 220;
+const LIGNE_MS = 80;
+// Filtre en bande ou en grille : les cartes ne bougent pas. La rangée se dissout dans le papier (DISSOLUTION_MS),
+// reste blanche un instant (BLANC_MS), puis la nouvelle rangée, déjà à sa place, se développe de gauche à droite
+// (CASCADE_CARTE_MS d'une carte à l'autre, 8 au plus), chaque légende se découvrant ligne à ligne.
+const DISSOLUTION_MS = 160;
+const BLANC_MS = 70;
+const DEVELOPPEMENT_MS = 480;
+const CASCADE_CARTE_MS = 45;
 
 // Boîte du bitmap et partie visible. Deux cartes peuvent montrer la même photo avec des
 // cadrages différents (cover, contain, centrée ou alignée au bord).
@@ -109,6 +125,11 @@ function monter(racine: HTMLElement) {
   const ressort = new Ressort(0, REGLAGES.doux);
   let rappel = 0, finMolette = 0;
   const voiles = new Set<HTMLElement>();
+  // La bascule d'un filtre en cours : la rangée se dissout, la nouvelle paraîtra à la fin.
+  let bascule: { minuterie: number; poser: () => void } | null = null;
+  // Les styles figés par les dissolutions en cours, à effacer quand la nouvelle rangée paraît.
+  const figes: (() => void)[] = [];
+  const liberer = () => { for (const l of figes.splice(0)) l(); };
   let geste: { id: number; x: number; y: number; depart: number; tenu: boolean; frein: boolean } | null = null;
   let bloquerClic = false;
 
@@ -173,7 +194,15 @@ function monter(racine: HTMLElement) {
     if (piste!.hasPointerCapture(id)) piste!.releasePointerCapture(id);
   }
 
-  function annuler() {
+  // `garderBascule` : un nouveau filtre reprend la dissolution en cours ; sinon, une bascule en attente est posée
+  // aussitôt (sans quoi l'ancienne rangée resterait affichée sous l'état du nouveau filtre).
+  function annuler(garderBascule = false) {
+    if (bascule) {
+      const b = bascule;
+      bascule = null;
+      clearTimeout(b.minuterie);
+      if (!garderBascule) b.poser();
+    }
     libererGeste();
     clearTimeout(finMolette);
     finMolette = 0;
@@ -192,7 +221,7 @@ function monter(racine: HTMLElement) {
     a.onfinish = () => { if (mouvements.get(el) === a) mouvements.delete(el); };
   }
 
-  function afficher() {
+  function afficher(anime = false) {
     racine.dataset.folio = vue;
     for (const [i, f] of figures.entries()) {
       const admis = visibles.includes(i);
@@ -213,6 +242,17 @@ function monter(racine: HTMLElement) {
     choixFamilles.forEach(({ b, valeur }) => b.setAttribute("aria-pressed", String(valeur === famille)));
     const vignette = vignettes[courant];
     if (vignette && !index.hidden) index.scrollTop += vignette.getBoundingClientRect().top - index.getBoundingClientRect().top - (index.clientHeight - vignette.offsetHeight) / 2;
+    // L'arc suit la sélection par une transition CSS (translate) ; un choix au clavier ou un changement de vue le
+    // pose sans mouvement.
+    if (!anime) index.classList.add("folio-immediat");
+    for (const [r, i] of visibles.entries()) {
+      const d = r - rang;
+      vignettes[i]!.style.setProperty("--folio-arc", rang < 0 ? "0" : Math.exp(-(d * d) / ARC_PORTEE).toFixed(3));
+    }
+    if (!anime) {
+      void index.offsetWidth;
+      index.classList.remove("folio-immediat");
+    }
   }
 
   function signaler() {
@@ -242,23 +282,25 @@ function monter(racine: HTMLElement) {
 
   function revelerLegende(f: HTMLElement, titreAvant?: DOMRect, decalage = 0) {
     const titre = titreDe(f);
+    let debutNotice = decalage + 155;
     if (titre) {
       const fin = titre.getBoundingClientRect();
       if (titreAvant?.height && fin.height && finsDeLignes(titre).length === 1) {
         const depart = `translate(${titreAvant.left - fin.left}px,${titreAvant.top - fin.top}px) scale(${titreAvant.height / fin.height})`;
         jouer(titre, [{ transform: depart, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }], 390);
       } else {
-        jouer(titre, [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(.28em)" }, { clipPath: "inset(0)", transform: "none" }], 235, decalage + 70);
+        jouer(titre, [{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0)" }], TITRE_MS, decalage + 70);
+        debutNotice = decalage + 70 + TITRE_MS - 20;
       }
     }
     const notices = [...f.querySelectorAll("figcaption p")].filter(p => p !== titre && !p.contains(titre ?? null));
-    let delai = decalage + 155;
+    let delai = debutNotice;
     for (const notice of notices) {
       const lignes = finsDeLignes(notice);
       const images: Keyframe[] = [{ clipPath: "inset(0 0 100% 0)", easing: sortie }];
       for (const fin of lignes) images.push({ clipPath: `inset(0 0 ${100 * (1 - fin)}% 0)`, easing: sortie });
-      jouer(notice, images, Math.min(440, 110 + 70 * lignes.length), delai, "linear");
-      delai = Math.min(decalage + 260, delai + 55);
+      jouer(notice, images, Math.min(600, 60 + LIGNE_MS * lignes.length), delai, "linear");
+      delai += 55;
     }
   }
 
@@ -306,15 +348,39 @@ function monter(racine: HTMLElement) {
   // Les vignettes rejoignent leur place en vague : la plus proche de la sélection d'abord, les autres à CASCADE_MS
   // d'écart. Les positions de départ sont celles déjà peintes (une vague interrompue repart d'où elle en est).
   function releverVignettes() {
-    return new Map(visibles.map(i => [vignettes[i]!, vignettes[i]!.getBoundingClientRect().top]));
+    const zone = index.getBoundingClientRect();
+    return new Map(visibles.map(i => {
+      const r = vignettes[i]!.getBoundingClientRect();
+      return [vignettes[i]!, { haut: r.top, vue: r.bottom > zone.top && r.top < zone.bottom }];
+    }));
   }
-  function vaguer(avant: Map<HTMLElement, number>) {
-    const zone = index.getBoundingClientRect(), choisi = visibles.indexOf(courant);
+  function vaguer(avant: Map<HTMLElement, { haut: number; vue: boolean }>) {
+    const zone = index.getBoundingClientRect();
     const arrivees = visibles.map(i => vignettes[i]!.getBoundingClientRect());
+    // La tête de colonne part d'abord, dans le sens du défilement : chaque vignette suit la précédente, l'écart
+    // s'ouvre puis se referme, sans qu'aucune ne passe sur sa voisine.
+    const montee = visibles.some((i, rang) => (avant.get(vignettes[i]!)?.haut ?? 0) > arrivees[rang]!.top + 0.5);
+    let file = 0, entrees = 0;
+    const ordre = montee ? visibles.map((_, r) => r) : visibles.map((_, r) => visibles.length - 1 - r);
+    const retards = new Map<number, number>();
+    // Toute la colonne glisse d'un bloc, une colonne de marge au-delà de ce qu'on voit : une vignette posée d'un coup
+    // ferait, au feuilletage suivant, un départ qui ne suit plus ses voisines (elle passerait sur l'une d'elles).
+    const dedans = (haut: number, hauteur: number) => haut + hauteur > zone.top && haut < zone.bottom;
+    const proche = (haut: number, hauteur: number) => haut + hauteur > zone.top - zone.height && haut < zone.bottom + zone.height;
+    for (const rang of ordre) {
+      const depart = avant.get(vignettes[visibles[rang]!]!), fin = arrivees[rang]!;
+      if (depart && Math.abs(depart.haut - fin.top) >= 0.5 && (proche(fin.top, fin.height) || proche(depart.haut, fin.height))) retards.set(rang, CASCADE_MS * Math.min(8, file++));
+    }
     visibles.forEach((i, rang) => {
       const b = vignettes[i]!, depart = avant.get(b), fin = arrivees[rang]!;
-      if (depart === undefined || Math.abs(depart - fin.top) < 0.5 || fin.bottom < zone.top || fin.top > zone.bottom) return;
-      jouer(b, [{ transform: `translateY(${depart - fin.top}px)` }, { transform: "none" }], 380, CASCADE_MS * Math.min(8, Math.abs(rang - choisi)));
+      if (!depart) return;
+      const retard = retards.get(rang);
+      if (retard !== undefined) jouer(b, [{ transform: `translateY(${depart.haut - fin.top}px)` }, { transform: "none" }], 380, retard);
+      // Hors de la colonne avant le défilement, dedans après : papier, puis développement, de haut en bas.
+      const miniature = b.querySelector("img");
+      if (!depart.vue && miniature && dedans(fin.top, fin.height)) {
+        jouer(miniature, [{ filter: PAPIER_FILTRE }, { filter: PAPIER_FILTRE, offset: 0.2 }, { filter: "none" }], 560, 120 + 40 * Math.min(8, entrees++), "linear");
+      }
     });
   }
 
@@ -325,7 +391,7 @@ function monter(racine: HTMLElement) {
     const avantVignettes = developpe && !index.hidden ? releverVignettes() : undefined;
     annuler();
     courant = i;
-    afficher();
+    afficher(anime && !reduit.matches);
     caler(anime, vitesse);
     if (change && vue === "album") {
       const nouvelle = photos[i];
@@ -384,18 +450,75 @@ function monter(racine: HTMLElement) {
     else entrer(anime, origine, titreAvant);
     signaler();
   }
+  // Figer ce qui est peint (opacité, filtre, masque d'une entrée interrompue) en styles posés : la dissolution
+  // repart de là, sans saut. Ils sont effacés à la bascule (liberer).
+  function figer(cartes: HTMLElement[]) {
+    const poses: [HTMLElement, string[]][] = [];
+    for (const f of cartes) for (const a of f.getAnimations({ subtree: true })) {
+      const effet = a.effect as KeyframeEffect | null, cible = effet?.target as HTMLElement | null;
+      if (!effet || !cible) continue;
+      const proprietes = [...new Set(effet.getKeyframes().flatMap(k => Object.keys(k)))]
+        .filter(p => !["offset", "computedOffset", "easing", "composite"].includes(p))
+        .map(p => p.replace(/[A-Z]/g, m => "-" + m.toLowerCase()));
+      try { a.commitStyles(); poses.push([cible, proprietes]); } catch { /* élément non rendu */ }
+    }
+    figes.push(() => { for (const [el, proprietes] of poses) for (const p of proprietes) el.style.removeProperty(p); });
+  }
+
+  function developperCartes() {
+    const zone = piste!.getBoundingClientRect();
+    const cartes = visibles.map(i => figures[i]!).filter(f => {
+      const r = f.getBoundingClientRect();
+      return r.right > Math.max(0, zone.left) && r.left < Math.min(innerWidth, zone.right) && r.bottom > 0 && r.top < innerHeight;
+    }).sort((a, b) => {
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return Math.abs(ra.top - rb.top) > 4 ? ra.top - rb.top : ra.left - rb.left;
+    });
+    cartes.forEach((f, k) => {
+      const delai = CASCADE_CARTE_MS * Math.min(8, k);
+      const img = f.querySelector("img");
+      if (img) jouer(img, [{ filter: PAPIER_FILTRE }, { filter: PAPIER_FILTRE, offset: 0.12 }, { filter: "none" }], DEVELOPPEMENT_MS, delai, "linear");
+      revelerLegende(f, undefined, delai + 40);
+    });
+  }
+
   function filtrer(anime: boolean) {
     const requete = normaliser(recherche.value);
-    const avant = releverCartes(anime && vue !== "album");
+    const dissoudre = anime && !reduit.matches && vue !== "album";
+    const avant = releverCartes(anime && vue !== "album" && !dissoudre);
+    // Ce qui est à l'écran : la rangée affichée (y compris une rangée encore en train de se dissoudre).
+    const montrees = dissoudre ? figures.filter(f => !f.hidden) : [];
+    if (dissoudre) figer(montrees);
     visibles = figures.flatMap((_, i) => (!famille || categories[i] === famille) && textes[i]!.includes(requete) ? [i] : []);
     if (!visibles.includes(courant)) {
       // Garder le voisin dans le sens de lecture, y compris si le filtre élimine la dernière photo.
       const voisin = visibles.find(i => i >= courant) ?? visibles.at(-1) ?? -1;
-      if (vue === "album" && voisin >= 0) { choisir(voisin, anime); return; }
+      if (vue === "album" && voisin >= 0) { liberer(); choisir(voisin, anime); return; }
       libererGeste();
       courant = voisin;
     }
-    annuler();
+    annuler(dissoudre);
+    if (dissoudre && montrees.length) {
+      let fin = 0;
+      for (const f of montrees) {
+        const depuis = Number(getComputedStyle(f).opacity);
+        const duree = DISSOLUTION_MS * depuis;
+        fin = Math.max(fin, duree);
+        const a = f.animate([{ opacity: depuis }, { opacity: 0 }], { duration: duree, easing: "linear", fill: "forwards" });
+        mouvements.set(f, a);
+      }
+      const poser = (developper = false) => {
+        for (const f of montrees) { mouvements.get(f)?.cancel(); mouvements.delete(f); }
+        liberer();
+        afficher();
+        caler(false);
+        if (developper) developperCartes();
+      };
+      bascule = { poser, minuterie: window.setTimeout(() => { bascule = null; poser(true); }, fin + BLANC_MS) };
+      signaler();
+      return;
+    }
+    liberer();
     afficher();
     caler(false);
     deplacerCartes(avant);

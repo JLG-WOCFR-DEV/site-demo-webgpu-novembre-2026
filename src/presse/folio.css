@@ -33,10 +33,14 @@
 .folio-pret[data-folio=album] figure > picture { display: block; min-width: 0; max-width: 100%; }
 /* Le papier du révélateur : le cadre du tirage suivant avant que l'image n'y monte (folio.ts, developper). */
 .folio-voile { position: absolute; z-index: 1; pointer-events: none; background: color-mix(in srgb,currentColor 7%,var(--folio-papier,#faf9f5)); }
-.folio-index { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 4px; max-height: min(60vh,36rem); overflow: auto; scrollbar-width: thin; }
-.folio-index button { flex: none; border: 0; padding: 3px; background: transparent; opacity: .58; }
+/* L'index en arc : chaque vignette avance vers la photo de --folio-arc (0 à 1, posé par folio.ts) fois un quart de
+   sa largeur ; la marge de gauche lui laisse la place. */
+.folio-index { --folio-vignette: clamp(38px,5vw,66px); grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-height: min(60vh,36rem); overflow: auto; scrollbar-width: thin; padding-inline-start: calc(var(--folio-vignette) * .27); }
+.folio-index button { flex: none; border: 0; padding: 3px; background: transparent; opacity: .58; translate: calc(var(--folio-arc, 0) * var(--folio-vignette) * -.27) 0; transition: translate .42s cubic-bezier(0.23,1,0.32,1); }
+.folio-index.folio-immediat button { transition: none; }
 .folio-index button[aria-pressed=true] { opacity: 1; box-shadow: inset 0 0 0 1px currentColor; }
-.folio-index img { display: block; width: clamp(38px,5vw,66px); aspect-ratio: 1; object-fit: cover; }
+.folio-index img { display: block; width: var(--folio-vignette); aspect-ratio: 1; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { .folio-index button { transition: none; } }
 .folio-navigation { border-top: 1px solid color-mix(in srgb,currentColor 20%,transparent); padding-top: .75rem; }
 .folio-navigation output { margin-right: auto; font-size: .78rem; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .folio-navigation button { min-width: 44px; min-height: 44px; }
