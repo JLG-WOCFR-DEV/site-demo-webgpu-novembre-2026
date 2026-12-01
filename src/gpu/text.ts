@@ -1,6 +1,7 @@
 import TinySDF from "@mapbox/tiny-sdf";
 import { clockNow } from "./recorder.ts";
 import { placeGlyph, ShelfPacker, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";
+import { TAILLES } from "./tampons.ts";
 
 /**
  * Le texte GPU, lu sur le DOM.
@@ -18,7 +19,7 @@ import { placeGlyph, ShelfPacker, stretchKeyword, tierFor, type SdfMetrics } fro
 
 export const ATLAS_SIZE = 2048;
 /** Octets par glyphe dans le storage buffer (voir struct Glyph en WGSL). */
-export const GLYPH_STRIDE = 64;
+export const GLYPH_STRIDE = TAILLES.Glyph;
 /** Durée d'un morphing de texte (ms). */
 export const MORPH_MS = 1150;
 
@@ -32,7 +33,7 @@ export type BakeGlyph = { key: string; m: [number, number, number, number, numbe
 
 /** Glyphe tel qu'émis, gardé pour le morphing de l'élément au prochain changement de texte. */
 type MorphGlyph = { ch: string; f: number[]; color: number };
-export const ELEM_STRIDE = 64;
+export const ELEM_STRIDE = TAILLES.Elem;
 
 type AtlasEntry = SdfMetrics & { u0: number; v0: number; u1: number; v1: number };
 

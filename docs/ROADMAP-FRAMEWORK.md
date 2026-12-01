@@ -28,7 +28,7 @@ par numéro.
 |---|---|---|---|---|
 | 1a | Scène gardée : au calme, ne rejouer que l'effet final | PixiJS v8 (calques mis en cache), Three.js | moyen | fait (critères vérifiés le 2026-12-01) |
 | 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | à faire, après 1a mesuré |
-| 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | à faire |
+| 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | à faire |
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | étude d'abord |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
@@ -166,6 +166,23 @@ prend pas** : TypeGPU lui-même ni TSL — le WGSL reste écrit à la main, lu p
 
 **Critères.** Le test échoue si on ajoute un `vec4f` à `Frame` dans une copie de la source ; il réussit sur le
 dépôt. Aucun changement de rendu (`npm run gpu:verifier` si le pilote logiciel est là ; sinon le dire).
+
+**Fait (2026-12-01).**
+
+- `src/gpu/disposition.ts` lit les structures WGSL (scalaires, vecteurs, matrices, tableaux fixes et dynamiques,
+  `atomic`, structures imbriquées, `@align`, `@size`) et calcule taille, alignement et décalage de chaque champ.
+- `src/gpu/tampons.ts` porte la table `TAILLES` (17 structures : `Frame`, `Plane`, `Sheet`, `Box`, `Glyph`, `Elem`,
+  `Body`, `SimU`, `Drop`, `InkU`, `FluidU`, `LayersU`, `TraceU`, `Fire`, `Proc`, `BloomU`, `Post`), `HEURE` (les
+  indices masqués dans l'empreinte), `PLANE_STRIDE` et les décalages de `Post` écrits par position (`PRINT_AT` …
+  `PFX_AT`), sortis du moteur tels quels. `engine.ts` et `text.ts` les importent : mêmes valeurs qu'avant.
+- `src/gpu/disposition.test.ts` (9 tests) : les règles du langage, puis l'accord avec les 16 sources exportées par
+  `wgsl.ts` (une structure déclarée dans deux sources doit y avoir la même disposition). Un `vec4f` ajouté à `Frame`
+  fait échouer la taille et l'indice de l'heure ; un champ inséré avant `Post.a11y` fait échouer la taille de `Post` et
+  chaque décalage qui suit.
+- Rendu : `npm run gpu:verifier` (Dawn, D3D12) compile les 54 modules, 0 erreur ; `tools/mesurer-repos.mjs --canal
+  chrome` donne les mêmes cadences qu'au lot 1a (120 scènes gardées en 5 s sur Conférence et Diapo démos).
+- Hors du lot : les tampons des composants (`galerie`, `grille`, `objet`, `orbite`, `lave`, `matieres/*`…) gardent
+  leurs littéraux ; la même vérification s'y étend en ajoutant leurs structures à une table.
 
 ---
 

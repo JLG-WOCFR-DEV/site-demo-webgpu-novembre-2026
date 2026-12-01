@@ -14,6 +14,7 @@ import { renderScale } from "./governor.ts";
 import { cadence, CONTROLE_MS, Empreinte, garderScene, jusquALaTranche, type SceneRendue } from "./cadence.ts";
 import { EVENTS_REVEIL } from "./sommeil.ts";
 import { SlideTransitionPass, type VagueOptions } from "./slide-transition.ts";
+import { A11Y_AT, CASSE_AT, CREASE_AT, CUI_AT, GRID_AT, HEURE, LENSM_AT, MATTER_AT, PFK_AT, PFX_AT, PLANE_STRIDE, PRINT_AT, SCREEN_AT, TAILLES, TEAR_AT } from "./tampons.ts";
 
 export type Timings = { ms: number[]; total: number; gpu: boolean; cpu: number; fps: number };
 
@@ -41,10 +42,8 @@ function readPaper() {
   PAPER[2] = (n & 255) / 255;
 }
 const SCENE_FORMAT: GPUTextureFormat = "rgba16float";
-const PLANE_STRIDE = 256;
 const MAX_PLANES = 16;
 const MAX_SHEETS = 24;
-const SHEET_BYTES = 144;
 const BLOOM_LEVELS = 5;
 const MAX_BOXES = 512;
 const STAGE_KIND: Record<string, number> = {
@@ -81,22 +80,6 @@ const TRACE_RATES: [number, number, number, number][] = [
 ];
 /** Marge autour de l'élément enveloppé de flammes (px css). */
 export const WRAP_PAD = 112;
-const BODY_STRIDE = 32;
-const DROP_STRIDE = 32;
-const POST_VEC4 = 7 + MAX_STAGES + MAX_STAGES / 4 + 1 + MAX_CHAPTERS + 1 + 1 + 16 + 1 + 1 + 3 + MAX_TEARS + 2 + 2 + MAX_RIPPLES + MAX_STAGES / 4 + MAX_STAGES * 6;
-const PRINT_AT = 4 * (7 + MAX_STAGES + MAX_STAGES / 4);
-const A11Y_AT = PRINT_AT + 4 + MAX_CHAPTERS * 4;
-const CASSE_AT = A11Y_AT + 4;
-const MATTER_AT = CASSE_AT + 4 + 16 * 4;
-const SCREEN_AT = MATTER_AT + 4;
-const CREASE_AT = SCREEN_AT + 4;
-const LENSM_AT = CREASE_AT + 4;
-const TEAR_AT = LENSM_AT + 4;
-const GRID_AT = TEAR_AT + 4 + MAX_TEARS * 4;
-const CUI_AT = GRID_AT + 8;
-/** Filtres de Paper Shaders : leur numéro par plaque, puis 24 flottants de réglages par plaque (src/gpu/paper.ts). */
-const PFK_AT = CUI_AT + 8 + MAX_RIPPLES * 4;
-const PFX_AT = PFK_AT + MAX_STAGES;
 
 const premul: GPUBlendState = {
   color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
@@ -154,7 +137,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         binding: 0,
         visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
         // rect, uv, params, flags, peel, fx (D4) : six vec4f.
-        buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 96 },
+        buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: TAILLES.Plane },
       },
     ],
   });
@@ -333,7 +316,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       {
         binding: 0,
         visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-        buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: SHEET_BYTES },
+        buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: TAILLES.Sheet },
       },
     ],
   });
@@ -354,8 +337,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     device.createTexture({ label, size: [TRACE_SIZE, TRACE_SIZE, TRACE_LAYERS], format: "rgba16float", usage });
   const traceA = traceTex("trace-a", GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST);
   const traceB = traceTex("trace-b", GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC);
-  const traceBuf = device.createBuffer({ size: 16 + TRACE_LAYERS * 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const traceData = new Float32Array(4 + TRACE_LAYERS * 12);
+  const traceBuf = device.createBuffer({ size: TAILLES.TraceU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const traceData = new Float32Array(TAILLES.TraceU / 4);
   const traceBind = device.createBindGroup({
     layout: traceLayout,
     entries: [
@@ -367,7 +350,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
 
   // Matières : le feu, dessiné dans la scène en HDR avant le bloom.
   const fireLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 48 } }],
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: TAILLES.Fire } }],
   });
   const firePipe$ = device.createRenderPipelineAsync({
     label: "fire",
@@ -390,13 +373,13 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // Une source par photo concernée : toutes les plaques, pas seulement la première.
   const MAX_PROCS = 8;
   const procBuf = device.createBuffer({ size: PLANE_STRIDE * MAX_PROCS, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const procBind = device.createBindGroup({ layout: procLayout, entries: [{ binding: 0, resource: { buffer: procBuf, size: 32 } }] });
+  const procBind = device.createBindGroup({ layout: procLayout, entries: [{ binding: 0, resource: { buffer: procBuf, size: TAILLES.Proc } }] });
   const procData = new Float32Array((PLANE_STRIDE * MAX_PROCS) / 4);
   const MAX_FIRES = 8;
   const traceLayers = new Map<HTMLElement, number>();
   const traceKind = new Map<HTMLElement, string | undefined>();
   const fireBuf = device.createBuffer({ size: PLANE_STRIDE * MAX_FIRES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const fireBind = device.createBindGroup({ layout: fireLayout, entries: [{ binding: 0, resource: { buffer: fireBuf, size: 48 } }] });
+  const fireBind = device.createBindGroup({ layout: fireLayout, entries: [{ binding: 0, resource: { buffer: fireBuf, size: TAILLES.Fire } }] });
   const fireData = new Float32Array((PLANE_STRIDE * MAX_FIRES) / 4);
 
   const sheetPipe$ = device.createRenderPipelineAsync({
@@ -423,7 +406,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   });
   // Diaporama : l'image d'une diapo qui s'en va, redessinée par-dessus la suivante (src/gpu/slide-transition.ts).
   const slideTr = new SlideTransitionPass(device, format, linear);
-  const frameBuf = device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frameBuf = device.createBuffer({ size: TAILLES.Frame, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const frameBind = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: frameBuf } }] });
   const planeBuf = device.createBuffer({
     size: PLANE_STRIDE * MAX_PLANES,
@@ -431,15 +414,15 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   });
   const planeBind = device.createBindGroup({
     layout: planeLayout,
-    entries: [{ binding: 0, resource: { buffer: planeBuf, size: 96 } }],
+    entries: [{ binding: 0, resource: { buffer: planeBuf, size: TAILLES.Plane } }],
   });
   const sheetBuf = device.createBuffer({ size: PLANE_STRIDE * MAX_SHEETS, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const sheetBind = device.createBindGroup({ layout: sheetLayout, entries: [{ binding: 0, resource: { buffer: sheetBuf, size: SHEET_BYTES } }] });
+  const sheetBind = device.createBindGroup({ layout: sheetLayout, entries: [{ binding: 0, resource: { buffer: sheetBuf, size: TAILLES.Sheet } }] });
   const sheetData = new Float32Array((PLANE_STRIDE * MAX_SHEETS) / 4);
-  const boxBuf = device.createBuffer({ size: 32 * MAX_BOXES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const boxBuf = device.createBuffer({ size: TAILLES.Box * MAX_BOXES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const boxBind = device.createBindGroup({ layout: boxLayout, entries: [{ binding: 0, resource: { buffer: boxBuf } }] });
   const postBuf = device.createBuffer({
-    size: 16 * POST_VEC4,
+    size: TAILLES.Post,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
@@ -504,8 +487,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const atlasBind = images.bindFor(text.texture);
 
   /* Calcul : lettres de l'ouverture */
-  const simBuf = device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  let bodyBuf = device.createBuffer({ size: BODY_STRIDE, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const simBuf = device.createBuffer({ size: TAILLES.SimU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  let bodyBuf = device.createBuffer({ size: TAILLES.Body, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   let simBind: GPUBindGroup | null = null;
   let hero = { index: -1, first: 0, count: 0 };
   let introPending = !motion.reduced;
@@ -521,13 +504,13 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
 
   /* Calcul : encre */
   const inkCount = innerWidth < 900 ? 16384 : 65536;
-  const inkBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const dropBuf = device.createBuffer({ size: inkCount * DROP_STRIDE, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const inkBuf = device.createBuffer({ size: TAILLES.InkU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const dropBuf = device.createBuffer({ size: inkCount * TAILLES.Drop, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   {
-    const init = new Float32Array(inkCount * 8);
+    const init = new Float32Array(inkCount * (TAILLES.Drop / 4));
     for (let i = 0; i < inkCount; i++) {
       // Vies négatives et étalées : les gouttes naissent au fil des secondes.
-      init.set([Math.random(), Math.random() * 0.66, 0, 0, -Math.random() * 1.5, i % 3, Math.random(), 0], i * 8);
+      init.set([Math.random(), Math.random() * 0.66, 0, 0, -Math.random() * 1.5, i % 3, Math.random(), 0], i * (TAILLES.Drop / 4));
     }
     device.queue.writeBuffer(dropBuf, 0, init);
   }
@@ -545,14 +528,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       { binding: 1, resource: { buffer: dropBuf } },
     ],
   });
-  const inkData = new Float32Array(16);
-  const simData = new Float32Array(12);
+  const inkData = new Float32Array(TAILLES.InkU / 4);
+  const simData = new Float32Array(TAILLES.SimU / 4);
   let inkTime = 0;
   /* Chapitre 08.2 : encre fraîche, fluides stables */
   const fluid = await createFluid(device, linear);
   /* Chapitre 04.2 : calques */
-  const layersBuf = device.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const layersData = new Float32Array(36);
+  const layersBuf = device.createBuffer({ size: TAILLES.LayersU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const layersData = new Float32Array(TAILLES.LayersU / 4);
   let layersBind: GPUBindGroup | null = null;
   let layersKey = "";
   let contrastBuf: GPUBuffer | null = null;
@@ -591,13 +574,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const he = hi >= 0 ? text.elems[hi]! : null;
     const count = he?.count ?? 0;
     if (count !== hero.count || hi !== hero.index) {
-      const need = Math.max(BODY_STRIDE, count * BODY_STRIDE);
+      const need = Math.max(TAILLES.Body, count * TAILLES.Body);
       if (bodyBuf.size < need) {
         bodyBuf.destroy();
         bodyBuf = device.createBuffer({ size: need, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
         glyphBind = null;
       }
-      const init = new Float32Array(Math.max(8, count * 8));
+      const corps = TAILLES.Body / 4;
+      const init = new Float32Array(Math.max(corps, count * corps));
       if (introPending && count) {
         // Arrivée : les caractères tombent de haut, en ordre de lecture, et
         // rebondissent dans la forme.
@@ -605,7 +589,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
           const k = i / count;
           init.set(
             [(Math.random() - 0.5) * 260, -innerHeight * (0.55 + Math.random() * 0.5), 0, 0, (Math.random() - 0.5) * 2.4, 0, 0.15 + k * 0.9 + Math.random() * 0.08, 0],
-            i * 8,
+            i * corps,
           );
         }
         introPending = false;
@@ -674,7 +658,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const ubuf = (texelW: number, texelH: number) => {
       let b = bloomUBufs[ui];
       if (!b) {
-        b = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        b = device.createBuffer({ size: TAILLES.BloomU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         bloomUBufs[ui] = b;
       }
       ui++;
@@ -743,10 +727,10 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   };
 
   /* ───── Boucle ───── */
-  const frameData = new Float32Array(20);
+  const frameData = new Float32Array(TAILLES.Frame / 4);
   const planeData = new Float32Array((PLANE_STRIDE * MAX_PLANES) / 4);
-  const postData = new Float32Array(4 * POST_VEC4);
-  const boxData = new Float32Array(8 * MAX_BOXES);
+  const postData = new Float32Array(TAILLES.Post / 4);
+  const boxData = new Float32Array((TAILLES.Box / 4) * MAX_BOXES);
   let elemData = new Float32Array(0);
   let dpr = 1;
   let raf = 0;
@@ -952,7 +936,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const externe = q.copyExternalImageToTexture.bind(q);
     q.writeBuffer = ((b: GPUBuffer, off: number, data: BufferSource, debut?: number, taille?: number) => {
       // L'heure de l'image (frameData[3], postData[3]) n'entre pas dans l'empreinte : la cadence film la gère.
-      if (enImage) empreinte.ajouter(idDe(b), off, data, debut ?? 0, taille, data === frameData || data === postData ? 3 : -1);
+      if (enImage) empreinte.ajouter(idDe(b), off, data, debut ?? 0, taille, data === frameData ? HEURE.Frame : data === postData ? HEURE.Post : -1);
       else {
         raisons.horsImage++;
         televerse = true;
@@ -2037,7 +2021,7 @@ async function createFluid(device: GPUDevice, sampler: GPUSampler) {
   let cur: 0 | 1 = 0;
   let primed = false;
 
-  const ubuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const ubuf = device.createBuffer({ size: TAILLES.FluidU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const g0Layout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: C, buffer: { type: "uniform" } },
@@ -2085,7 +2069,7 @@ async function createFluid(device: GPUDevice, sampler: GPUSampler) {
   let dyeBinds: GPUBindGroup[] | null = null;
   let dyePhoto: GPUTexture | null = null;
   const planeBinds = new Map<GPUTexture, GPUBindGroup>();
-  const data = new Float32Array(16);
+  const data = new Float32Array(TAILLES.FluidU / 4);
 
   return {
     /** Groupe de liaison du colorant courant, pour le dessin du plan. */
