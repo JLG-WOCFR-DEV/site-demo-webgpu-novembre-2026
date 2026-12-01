@@ -31,7 +31,7 @@ par numéro.
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c : `data-scroll` en `view()`, repli vérifié (2026-12-01) |
-| 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
+| 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, deux défauts de focus à corriger à part ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
 | 6 | États explicites pour Folio | Rive | faible | facultatif |
 
 Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
@@ -528,6 +528,182 @@ champ `css` de `Tracked`), `src/presse/scroll.test.ts`, `tools/essai-defilement-
   MTSDF sur les très grands titres.
 
 Livrable : une note par point, avec une mesure ou une capture. Pas de code dans le dépôt sans décision.
+
+**Méthode commune.** Trois sondes jetables, hors Git (dans `test-results/lot5/`, ignoré), sur `dist/` servi en local,
+dans Chrome 158.0.8127.38 installé (Windows, GPU NVIDIA Lovelace, WebGPU actif) : `sonde-cinetique.mjs`,
+`sonde-pretext.mjs`, `sonde-msdf.mjs`. Aucune dépendance ajoutée : Pretext 1.0.0 a été téléchargé par `npm pack` dans
+un dossier temporaire et servi à la page sous `/__pretext/`. Les sondes ne sont pas versionnées : la méthode est
+décrite ici pour pouvoir les réécrire. Les sources externes ont été lues le 2026-12-01.
+
+### 5a — Découpage : `cinetique` face à SplitText (2026-12-01)
+
+**SplitText, d'après sa documentation** ([SplitText](https://gsap.com/docs/v3/Plugins/SplitText/), docs v3.15, sans
+date de mise à jour ; [accessibilité](https://gsap.com/resources/a11y/) ;
+[billet 3.13](https://gsap.com/blog/3-13/) du 2025-04-29 : réécriture, GSAP « 100% FREE », licence non nommée).
+`autoSplit: true` défait puis refait le découpage quand les polices finissent de charger, ou quand la largeur de
+l'élément change **et** que les lignes sont découpées ; la hauteur n'est pas citée, aucun délai d'attente n'est
+documenté. Une animation renvoyée par `onSplit` est reprise à son `totalTime()`. `aria: "auto"` (défaut) pose un
+`aria-label` égal au `textContent` sur l'élément et `aria-hidden` sur les morceaux ; la documentation dit elle-même que
+le réglage par défaut aplatit la sémantique des éléments imbriqués (liens, emphase). Dans son exemple de texte
+riche, GSAP masque la version animée dans l’arbre d’accessibilité et ajoute une copie lisible par le lecteur d’écran. `aria-label` n'est pas autorisé sur tous les rôles (un `p` ou un `span` générique),
+point que la documentation ne traite pas ([Adrian Roselli, 2026-02](https://adrianroselli.com/2026/02/you-know-what-just-dont-split-words-into-letters.html)).
+Autres options : `deepSlice` (un élément imbriqué coupé sur deux lignes), `mask`, `ignore`, `prepareText` ;
+« Avoid `text-wrap: balance` ».
+
+**`cinetique`, d'après le code.** Les nœuds d'origine (liens et écouteurs compris) sont rangés dans `.cin-lu`
+(visuellement masqué, lu) ; une copie `aria-hidden` découpée est montrée (ids retirés, liens copiés en
+`tabindex=-1`, graphèmes par `Intl.Segmenter`, largeur de chaque morceau mesurée par `Range` sur le texte d'origine,
+crénage compris). Redécoupage : un `ResizeObserver`, regroupé par image, refait la découpe si `clientWidth` change de
+0,5 px ou plus, quel que soit le mode (mot, lettre ou ligne) ; `document.fonts.ready` et `loadingdone` la refont
+pour **toutes** les instances ; l'état et le temps de l'animation en cours sont repris.
+
+**Contrôle dans Chrome** (`sonde-cinetique.mjs`, `cinetique.html`, témoins posés hors de l'écran, donc découpés et
+voilés en attente de leur entrée ; une référence identique sans `data-cinetique` à côté) :
+
+| Cas | Résultat |
+|---|---|
+| largeur 600 → 420 px | 1 redécoupage ; lignes de la copie = lignes de la référence (3 → 4) |
+| hauteur et marge changées, largeur égale | 0 redécoupage |
+| police servie avec 1,5 s de retard | 1 redécoupage à l'arrivée ; largeur du texte de référence 926,8 → 919,8 px ; écart des 15 mots copie/référence ≤ 0,03 px avant et après ; **27 autres éléments de la page, qui n'utilisent pas cette police, sont aussi redécoupés** |
+| arbre ARIA (`ariaSnapshot`) | identique à la référence : paragraphe, `emphasis`, `strong`, lien « lien dans la phrase » avec son adresse ; copie entièrement `aria-hidden` ; seul le vrai lien est focalisable |
+| Tab vers le lien découpé | le focus va bien sur le vrai lien (dans `.cin-lu`), mais **son contour de focus est invisible** (rogné par `clip-path: inset(50%)`, capture `focus-pendant.png`) ; le défilement vers le lien lance l'entrée |
+| après l'entrée et la restauration | **focus perdu** : `document.activeElement` = `body` (capture `focus-apres.png`) |
+
+**Constat.** Cinétique redécoupe après un changement de largeur ou l’arrivée d’une police et préserve les rôles
+du texte riche dans l’arbre d’accessibilité. Ces constats portent sur les essais de Presse et la comparaison avec
+le réglage par défaut documenté par GSAP. Deux défauts ont été observés : (1) un lien dans un
+élément découpé reçoit le focus sans contour visible (WCAG 2.4.7) ; (2) `restaurer()` déplace les nœuds par
+`replaceChildren`, ce qui fait perdre le focus au lien. Et une tension avec la règle 4 d'`AGENTS.md` : la tabulation
+fait défiler, le défilement lance l'entrée.
+
+**Recommandation.** Garder `cinetique` ; rien à reprendre du code de SplitText. Un petit lot de correction, à
+décider : au `focusin` dans `.cin-lu`, poser l'état final sans animation (le texte se restaure aussitôt, le contour
+redevient visible, rien n'est lancé par le clavier) ; à la restauration, rendre le focus à l'élément qui l'avait
+(`focus({ preventScroll: true })`). Facultatif : à `loadingdone`, ne redécouper que les instances dont la police vient
+d'arriver.
+
+**Limites.** Un seul préréglage par mode essayé (`monte`), une seule police tardive (Archivo servie sous un autre nom,
+écart de largeur faible : 0,8 %). SplitText n'a pas été exécuté (aucune dépendance) : la comparaison repose sur sa
+documentation. Les lecteurs d'écran réels n'ont pas été essayés (arbre d'accessibilité de Chrome seulement).
+
+### 5b — Mesure : Pretext face aux lectures DOM (2026-12-01)
+
+**Pretext, d'après ses sources** ([dépôt](https://github.com/chenglou/pretext) ; `package.json` 1.0.0, licence MIT ;
+CHANGELOG : 1.0.0 du 2026-10-14). `prepare()` segmente et mesure par `measureText` du canvas, `layout()` coupe les
+lignes sans toucher au DOM ; `@chenglou/pretext/rich-inline` accepte plusieurs polices dans un paragraphe
+(`prepareRichInline`, fragments avec `sourceStart`/`sourceEnd`), « not a general CSS inline formatting engine ».
+Gérés : `white-space` `normal`/`pre-wrap`, `word-break` `normal`/`keep-all`, espacement des lettres passé en nombre,
+césure conditionnelle. Non gérés : `hyphens: auto`, `text-wrap: balance`/`pretty`, `font-feature-settings`,
+`font-variation-settings`, bidi ; hauteurs de ligne laissées à l'appelant ; pas de position par caractère. La police
+doit être chargée avant `prepare()` (et `clearCache()` après son arrivée). Environ 40 Ko compressés (CHANGELOG).
+
+**Ce que lit le moteur.** `TextLayer.layoutInner` (mesure `presse:text-layout`) : pour chaque `[data-gl-text]`, un
+`getComputedStyle` par nœud texte et **un `Range.getClientRects()` par caractère** : il lui faut la position de chaque
+glyphe (x, y), pas seulement les retours à la ligne. Folio : `finsDeLignes` lit les rectangles d'un `Range` sur un titre
+ou une notice, au lancement d'une animation de légende.
+
+**Mesure** (`sonde-pretext.mjs --tours 15`, `index.html`, 71 conteneurs, 169 paragraphes, 18 063 glyphes ; médianes
+de 15 tours, ms ; deux largeurs) :
+
+| | 1280 × 800 | 390 × 844 |
+|---|---|---|
+| moteur, `presse:text-layout` à chaque redimensionnement (lecture + atlas + tampons) | 38,8 (n = 17) | 37,9 (n = 20) |
+| lecture DOM du moteur seule, rejouée (mise en page propre / après invalidation) | 28,0 / 29,1 | 25,2 / 28,3 |
+| Pretext `prepareRichInline`, cache vidé / plein | 5,8 (p90 18) / 1,6 | 5,4 / 1,6 |
+| Pretext, retours à la ligne de tous les paragraphes | 0,1 | 0,1 |
+| Pretext + x de chaque glyphe (`measureText` du préfixe, crénage compris) | 60,6 | 51,7 |
+| Pretext + x par somme des avances en cache (sans crénage) | 41,1 | 32,4 |
+
+Résolution de `performance.now()` : 0,1 ms (page sans isolation d'origine). Mon invalidation (largeur de `html`
+changée d'1 px) ne coûte presque rien à la lecture : le coût réel d'un redimensionnement est dans la ligne « moteur ».
+
+**Équivalence** (ligne de chaque caractère comparée au DOM ; x par rapport au début de sa ligne, alignement
+neutralisé) :
+
+- Retours à la ligne : identiques pour 133 paragraphes sur 133 sans `text-wrap: balance` aux deux largeurs (dont 51
+  en `hyphens: auto`, où le navigateur n'a pas coupé de mot ici). Avec `balance` (titres) : 34/36 à 1280 px, 22/36 à
+  390 px, Pretext ne sachant pas équilibrer.
+- Géométrie, paragraphes aux lignes identiques : écart en x médian par paragraphe 0,45 à 0,69 px, maximal 3,7 à
+  4,6 px (titres de grand corps) ; 6,8 px au plus par la somme des avances. Le moteur pose ses glyphes sur le texte DOM
+  transparent : il exige l'écart nul, qu'il a aujourd'hui par construction.
+- Témoins de texte riche (em, strong, lien, un mot à 26 px dans du 18 px, capitales espacées, ligatures, césure
+  conditionnelle, monospace) : lignes identiques, x à 1,5 px au plus ; mais y faux de 12 px sur la ligne qui porte le
+  grand mot (hauteur de ligne à la charge de l'appelant), et `font-variation-settings: 'wght' 820` donne des coupures
+  différentes et 24 px d'écart médian.
+- Folio (`folio.html`, 12 titres et notices) : `finsDeLignes` en entier ≤ 0,2 ms ; préparation Pretext 0,3 à
+  0,4 ms. Même nombre de lignes partout ; frontières 0,484 (DOM) contre 0,5 (Pretext, faute de vraie géométrie
+  verticale).
+
+**Recommandation : abandon.** Pour le moteur, Pretext ne remplace que la coupure des lignes, la partie la moins chère :
+la position de chaque glyphe reste à calculer, et la calculer à partir de Pretext coûte plus que la lecture DOM qu'on
+voulait éviter (32 à 61 ms contre 25 à 29 ms), avec 2 à 5 px d'écart et sans `balance`, variations de graisse ni
+hauteurs de ligne. Le moteur lit de toute façon la boîte de chaque conteneur dans le DOM. Pour Folio, il n'y a rien à
+gagner : moins de 0,2 ms, une fois par animation, et Pretext ne donne pas la géométrie verticale dont le masque a
+besoin. Seul périmètre où il redeviendrait pertinent : un rendu sans DOM (worker, `OffscreenCanvas`, voir « Hors
+périmètre »), et encore pour la coupure seulement. Interdit de toute façon comme dépendance d'exécution.
+
+**Limites.** Chrome seulement. La position par glyphe tirée de Pretext est celle de ma sonde (préfixe ou somme des
+avances) : Pretext n'en fournit pas, une autre méthode pourrait être plus rapide, pas plus exacte que le DOM. Les blocs
+`nowrap` et les blancs `pre` n'ont été que contournés. `index.html` et `folio.html` seulement.
+
+### 5c — Vectoriel : Slug face au MSDF des grands titres (2026-12-01)
+
+**Brevet et licence, d'après les sources primaires lues le 2026-12-01.** Ce qui suit rapporte ce que disent les
+sources ; ce n'est pas un avis juridique.
+
+- *Licence du code.* Le dépôt de référence [EricLengyel/Slug](https://github.com/EricLengyel/Slug) (deux shaders HLSL,
+  `SlugVertexShader.hlsl` et `SlugPixelShader.hlsl` ; dernier commit le 2026-04-15) est sous double licence, MIT ou
+  Apache 2.0 au choix (`LICENSE`, `LICENSE-MIT` « Copyright (c) 2017 Eric Lengyel », `LICENSE-APACHE`, `NOTICE`). Le
+  README ajoute : « If you do use this code in software that gets distributed in any way, then you are required to
+  give credit. » Pas de version WGSL.
+- *Promesse de l'auteur sur le brevet.* [« A Decade of Slug »](https://terathon.com/blog/decade-slug.html), billet du
+  2026-03-17 : brevet US 10,373,352, « I am permanently and irrevocably dedicating the Slug patent to the public
+  domain » ; d'après le billet, Terathon a déposé à l'USPTO une renonciation à la fin de la durée (formulaire SB/43),
+  effective le 2026-03-17. Le README du dépôt redit : « The patent has been dedicated to the public domain. »
+- *Statut du brevet tel que publié.* [Google Patents, US10373352B1](https://patents.google.com/patent/US10373352B1/en) :
+  « Method for rendering resolution-independent shapes directly from outline control points », Terathon Software
+  LLC, déposé le 2018-02-01, délivré le 2019-08-06, statut « Active », expiration prévue le 2038-02-01 ; aucune
+  renonciation ni événement de 2026 dans la liste lue (Google précise que ce statut est une supposition, pas une
+  conclusion juridique). Le registre de l'USPTO (Patent Center, API) n'a pas pu être consulté : accès refusé sans
+  navigateur ni clé (403, 401). La renonciation annoncée n'est donc **pas recoupée** dans un registre officiel.
+- Article d'origine : [JCGT 6(2), 2017](https://jcgt.org/published/0006/02/02/) (page vide à la lecture, métadonnées
+  non vérifiées).
+
+**Ce que fait Presse aujourd'hui.** `tools/msdf.py` fige les instances d'Archivo (900/125, 800/112, 800/100) et
+produit `public/msdf/display.png` (64 px par em, portée 8, 2080 × 730) avec `msdf-bmfont-xml -t msdf`, alpha retiré.
+Malgré le nom « MTSDF » du code, c'est un **MSDF à trois canaux** : le shader lit la médiane RGB, bord à 0,5. Corps des
+titres peints par le GPU sur `index.html` : 118 px CSS à 1280 px de large, 150 px à 1920 et au-delà, soit 300 px
+d'appareil sur un écran 2×.
+
+**Preuve par mesure et capture** (`sonde-msdf.mjs`). Le décodage du moteur (médiane, `smoothstep` sur
+`max(fwidth(d) × 0,75, 0,002)`, filtrage linéaire) rejoué dans WebGPU, contre le contour exact de la même instance
+rastérisé par Canvas 2D, recalé au quart de pixel. Canvas 2D sert d'étalon de ce que vise un rendu analytique ; ce
+n'est pas Slug. Dix glyphes (`A R a g & @ W Q % s`) :
+
+| Corps (px d'appareil) | écart de bord moyen | écart local maximal | pixels de couverture fausse de plus de 0,5 |
+|---|---|---|---|
+| 96 | 0,21 à 0,25 px | 0,86 px | 55 |
+| 400 | 0,09 à 0,15 px | 2,07 px (« & ») | 51 |
+| 1200 | 0,16 à 0,24 px | 18,9 px (« & »), 8,6 (« a »), 5,8 (« A ») | 1117 |
+
+L'écart moyen reste sous le quart de pixel à tous les corps. Les écarts locaux sont le défaut connu du MSDF aux
+angles aigus : à 1200 px, l'encoche entre les deux panses de « & » est bouchée (capture
+`msdf-1200-esperluette.png` : MSDF, contour exact, différence en rouge ; vue entière dans `-entier.png`). À 400 px,
+au-delà des corps réels de la page, ce défaut tient en 2 px.
+
+**Décision.** Garder le MSDF pour les titres actuels, qui atteignent 300 px d’appareil dans la configuration
+relevée. À 400 px, au-dessus de cette taille, l’écart moyen relevé va de 0,09 à 0,15 px et le maximum local atteint
+2,07 px sur l’esperluette. Ces mesures ne justifient pas un portage de Slug pour cet usage.
+Son adoption demanderait un portage WGSL, des textures de courbes et de bandes par instance figée, un coût par pixel qui
+grandit avec le nombre de courbes, et l'attribution demandée par le README ; la renonciation au brevet reste à
+recouper dans le registre de l'USPTO. Si des titres dépassent un jour 600 px d'appareil (agrandissement par `scale`,
+zoom), essayer d'abord les remèdes du MSDF : un vrai MTSDF (`-t mtsdf`, alpha gardé), la correction d'erreurs de
+msdfgen, un atlas de 96 px par em. Rouvrir Slug seulement si ces remèdes ne suffisent pas, après avoir consulté le
+dossier de la demande 15/885,820 sur Patent Center.
+
+**Limites.** Slug n'a pas été exécuté (pas de version WGSL ; un portage aurait été une intégration, hors lot) : ni
+son coût ni son rendu ne sont mesurés. Canvas 2D a sa propre rastérisation. Une seule instance (900/125), un GPU, sans
+transformation ni effet du moteur (encre, cinétique).
 
 ## Lot 6 — États explicites pour Folio (facultatif)
 
