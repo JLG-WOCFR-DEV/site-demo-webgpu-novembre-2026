@@ -9,6 +9,9 @@
  * d'un moteur sans filtre SVG dans `backdrop-filter` (Firefox, Safari) montre le repli « flou », sans déformation.
  * Moteur « Liquid Glass » : la couche WebGL2 reprise de Liquid Glass UI ; le ressort n'y passe pas (ses ressorts sont les
  * siens), réfraction, biseau, flou et teinte s'y traduisent (src/presse/verre.ts, `optionsLiquide`).
+ * Moteur « Optique » : l'optique de liquid-glass-web ; indice, épaisseur, profil, lumière et encre adaptative n'ont de
+ * sens que pour lui (`optionsOptique`). La fusion (`data-verre-fusion`) se règle sur un groupe de verres proches : la
+ * démo de la fiche n'en a pas, voir verre-optique.html.
  */
 import type { FicheParametres } from "./types.ts";
 
@@ -37,17 +40,38 @@ export default {
       options: [
         { valeur: "css", libelle: "CSS" },
         { valeur: "liquide", libelle: "Liquid Glass" },
+        { valeur: "optique", libelle: "Optique" },
       ],
       defaut: "css",
       attribut: "data-verre-moteur",
-      aide: "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste.",
+      aide: "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste. Optique : l'optique physique de liquid-glass-web (MIT), en filtres SVG et masques cuits.",
     },
     { cle: "vivant", type: "interrupteur", libelle: "Fond animé", groupe: "Verre", defaut: false, attribut: "data-verre-vivant", si: { champ: "moteur", valeurs: ["liquide"] }, ecriture: { oui: "", non: null }, aide: "Repeint le fond à chaque image (vidéo, canvas qui bouge derrière le verre). Plus coûteux." },
     { cle: "voile", type: "curseur", libelle: "Voile", groupe: "Verre", min: 0, max: 1, pas: 0.02, defaut: 0.6, attribut: "data-verre-voile", si: { champ: "moteur", valeurs: ["liquide"] }, aide: "Couvrance du voile du verre clair : 0 laisse tout passer, 1 couvre. Blanc sur une page claire, noir sur une page sombre (ou la teinte)." },
+    { cle: "encre", type: "interrupteur", libelle: "Encre adaptative", groupe: "Verre", defaut: false, attribut: "data-verre-encre", si: { champ: "moteur", valeurs: ["optique"] }, ecriture: { oui: "auto", non: null }, aide: "L'encre passe au clair ou au sombre selon ce qui est derrière, avec juste assez de voile pour un contraste de 4,5:1." },
     { cle: "teinte", type: "couleur", libelle: "Teinte", groupe: "Verre", defaut: "#7aa8ff", attribut: "data-verre-teinte", si: { champ: "materiau", valeurs: ["teinte"] }, aide: "Couleur du voile du verre teinté." },
     { cle: "refraction", type: "curseur", libelle: "Réfraction", groupe: "Lentille", min: 0, max: 80, pas: 1, unite: "px", defaut: 44, attribut: "data-verre-refraction", aide: "Déplacement du fond au bord, en px. 0 : plus de déformation (le flou reste)." },
     { cle: "biseau", type: "curseur", libelle: "Biseau", groupe: "Lentille", min: 6, max: 48, pas: 1, unite: "px", defaut: 18, attribut: "data-verre-biseau", aide: "Largeur de la bande du bord qui réfracte. Au centre, le fond passe sans bouger." },
     { cle: "flou", type: "curseur", libelle: "Flou", groupe: "Lentille", min: 0, max: 24, pas: 1, unite: "px", defaut: 6, attribut: "data-verre-flou", aide: "Flou du fond, appliqué après la déformation." },
+    { cle: "indice", type: "curseur", libelle: "Indice", groupe: "Optique", min: 1.15, max: 1.85, pas: 0.01, defaut: 1.5168, attribut: "data-verre-indice", si: { champ: "moteur", valeurs: ["optique"] }, aide: "Indice de réfraction (loi de Snell) : 1,33 l'eau, 1,52 le verre crown, 1,8 un verre très dense. Plus haut, le bord courbe davantage le fond." },
+    { cle: "epaisseur", type: "curseur", libelle: "Épaisseur", groupe: "Optique", min: 8, max: 40, pas: 1, unite: "px", defaut: 22, attribut: "data-verre-epaisseur", si: { champ: "moteur", valeurs: ["optique"] }, aide: "Hauteur du plateau de verre : plus épais, la lentille du bord porte plus loin et le corps s'assombrit un peu." },
+    {
+      cle: "profil",
+      type: "selecteur",
+      libelle: "Profil du bord",
+      groupe: "Optique",
+      affichage: "segments",
+      options: [
+        { valeur: "cercle", libelle: "Cercle" },
+        { valeur: "c2", libelle: "Continu" },
+        { valeur: "superellipse", libelle: "Superellipse" },
+      ],
+      defaut: "cercle",
+      attribut: "data-verre-profil",
+      si: { champ: "moteur", valeurs: ["optique"] },
+      aide: "La coupe du bord : un quart de cercle, une courbure continue, ou une superellipse (le bord plus tendu, le pli plus franc).",
+    },
+    { cle: "lumiere", type: "curseur", libelle: "Lumière", groupe: "Optique", min: -180, max: 180, pas: 5, unite: "°", defaut: -125, attribut: "data-verre-lumiere", si: { champ: "moteur", valeurs: ["optique"] }, aide: "D'où vient la lumière du reflet de bord : −90° en haut, −125° en haut à gauche." },
     { cle: "ressort", type: "curseur", libelle: "Ressort ζ", groupe: "Appui", min: 0.2, max: 1, pas: 0.02, defaut: 0.42, attribut: "data-verre-ressort", si: { champ: "moteur", valeurs: ["css"] }, aide: "Amortissement du retour d'appui : 0,2 rebondit, 1 revient sans dépasser. Fréquence fixe (4 Hz)." },
   ],
   demo: {

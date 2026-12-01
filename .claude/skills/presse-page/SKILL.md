@@ -254,11 +254,15 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | Dessin technique qui se trace, une étape à la fois : data-trace-role : construction, forme, cote, hachure, dans cet… | `data-trace` | — | DOM | pages-nav, sauf `data-presse-manuel` | boutique.html |
 | **Douceur** — des micro-interactions légères et optionnelles, CSS d'abord : subtil, expressif ou non | `data-douceur` | subtil, expressif, non | DOM | pages-nav, sauf `data-presse-manuel` | vitrine-maison.html |
 | oui : allume la micro-interaction, non : l'éteint — sur un bloc de douceur, pour ses cibles | `data-douceur-appui`, `data-douceur-entree`, `data-douceur-cascade`, `data-douceur-revele`, `data-douceur-survol`, `data-douceur-maintien`, `data-douceur-onglets`, `data-douceur-flou` | oui, non | DOM | pages-nav, sauf `data-presse-manuel` | — |
-| **Verre** — une surface de verre qui réfracte le fond au bord, avec flou, reflet de bord qui suit le pointeur et retour d'appui… | `data-verre` | clair, teinte, backdrop-filter, prefers-reduced-transparency | WebGL2 | pages-nav, sauf `data-presse-manuel` | — |
-| Moteur : css ou liquide | `data-verre-moteur`, `data-verre-vivant` | css, liquide, oui, non | WebGL2 | — | — |
+| **Verre** — une surface de verre qui réfracte le fond au bord, avec flou, reflet de bord qui suit le pointeur et retour d'appui… | `data-verre` | clair, teinte, backdrop-filter, prefers-reduced-transparency | WebGL2 | pages-nav, sauf `data-presse-manuel` | verre-optique.html |
+| Moteur : css, liquide ou optique | `data-verre-moteur`, `data-verre-vivant` | css, liquide, optique, plat, oui, non | WebGL2 | — | verre-optique.html |
 | Moteur liquide : couvrance du voile du verre clair, un nombre de 0 à 1 | `data-verre-voile` | — | DOM | — | — |
-| Règle ses verres sans être du verre : sa valeur est le matériau des verres qui n'ont pas la leur, et ses… | `data-verre-groupe` | clair, teinte | DOM | pages-nav, sauf `data-presse-manuel` | — |
-| Réfraction, flou, biseau, ressort, teinte | `data-verre-refraction`, `data-verre-flou`, `data-verre-biseau`, `data-verre-ressort`, `data-verre-teinte` | — | DOM | — | — |
+| Moteur optique : indice de réfraction, épaisseur du plateau, angle d'où vient la lumière | `data-verre-indice`, `data-verre-epaisseur`, `data-verre-lumiere` | — | DOM | — | — |
+| Moteur optique : la coupe du bord, cercle, c2 ou superellipse | `data-verre-profil` | cercle, c2, superellipse | DOM | — | — |
+| Moteur optique : auto — l'encre passe au clair ou au sombre selon ce qui est derrière, avec juste assez de voile… | `data-verre-encre` | auto | DOM | — | verre-optique.html |
+| Moteur optique : les deux verres les plus proches du groupe fusionnent en un seul quand leur écart passe sous la… | `data-verre-fusion` | non | WebGL2 | — | verre-optique.html |
+| Règle ses verres sans être du verre : sa valeur est le matériau des verres qui n'ont pas la leur, et ses… | `data-verre-groupe` | clair, teinte | DOM | pages-nav, sauf `data-presse-manuel` | verre-optique.html |
+| Réfraction, flou, biseau, ressort, teinte | `data-verre-refraction`, `data-verre-flou`, `data-verre-biseau`, `data-verre-ressort`, `data-verre-teinte` | — | DOM | — | verre-optique.html |
 | **Couloir** — les panneaux vus en perspective fuyante, comme un mur très long vu de côté — immenses et coupés au premier plan,… | `data-couloir` | — | DOM | pages-nav | couloir.html |
 | **Logo** — une matière animée sur un logo | `data-logo` | liquide-metal, gemme-fumee, chaleur, eau, verre-cannele, trame-cmjn, trame-points, tramage… | WebGL2 | pages-nav | logos.html |
 | **Menu roulant à image-tissu** — les liens défilent à la verticale, aimantés sur un titre | `data-rouleau` | — | WebGPU | pages-nav | rouleau.html |
@@ -275,6 +279,7 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | **Vitrine** — le conteneur reçoit une boutique entière, rendue par sections depuis un préréglage : maison, district, tribus ou atelier | `data-vitrine` | maison, district, tribus, atelier | DOM | à importer : `src/presse/panier.ts` | vitrine-maison.html |
 | **Système de design** — data-systeme="…" porte un système | `data-systeme` | — | DOM | pages-nav | variations.html |
 | Le bouton qui ouvre le menu Pages | `data-pages-trigger` | — | DOM | — | boutique.html |
+| Rendu | `data-verre-optique` | refracte, eclaire | DOM | — | — |
 
 ### Moteur, page, mouvement
 

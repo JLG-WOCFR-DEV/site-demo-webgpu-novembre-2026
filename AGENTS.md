@@ -13,7 +13,8 @@ toute modification.
 - **La référence** est `PRESSE.md` (chaque attribut documenté ; des tests vérifient l'accord PRESSE.md ⇄ registre ⇄ code).
 - Le reste : `src/studio/` (Studio, pages d'effet), `src/vitrine/` (boutiques), `src/createur/` (Créateur de sites),
   `src/presse/diapo*` (diaporamas), `tools/presse/` (CLI et serveur MCP), `tools/valider/` (validateur de pages),
-  `src/vendor/liquid-glass/` (code tiers repris tel quel, MIT : ne pas modifier, voir son README).
+  `src/vendor/liquid-glass/` et `src/vendor/liquid-glass-web/` (code tiers repris tel quel, MIT : ne pas modifier, voir
+  leur README ; seuls leurs adaptateurs écrits pour Presse, `couche.ts` et `surface.ts`, se modifient).
 
 ## Commandes
 

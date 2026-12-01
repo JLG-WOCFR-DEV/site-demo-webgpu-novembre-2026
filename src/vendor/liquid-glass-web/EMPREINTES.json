@@ -1,0 +1,22 @@
+{
+  "depot": "https://github.com/pavlonekrasov/liquid-glass-web",
+  "version": "0.1.4",
+  "commit": "cce668cb757f542069386634cf4eb53df2e0fcd5 2026-11-30T01:20:43+02:00",
+  "sha256": {
+    "core/color.ts": "d44a5b062d3675fdf4e1e793a4224d55661a9de6d0ee17e8dd95d17165addee8",
+    "core/cssColor.ts": "e6a52dc30bbbdba57151c36bd620bdd9b463c92da9a7b3fb0cbfda40319cf4ea",
+    "core/sdf.ts": "4729ab2340cf6b3832d3151dc2ef30e42c7081e5d68bbcd473ce319b0f9bc669",
+    "core/overlay.ts": "47e0f01a749463998c995b27ad6805ac57fd982ff18bf5d4cc38e3dd8446d86c",
+    "core/optics.ts": "f189185a9325b1a116d6c44f378f2e1741ce2ef9ac3623bfe5c81cf32e49e838",
+    "core/legibility.ts": "3064b8a7d089e2029741deda0cf6b8b518fa73e47a97397ed9a4a6f66d9915f2",
+    "core/motion.ts": "eec84df832e8691782db307236270b8f609bcda691dba1d72e31b86f2282e5a3",
+    "core/hicShaders.ts": "f995e1849f7260d4daec702726fe06f2c01d2d71d62b0d44b8372f5412dc0eeb",
+    "core/union.ts": "0840fa81b7e83914d98e46a006595592c72435de0054fd7df166edb629d60bb9",
+    "core/presets.ts": "761c4cf0aba8d90935a0b413e150f053d5ff123bf9ca2df447caa441fbfcb1a5",
+    "core/initScript.ts": "9e7a0e06d2a934ebcdeeb732948f13f0444f450f6f11f5d5416165066a1d905a",
+    "core/index.ts": "4660a048660b5698527b0aa5adc63a517cf0d0cc3be888174e4a72e86cf5cd83",
+    "engines/unionWebgl.ts": "62432af3d96fa317da884766ef442d8d793fe05ed8e645bbe1f537077634ad17",
+    "engines/webgl.ts": "55b9882711aefef2edf8d5264d874315d3b8dbc370b3526da03e5412ce79dedb",
+    "engines/touchGlow.ts": "679f7b0a67f4bf8f61f9b0b8010ef28cd73beac73c06c40ed6aa85534e2e31fc"
+  }
+}

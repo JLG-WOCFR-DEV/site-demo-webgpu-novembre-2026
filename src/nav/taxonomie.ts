@@ -69,6 +69,7 @@ export const PAGES: readonly Page[] = [
   { href: "diapo-demos.html", name: "Diaporama · démos", text: "Transitions à deux images, Magic Move, mot à mot, chiffres, laser et loupe", groupe: "sites" },
   { href: "goo.html", name: "Goo", text: "Des pièces d'interface qui fusionnent comme une pâte : menu en gouttes, onglets, goutte suiveuse", groupe: "interfaces" },
   { href: "metal.html", name: "Métal", text: "Boutons, lettres et badges en chrome liquide, cinq métaux, reflet sur le voisin", groupe: "effets", mots: ["chrome"] },
+  { href: "verre-optique.html", name: "Verre optique", text: "Le verre en optique physique : trois moteurs comparés, deux verres qui fusionnent, une encre qui suit le fond", groupe: "interfaces", mots: ["liquid glass", "réfraction"] },
   { href: "voix.html", name: "La voix", text: "Une lueur qui monte avec la voix sous un champ de saisie, puis balaie pendant la réponse", groupe: "interfaces", mots: ["micro"] },
   { href: "folio.html", name: "Folio", text: "Tirages en bande, en grille et en album, recherche et filtres de collection", groupe: "effets" },
   { href: "ruban.html", name: "Ruban", text: "Une bande d'images qui se vrille, se comprime, se bombe ; une lentille qui passe ; une roue de vignettes", groupe: "effets" },
