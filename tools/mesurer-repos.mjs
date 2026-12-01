@@ -2,13 +2,14 @@
 /**
  * Presse — ce que coûte une page immobile : le moteur de page continue-t-il de rendre quand rien ne bouge ?
  *
- *   npm run build && node tools/mesurer-repos.mjs [--logiciel] [--duree 5] [--json sortie.json] [--only regex]
+ *   npm run build && node tools/mesurer-repos.mjs [--logiciel] [--duree 5] [--json sortie.json] [--only regex] [--scene-rendue]
  *
  * Pour chaque page (et variante), après chargement, on attend que le moteur trouve le calme (cadence au repos,
  * src/gpu/cadence.ts : `calme` dans __presse.moteur().cadence), 20 s au plus, puis 1 s ; « calme » dit après combien de
  * secondes (les transitions d'impression finissent en 8 à 10 s). Puis, sans aucune entrée, pendant `--duree` secondes :
  *   rappels/s   rappels requestAnimationFrame du moteur (__presse.moteur().rappels)
  *   images/s    images rendues, donc soumises au GPU (__presse.moteur().images)
+ *   gardées/s   images dont la scène a été gardée : seul l'effet final rejoué (__presse.moteur().cadence.gardees)
  *   raf/s       tous les rappels requestAnimationFrame de la page (moteur, composants, modules)
  *   cpu ms/im   temps JS du moteur par image (moyenne glissante du moteur)
  *   gpu ms/im   temps GPU par image (timestamp-query ; « — » sans)
@@ -30,6 +31,8 @@ const opt = (k, d) => {
 const duree = +opt("duree", 5);
 const only = opt("only", "") ? new RegExp(opt("only", "")) : null;
 const logiciel = a.includes("--logiciel");
+// --scene-rendue : la scène est rendue à chaque image (?presse-scene=rendue), pour comparer à la scène gardée.
+const requete = a.includes("--scene-rendue") ? "?presse-scene=rendue" : "";
 
 /** Une variante réécrit l'attribut data-presse-effects de la page servie (null : la page telle quelle). */
 const PAGES = [
@@ -90,7 +93,7 @@ for (const P of PAGES) {
     };
   });
   if (P.effets !== null) {
-    await ctx.route(`**/${P.page}`, async (route) => {
+    await ctx.route((u) => u.pathname.endsWith(`/${P.page}`), async (route) => {
       const r = await route.fetch();
       let html = await r.text();
       html = /data-presse-effects="[^"]*"/.test(html)
@@ -102,7 +105,7 @@ for (const P of PAGES) {
   const p = await ctx.newPage();
   const erreurs = [];
   p.on("pageerror", (e) => erreurs.push(e.message));
-  await p.goto(new URL(P.page, base).href, { waitUntil: "load" });
+  await p.goto(new URL(P.page + requete, base).href, { waitUntil: "load" });
   const pret = await p
     .waitForFunction(() => document.documentElement.classList.contains("gl-on") && typeof window.__presse?.moteur === "function", null, { timeout: 20000 })
     .then(() => true)
@@ -177,6 +180,7 @@ for (const P of PAGES) {
     nom: P.nom,
     rappels: (m1.rappels - m0.rappels) / s,
     images: (m1.images - m0.images) / s,
+    gardees: typeof m1.cadence?.gardees === "number" ? (m1.cadence.gardees - (m0.cadence?.gardees ?? 0)) / s : null,
     raf: (m1.raf - m0.raf) / s,
     cpu: m1.cpu,
     gpu: m1.gpu,
@@ -198,7 +202,7 @@ const f = (v, d = 1) => (v === null || v === undefined ? "—" : v.toFixed(d));
 console.log(`Navigateur : ${canal} ${version}`);
 console.log(`Adaptateur : ${adaptateur}${logiciel ? " (SwiftShader : temps non représentatifs)" : ""}`);
 console.log(`Fenêtre : ${duree} s sans entrée, une fois le moteur au calme (20 s au plus) ; 1440 × 900, dpr 1.\n`);
-console.log(["page".padEnd(30), "rappels/s", "images/s", "raf/s", "cpu ms/im", "gpu ms/im", "fil ms/s", " calme", "image"].join("  "));
+console.log(["page".padEnd(30), "rappels/s", "images/s", "gardées/s", "raf/s", "cpu ms/im", "gpu ms/im", "fil ms/s", " calme", "image"].join("  "));
 for (const l of lignes) {
   if (l.erreur) {
     console.log(`${l.nom.padEnd(30)}  ${l.erreur}`);
@@ -209,6 +213,7 @@ for (const l of lignes) {
       l.nom.padEnd(30),
       f(l.rappels).padStart(9),
       f(l.images).padStart(8),
+      f(l.gardees).padStart(9),
       f(l.raf).padStart(5),
       f(l.cpu, 2).padStart(9),
       f(l.gpu, 2).padStart(9),

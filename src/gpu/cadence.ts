@@ -16,6 +16,8 @@
  * comme mouvement. Ce qui change ailleurs que dans les données, et sans entrée, est rattrapé à la tranche suivante
  * (film) ou au contrôle (sommeil).
  *
+ * Au calme, une image du film peut de plus garder sa scène (`garderScene`) : seul l'effet final est rejoué.
+ *
  * Module sans DOM ni GPU : testé sous node.
  */
 export const FILM = 24;
@@ -80,6 +82,52 @@ export type EtatDebut = {
   /** L'heure de l'image, en secondes (celle que lisent les shaders). */
   t: number;
 };
+
+/**
+ * La scène gardée : au calme, quand la scène n'a pas changé et ne lit pas l'heure, le moteur ne rejoue que l'effet
+ * final (« composite ») sur les textures `scene` et du bloom laissées par l'image précédente. Le grain et les autres
+ * effets de l'effet final, qui lisent leur propre heure, continuent de bouger.
+ */
+export type SceneRendue = {
+  /** Taille de la scène : largeur et hauteur (px), densité de pixels. */
+  w: number;
+  h: number;
+  dpr: number;
+  /** L'empreinte des envois de l'image juste avant l'encodage de la scène. */
+  empreinte: number;
+};
+
+export type EtatScene = SceneRendue & {
+  /** Une lecture de l'heure joue dans la scène de l'image (plans en onde, lettres en vague, feu, plaques procédurales). */
+  animee: boolean;
+  /** Une simulation tourne (lettres de l'ouverture, encre, fluide). */
+  simule: boolean;
+  /** Les traces (matières, froissé) avancent d'un pas. */
+  traces: boolean;
+  /** Une texture a été téléversée pendant l'image. */
+  televerse: boolean;
+  /** La mise en page est refaite dans l'image. */
+  miseEnPage: boolean;
+  /** Une capture (vidéo, instantané) est en cours. */
+  capture: boolean;
+  /** Le sommaire est ouvert. */
+  sommaire: boolean;
+  /** La cadence est au calme (`cadence().calme`). */
+  calme: boolean;
+  /** Le rendu de la scène est forcé (débogage : `?presse-scene=rendue`). */
+  forcee: boolean;
+};
+
+/**
+ * Garder la scène de l'image précédente (`prec` : la dernière scène rendue, null s'il n'y en a pas) ? Vrai seulement
+ * si rien de ce qui la dessine n'a pu changer ; au moindre doute, elle est rendue.
+ */
+export function garderScene(prec: SceneRendue | null, e: EtatScene): boolean {
+  if (!prec || e.forcee) return false;
+  if (prec.w !== e.w || prec.h !== e.h || prec.dpr !== e.dpr || prec.empreinte !== e.empreinte) return false;
+  if (e.animee || e.simule || e.traces || e.televerse || e.miseEnPage || e.capture || e.sommaire) return false;
+  return e.calme;
+}
 
 export function cadence(o: { film?: number; grace?: number; calme?: number } = {}) {
   const film = o.film ?? FILM;

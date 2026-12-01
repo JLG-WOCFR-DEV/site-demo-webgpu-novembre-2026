@@ -1,0 +1,237 @@
+# Presse — feuille de route du framework (moteur, mouvement, plateforme)
+
+Rédigée le 2026-12-01, après le travail sur le repos du moteur (cadence film, sommeil) et sur Folio. Elle complète
+`docs/ROADMAP-STUDIO.md` (qui traite du Studio) : ici, le moteur de page, les primitives de mouvement et ce que le
+navigateur sait désormais faire seul. Les idées viennent d'autres frameworks (PixiJS v8, Three.js, GSAP, Motion,
+TypeGPU, Astro, Rive) ; chaque lot dit ce qu'on leur prend et ce qu'on ne prend pas.
+
+Les numéros de ligne cités sont ceux du 2026-12-01 : chercher par nom (étiquette de l'étape, nom de fonction), pas
+par numéro.
+
+## Règles communes à tous les lots
+
+- `AGENTS.md` s'applique : français partout, jamais le mot interdit de la règle 3 (dire « étapes » ou « effets »),
+  `src/vendor/` et `public/legacy/` intouchés.
+- Après chaque lot : `npx tsc --noEmit -p .`, `npm test`, `npm run valider` (0 erreur, pas d'avertissement de plus
+  que 453), `npm run build`. Effet modifié : `npm run mesurer:effets` puis `npm run skill:tableau`.
+- Sous Windows, `npm test` de `origin/main` ne lance aucun test (guillemets simples) : la copie de travail a le
+  correctif dans `package.json`. En cas de doute :
+  `node --experimental-strip-types --test "src/**/*.test.ts" "tools/presse/*.test.ts" "tools/gpu-verifier/*.test.ts"`.
+- Mesures dans un vrai navigateur : Chrome installé (`channel: "chrome"` de Playwright), jamais le Chromium fourni
+  (pas de `dxil.dll`, donc pas de WebGPU). Outil : `npm run build && node tools/mesurer-repos.mjs --canal chrome`.
+- Un lot = un changement vérifiable seul. Pas de refonte au passage. Un critère non tenu se dit, avec la mesure.
+- Mouvement réduit : réduit sans tout couper. Clavier : jamais d'animation.
+
+## Vue d'ensemble
+
+| Lot | Quoi | D'après | Risque | État |
+|---|---|---|---|---|
+| 1a | Scène gardée : au calme, ne rejouer que l'effet final | PixiJS v8 (calques mis en cache), Three.js | moyen | fait (critères vérifiés le 2026-12-01) |
+| 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | à faire, après 1a mesuré |
+| 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | à faire |
+| 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | à faire |
+| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | étude d'abord |
+| 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
+| 6 | États explicites pour Folio | Rive | faible | facultatif |
+
+Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
+
+---
+
+## Lot 1a — Scène gardée
+
+**Constat.** Au calme, le moteur rend 24 images par seconde (`src/gpu/cadence.ts`). Chaque image rejoue tout :
+calcul, scène (`beginRenderPass` étiqueté « scene »), les étapes du bloom (`runStep`), puis l'effet final
+(« composite »). Or, la plupart du temps, seul le grain change (`floor(u.res.w * 24.0)` dans `COMPOSITE`). Les
+textures `scene` et du bloom persistent d'une image à l'autre : on peut les relire sans les redessiner.
+
+**Ce qu'on prend.** L'idée des « render groups » de PixiJS v8 : un calque qui n'a pas changé n'est pas redessiné.
+**Ce qu'on ne prend pas** : un graphe de scène, ni des `GPURenderBundle` (la scène de Presse tient en quelques
+dizaines d'appels).
+
+**À faire** (`src/gpu/engine.ts`, `src/gpu/cadence.ts`).
+
+1. Recenser tout ce qui fait dépendre la **scène** de l'heure. Les quatre lectures de `frame.viewport.w` dans
+   `src/gpu/wgsl.ts` : `PLANE` (`fx_uv`, effets de survol et de révélation des photos), `GLYPH` (vague, révélation
+   des lettres), `FIRE`, `PROC`. Pour chacune, écrire la condition côté moteur qui dit « cette lecture joue dans
+   l'image en cours » (par exemple `procs > 0`, `fires > 0`, `settings.glyph.wave > 0` et des lettres à l'écran,
+   une révélation de lettres en cours, un plan dont l'effet est actif). Les regrouper dans un booléen `sceneAnimee`
+   calculé pendant la collecte des données de l'image. En cas de doute sur une lecture : la compter comme animée.
+2. Relever l'empreinte **de la scène** : la valeur de `empreinte` juste avant l'encodage de l'étape « scene »
+   (toutes les écritures de tampons de la scène sont faites à ce point ; celles de `procBuf` et `fireBuf`, faites
+   plus tard, impliquent `sceneAnimee`). La comparer à celle de l'image précédente.
+3. La scène est **gardée** si, à la fois : l'image précédente a rendu la scène à la même taille (`w`, `h`, `dpr`),
+   l'empreinte de scène est identique, `!sceneAnimee`, `!simule`, `!traceOn`, `!televerse`, pas de mise en page
+   (`needLayout`), pas de capture (`recorder`, `snapshot.busy`), sommaire fermé (`!menuOpen`), et le moteur est au
+   calme (`cad.calme`). Sinon elle est rendue comme aujourd'hui.
+4. Scène gardée : ne pas ouvrir l'étape de calcul, ni « scene », ni les étapes du bloom. L'effet final, les boîtes,
+   `slideTr.draw` et `slideTr.capture` restent. Les groupes de mesure 0 à 4 (`ts`) sont comptés comme sautés dans la
+   moyenne (`skipped`, à la lecture de `reader`).
+5. Compteur : `__presse.moteur().cadence.gardees` (images dont la scène a été gardée), affiché par
+   `tools/mesurer-repos.mjs` (colonne « gardées/s »).
+6. Tests (`src/gpu/cadence.test.ts` ou un module pur à côté) : la décision « gardée » sortie du moteur en fonction
+   pure, testée sous Node — chaque condition du point 3 fait repasser à « rendre ».
+
+**Critères.**
+
+- `presse.html`, `conference.html`, `diapo-demos.html`, `index.html` au repos : la colonne « gardées/s » est donnée
+  pour chaque page ; pour chaque page où elle vaut 0, la raison est nommée (quelle lecture de l'heure joue).
+- Image identique : deux captures d'une même tranche du film, scène gardée et scène rendue (un drapeau de débogage
+  `?presse-scene=rendue` force le rendu), sont identiques au pixel sur `presse.html` sans effets (`aucun`) et avec
+  le grain seul.
+- Temps GPU par image (« gpu ms/im ») avant et après, sur les mêmes pages. Pas de promesse chiffrée : la mesure.
+- Un défilement, un survol de photo, un redimensionnement : la scène est rendue à la première image (compteur
+  `gardees` figé pendant le geste), et rien ne reste figé à l'écran.
+- Mouvement réduit : inchangé (le moteur dort).
+
+**Risques.** Une lecture de l'heure oubliée fige une animation au calme : d'où le recensement et le drapeau de
+débogage. `getCurrentTexture()` reste appelé à chaque image rendue.
+
+### Vérification locale du lot 1a
+
+Mesure dans Chrome 158 sur GPU NVIDIA Lovelace, à 1 440 × 900 et DPR 1. Chaque mode a tourné cinq secondes au repos sur le même build. Le témoin utilise `?presse-scene=rendue`. Un seul relevé par mode donne un ordre de grandeur.
+
+| Page | Scènes réutilisées/s | GPU avec rendu forcé (ms/image) | GPU en mode normal (ms/image) |
+|---|---:|---:|---:|
+| Presse | 23,9 | 0,10 | 0,07 |
+| Conférence | 24,0 | 0,56 | 0,14 |
+| Diapo démos | 24,1 | 0,38 | 0,11 |
+| Index | 0,0 | 0,40 | 0,48 |
+
+L’index contient le spécimen typographique animé. Le réglage de vague actif suffit à demander le rendu de la scène, même quand les données envoyées par le CPU restent stables. En mouvement réduit sur Presse, le moteur indique le sommeil dans les deux modes, avec une image visuellement fixe.
+
+Sur Presse, à heure simulée identique, la comparaison des captures donne zéro pixel différent sans effets et avec le grain seul (428 scènes réutilisées dans chaque essai). Pendant le défilement et le survol animé en onde, le compteur de réutilisation reste fixe.
+
+**Première image après une entrée** (2026-12-01, sonde exacte à l'image : une boucle `requestAnimationFrame` de la page relève les compteurs du moteur à chaque image de l'écran, l'heure de l'entrée est notée dans la page ; la sonde passe avant le moteur dans chaque image, l'écart de compteurs est donc attribué à l'image moteur qui suit le relevé). Sur `presse.html` sans effets, `presse.html` grain seul, `conference.html` et `diapo-demos.html`, pour un déplacement du pointeur, un cran de molette, un redimensionnement et une mutation du DOM par minuterie sans aucune entrée : la première image rendue après l'entrée redessine la scène dans les 16 cas, ainsi que les trois suivantes. La raison est dans le code : toute entrée passe par `reveiller()`, qui fait tomber le calme (test `cadence.test.ts`) ; une mutation sans entrée change l'empreinte des données de la scène.
+
+Critère clos. Restent hors du lot 1a : l'index, où la vague du spécimen garde la scène animée (c'est voulu), et le coût du script par image (lot 1b).
+
+## Lot 1b — Image légère
+
+**Constat.** Même scène gardée, chaque image du film relit le DOM (`getBoundingClientRect`, `querySelectorAll`) et
+réécrit les tampons : environ 0,6 ms de script par image, soit le plus gros du coût restant au repos (mesure du
+2026-11-30 : 16 à 30 ms/s de script sur `index.html`).
+
+**À faire**, seulement si 1a est en place et mesuré.
+
+1. Quand la scène a été gardée à l'image précédente et qu'aucun réveil n'est survenu, l'image du film suivante est
+   **légère** : mettre à jour la seule heure de l'effet final (`postData[3]`), écrire `postBuf`, rejouer l'effet
+   final. Pas de collecte, pas de lecture du DOM.
+2. Ce que l'image légère ne voit plus doit la réveiller : brancher `veille` (le `MutationObserver` du sommeil)
+   pendant ce régime aussi, et écouter `transitionrun`, `animationstart` et `scrollend` sur `document` (ils
+   remontent) en plus de `EVENTS_REVEIL`.
+3. Filet : une image complète toutes les `CONTROLE_FILM_MS` (250 ms). Si son empreinte de scène diffère, retour à
+   chaque image comme aujourd'hui.
+4. Compteur `cadence.legeres`, colonne « légères/s » dans `tools/mesurer-repos.mjs`.
+
+**Critères.**
+
+- Fil principal au repos (« fil ms/s ») avant et après sur les quatre pages ; « cpu ms/im » donné séparément pour
+  les images légères et complètes.
+- Un test dans Chrome : au calme, changer un style par minuterie (une classe posée après 2 s) et lancer une
+  transition CSS sur un élément `data-gl-text` — dans les deux cas, l'écran suit en moins de 300 ms.
+- Les compteurs du repos restent cohérents : `images` compte les deux sortes d'images.
+
+**Risques.** Un mouvement du DOM sans mutation, sans événement et sans animation CSS (une position changée par une
+police qui finit de charger, par exemple) n'est vu qu'au filet : 250 ms de retard au pire. C'est le prix ; s'il se
+voit, on garde 1a seul.
+
+---
+
+## Lot 2 — Tailles des tampons GPU vérifiées contre le WGSL
+
+**Constat.** Le moteur écrit ses uniformes par position (`postData.set([...], 12)`, `frameData[3]` masqué dans
+l'empreinte parce que « l'indice 3 est l'heure »). Les tailles des tampons sont des littéraux (`size: 80`, `size:
+64`…). Un champ ajouté à une structure WGSL sans toucher au moteur ne lève aucune erreur : `gpu:verifier` compile le
+WGSL, il ne compare pas les tailles.
+
+**Ce qu'on prend.** De TypeGPU, l'idée qu'une structure et son tampon ont une seule définition. **Ce qu'on ne
+prend pas** : TypeGPU lui-même ni TSL — le WGSL reste écrit à la main, lu par `gpu:verifier`.
+
+**À faire.**
+
+1. `src/gpu/disposition.ts` (sans DOM ni GPU) : lire les `struct` d'une source WGSL et calculer taille et
+   alignement selon les règles du langage (`f32`, `u32`, `i32`, `vec2f`, `vec3f`, `vec4f`, `mat3x3f`, `mat4x4f`,
+   tableaux de taille fixe, structures imbriquées), et le décalage de chaque champ. Les tailles interpolées
+   (`${MAX_STAGES}`) sont déjà résolues dans les chaînes exportées.
+2. `src/gpu/disposition.test.ts` : les règles (cas d'école : `vec3f` suivi d'un `f32`, tableau de `vec3f`), puis
+   l'accord avec le moteur — pour chaque tampon uniforme à taille fixe du moteur (`frameBuf` ↔ `Frame`, `inkBuf` ↔
+   `InkU`, le tampon de l'effet final ↔ `Post`, `layersBuf`, et ceux qu'on trouvera), taille du tampon = taille de
+   la structure, longueur du `Float32Array` = taille / 4.
+3. Pour que le test voie les tailles : les sortir du moteur dans une table exportée (`TAILLES` dans
+   `src/gpu/engine.ts` ou un module voisin), utilisée par `createBuffer` et par les `Float32Array`. Aucun autre
+   changement dans le moteur.
+4. Les deux indices masqués dans l'empreinte (`frameData[3]`, `postData[3]`) sont vérifiés par le test : décalage
+   du champ qui porte l'heure / 4 + 3.
+
+**Critères.** Le test échoue si on ajoute un `vec4f` à `Frame` dans une copie de la source ; il réussit sur le
+dépôt. Aucun changement de rendu (`npm run gpu:verifier` si le pilote logiciel est là ; sinon le dire).
+
+---
+
+## Lot 3 — `flip.ts` : déplacer des éléments sans qu'ils se croisent
+
+**Constat.** Recherche du 2026-12-01 : seuls `folio.ts` (cartes, vignettes, cadrage de la photo) et `flight.ts`
+écrivent à la main « relever, poser, jouer ». Ce n'est donc pas une dette répandue ; le gain est de mettre sous
+test ce qui a cassé deux fois dans Folio : l'ordre de la vague (une vignette passait sur sa voisine) et la reprise
+d'un mouvement interrompu.
+
+**Ce qu'on prend.** De GSAP Flip et de Motion : relever l'état peint, poser l'état final, animer l'écart, reprendre
+depuis ce qui est à l'écran. **Ce qu'on ne prend pas** : l'animation de taille, le changement de parent.
+
+**À faire.**
+
+1. `src/presse/flip.ts`, en deux parties : une partie pure (`planVague` : étant donné les positions de départ et
+   d'arrivée d'une file d'éléments sur un axe, le sens, l'écart de cascade et le plafond, rendre le retard de
+   chacun — la tête de file d'abord) et une partie DOM mince (`relever`, `jouerEcart`).
+2. `src/presse/flip.test.ts` : la propriété « aucun élément ne passe sur son voisin » vérifiée par simulation
+   (courbe `cubic-bezier(0.23,1,0.32,1)` échantillonnée) pour des files montantes, descendantes, avec des éléments
+   immobiles au milieu et des éléments hors champ ; la reprise (départ = position peinte).
+3. Folio utilise `flip.ts` pour `vaguer` et `deplacerCartes`. `flight.ts` n'est pas touché.
+
+**Critères.** `tools/visual/folio-interactions.mjs` réussit sans modification de ses assertions. Le poids de Folio
+(`couts.json`) ne grossit pas de plus de 0,3 Ko.
+
+---
+
+## Lot 4 — Ce que le navigateur fait seul (étude, puis un essai par point)
+
+Rien de tout cela n'est dans le dépôt (recherche du 2026-12-01 : ni `@view-transition`, ni `animation-timeline`,
+ni `speculationrules`). Chaque point commence par une note d'une page dans ce fichier (support des navigateurs
+vérifié à la date de l'étude, ce que ça remplace, ce que ça casse), avant tout code.
+
+- **4a — Règles de spéculation.** Précharger (`prefetch`, pas `prerender` : une page prérendue lancerait son moteur
+  WebGPU cachée) les pages liées, au survol. Émis par le build à côté de `pages-nav`. Chromium seulement, sans effet
+  ailleurs. Critère : le délai entre le clic et la première image de la page suivante, mesuré avant et après.
+- **4b — Transitions entre pages.** `flight.ts` fait voler une photo d'une page à l'autre à la main
+  (`sessionStorage`, script en ligne, `pageswap`). Étudier si `@view-transition { navigation: auto }` avec
+  `view-transition-name` peut porter ce vol là où il existe, `flight.ts` restant le repli. Risque : deux systèmes
+  qui se marchent dessus ; l'essai se fait derrière un attribut (`data-flight-natif`).
+- **4c — Révélations au défilement en CSS.** Recenser les révélations du DOM pilotées par JavaScript (module
+  `douceur`, `data-douceur-revele`) ; celles qui ne font que suivre le défilement peuvent passer à
+  `animation-timeline: view()` sous `@supports`, hors du fil principal.
+
+## Lot 5 — Texte (étude seulement)
+
+- **Découpage** : comparer `cinetique` (lignes, mots, lettres) à SplitText de GSAP sur deux points — redécoupage
+  seul au redimensionnement et à l'arrivée des polices, texte laissé lisible aux lecteurs d'écran.
+- **Mesure** : Pretext calcule les retours à la ligne sans mise en page. À évaluer contre les lectures de rectangles
+  du moteur (`relayout`) et de Folio (`finsDeLignes`) : gain mesuré sur `index.html`, ou abandon.
+- **Vectoriel** : Slug (rendu exact des courbes des lettres). Vérifier d'abord le statut du brevet, puis comparer au
+  MTSDF sur les très grands titres.
+
+Livrable : une note par point, avec une mesure ou une capture. Pas de code dans le dépôt sans décision.
+
+## Lot 6 — États explicites pour Folio (facultatif)
+
+Folio tient son état dans des drapeaux (`bascule`, `voiles`, `geste`, `rappel`, `finMolette`). Une petite machine à
+états (repos, glisse, lancer, dissolution, révélateur) rendrait les interruptions lisibles. À ne faire que si un
+nouveau défaut d'interruption apparaît : aujourd'hui le test Chrome les couvre.
+
+---
+
+## Hors périmètre
+
+- Rendu dans un worker (`OffscreenCanvas`) : le moteur lit le DOM à chaque image ; à reconsidérer après 1b.
+- Un graphe de scène, un langage de shaders en TypeScript, un routeur à la place du navigateur.
+- Toute dépendance d'exécution nouvelle.

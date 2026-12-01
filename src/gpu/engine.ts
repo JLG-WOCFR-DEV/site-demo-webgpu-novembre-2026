@@ -11,7 +11,7 @@ import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedA
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
-import { cadence, CONTROLE_MS, Empreinte, jusquALaTranche } from "./cadence.ts";
+import { cadence, CONTROLE_MS, Empreinte, garderScene, jusquALaTranche, type SceneRendue } from "./cadence.ts";
 import { EVENTS_REVEIL } from "./sommeil.ts";
 import { SlideTransitionPass, type VagueOptions } from "./slide-transition.ts";
 
@@ -901,7 +901,12 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     return i;
   };
   // Pourquoi le moteur rend (mesure : __presse.moteur().cadence).
-  const raisons = { reveils: 0, horsImage: 0, donnees: 0, simulation: 0, televersement: 0, sautees: 0 };
+  // `gardees` : images dont la scène a été gardée (seul l'effet final rejoué, voir garderScene).
+  const raisons = { reveils: 0, horsImage: 0, donnees: 0, simulation: 0, televersement: 0, sautees: 0, gardees: 0 };
+  // La dernière scène rendue (taille, empreinte) : une image au calme qui la retrouve identique la garde.
+  let scenePrec: SceneRendue | null = null;
+  // Débogage : ?presse-scene=rendue rend la scène à chaque image (comparaison au pixel avec la scène gardée).
+  const sceneForcee = new URLSearchParams(location.search).get("presse-scene") === "rendue";
   // Endormi, le moteur ne voit plus le DOM bouger : une classe ou un style changés par une minuterie (un diaporama
   // qui avance seul) ne donnent aucune entrée. Un observateur, branché pendant le seul sommeil, le réveille.
   let observe = false;
@@ -1028,6 +1033,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     empreinte.debut();
     enImage = true;
     televerse = false;
+    // Scène gardée : ce qui oblige à la rendre, relevé avant que l'image ne le consomme.
+    const miseEnPage = needLayout || canvas.width !== w || canvas.height !== h || nextDpr !== dpr;
+    const capture = recorder !== null || snapshot.busy;
+    // Les lectures de l'heure dans la scène (frame.viewport.w, src/gpu/wgsl.ts), relevées pendant la collecte.
+    let sceneAnimee = false;
     if (canvas.width !== w || canvas.height !== h || nextDpr !== dpr) {
       canvas.width = w;
       canvas.height = h;
@@ -1111,6 +1121,15 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       const sc0 = ow > 0 && r.width > 0 ? r.width / ow : 1;
       const sc = Math.abs(sc0 - 1) < 0.002 ? 1 : sc0;
       elemData.set([r.left, r.top, e.rv ? reveal : ease(reveal), e.fx, e.count, hideSpecimen ? 0 : inlineOpacity(e.el), morph, e.kin, e.rv, e.lh, e.lines, e.w0, sc, 0, 0, 0], i * 16);
+      // GLYPH lit l'heure : spécimen en vague (fx 2, réglage glyph.wave ; où qu'il soit : l'éparpillement déplace ses
+      // lettres loin de sa boîte), cinétique « vague » (kin 4, sans fin) et « vitesse » (kin 2, sous le défilement :
+      // frame.motion.x, ici `slip`) pour un élément proche de l'écran. Mouvement réduit : l'heure vaut 0.
+      if (!reduced && !sceneAnimee) {
+        if (e.fx > 1.5 && settings.glyph.wave !== 0) sceneAnimee = true;
+        else if (r.bottom > -240 && r.top < cssH + 240 && r.right > -240 && r.left < cssW + 240) {
+          if (e.kin === 4 || (e.kin === 2 && Math.abs(slip) > 1e-4)) sceneAnimee = true;
+        }
+      }
       if (settings.dom.boxes && r.bottom > 0 && r.top < cssH) boxes.push(r.left, r.top, r.width, r.height, 0, 0.627, 0.863, 0.9);
     });
     if (elemBuf && elems.length) device.queue.writeBuffer(elemBuf, 0, elemData, 0, elems.length * 16);
@@ -1161,6 +1180,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       if (p.revealMode && p.revealT0 < 0 && r.top < cssH * 0.85 && r.bottom > 0) p.revealT0 = now;
       if (p.revealMode && p.revealT0 >= 0) p.reveal = reduced ? 1 : Math.min(1, (now - p.revealT0) / 1300);
       const fx = [p.hoverMode, p.revealMode, p.reveal, (images.plates.indexOf(p) * 0.618) % 1];
+      // PLANE lit l'heure (fx_uv) pour le seul survol « onde » (3), tant que le survol n'est pas éteint (> 0,001).
+      // Les révélations et les autres survols avancent par les données (empreinte), pas par l'heure.
+      if (p.hoverMode === 3 && p.hover > 0.001 && !reduced) sceneAnimee = true;
       // L'ombre naît avec l'image.
       const shadowK = p.revealMode ? Math.min(1, p.reveal * 1.6) : 1;
       // Chapitre 02 : l'épreuve se décolle au réglage, et d'un souffle au survol.
@@ -1531,7 +1553,46 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const inkAnime = inkOn && !reduced && inkVitesse > 0;
     // Une simulation fait avancer un état qui vit sur le GPU : l'empreinte des données ne le voit pas, c'est un mouvement.
     simule = heroSim || inkAnime || (inkOn && reduced && !inkPrerolled) || !!fluidPlate;
-    if (heroSim || inkOn || fluidPlate) {
+    if (inkOn && inkBox) {
+      // Les uniformes de l'encre, écrits à chaque image où elle est à l'écran, scène gardée ou non : l'empreinte d'une
+      // image reste la même d'une sorte d'image à l'autre.
+      // Figée (étalée, ou mouvement réduit) : pas de temps qui passe, des données identiques d'une image à l'autre.
+      const motionScale = reduced ? 0 : inkVitesse;
+      inkTime += dt * motionScale;
+      const aspect = inkBox.height / Math.max(1, inkBox.width);
+      const inside = inkInside;
+      inkData.set([dt * motionScale, inkTime, inkCount, aspect], 0);
+      inkData.set([inkBox.left, inkBox.top, inkBox.width, inkBox.height], 4);
+      inkData.set([(pointer.x - inkBox.left) / inkBox.width, ((pointer.y - inkBox.top) / inkBox.width), inside ? 1 : 0, settings.ink.stir], 8);
+      inkData.set([pvx / inkBox.width, pvy / inkBox.width, settings.ink.flow, 2.4], 12);
+      device.queue.writeBuffer(inkBuf, 0, inkData);
+    }
+
+    /*
+     * Scène gardée (garderScene, cadence.ts) : au calme, une scène identique à la dernière rendue et qui ne lit pas
+     * l'heure n'est pas redessinée ; l'effet final relit les textures `scene` et du bloom laissées par celle-ci.
+     * L'empreinte est relevée ici : les envois que la scène lit sont faits (ceux de procBuf et fireBuf, plus bas,
+     * rendent la scène animée ; ceux de simBuf et traceBuf ne se font qu'en simulation).
+     */
+    // PROC (plaques procédurales) et FIRE (matières qui brûlent) lisent l'heure dès qu'ils sont dessinés.
+    if (procs > 0 || (fires > 0 && settings.matter.intensity > 0)) sceneAnimee = true;
+    const sceneCourante: SceneRendue = { w, h, dpr, empreinte: empreinte.valeur };
+    const garde = garderScene(scenePrec, {
+      ...sceneCourante,
+      animee: sceneAnimee,
+      simule,
+      traces: traceOn,
+      televerse,
+      miseEnPage,
+      capture,
+      sommaire: menuOpen,
+      calme: cad.calme,
+      forcee: sceneForcee,
+    });
+    if (garde) raisons.gardees++;
+    else scenePrec = sceneCourante;
+
+    if (!garde && (heroSim || inkOn || fluidPlate)) {
       const cp = enc.beginComputePass({ label: "calcul", timestampWrites: ts(0, "both") });
       if (heroSim && heroBox) {
         const sub = 2;
@@ -1559,16 +1620,6 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         });
       }
       if (inkOn && inkBox) {
-        // Figée (étalée, ou mouvement réduit) : pas de temps qui passe, des données identiques d'une image à l'autre.
-        const motionScale = reduced ? 0 : inkVitesse;
-        inkTime += dt * motionScale;
-        const aspect = inkBox.height / Math.max(1, inkBox.width);
-        const inside = inkInside;
-        inkData.set([dt * motionScale, inkTime, inkCount, aspect], 0);
-        inkData.set([inkBox.left, inkBox.top, inkBox.width, inkBox.height], 4);
-        inkData.set([(pointer.x - inkBox.left) / inkBox.width, ((pointer.y - inkBox.top) / inkBox.width), inside ? 1 : 0, settings.ink.stir], 8);
-        inkData.set([pvx / inkBox.width, pvy / inkBox.width, settings.ink.flow, 2.4], 12);
-        device.queue.writeBuffer(inkBuf, 0, inkData);
         cp.setPipeline(inkSimPipe);
         cp.setBindGroup(0, inkSimBind);
         if (inkAnime) {
@@ -1594,94 +1645,97 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       tp.end();
       enc.copyTextureToTexture({ texture: traceB }, { texture: traceA }, [TRACE_SIZE, TRACE_SIZE, TRACE_LAYERS]);
     }
-    const scenePass = enc.beginRenderPass({
-      label: "scene",
-      colorAttachments: [
-        { view: scene!.createView(), loadOp: "clear", storeOp: "store", clearValue: [PAPER[0], PAPER[1], PAPER[2], 1] },
-      ],
-      timestampWrites: ts(1, "both"),
-    });
-    scenePass.setBindGroup(0, frameBind);
-    for (const j of jobs) {
-      scenePass.setBindGroup(1, planeBind, [j.offset]);
-      scenePass.setBindGroup(2, j.bind);
-      if (j.shadow) {
-        scenePass.setPipeline(shadowPipe);
-        scenePass.draw(4);
-      }
-      if (j.peel) {
-        // D'abord ce qui reste à plat, puis le rabat par-dessus.
-        scenePass.setPipeline(peelFlatPipe);
-        scenePass.draw(PEEL_X * PEEL_Y * 6);
-        scenePass.setPipeline(peelCurlPipe);
-        scenePass.draw(PEEL_X * PEEL_Y * 6);
-        continue;
-      }
-      scenePass.setPipeline(planePipe);
-      scenePass.draw(4);
-    }
-    if (procs) {
-      device.queue.writeBuffer(procBuf, 0, procData, 0, (procs * PLANE_STRIDE) / 4);
-      scenePass.setPipeline(procPipe);
-      for (let i = 0; i < procs; i++) {
-        scenePass.setBindGroup(1, procBind, [i * PLANE_STRIDE]);
-        scenePass.draw(4);
-      }
-    }
-    if (layersOn && layersBind) {
-      scenePass.setPipeline(layersPipe);
-      scenePass.setBindGroup(1, layersBind);
-      scenePass.draw(4);
-    }
-    if (inkOn) {
-      scenePass.setPipeline(inkDrawPipe);
-      scenePass.setBindGroup(1, inkDrawBind);
-      scenePass.draw(4, inkCount);
-    }
-    if (menuOpen) {
-      for (const j of sheetJobs) {
-        scenePass.setPipeline(sheetPipe);
-        scenePass.setBindGroup(1, sheetBind, [j.offset]);
+    // Scène gardée : ni « scene » ni bloom ; leurs textures sont celles de la dernière scène rendue.
+    if (!garde) {
+      const scenePass = enc.beginRenderPass({
+        label: "scene",
+        colorAttachments: [
+          { view: scene!.createView(), loadOp: "clear", storeOp: "store", clearValue: [PAPER[0], PAPER[1], PAPER[2], 1] },
+        ],
+        timestampWrites: ts(1, "both"),
+      });
+      scenePass.setBindGroup(0, frameBind);
+      for (const j of jobs) {
+        scenePass.setBindGroup(1, planeBind, [j.offset]);
         scenePass.setBindGroup(2, j.bind);
+        if (j.shadow) {
+          scenePass.setPipeline(shadowPipe);
+          scenePass.draw(4);
+        }
+        if (j.peel) {
+          // D'abord ce qui reste à plat, puis le rabat par-dessus.
+          scenePass.setPipeline(peelFlatPipe);
+          scenePass.draw(PEEL_X * PEEL_Y * 6);
+          scenePass.setPipeline(peelCurlPipe);
+          scenePass.draw(PEEL_X * PEEL_Y * 6);
+          continue;
+        }
+        scenePass.setPipeline(planePipe);
         scenePass.draw(4);
       }
-    }
-    if (!menuOpen && glyphBind && text.glyphCount) {
-      scenePass.setPipeline(glyphPipe);
-      scenePass.setBindGroup(1, glyphBind);
-      scenePass.draw(4, text.glyphCount);
-    }
-    if (fires && settings.matter.intensity > 0) {
-      // Par-dessus le texte : la feuille brûle avec ce qu'elle porte.
-      device.queue.writeBuffer(fireBuf, 0, fireData, 0, (fires * PLANE_STRIDE) / 4);
-      scenePass.setPipeline(firePipe);
-      for (let i = 0; i < fires; i++) {
-        scenePass.setBindGroup(1, fireBind, [i * PLANE_STRIDE]);
+      if (procs) {
+        device.queue.writeBuffer(procBuf, 0, procData, 0, (procs * PLANE_STRIDE) / 4);
+        scenePass.setPipeline(procPipe);
+        for (let i = 0; i < procs; i++) {
+          scenePass.setBindGroup(1, procBind, [i * PLANE_STRIDE]);
+          scenePass.draw(4);
+        }
+      }
+      if (layersOn && layersBind) {
+        scenePass.setPipeline(layersPipe);
+        scenePass.setBindGroup(1, layersBind);
         scenePass.draw(4);
       }
-    }
-    scenePass.end();
+      if (inkOn) {
+        scenePass.setPipeline(inkDrawPipe);
+        scenePass.setBindGroup(1, inkDrawBind);
+        scenePass.draw(4, inkCount);
+      }
+      if (menuOpen) {
+        for (const j of sheetJobs) {
+          scenePass.setPipeline(sheetPipe);
+          scenePass.setBindGroup(1, sheetBind, [j.offset]);
+          scenePass.setBindGroup(2, j.bind);
+          scenePass.draw(4);
+        }
+      }
+      if (!menuOpen && glyphBind && text.glyphCount) {
+        scenePass.setPipeline(glyphPipe);
+        scenePass.setBindGroup(1, glyphBind);
+        scenePass.draw(4, text.glyphCount);
+      }
+      if (fires && settings.matter.intensity > 0) {
+        // Par-dessus le texte : la feuille brûle avec ce qu'elle porte.
+        device.queue.writeBuffer(fireBuf, 0, fireData, 0, (fires * PLANE_STRIDE) / 4);
+        scenePass.setPipeline(firePipe);
+        for (let i = 0; i < fires; i++) {
+          scenePass.setBindGroup(1, fireBind, [i * PLANE_STRIDE]);
+          scenePass.draw(4);
+        }
+      }
+      scenePass.end();
 
-    const runStep = (s: BloomStep, group: number, edge: "start" | "end" | "both" | "none") =>
-      (() => {
-        const p = enc.beginRenderPass({
-          colorAttachments: [{ view: s.view, loadOp: s.load, storeOp: "store", clearValue: [0, 0, 0, 1] }],
-          timestampWrites: edge === "none" ? undefined : ts(group, edge),
-        });
-        p.setPipeline(s.pipe);
-        p.setBindGroup(0, s.bind);
-        p.draw(3);
-        p.end();
-      })();
+      const runStep = (s: BloomStep, group: number, edge: "start" | "end" | "both" | "none") =>
+        (() => {
+          const p = enc.beginRenderPass({
+            colorAttachments: [{ view: s.view, loadOp: s.load, storeOp: "store", clearValue: [0, 0, 0, 1] }],
+            timestampWrites: edge === "none" ? undefined : ts(group, edge),
+          });
+          p.setPipeline(s.pipe);
+          p.setBindGroup(0, s.bind);
+          p.draw(3);
+          p.end();
+        })();
 
-    if (c.bloom && bloomSteps) {
-      runStep(bloomSteps.pre, 2, "both");
-      bloomSteps.down.forEach((s, i, a) =>
-        runStep(s, 3, a.length === 1 ? "both" : i === 0 ? "start" : i === a.length - 1 ? "end" : "none"),
-      );
-      bloomSteps.up.forEach((s, i, a) =>
-        runStep(s, 4, a.length === 1 ? "both" : i === 0 ? "start" : i === a.length - 1 ? "end" : "none"),
-      );
+      if (c.bloom && bloomSteps) {
+        runStep(bloomSteps.pre, 2, "both");
+        bloomSteps.down.forEach((s, i, a) =>
+          runStep(s, 3, a.length === 1 ? "both" : i === 0 ? "start" : i === a.length - 1 ? "end" : "none"),
+        );
+        bloomSteps.up.forEach((s, i, a) =>
+          runStep(s, 4, a.length === 1 ? "both" : i === 0 ? "start" : i === a.length - 1 ? "end" : "none"),
+        );
+      }
     }
 
     const outTex = context.getCurrentTexture();
@@ -1788,7 +1842,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
             const d = Number(v[g * 2 + 1]! - v[g * 2]!) / 1e6;
             const valid = Number.isFinite(d) && d >= 0 && d < 1000;
             const skipped = (!c.bloom && g >= 2 && g <= 4) || (g === 0 && !heroSim && !inkOn && !fluidPlate);
-            avg[g] = skipped ? 0 : valid ? avg[g]! * 0.9 + d * 0.1 : avg[g]!;
+            // Scène gardée : calcul, scène et bloom (groupes 0 à 4) n'ont pas tourné ; ils comptent pour 0 dans la
+            // moyenne glissante (une moyenne par image, quelle que soit la sorte d'image).
+            avg[g] = skipped ? 0 : garde && g <= 4 ? avg[g]! * 0.9 : valid ? avg[g]! * 0.9 + d * 0.1 : avg[g]!;
           }
           r.buf.unmap();
           r.busy = false;

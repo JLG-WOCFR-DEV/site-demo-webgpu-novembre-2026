@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cadence, Empreinte, CALME, FILM, GRACE_MS, jusquALaTranche } from "./cadence.ts";
+import { cadence, Empreinte, CALME, FILM, GRACE_MS, garderScene, jusquALaTranche, type EtatScene } from "./cadence.ts";
 
 const IMAGE = 1000 / 165;
 
@@ -117,6 +117,52 @@ test("jusquALaTranche : le temps qui reste avant l'image suivante du film", () =
   // L'heure atteinte, la tranche est bien la suivante.
   const u = 3.333;
   assert.equal(Math.floor((u + jusquALaTranche(u) / 1000 + 1e-9) * 24), Math.floor(u * 24) + 1);
+});
+
+test("scène gardée : au calme, même taille, même empreinte, rien d'animé", () => {
+  const prec = { w: 1440, h: 900, dpr: 1, empreinte: 1234 };
+  const calme: EtatScene = {
+    ...prec,
+    animee: false,
+    simule: false,
+    traces: false,
+    televerse: false,
+    miseEnPage: false,
+    capture: false,
+    sommaire: false,
+    calme: true,
+    forcee: false,
+  };
+  assert.equal(garderScene(prec, calme), true);
+  // Aucune scène rendue avant : il faut la rendre.
+  assert.equal(garderScene(null, calme), false);
+  // Chaque condition, seule, fait repasser à « rendre ».
+  const contraires: Partial<EtatScene>[] = [
+    { w: 1441 },
+    { h: 901 },
+    { dpr: 2 },
+    { empreinte: 1235 },
+    { animee: true },
+    { simule: true },
+    { traces: true },
+    { televerse: true },
+    { miseEnPage: true },
+    { capture: true },
+    { sommaire: true },
+    { calme: false },
+    { forcee: true },
+  ];
+  for (const c of contraires) assert.equal(garderScene(prec, { ...calme, ...c }), false, JSON.stringify(c));
+});
+
+test("scène gardée : une entrée fait sortir du calme, l'image qui suit redessine la scène", () => {
+  // Toute entrée (pointeur, molette, clavier, redimensionnement…) passe par reveiller() : le calme tombe aussitôt,
+  // donc garderScene refuse dès l'image suivante.
+  const c = cadence();
+  for (let i = 0; i <= CALME; i++) c.fin(7, { agite: false, t: i / 100 });
+  assert.equal(c.calme, true);
+  c.reveiller(5000);
+  assert.equal(c.calme, false);
 });
 
 test("attendre : après une image au calme, la suivante attend la tranche ; pas pendant la grâce ni en mouvement réduit", () => {
