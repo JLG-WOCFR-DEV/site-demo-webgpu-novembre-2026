@@ -1,0 +1,9 @@
+{
+  "name": "Carnet lecture",
+  "id": "fr.pli.carnet.lecture",
+  "version": "0.1.0",
+  "build": 1,
+  "appearance": "system",
+  "rust": ".",
+  "root": "App"
+}

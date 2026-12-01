@@ -1,0 +1,6 @@
+# getrandom 0.4.3 (crates.io) ne compile pas en wasm32 quand la feature `wasm_js` (activée par
+# yrs → fastrand "js") rencontre `--cfg getrandom_backend="custom"`, que `nsh package --target web`
+# impose : `Error::WEB_CRYPTO` est utilisé sans être défini. Corrigé sur master (non publié).
+# Ce patch ne s'applique qu'à la construction NSH de cette crate (le carnet web n'est pas touché).
+[patch.crates-io]
+getrandom = { git = "https://github.com/rust-random/getrandom", rev = "ca83fda92187b0ac1135e122064961e8f46e32a2" }

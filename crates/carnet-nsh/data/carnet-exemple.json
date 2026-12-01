@@ -1,0 +1,20 @@
+{"v":1,"sample":true,"dismissed":[],"entries":[
+  {"id":"n03a","day":"2026-11-03","week":null,"kind":"task","state":"migrated","marks":[],"text":"Rappeler le plombier","time":"","createdAt":1000,"migratedTo":"n04a"},
+  {"id":"n03b","day":"2026-11-03","week":null,"kind":"event","state":"open","marks":[],"text":"Marché de la place Lafayette","time":"09:30","createdAt":1010},
+  {"id":"n03c","day":"2026-11-03","week":null,"kind":"note","state":"open","marks":["idea"],"text":"Essayer un carnet de croquis au format A6","time":"","createdAt":1020},
+  {"id":"n04a","day":"2026-11-04","week":null,"kind":"task","state":"migrated","marks":["priority"],"text":"Rappeler le plombier","time":"","createdAt":2000,"migratedTo":"n05a"},
+  {"id":"n04b","day":"2026-11-04","week":null,"kind":"task","state":"done","marks":[],"text":"Rendre les livres à la médiathèque","time":"","createdAt":2010},
+  {"id":"n05a","day":"2026-11-05","week":null,"kind":"task","state":"open","marks":["priority"],"text":"Rappeler le plombier","time":"","createdAt":3000},
+  {"id":"n05b","day":"2026-11-05","week":null,"kind":"event","state":"open","marks":[],"text":"Course, 6 km","time":"07:45","createdAt":3010},
+  {"id":"n05c","day":"2026-11-05","week":null,"kind":"task","state":"cancelled","marks":[],"text":"Réserver la salle de répétition","time":"","createdAt":3020},
+  {"id":"n05d","day":"2026-11-05","week":null,"kind":"note","state":"open","marks":[],"text":"Le café du coin ferme le lundi","time":"","createdAt":3030},
+  {"id":"n12a","day":"2026-11-12","week":null,"kind":"event","state":"open","marks":["priority"],"text":"Anniversaire de Camille","time":"19:00","createdAt":4000},
+  {"id":"n12b","day":"2026-11-12","week":null,"kind":"task","state":"done","marks":[],"text":"Acheter des fleurs","time":"","createdAt":4010},
+  {"id":"n20a","day":"2026-11-20","week":null,"kind":"task","state":"open","marks":[],"text":"Relire le chapitre 3","time":"","createdAt":5000},
+  {"id":"n20b","day":"2026-11-20","week":null,"kind":"note","state":"open","marks":[],"text":"Lumière rasante à 16 h sur le canal","time":"","createdAt":5010},
+  {"id":"n27a","day":"2026-11-27","week":null,"kind":"event","state":"open","marks":[],"text":"Dîner chez Inès","time":"20:00","createdAt":6000},
+  {"id":"w02","day":null,"week":"2026-11-02","kind":"note","state":"open","marks":[],"text":"Garder le jeudi soir libre","time":"","createdAt":900},
+  {"id":"d01a","day":"2026-12-01","week":null,"kind":"task","state":"open","marks":[],"text":"Préparer le calendrier de l'Avent","time":"","createdAt":7000},
+  {"id":"d01b","day":"2026-12-01","week":null,"kind":"event","state":"open","marks":[],"text":"Atelier reliure","time":"18:30","createdAt":7010},
+  {"id":"d03a","day":"2026-12-03","week":null,"kind":"task","state":"open","marks":["priority"],"text":"Envoyer les vœux aux grands-parents","time":"","createdAt":8000}
+]}
