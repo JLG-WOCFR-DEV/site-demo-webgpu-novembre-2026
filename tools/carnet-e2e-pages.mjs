@@ -152,7 +152,8 @@ export async function testSearchPages(browser, url) {
         if (i === 0) core.setState(task, "done");
         if (i === 1) core.setState(task, "cancelled");
       }
-      const id = core.add({ scope: "day", day: "2008-05-04" }, { kind: "note", text: "Observatoire de Lyon" });
+      const text = "Introduction " + "🌿".repeat(90) + " Observatoire de Lyon, étude de l’éclipse. " + "x".repeat(160);
+      const id = core.add({ scope: "day", day: "2008-05-04" }, { kind: "note", text });
       store.commit();
       await store.flush();
       return id;
@@ -226,6 +227,14 @@ export async function testSearchPages(browser, url) {
     assert.equal(await q.evaluate(n => n === document.activeElement), true);
     assert.equal(await status.textContent(), "Résultats 1 à 50");
     await next.click();
+    await q.fill("eclipse");
+    const excerpt = hits.locator(".cn-hit-text");
+    assert.equal(await excerpt.locator("mark").textContent(), "éclipse");
+    const preview = await excerpt.textContent();
+    assert.match(preview, /^… .*éclipse.* …$/);
+    assert.ok(preview.length <= 124 && !preview.includes("Introduction"));
+    assert.ok(!/[\uD800-\uDFFF]/u.test(preview), "une coupe a scindé un emoji");
+    assert.ok(await excerpt.evaluate(el => el.scrollWidth <= el.clientWidth), "l’extrait déborde sur mobile");
     await q.fill("observatoire lyon");
     assert.equal(await hits.count(), 1);
     await q.fill("observatoire");
@@ -233,7 +242,9 @@ export async function testSearchPages(browser, url) {
     await next.click();
     await hits.filter({ hasText: "Observatoire de Lyon" }).click();
     await p.waitForURL(u => u.searchParams.get("page") === "day:2008-05-04");
-    await p.locator(`.cn-row.is-found[data-id="${oldest}"]`).waitFor();
+    const found = p.locator(`.cn-row.is-found[data-id="${oldest}"]`);
+    await found.waitFor();
+    assert.match(await found.textContent(), /Introduction .*étude de l’éclipse/);
   } finally { await context.close(); }
 }
 

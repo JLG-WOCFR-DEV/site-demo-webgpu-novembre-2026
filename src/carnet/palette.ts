@@ -6,6 +6,9 @@ import { commun, pageNav as words, recherche } from "./textes.ts";
 
 const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr").trim();
 const pageSize = 50;
+const snippetLength = 120;
+const graphemeSegmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter("fr", { granularity: "grapheme" }) : null;
 const recentKey = "carnet.palette.recent";
 function recents(): string[] {
   try {
@@ -44,13 +47,35 @@ export function naturalDay(raw: string, day = today()) {
   return null;
 }
 function marked(text: string, ranges: [number, number][]) {
-  const frag = document.createDocumentFragment();
-  let at = 0;
-  for (const [a, b] of ranges) {
-    frag.append(text.slice(at, a), el("mark", "", text.slice(a, b)));
-    at = b;
+  const firstMatch = ranges[0]?.[0] ?? 0;
+  let start = 0;
+  let end = text.length;
+  if (text.length > snippetLength) {
+    // Garder le début du premier passage trouvé et du contexte de chaque côté.
+    const graphemes = graphemeSegmenter?.segment(text);
+    const boundary = (index: number) => graphemes?.containing(index)?.index
+      ?? (/[\uDC00-\uDFFF]/u.test(text[index] ?? "") ? index - 1 : index);
+    const offset = Math.min(Math.max(0, firstMatch - 32), text.length - snippetLength);
+    start = boundary(offset);
+    end = boundary(Math.max(start + snippetLength, firstMatch));
+    if (end <= firstMatch) {
+      const match = graphemes?.containing(firstMatch);
+      end = match ? match.index + match.segment.length : boundary(firstMatch + 2);
+    }
   }
-  frag.append(text.slice(at));
+  const frag = document.createDocumentFragment();
+  if (start > 0) frag.append("… ");
+  let at = start;
+  for (const [a, b] of ranges) {
+    if (b <= start) continue;
+    if (a >= end) break;
+    const from = Math.max(a, start);
+    const to = Math.min(b, end);
+    frag.append(text.slice(at, from), el("mark", "", text.slice(from, to)));
+    at = to;
+  }
+  frag.append(text.slice(at, end));
+  if (end < text.length) frag.append(" …");
   return frag;
 }
 type Hooks = {
@@ -253,7 +278,8 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
       hit.setAttribute("aria-selected", "false");
       hit.dataset.result = r.key;
       const what = el("span", "cn-hit-text");
-      what.append(marked(r.name, r.ranges ?? []));
+      if (r.key.startsWith("entry:")) what.append(marked(r.name, r.ranges ?? []));
+      else what.textContent = r.name;
       hit.append(what);
       if (r.where) hit.append(el("span", "cn-hit-where", r.where));
       hit.onclick = () => {

@@ -1489,6 +1489,7 @@ body > .cn-wxpanel.cn-wxpanel.cn-wxpanel {
 .cn-hit-text {
   font: 15px/1.35 var(--serif);
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 .cn-hit-text mark {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
