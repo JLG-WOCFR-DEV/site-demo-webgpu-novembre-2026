@@ -31,7 +31,7 @@ par numéro.
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c : `data-scroll` en `view()`, repli vérifié (2026-12-01) |
-| 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, deux défauts de focus à corriger à part ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
+| 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, ses deux défauts de focus corrigés ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
 | 6 | États explicites pour Folio | Rive | faible | facultatif |
 
 Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
@@ -585,6 +585,39 @@ d'arriver.
 **Limites.** Un seul préréglage par mode essayé (`monte`), une seule police tardive (Archivo servie sous un autre nom,
 écart de largeur faible : 0,8 %). SplitText n'a pas été exécuté (aucune dépendance) : la comparaison repose sur sa
 documentation. Les lecteurs d'écran réels n'ont pas été essayés (arbre d'accessibilité de Chrome seulement).
+
+**Résolution des deux défauts (2026-12-01).** Correction faite dans `src/presse/cinetique.ts`, sans changer l'ordre de
+tabulation, les rôles, les noms ni les écouteurs d'origine :
+
+- au `focusin` (un seul écouteur, en capture, sur le document) dont la cible est dans un `.cin-lu`, l'effet pose son
+  état final sans animation (`focaliser()` : `aller(1)`, entrée marquée comme vue) ; vaut pour `data-cinetique`,
+  `data-coupe`, `data-brouille`, `data-frappe` (les composants qui ne rendent jamais le texte d'origine,
+  `data-roule`, `data-defile`, `data-cercle`, ne changent pas) ;
+- toute découpe ou restauration (`Decoupe`, `Coupe`) passe par `garderFocus` : si un nœud du texte avait le focus, il
+  le retrouve (`focus({ preventScroll: true, focusVisible })`, même nœud, même contour) ; un drapeau empêche ce focus
+  rendu de relancer quoi que ce soit (pas de réentrée) ;
+- tant que le focus est dans le texte, ni l'entrée au défilement (ou au chargement), ni le voile de `-rejoue` ;
+- `data-cinetique-quand="survol"` : le focus clavier (`:focus-visible`) ne lance plus l'animation (règle 4) ; le
+  survol reste actif hors focus visible. Légende de `cinetique.html` et fiche du Studio mises à jour.
+
+Essai : `npm run build && node tools/essai-cinetique-focus.mjs` (Chrome 158.0.8127.38 installé, Windows ; versionné,
+sortie 1 en cas d'échec). Avant (même essai sur une construction du code d'avant, `--racine`) : 33 échecs ; après : 0.
+
+| Cas | Avant | Après |
+|---|---|---|
+| Tab vers le lien d'un témoin voilé hors de l'écran | focus dans `.cin-lu`, 22 animations lancées par le défilement, contour invisible ; 1,5 s plus tard focus sur `body` | même nœud, hors de `.cin-lu`, `:focus-visible`, contour dessiné (1 188 pixels changent avec / sans focus), 0 animation, 0 `cinetique:debut` ; idem 1,5 s plus tard, texte identique à la référence |
+| Shift+Tab depuis le lien suivant | idem (focus dans `.cin-lu`, entrée lancée) | idem Tab |
+| Tab hors du lien, puis Entrée sur le lien | ordre faussé par le focus perdu, aucun clic reçu | ordre de la référence, pas de redécoupage ; un clic reçu par l'écouteur d'origine, adresse suivie, même focus qu'après le lien de référence |
+| Tab pendant une entrée lancée par le défilement | lien rogné, animations en cours | texte posé aussitôt, animations annulées, focus gardé, contour dessiné |
+| largeur changée, focus dans le texte | focus sur `body`, redécoupé | pas de redécoupage, focus gardé |
+| `survol` : focus clavier, puis pointeur | le focus lance l'animation et se perd | le contour reste visible pendant le survol ; l’animation au pointeur reprend après la sortie du focus |
+
+**Limites de la correction.** Le lien reçoit `blur`/`focus` une fois de plus au moment où le texte se pose (deux
+`focus` au lieu d'un pour une tabulation) : un nœud retiré du document perd son focus, il n'y a pas de déplacement sans
+retrait. Si un appel explicite à `jouer()` intervient alors que le clavier a le focus dans le texte,
+le focus est gardé mais rogné jusqu'à la fin de l'animation. Le survol par un pointeur immobile se relance quand la
+découpe change le nœud sous lui (constaté avant la correction aussi, sans focus) : hors de ce lot. Lecteurs d'écran
+réels toujours pas essayés.
 
 ### 5b — Mesure : Pretext face aux lectures DOM (2026-12-01)
 

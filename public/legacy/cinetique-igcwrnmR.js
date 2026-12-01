@@ -117,7 +117,7 @@ var e = [
 				},
 				{
 					valeur: "survol",
-					libelle: "Au survol ou au focus"
+					libelle: "Au survol"
 				},
 				{
 					valeur: "manuel",
@@ -215,7 +215,7 @@ var e = [
 	demo: {
 		racine: "[data-cinetique]",
 		fond: "#f4f1ea",
-		consigne: "Rejouer (R) relance l'entrée ; « Quand : au survol » se joue au pointeur ou au focus.",
+		consigne: "Rejouer (R) relance l'entrée ; « Quand : au survol » se joue au pointeur (pas au focus clavier).",
 		html: "<div class=\"scene-cinetique\">\n  <h2 class=\"titre\" data-cinetique=\"monte\" tabindex=\"0\">Livrer vendredi.<br />Dormir samedi.</h2>\n</div>",
 		css: ".scene-cinetique { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.titre { margin: 0; font: 500 clamp(44px, 9vw, 112px)/1.02 \"Bodoni Moda Variable\", \"Bodoni Moda\", Didot, Georgia, serif; letter-spacing: -0.02em; color: #1d1b17; text-align: center; }\n.titre:focus-visible { outline: 2px solid #d9472b; outline-offset: 8px; border-radius: 4px; }"
 	}

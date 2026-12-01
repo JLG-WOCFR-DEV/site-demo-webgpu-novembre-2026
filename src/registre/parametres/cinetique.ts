@@ -51,7 +51,7 @@ export default {
       options: [
         { valeur: "entree", libelle: "À l'entrée dans l'écran" },
         { valeur: "chargement", libelle: "Au chargement" },
-        { valeur: "survol", libelle: "Au survol ou au focus" },
+        { valeur: "survol", libelle: "Au survol" },
         { valeur: "manuel", libelle: "Par script" },
       ],
       defaut: "entree",
@@ -68,7 +68,7 @@ export default {
   demo: {
     racine: "[data-cinetique]",
     fond: "#f4f1ea",
-    consigne: "Rejouer (R) relance l'entrée ; « Quand : au survol » se joue au pointeur ou au focus.",
+    consigne: "Rejouer (R) relance l'entrée ; « Quand : au survol » se joue au pointeur (pas au focus clavier).",
     html: `<div class="scene-cinetique">
   <h2 class="titre" data-cinetique="monte" tabindex="0">Livrer vendredi.<br />Dormir samedi.</h2>
 </div>`,

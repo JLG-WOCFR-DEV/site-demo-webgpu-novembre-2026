@@ -14,7 +14,8 @@
  *   data-cinetique           le préréglage, l'un de CINETIQUES (18, ci-dessous) ;
  *   data-cinetique-par       ligne | mot (défaut) | lettre : l'unité qui bouge et qui se décale dans la cascade ;
  *   data-cinetique-quand     entree (défaut : quand le haut de l'élément passe 85 % de la hauteur de l'écran, une fois),
- *                            chargement (après les polices), survol (au survol ou au focus : le texte sort puis rentre),
+ *                            chargement (après les polices), survol (au survol du pointeur : le texte sort puis rentre ;
+ *                            le focus clavier ne lance rien),
  *                            manuel (rien d'automatique : `cinetique(el).jouer()`) ;
  *   data-cinetique-rejoue    rejoue à chaque entrée (le texte se voile de nouveau quand il ressort par le bas) ;
  *   data-cinetique-duree     durée d'un morceau, en secondes (défaut selon l'unité et le préréglage, ex. 0,75 s par mot) ;
@@ -918,6 +919,29 @@ function attributsVides(el: Element) {
   if (el.getAttribute("style") === "") el.removeAttribute("style");
 }
 const estCalque = (n: Node) => n instanceof Element && (n.hasAttribute("data-cin-calque") || n.classList.contains("cin-lu"));
+/** Vrai pendant qu'on rend le focus à son élément : ce focus-là ne déclenche rien (pas de réentrée). */
+let refocalise = false;
+/** L'élément focalisé, s'il est à l'intérieur de `el` (pas `el` lui-même, qui ne bouge pas). */
+function focusDans(el: HTMLElement): HTMLElement | SVGElement | null {
+  const f = enDom() ? document.activeElement : null;
+  return (f instanceof HTMLElement || f instanceof SVGElement) && f !== el && el.contains(f) ? f : null;
+}
+/**
+ * Déplace des nœuds de `el` (découpe, restauration) sans perdre le focus : un nœud focalisé retiré du document perd
+ * son focus ; on le lui rend, sans défilement, avec le même contour visible qu'avant.
+ */
+function garderFocus(el: HTMLElement, deplacer: () => void) {
+  const f = focusDans(el);
+  const visible = !!f?.matches(":focus-visible");
+  deplacer();
+  if (!f || !f.isConnected || document.activeElement === f) return;
+  refocalise = true;
+  try {
+    f.focus({ preventScroll: true, focusVisible: visible });
+  } finally {
+    refocalise = false;
+  }
+}
 const REMPLACES = new Set(["IMG", "PICTURE", "VIDEO", "AUDIO", "CANVAS", "IFRAME", "OBJECT", "EMBED", "INPUT", "SELECT", "TEXTAREA", "BUTTON", "METER", "PROGRESS"]);
 /** Une copie montrée : sans id, hors de l'ordre de tabulation, marquée comme copie (le module ne l'arme pas). */
 function copier(e: Element, profond: boolean): Element {
@@ -1045,11 +1069,13 @@ class Decoupe {
     for (const n of Array.from(frag.childNodes)) if (n instanceof Element) n.setAttribute("aria-hidden", "true");
     this.lu = span("cin-lu");
     this.lu.setAttribute("data-cin-calque", "");
-    this.lu.append(...Array.from(el.childNodes));
     if (classeEl) el.classList.add(...classeEl.split(" ").filter(Boolean));
     this.classes = classeEl.split(" ").filter(Boolean);
-    el.prepend(this.lu);
-    el.append(frag);
+    garderFocus(el, () => {
+      this.lu.append(...Array.from(el.childNodes));
+      el.prepend(this.lu);
+      el.append(frag);
+    });
     if (mode !== "glyphe") this.decorer();
   }
   /**
@@ -1116,7 +1142,7 @@ class Decoupe {
   restaurer() {
     if (this.restaure) return;
     this.restaure = true;
-    this.el.replaceChildren(...Array.from(this.lu.childNodes));
+    garderFocus(this.el, () => this.el.replaceChildren(...Array.from(this.lu.childNodes)));
     if (this.classes.length) this.el.classList.remove(...this.classes);
     attributsVides(this.el);
   }
@@ -1196,7 +1222,7 @@ abstract class Piece implements CinetiqueApi {
     io0?.observe(this.el);
     ro?.observe(this.el);
     if (this.quand === "entree") io85?.observe(this.el);
-    else if (this.quand === "chargement") void quandCharge().then(() => !this.detruit && this.jouer());
+    else if (this.quand === "chargement") void quandCharge().then(() => !this.detruit && !this.focalise && this.jouer());
     else if (this.quand === "survol") {
       this.el.addEventListener("pointerenter", this.surSurvol);
       this.el.addEventListener("focusin", this.surSurvol);
@@ -1204,22 +1230,35 @@ abstract class Piece implements CinetiqueApi {
   }
   private surSurvol = (e: Event) => {
     if ((e as PointerEvent).pointerType === "touch") return;
+    // Un survol ne doit pas masquer le contour déjà visible d’un lien atteint au clavier.
+    if (e.type === "pointerenter" && focusDans(this.el)?.matches(":focus-visible")) return;
+    // Le focus clavier (contour visible) ne lance aucune animation (AGENTS.md, règle 4), ni le focus rendu par le module.
+    if (e.type === "focusin" && (refocalise || (e.target instanceof Element && e.target.matches(":focus-visible")))) return;
     this.survol();
   };
   protected survol() {
     this.jouer();
   }
+  /** Le focus est-il sur un nœud du texte ? (le texte reste alors posé : ni entrée, ni voile, ni découpe.) */
+  protected get focalise() {
+    return !!focusDans(this.el);
+  }
+  /**
+   * Le focus est entré dans le texte lu (.cin-lu, rogné) : l'état final, sans animation, pour que l'élément focalisé
+   * soit à sa place avec son contour. Ne fait rien pour les composants qui ne rendent jamais le texte d'origine.
+   */
+  focaliser() {}
   /** Entrée dans les 85 % hauts de l'écran. */
   visible() {
     if (this.quand !== "entree" || this.vu) return;
     this.vu = true;
-    void polices().then(() => !this.detruit && this.jouer());
+    void polices().then(() => !this.detruit && !this.focalise && this.jouer());
   }
   /** Visibilité dans l'écran (pour les boucles) et sortie par le bas (pour rejouer). */
   vue(v: boolean, sortiBas: boolean) {
     this.enVueNow = v;
     this.enVue(v);
-    if (!v && sortiBas && this.rejoue && this.vu && this.quand === "entree") {
+    if (!v && sortiBas && this.rejoue && this.vu && this.quand === "entree" && !this.focalise) {
       this.vu = false;
       this.annulerSortie();
       this.cacher();
@@ -1594,6 +1633,11 @@ class Texte extends Piece {
     this.fendre();
     this.construireEntree(0, false);
     this.etat = "cache";
+  }
+  focaliser() {
+    this.vu = true;
+    this.apresSortie = null;
+    this.aller(1);
   }
   aller(p: number) {
     this.annulerSortie();
@@ -2323,8 +2367,10 @@ class Coupe extends Piece {
     const haut = moitie("cin-coupe-haut");
     const bas = moitie("cin-coupe-bas");
     env.append(haut, bas);
-    lu.append(...this.origine);
-    el.replaceChildren(lu, env);
+    garderFocus(el, () => {
+      lu.append(...this.origine!);
+      el.replaceChildren(lu, env);
+    });
     // Les lignes : partage de la hauteur entre lignes, coupure au milieu de chacune.
     const r = document.createRange();
     r.selectNodeContents(haut);
@@ -2359,7 +2405,8 @@ class Coupe extends Piece {
   private restaurer() {
     for (const a of this.anims) a.cancel();
     this.anims = [];
-    if (this.origine) this.el.replaceChildren(...this.origine);
+    const origine = this.origine;
+    if (origine) garderFocus(this.el, () => this.el.replaceChildren(...origine));
     this.origine = null;
     this.haut = this.bas = null;
     this.etat = "repos";
@@ -2421,6 +2468,10 @@ class Coupe extends Piece {
       this.etat = "sorti";
       this.signal("fin", "sortie");
     });
+  }
+  focaliser() {
+    this.vu = true;
+    this.aller(1);
   }
   aller(p: number) {
     p = clamp01(p);
@@ -2542,6 +2593,10 @@ class Brouille extends Piece {
       this.stop = null;
       this.signal("fin", "sortie");
     });
+  }
+  focaliser() {
+    this.vu = true;
+    this.aller(1);
   }
   aller(p: number) {
     this.arreter();
@@ -2694,6 +2749,10 @@ class Frappe extends Piece {
       this.signal("fin", "sortie");
     });
   }
+  focaliser() {
+    this.vu = true;
+    this.aller(1);
+  }
   aller(p: number) {
     this.arreter();
     p = clamp01(p);
@@ -2775,6 +2834,19 @@ function installer() {
   };
   void document.fonts?.ready.then(tout);
   document.fonts?.addEventListener?.("loadingdone", tout);
+  // Le focus (une tabulation) entre dans le texte lu, rogné : le texte se pose aussitôt, sans animation.
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      if (refocalise || !(e.target instanceof Element)) return;
+      const lu = e.target.closest(".cin-lu");
+      for (let x = lu?.parentElement; x; x = x.parentElement) {
+        const p = instances.get(x);
+        if (p) return p.focaliser();
+      }
+    },
+    true,
+  );
   mo = new MutationObserver((ms) => {
     for (const m of ms) {
       if (m.type === "childList") {
