@@ -5,7 +5,7 @@
 import { createPage, type PageCore, type PageItem } from "./core.ts";
 import type { Store } from "./store.ts";
 
-type Open = { page: PageCore; loaded: boolean; items?: PageItem[] };
+type Open = { page: PageCore; loaded: boolean; loading: Promise<void>; items?: PageItem[]; unsaved?: Uint8Array[] };
 
 export class Pages {
   private docs = new Map<string, Open>();
@@ -21,17 +21,16 @@ export class Pages {
   private open(key: string): Open {
     let o = this.docs.get(key);
     if (!o) {
-      const fresh: Open = { page: createPage(), loaded: false };
+      const page = createPage();
+      const loading = this.store.loadPage(key, page).then(() => {
+        fresh.items = undefined;
+        fresh.loaded = true;
+        if (!page.isEmpty()) this.onChange(key);
+      });
+      const fresh: Open = { page, loaded: false, loading };
       o = fresh;
       this.docs.set(key, fresh);
-      void this.store.loadPage(key, fresh.page).then(
-        () => {
-          fresh.items = undefined;
-          fresh.loaded = true;
-          if (!fresh.page.isEmpty()) this.onChange(key);
-        },
-        (e) => console.warn("[carnet] page illisible", key, e),
-      );
+      void loading.catch(e => console.warn("[carnet] page illisible", key, e));
     }
     return o;
   }
@@ -48,6 +47,21 @@ export class Pages {
     o.items = undefined;
     this.store.commitPage(key, o.page);
     return r;
+  }
+
+  /** Une commande qui doit confirmer l'écriture avant de passer à l'étape suivante. */
+  async mutateSaved(key: string, fn: (page: PageCore) => boolean) {
+    const o = this.open(key);
+    if (!o.loaded) await o.loading;
+    if (this.docs.get(key) !== o) return false;
+    if (!fn(o.page)) return false;
+    o.items = undefined;
+    const updates = [...(o.unsaved ?? []), ...o.page.takeUpdates()];
+    o.unsaved = updates;
+    await this.store.appendPage(key, updates);
+    o.unsaved = undefined;
+    this.onChange(key);
+    return true;
   }
 
   /** Mises à jour d'un autre onglet. Une page pas encore ouverte ici les lira dans le stockage. */

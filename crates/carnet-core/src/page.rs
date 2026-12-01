@@ -81,6 +81,20 @@ pub enum Item {
         z: f64,
     },
     #[serde(rename_all = "camelCase")]
+    Stamp {
+        id: String,
+        model: String,
+        tint: String,
+        /// Date du dateur ou ciel observé, fixé au moment de la pose.
+        value: String,
+        anchor: Anchor,
+        rot: f64,
+        scale: f64,
+        seed: String,
+        created_at: f64,
+        z: f64,
+    },
+    #[serde(rename_all = "camelCase")]
     Stroke {
         id: String,
         tool: String,
@@ -101,7 +115,8 @@ impl Item {
             Item::Sticker { id, .. }
             | Item::Photo { id, .. }
             | Item::Stroke { id, .. }
-            | Item::Washi { id, .. } => id,
+            | Item::Washi { id, .. }
+            | Item::Stamp { id, .. } => id,
         }
     }
     fn z(&self) -> f64 {
@@ -109,7 +124,8 @@ impl Item {
             Item::Sticker { z, .. }
             | Item::Photo { z, .. }
             | Item::Stroke { z, .. }
-            | Item::Washi { z, .. } => *z,
+            | Item::Washi { z, .. }
+            | Item::Stamp { z, .. } => *z,
         }
     }
 }
@@ -178,6 +194,18 @@ fn read_item<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Item> {
             rot: num(m, t, "rot").unwrap_or(0.0),
             scale: num(m, t, "scale").unwrap_or(1.0),
             tear: text(m, t, "tear").unwrap_or_else(|| id.to_string()),
+            created_at,
+            z,
+        }),
+        "stamp" => Some(Item::Stamp {
+            id: id.to_string(),
+            model: text(m, t, "model")?,
+            tint: text(m, t, "tint").unwrap_or_default(),
+            value: text(m, t, "value").unwrap_or_default(),
+            anchor,
+            rot: num(m, t, "rot").unwrap_or(0.0),
+            scale: num(m, t, "scale").unwrap_or(1.0),
+            seed: text(m, t, "seed").unwrap_or_else(|| id.to_string()),
             created_at,
             z,
         }),
@@ -391,6 +419,99 @@ impl Page {
             Ok(())
         })?;
         Ok(id)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_stamp(
+        &mut self,
+        model: &str,
+        tint: &str,
+        value: &str,
+        at: Anchor,
+        rot: f64,
+        scale: f64,
+        seed: Option<&str>,
+    ) -> Result<String, Error> {
+        check_anchor(&at)?;
+        if !matches!(model, "dateur" | "fait" | "meteo" | "lune")
+            || value.len() > 32
+            || !rot.is_finite()
+            || !scale.is_finite()
+        {
+            return Err(Error::Invalid("tampon invalide".into()));
+        }
+        let (id, now) = self.new_id();
+        self.insert_stamp(&id, model, tint, value, at, rot, scale, seed, now)?;
+        Ok(id)
+    }
+
+    /// Une même page de calendrier n'a qu'un sceau, même après fusion ou retrait.
+    pub fn seal_month(&mut self, month: &str, tint: &str) -> Result<bool, Error> {
+        let bytes = month.as_bytes();
+        if bytes.len() != 7
+            || bytes[4] != b'-'
+            || !bytes[..4].iter().all(u8::is_ascii_digit)
+            || !bytes[5..].iter().all(u8::is_ascii_digit)
+            || !matches!(month[5..].parse::<u8>(), Ok(1..=12))
+        {
+            return Err(Error::Invalid("mois du sceau invalide".into()));
+        }
+        let id = format!("mois-range-{month}");
+        {
+            let txn = self.doc.transact();
+            if let Some(Out::YMap(stamp)) = self.items.get(&txn, &id) {
+                return Ok(num(&stamp, &txn, "deletedAt").is_none());
+            }
+        }
+        let at = Anchor {
+            x: 398.0,
+            y: 29.0,
+            w: 480.0,
+        };
+        let now = self.env.now_ms();
+        self.insert_stamp(&id, "mois-range", tint, "", at, -7.0, 1.0, None, now)?;
+        Ok(true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_stamp(
+        &mut self,
+        id: &str,
+        model: &str,
+        tint: &str,
+        value: &str,
+        at: Anchor,
+        rot: f64,
+        scale: f64,
+        seed: Option<&str>,
+        now: f64,
+    ) -> Result<(), Error> {
+        self.write(|txn, items| {
+            if items.get(txn, id).is_some() {
+                return Ok(());
+            }
+            let z = Self::next_z(items, txn);
+            let m = items.insert(txn, id, MapPrelim::default());
+            for (key, value) in [
+                ("type", "stamp"),
+                ("model", model),
+                ("tint", tint),
+                ("value", value),
+            ] {
+                m.insert(txn, key, value.to_string());
+            }
+            m.insert(txn, "x", at.x);
+            m.insert(txn, "y", at.y);
+            m.insert(txn, "w", at.w);
+            m.insert(txn, "rot", rot.rem_euclid(360.0));
+            m.insert(txn, "scale", scale.clamp(0.25, 4.0));
+            if let Some(seed) = seed {
+                m.insert(txn, "seed", seed.to_string());
+            }
+            m.insert(txn, "createdAt", now);
+            m.insert(txn, "z", z);
+            Ok(())
+        })
     }
 
     /// Colle une photo (déjà écrite et confirmée dans le stockage des médias : règle § 3.3).

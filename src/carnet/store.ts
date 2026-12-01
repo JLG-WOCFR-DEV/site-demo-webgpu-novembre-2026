@@ -241,29 +241,32 @@ export class Store {
   }
 
   /** Enregistre les mises à jour d'une page (tout de suite, une transaction à la fois) et les diffuse. */
-  commitPage(key: string, page: PageDoc) {
+  commitPage(key: string, page: PageDoc): Promise<void> {
     const ups = page.takeUpdates();
-    if (!ups.length) return;
+    if (!ups.length) return Promise.resolve();
     this.pageChannel?.postMessage({ key, updates: ups });
     this.setState("saving");
-    this.pageChain = this.pageChain.then(async () => {
-      const tx = this.db.transaction("pjournal", "readwrite", { durability: this.o.durability ?? "relaxed" });
-      const st = tx.objectStore("pjournal");
-      for (const u of ups) st.add({ doc: key, u });
-      tx.commit?.();
+    const write = this.pageChain.then(async () => {
       try {
+        const tx = this.db.transaction("pjournal", "readwrite", { durability: this.o.durability ?? "relaxed" });
+        const st = tx.objectStore("pjournal");
+        for (const u of ups) st.add({ doc: key, u });
+        tx.commit?.();
         await done(tx);
         if (!this.pending.length && !this.flushing) this.setState("saved");
       } catch (e) {
         this.lastError = e;
         this.setState("error", e);
+        throw e;
       }
     });
+    this.pageChain = write.catch(() => {});
+    return write;
   }
 
   /** Mises à jour d'une page venues d'ailleurs (sauvegarde restaurée) : à enregistrer telles quelles. */
   appendPage(key: string, updates: Uint8Array[]) {
-    this.commitPage(key, { takeUpdates: () => updates, apply: () => {}, encodeState: () => new Uint8Array() });
+    return this.commitPage(key, { takeUpdates: () => updates, apply: () => {}, encodeState: () => new Uint8Array() });
   }
 
   /** Toutes les pages qui ont quelque chose d'enregistré. */

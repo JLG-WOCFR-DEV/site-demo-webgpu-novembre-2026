@@ -785,6 +785,38 @@ impl CarnetPage {
             .map_err(err)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = addStamp)]
+    pub fn add_stamp(
+        &mut self,
+        model: &str,
+        tint: &str,
+        value: &str,
+        x: f64,
+        y: f64,
+        w: f64,
+        rot: f64,
+        scale: f64,
+        seed: Option<String>,
+    ) -> Result<String, JsError> {
+        self.p
+            .add_stamp(
+                model,
+                tint,
+                value,
+                Anchor { x, y, w },
+                rot,
+                scale,
+                seed.as_deref(),
+            )
+            .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = sealMonth)]
+    pub fn seal_month(&mut self, month: &str, tint: &str) -> Result<bool, JsError> {
+        self.p.seal_month(month, tint).map_err(err)
+    }
+
     /// Les SHA-256 des photos référencées (corbeille comprise).
     pub fn media(&self) -> Vec<String> {
         self.p.media()

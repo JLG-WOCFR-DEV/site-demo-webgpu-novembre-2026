@@ -61,13 +61,18 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
   Captures du même jour [avant la pose](p15/washi-avant.png) et [avec le ruban](p15/washi-apres.png).
 - **A3 Tampons** : objet `stamp` (modèle, teinte, manque d'encre tiré de l'identifiant). Dateur du jour,
   « Fait », météo, lune. **Sceau « Mois rangé »** posé par la revue mensuelle.
+  **Livré le 2 décembre.** La planche Tampons permet de toucher le papier ou de poser avec Entrée.
+  Le dateur imprime la date du jour. Le tampon météo prend le ciel mémorisé quand il est disponible.
+  La revue pose un seul sceau sur le calendrier du mois relu. Elle ouvre ensuite le mois suivant et
+  propose un retour au calendrier. Le WASM d’A2 conserve les tampons et le sceau lors d’une sauvegarde.
+  [Planche](p15/tampons.png), [calendrier avant](p15/sceau-avant.png), [calendrier avec le sceau](p15/sceau.png).
 - **A4 Tirages** : bord blanc, légère inclinaison, date de prise de vue en bas ; coins ou washi au choix.
 - **Modèle** : `page.rs` gagne deux types d'objets. Vérifier d'abord qu'un client plus ancien ignore un
   type inconnu sans l'effacer (test de compatibilité), sinon monter le schéma.
   **Prérequis vérifié sur le lecteur précédant A2** : `unknown_page_item_survives_edit_and_snapshot`
   injecte un objet de type inconnu, ajoute un autocollant avec le lecteur actuel et vérifie que
-  l’instantané restauré contient encore le type et le motif d’origine. La porte de fin de lot
-  reste à tester avec le futur objet tampon.
+  l’instantané restauré contient encore le type et le motif d’origine. Les vérifications avec les
+  vrais types washi et tampon ont passé avec les modules de la version précédente.
 
 ### Lot B — L'objet (2 sessions)
 - **B1 Tranche et onglets** : feuilles empilées sur les bords, épaisseur selon la date dans l'année, douze

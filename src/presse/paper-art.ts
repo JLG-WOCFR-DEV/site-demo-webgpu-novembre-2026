@@ -21,7 +21,7 @@ function inkColor(css: string) {
 function vertices(items: PageItem[], width: number, height: number, atlasHeight: number) {
   const data: number[] = [];
   const colors = new Map<string, Uint8ClampedArray>();
-  const mixed = items.some((i) => i.type === "photo" || i.type === "washi" || (i.type === "sticker" && !catalog.has(i.sticker)));
+  const mixed = items.some((i) => i.type === "photo" || i.type === "washi" || i.type === "stamp" || (i.type === "sticker" && !catalog.has(i.sticker)));
   for (const it of items) {
     if (it.type !== "stroke") continue;
     const tool = it.tool === "surligneur" ? 2 : it.tool === "crayon" ? 1 : 0;

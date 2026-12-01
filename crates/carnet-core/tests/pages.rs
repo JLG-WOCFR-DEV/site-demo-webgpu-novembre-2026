@@ -290,3 +290,46 @@ fn washi_round_trip_and_concurrent_transform() {
     restored.apply_update(&a.encode_state()).unwrap();
     assert_eq!(restored.items(), items);
 }
+
+#[test]
+fn stamps_and_month_seal_round_trip_without_duplicates() {
+    let c = clock(1_700_000_000_000.0);
+    let mut a = page(1, &c);
+    assert!(a.seal_month("2026-µ", "hiver").is_err());
+    let date = a
+        .add_stamp(
+            "dateur",
+            "hiver",
+            "2026-12-02",
+            at(40.0, 40.0),
+            -5.0,
+            1.0,
+            None,
+        )
+        .unwrap();
+    let seal = "mois-range-2026-11";
+    assert!(a.seal_month("2026-11", "automne").unwrap());
+    let mut b = page(2, &c);
+    assert!(b.seal_month("2026-11", "automne").unwrap());
+    sync(&mut a, &mut b);
+    assert_eq!(a.items(), b.items());
+    assert_eq!(a.items().len(), 2);
+    assert!(a
+        .items()
+        .iter()
+        .any(|it| matches!(it, Item::Stamp { id, model, value, seed, .. }
+        if *id == date && model == "dateur" && value == "2026-12-02" && *seed == date)));
+    assert!(a.seal_month("2026-11", "automne").unwrap());
+    a.delete_item(seal).unwrap();
+    sync(&mut a, &mut b);
+    assert!(!b.seal_month("2026-11", "automne").unwrap());
+    assert_eq!(
+        b.items().len(),
+        1,
+        "la réouverture ne repose pas un sceau retiré"
+    );
+    b.restore_item(seal).unwrap();
+    let mut restored = page(3, &c);
+    restored.apply_update(&b.encode_state()).unwrap();
+    assert_eq!(restored.items(), b.items());
+}

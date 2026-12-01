@@ -309,6 +309,18 @@ export const copies = {
 } as const;
 
 export const dessin = {
+  tampons: "Tampons",
+  tampon: "Tampon",
+  modelesTampons: { dateur: "Dateur", fait: "Fait", meteo: "Météo", lune: "Lune" },
+  moisRange: "Mois rangé",
+  aideTampons: "Choisis un tampon, puis touche le papier. Entrée pose le tampon sur le bloc actif.",
+  poserTampon: (nom: string) => `Poser le tampon « ${nom} »`,
+  aucuneCibleTampon: "Aucune page où poser le tampon ici.",
+  manipulerTampon: (nom: string) => `${nom}. Flèches pour déplacer, crochets pour tourner, plus et moins pour la taille, Suppr pour retirer.`,
+  tamponSelectionne: "Tampon sélectionné",
+  retirerTampon: "Retirer le tampon",
+  tamponRetire: "Tampon retiré",
+  tamponPose: "Tampon posé",
   washi: "Washi",
   aucuneCibleWashi: "Aucune page où poser le washi ici.",
   motifsWashi: { rayures: "Rayures", pois: "Pois", vichy: "Vichy", chevrons: "Chevrons", feuilles: "Feuilles",
@@ -725,6 +737,9 @@ export const revue = {
   faites: (nombre: number) => `Faites · ${nombreFr(nombre)}`,
   fermer: "Fermer",
   jourPrevu: "Jour prévu",
+  sceauImpossible: "Le sceau n’a pas pu être enregistré. Réessaie.",
+  sceauPose: "Sceau « Mois rangé » posé sur le calendrier.",
+  voirLeMoisRange: "Voir le mois rangé",
   moisRangeAucuneTacheATraiter: "Mois rangé. Aucune tâche à traiter.",
   moisRangeOuvrirLeMoisSuivant: "Mois rangé · Ouvrir le mois suivant",
   planifiees: (nombre: number) => `Planifiées · ${nombreFr(nombre)}`,

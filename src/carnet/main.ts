@@ -1,4 +1,5 @@
-import { appareils, portage, repetitions } from "./textes.ts";
+import { seasonOf } from "./stickers.ts";
+import { revue, appareils, portage, repetitions } from "./textes.ts";
 import { rhythmLabel } from "./repeat.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
@@ -56,7 +57,7 @@ import { openEditor } from "./edit.ts";
 import { Pages } from "./pages.ts";
 import { Decor } from "./decor.ts";
 import { getMedia, mediaAvailable, prepare, putMedia, restoreMedia, sweep } from "./media.ts";
-import { fetchDaily, isStale, locate, savedPlace, savePlace, searchPlaces, type Daily, type Place as WxPlace } from "./weather.ts";
+import { describe, fetchDaily, isStale, locate, savedPlace, savePlace, searchPlaces, type Daily, type Place as WxPlace } from "./weather.ts";
 import { addMonths, monthOf, reviewMonthFor, render, titleFor, type RenderCtx, type View } from "./view.ts";
 import { flyBetween } from "./flight.ts";
 import { initShell, sampleBannerHidden, showSampleBanner } from "./shell.ts";
@@ -630,18 +631,38 @@ async function openReview(month: string, task = "") {
   openingReview = true;
   try {
     const { showReview } = await import("./review.ts");
+    let sealVisible = false;
     reviewPanel = showReview(month, task, {
       read: () => core.monthReview(month),
       decide: (id, action, date) => act(() => { core.reviewTask(month, id, action, date); return true; }) === true,
       undo: (id, token) => act(() => { core.undoReview(month, id, token); return true; }) === true,
       remember: (id) => lsSet(reviewCursor, `${month}:${id}`),
+      finish: async () => {
+        if (readOnly) return true;
+        const notebook = core;
+        const savedStore = store;
+        const day = `${month}-01`;
+        const tint = themeFor(month, monthTheme(core, month))?.season ?? seasonOf(day);
+        const sealed = await pages.mutateSaved(`cal:${month}`, p => {
+          if (notebook !== core || readOnly || core.monthReview(month).tasks.length) return false;
+          sealVisible = p.sealMonth(month, tint);
+          return true;
+        });
+        if (!sealed || notebook !== core || readOnly) return false;
+        if (!act(() => { core.dismiss(`review:${month}`); return true; })) throw new Error(revue.sceauImpossible);
+        await savedStore.flush();
+        return notebook === core;
+      },
       close: (finished) => {
         reviewPanel = undefined;
         lsSet(reviewCursor, "");
         if (finished) {
           if (!$("#cn-settings").hidden) $("#cn-settings-close").click();
-          act(() => core.dismiss(`review:${month}`));
           void openView("month", `${addMonths(month, 1)}-01`);
+          if (sealVisible) toast(revue.sceauPose, { label: revue.voirLeMoisRange, run: () => {
+            void openView("month", `${month}-01`);
+            title.scrollIntoView({ block: "start" });
+          } });
         }
       },
     });
@@ -2145,7 +2166,10 @@ async function boot() {
   });
   store = opened.store;
   pages = new Pages(store, (key) => decor?.refresh(key));
-  decor = new Decor(spread, { pages, today, toast, readOnly: () => readOnly });
+  decor = new Decor(spread, { pages, today, toast, readOnly: () => readOnly, sky: day => {
+    const weather = core.weather(day, day)[0] ?? weatherOf(day);
+    return weather ? describe(weather.code).sky : "";
+  } });
   $("#cn-stickers").addEventListener("click", () => decor!.toggleTray());
   $("#cn-draw").addEventListener("click", () => decor!.toggleDraw());
   initShell({

@@ -1,6 +1,7 @@
 import type { PageItem } from "./core.ts";
 import { strokePath } from "./decor.ts";
 import { mediaUrl } from "./media.ts";
+import { STAMP_WIDTH, STAMP_HEIGHT, stampSvg } from "./stamp.ts";
 import { WASHI_HEIGHT, washiSize, washiSvg } from "./washi.ts";
 import { paletteStyle, stickerSvg } from "./stickers.ts";
 
@@ -19,7 +20,9 @@ export async function sharedArt(items: PageItem[]) {
                 0,
               ) +
               i.width * 4
-            : i.type === "washi" ? Math.hypot(i.length, WASHI_HEIGHT) * i.scale / 2 : 150 * i.scale;
+            : i.type === "washi" ? Math.hypot(i.length, WASHI_HEIGHT) * i.scale / 2
+              : i.type === "stamp" ? Math.hypot(STAMP_WIDTH, STAMP_HEIGHT) * i.scale / 2
+              : 150 * i.scale;
         return ((i.anchor.y + tail) * width) / i.anchor.w;
       }),
     ),
@@ -40,15 +43,20 @@ export async function sharedArt(items: PageItem[]) {
       ctx.globalAlpha =
         item.tool === "surligneur" ? 0.32 : item.tool === "crayon" ? 0.72 : 1;
       ctx.fill(new Path2D(strokePath(item, s)));
-    } else if (item.type === "washi") {
+    } else if (item.type === "washi" || item.type === "stamp") {
       const img = new Image();
-      const svg = washiSvg(item.pattern, item.tint, item.length, item.tear, "washi", "#fcf8ed");
+      const svg = item.type === "washi"
+        ? washiSvg(item.pattern, item.tint, item.length, item.tear, "washi", "#fcf8ed")
+        : stampSvg(item.model, item.tint, item.value, item.seed, "stamp", false);
       img.src = "data:image/svg+xml," + encodeURIComponent(svg);
       await img.decode();
-      const { width, height } = washiSize(item.length, item.scale * s);
+      const { width, height } = item.type === "washi" ? washiSize(item.length, item.scale * s)
+        : { width: STAMP_WIDTH * item.scale * s, height: STAMP_HEIGHT * item.scale * s };
       ctx.rotate(item.rot * Math.PI / 180);
-      ctx.globalAlpha = 0.86;
-      ctx.globalCompositeOperation = "multiply";
+      if (item.type === "washi") {
+        ctx.globalAlpha = 0.86;
+        ctx.globalCompositeOperation = "multiply";
+      }
       ctx.drawImage(img, -width / 2, -height / 2, width, height);
     } else {
       const img = new Image();

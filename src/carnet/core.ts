@@ -203,7 +203,11 @@ export type WashiItem = {
   type: "washi"; id: string; pattern: string; tint: string; anchor: Anchor;
   length: number; rot: number; scale: number; tear: string; createdAt: number; z: number;
 };
-export type PageItem = StickerItem | StrokeItem | PhotoItem | WashiItem;
+export type StampItem = {
+  type: "stamp"; id: string; model: string; tint: string; value: string; anchor: Anchor;
+  rot: number; scale: number; seed: string; createdAt: number; z: number;
+};
+export type PageItem = StickerItem | StrokeItem | PhotoItem | WashiItem | StampItem;
 
 export interface PageCore {
   apply(updates: Uint8Array[]): void;
@@ -214,6 +218,8 @@ export interface PageCore {
   addStroke(tool: string, color: string, width: number, x: number, y: number, w: number, points: Float32Array): string;
   addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number): string;
   addWashi(pattern: string, tint: string, x: number, y: number, w: number, length: number, rot: number, scale: number, tear?: string): string;
+  addStamp(model: string, tint: string, value: string, x: number, y: number, w: number, rot: number, scale: number, seed?: string): string;
+  sealMonth(month: string, tint: string): boolean;
   media(): string[];
   moveItem(id: string, x: number, y: number, w: number): void;
   transform(id: string, rot: number, scale: number): void;

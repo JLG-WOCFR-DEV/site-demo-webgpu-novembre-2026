@@ -8,6 +8,7 @@ type Hooks = {
   decide(id: string, action: ReviewAction, day?: Day): boolean;
   undo(id: string, token: string): boolean;
   remember(id: string): void;
+  finish(): Promise<boolean>;
   close(finished: boolean): void;
 };
 
@@ -49,6 +50,7 @@ export function showReview(month: string, cursor: string, h: Hooks) {
   let current: MonthReview;
   let selected = cursor;
   let finished = false;
+  let sealing = false;
   function selectTask(id: string) {
     if (selected !== id) {
       form.hidden = true;
@@ -125,12 +127,30 @@ export function showReview(month: string, cursor: string, h: Hooks) {
       get('[role="alert"]').textContent = revue.decisionModifiee;
     }
   });
-  get("[data-close]").onclick = () => dialog.close();
-  finish.onclick = () => { finished = true; dialog.close(); };
+  const close = get<HTMLButtonElement>("[data-close]");
+  close.onclick = () => dialog.close();
+  finish.onclick = async () => {
+    if (sealing || current.tasks.length) return;
+    sealing = finish.disabled = undo.disabled = close.disabled = true;
+    const error = get('[role="alert"]');
+    error.textContent = "";
+    try {
+      finished = await h.finish();
+      if (finished) dialog.close();
+      else refresh();
+    } catch (e) {
+      console.warn("[carnet] sceau", e);
+      error.textContent = revue.sceauImpossible;
+    } finally {
+      sealing = finish.disabled = undo.disabled = close.disabled = false;
+      if (!finished) (finish.hidden ? select : finish).focus();
+    }
+  };
+  dialog.addEventListener("cancel", e => { if (sealing) e.preventDefault(); });
   dialog.addEventListener("close", () => { dialog.remove(); h.close(finished); });
   dialog.addEventListener("keydown", ev => {
     ev.stopPropagation();
-    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target === date || !current.tasks.length) return;
+    if (sealing || ev.altKey || ev.ctrlKey || ev.metaKey || ev.target === date || !current.tasks.length) return;
     const key = ev.key.toLowerCase();
     const shortcuts: Record<string, ReviewAction> = { r: "carry", p: "schedule", f: "done", x: "cancel" };
     if (Object.hasOwn(shortcuts, key)) {

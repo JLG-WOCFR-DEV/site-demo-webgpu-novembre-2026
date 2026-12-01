@@ -12,6 +12,7 @@ import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
+import { testStamps } from "./carnet-e2e-stamps.mjs";
 import { testWashi } from "./carnet-e2e-washi.mjs";
 import { testRepeats } from "./carnet-e2e-repetitions.mjs";
 import { chromium, devices } from "playwright";
@@ -919,8 +920,36 @@ await step("revue mensuelle sur téléphone : décisions, annuler et reprendre h
     eq(await select().locator("option").count(), 2, "tâches restantes");
     await select().press("x");
     await select().press("f");
-    await dialog().getByRole("button", { name: /Ouvrir le mois suivant/ }).click();
+    const finish = dialog().getByRole("button", { name: /Ouvrir le mois suivant/ });
+    await q.evaluate(() => {
+      const { store } = window.__carnet;
+      const appendPage = store.appendPage;
+      store.appendPage = function (...args) {
+        this.appendPage = appendPage;
+        if (args[0] !== "cal:2026-02") return appendPage.apply(this, args);
+        return Promise.reject(new Error("Échec du premier enregistrement du sceau"));
+      };
+    });
+    await finish.click();
+    await dialog().getByRole("alert").filter({ hasText: /Le sceau n’a pas pu être enregistré/ }).waitFor();
+    await finish.click();
     await q.waitForFunction(() => window.__carnet.ctx.cur === "2026-03-01");
+    await q.getByRole("button", { name: "Voir le mois rangé" }).click();
+    const seal = q.locator(`[data-block="cal:${month}"] [data-model="mois-range"]`);
+    await seal.waitFor();
+    const id = await seal.getAttribute("data-id");
+    eq(id, "mois-range-2026-02", "sceau du mois relu");
+    ok(await seal.evaluate(el => el.getBoundingClientRect().bottom <= el.closest(".cn-cal")
+      .querySelector(".cn-cal-log").getBoundingClientRect().top), "sceau hors des lignes du calendrier");
+    await q.reload();
+    await seal.waitFor();
+    eq(await seal.getAttribute("data-id"), id, "sceau sauvegardé hors ligne");
+    await q.locator(`[data-review="${month}"]`).click();
+    await finish.click();
+    await q.waitForFunction(() => window.__carnet.ctx.cur === "2026-03-01");
+    await q.getByRole("button", { name: "Voir le mois rangé" }).click();
+    await seal.waitFor();
+    eq(await seal.count(), 1, "rejouer la revue ne duplique pas le sceau");
     const states = await q.evaluate(ids => ids.map(id => window.__carnet.core.get(id)), ids);
     eq(states.map(s => s.state), ["open","open","done","cancelled"], "états finaux");
     eq(states[0].place.day, month+"-13", "date planifiée");
@@ -1431,6 +1460,8 @@ await step("titres dessinés : cinq décors, même tracé en jour et semaine, re
 });
 
 await step("washi : pose souris, doigt et clavier, retrait, annulation et reprise hors ligne", () => testWashi(b, url));
+
+await step("tampons : pose, date, rotation, retrait, annulation et reprise hors ligne", () => testStamps(b, url));
 
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });
