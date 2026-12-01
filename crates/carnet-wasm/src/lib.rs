@@ -752,10 +752,27 @@ impl CarnetPage {
         w: f64,
         rot: f64,
         scale: f64,
+        taken_day: Option<String>,
+        washi: Option<bool>,
     ) -> Result<String, JsError> {
+        let taken_day = taken_day.as_deref().map(day).transpose()?;
         self.p
-            .add_photo(sha, ratio, approx, Anchor { x, y, w }, rot, scale)
+            .add_photo_print(
+                sha,
+                ratio,
+                approx,
+                Anchor { x, y, w },
+                rot,
+                scale,
+                taken_day,
+                washi.unwrap_or(false),
+            )
             .map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = setPhotoWashi)]
+    pub fn set_photo_washi(&mut self, id: &str, washi: bool) -> Result<(), JsError> {
+        self.p.set_photo_washi(id, washi).map_err(err)
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -1,9 +1,16 @@
 import type { PageItem } from "./core.ts";
 import { strokePath } from "./decor.ts";
 import { mediaUrl } from "./media.ts";
+import { PHOTO_INK, PHOTO_PAPER, photoMountSvg, photoPrintCaption, photoPrintSize } from "./photo-print.ts";
+import { photos } from "./textes.ts";
 import { STAMP_WIDTH, STAMP_HEIGHT, stampSvg } from "./stamp.ts";
 import { WASHI_HEIGHT, washiSize, washiSvg } from "./washi.ts";
 import { paletteStyle, stickerSvg } from "./stickers.ts";
+
+function printRadius(ratio: number) {
+  const size = photoPrintSize(ratio);
+  return Math.hypot(size.width, size.height) / 2;
+}
 
 /** Une image de cette seule page. Aucun identifiant de média ni lien vers le carnet dans la copie. */
 export async function sharedArt(items: PageItem[]) {
@@ -22,6 +29,7 @@ export async function sharedArt(items: PageItem[]) {
               i.width * 4
             : i.type === "washi" ? Math.hypot(i.length, WASHI_HEIGHT) * i.scale / 2
               : i.type === "stamp" ? Math.hypot(STAMP_WIDTH, STAMP_HEIGHT) * i.scale / 2
+              : i.type === "photo" ? printRadius(i.ratio) * i.scale
               : 150 * i.scale;
         return ((i.anchor.y + tail) * width) / i.anchor.w;
       }),
@@ -58,30 +66,38 @@ export async function sharedArt(items: PageItem[]) {
         ctx.globalCompositeOperation = "multiply";
       }
       ctx.drawImage(img, -width / 2, -height / 2, width, height);
+    } else if (item.type === "photo") {
+      const url = await mediaUrl(item.sha);
+      if (!url) throw Error(photos.photoIndisponible);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const overlay = new Image();
+      overlay.src = "data:image/svg+xml," + encodeURIComponent(photoMountSvg(item, "print-mount"));
+      await overlay.decode();
+      const size = photoPrintSize(item.ratio);
+      ctx.rotate(item.rot * Math.PI / 180);
+      ctx.scale(item.scale * s, item.scale * s);
+      ctx.translate(-size.width / 2, -size.height / 2);
+      ctx.fillStyle = PHOTO_PAPER;
+      ctx.fillRect(0, 0, size.width, size.height);
+      ctx.drawImage(img, size.imageX, size.imageY, size.imgWidth, size.imgHeight);
+      ctx.fillStyle = PHOTO_INK;
+      ctx.font = "500 9px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(photoPrintCaption(item).text, size.width / 2, size.captionY, size.width - 8);
+      ctx.drawImage(overlay, 0, 0, size.width, size.height);
     } else {
       const img = new Image();
-      const svg =
-        item.type === "sticker"
-          ? stickerSvg(item.sticker)
-              .replace(
-                "<svg ",
-                `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" style="${paletteStyle(item.tint)}" `,
-              )
-              .replace(' filter="url(#cn-die)"', "")
-          : "";
-      const src =
-        item.type === "photo"
-          ? await mediaUrl(item.sha)
-          : "data:image/svg+xml," + encodeURIComponent(svg);
-      if (!src) throw Error("Photo indisponible sur cet appareil.");
-      img.src = src;
+      const svg = stickerSvg(item.sticker)
+        .replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" style="${paletteStyle(item.tint)}" `)
+        .replace(' filter="url(#cn-die)"', "");
+      img.src = "data:image/svg+xml," + encodeURIComponent(svg);
       await img.decode();
-      const size = (item.type === "photo" ? 150 : 56) * item.scale * s;
-      const ratio = item.type === "photo" ? item.ratio : 1;
-      const w = size * Math.min(1, ratio),
-        h = size / Math.max(1, ratio);
-      ctx.rotate((item.rot * Math.PI) / 180);
-      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      const size = 56 * item.scale * s;
+      ctx.rotate(item.rot * Math.PI / 180);
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
     }
     ctx.restore();
   }

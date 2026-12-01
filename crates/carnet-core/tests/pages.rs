@@ -333,3 +333,52 @@ fn stamps_and_month_seal_round_trip_without_duplicates() {
     restored.apply_update(&b.encode_state()).unwrap();
     assert_eq!(restored.items(), b.items());
 }
+
+#[test]
+fn photo_print_date_and_mount_merge_with_a_move() {
+    let c = clock(1_700_000_000_000.0);
+    let mut a = page(1, &c);
+    let sha = "cd".repeat(32);
+    let day = "2024-02-29".parse().unwrap();
+    let id = a
+        .add_photo_print(
+            &sha,
+            1.5,
+            false,
+            at(55.0, 40.0),
+            -4.0,
+            1.0,
+            Some(day),
+            false,
+        )
+        .unwrap();
+    let legacy = a
+        .add_photo(&sha, 1.5, true, at(20.0, 20.0), 0.0, 1.0)
+        .unwrap();
+    let mut b = page(2, &c);
+    sync(&mut a, &mut b);
+    a.set_photo_washi(&id, true).unwrap();
+    b.move_item(&id, at(150.0, 30.0)).unwrap();
+    sync(&mut a, &mut b);
+    assert_eq!(a.items(), b.items());
+    let items = a.items();
+    assert!(matches!(items.iter().find(|i| i.id() == id),
+        Some(Item::Photo { taken_day: Some(d), anchor, approx: false, washi: true, .. }) if *d == day && *anchor == at(150.0, 30.0)));
+    assert!(matches!(
+        items.iter().find(|i| i.id() == legacy),
+        Some(Item::Photo {
+            taken_day: None,
+            approx: true,
+            washi: false,
+            ..
+        })
+    ));
+    b.set_photo_washi(&id, false).unwrap();
+    let mut restored = page(3, &c);
+    restored.apply_update(&b.encode_state()).unwrap();
+    assert_eq!(restored.items(), b.items());
+    assert!(matches!(
+        &restored.items()[1],
+        Item::Photo { washi: false, .. }
+    ));
+}

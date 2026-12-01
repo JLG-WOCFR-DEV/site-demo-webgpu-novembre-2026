@@ -198,7 +198,7 @@ export const collectionPlace = (id: string): Place => ({ scope: `collection:${id
 export type Anchor = { x: number; y: number; w: number };
 export type StickerItem = { type: "sticker"; id: string; sticker: string; tint: string; anchor: Anchor; rot: number; scale: number; createdAt: number; z: number };
 export type StrokeItem = { type: "stroke"; id: string; tool: string; color: string; width: number; anchor: Anchor; points: number[]; createdAt: number; z: number };
-export type PhotoItem = { type: "photo"; id: string; sha: string; ratio: number; approx: boolean; anchor: Anchor; rot: number; scale: number; createdAt: number; z: number };
+export type PhotoItem = { type: "photo"; id: string; sha: string; ratio: number; approx: boolean; takenDay?: Day | null; washi: boolean; anchor: Anchor; rot: number; scale: number; createdAt: number; z: number };
 export type WashiItem = {
   type: "washi"; id: string; pattern: string; tint: string; anchor: Anchor;
   length: number; rot: number; scale: number; tear: string; createdAt: number; z: number;
@@ -216,7 +216,8 @@ export interface PageCore {
   isEmpty(): boolean;
   addSticker(sticker: string, tint: string, x: number, y: number, w: number, rot: number, scale: number): string;
   addStroke(tool: string, color: string, width: number, x: number, y: number, w: number, points: Float32Array): string;
-  addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number): string;
+  addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number, takenDay?: Day, washi?: boolean): string;
+  setPhotoWashi(id: string, washi: boolean): void;
   addWashi(pattern: string, tint: string, x: number, y: number, w: number, length: number, rot: number, scale: number, tear?: string): string;
   addStamp(model: string, tint: string, value: string, x: number, y: number, w: number, rot: number, scale: number, seed?: string): string;
   sealMonth(month: string, tint: string): boolean;

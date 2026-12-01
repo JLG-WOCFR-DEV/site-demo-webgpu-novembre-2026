@@ -178,7 +178,7 @@ export class Carnet {
 export class CarnetPage {
     free(): void;
     [Symbol.dispose](): void;
-    addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number): string;
+    addPhoto(sha: string, ratio: number, approx: boolean, x: number, y: number, w: number, rot: number, scale: number, taken_day?: string | null, washi?: boolean | null): string;
     addStamp(model: string, tint: string, value: string, x: number, y: number, w: number, rot: number, scale: number, seed?: string | null): string;
     addSticker(sticker: string, tint: string, x: number, y: number, w: number, rot: number, scale: number): string;
     addStroke(tool: string, color: string, width: number, x: number, y: number, w: number, points: Float32Array | number[]): string;
@@ -196,6 +196,7 @@ export class CarnetPage {
     constructor();
     restoreItem(id: string): void;
     sealMonth(month: string, tint: string): boolean;
+    setPhotoWashi(id: string, washi: boolean): void;
     takeUpdates(): Array<any>;
     transform(id: string, rot: number, scale: number): void;
 }
@@ -296,7 +297,7 @@ export interface InitOutput {
     readonly carnet_writable: (a: number) => number;
     readonly carnet_writeClipboard: (a: number, b: any) => [number, number, number];
     readonly carnet_yearView: (a: number, b: number, c: number, d: number) => [number, number, number];
-    readonly carnetpage_addPhoto: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly carnetpage_addPhoto: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
     readonly carnetpage_addStamp: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => [number, number, number, number];
     readonly carnetpage_addSticker: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly carnetpage_addStroke: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
@@ -311,6 +312,7 @@ export interface InitOutput {
     readonly carnetpage_new: () => number;
     readonly carnetpage_restoreItem: (a: number, b: number, c: number) => [number, number];
     readonly carnetpage_sealMonth: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly carnetpage_setPhotoWashi: (a: number, b: number, c: number, d: number) => [number, number];
     readonly carnetpage_takeUpdates: (a: number) => any;
     readonly carnetpage_transform: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly importRows: (a: number, b: number, c: number, d: number) => [number, number, number];

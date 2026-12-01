@@ -21,6 +21,7 @@ use yrs::{
     Transact, TransactionMut, Update, WriteTxn,
 };
 
+use crate::date::Day;
 use crate::id::Ulid;
 use crate::notebook::{Env, Error};
 
@@ -59,6 +60,8 @@ pub enum Item {
         ratio: f64,
         /// Date approximative (pas de date de prise de vue lisible) : on le dit.
         approx: bool,
+        taken_day: Option<Day>,
+        washi: bool,
         anchor: Anchor,
         rot: f64,
         scale: f64,
@@ -179,6 +182,8 @@ fn read_item<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Item> {
             sha: text(m, t, "sha")?,
             ratio: num(m, t, "ratio").filter(|r| *r > 0.0).unwrap_or(1.0),
             approx: matches!(m.get(t, "approx"), Some(Out::Any(Any::Bool(true)))),
+            taken_day: text(m, t, "takenDay").and_then(|d| d.parse().ok()),
+            washi: matches!(m.get(t, "washi"), Some(Out::Any(Any::Bool(true)))),
             anchor,
             rot: num(m, t, "rot").unwrap_or(0.0),
             scale: num(m, t, "scale").unwrap_or(1.0),
@@ -524,11 +529,26 @@ impl Page {
         rot: f64,
         scale: f64,
     ) -> Result<String, Error> {
+        self.add_photo_print(sha, ratio, approx, at, rot, scale, None, false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_photo_print(
+        &mut self,
+        sha: &str,
+        ratio: f64,
+        approx: bool,
+        at: Anchor,
+        rot: f64,
+        scale: f64,
+        taken_day: Option<Day>,
+        washi: bool,
+    ) -> Result<String, Error> {
         check_anchor(&at)?;
         if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Error::Invalid("référence de photo invalide".into()));
         }
-        if !(ratio.is_finite() && ratio > 0.0) {
+        if !(ratio.is_finite() && ratio > 0.0 && rot.is_finite() && scale.is_finite()) {
             return Err(Error::Invalid("proportions de photo invalides".into()));
         }
         let (id, now) = self.new_id();
@@ -542,6 +562,12 @@ impl Page {
             if approx {
                 m.insert(txn, "approx", true);
             }
+            if let Some(day) = taken_day {
+                m.insert(txn, "takenDay", day.to_string());
+            }
+            if washi {
+                m.insert(txn, "washi", true);
+            }
             m.insert(txn, "x", at.x);
             m.insert(txn, "y", at.y);
             m.insert(txn, "w", at.w);
@@ -552,6 +578,20 @@ impl Page {
             Ok(())
         })?;
         Ok(id)
+    }
+
+    /// Change la fixation sans réécrire la photo ni sa position.
+    pub fn set_photo_washi(&mut self, id: &str, washi: bool) -> Result<(), Error> {
+        self.write(|txn, items| {
+            let item = Self::item_map(items, txn, id)?;
+            if text(&item, txn, "type").as_deref() != Some("photo")
+                || num(&item, txn, "deletedAt").is_some()
+            {
+                return Err(Error::NotFound(id.to_string()));
+            }
+            item.insert(txn, "washi", washi);
+            Ok(())
+        })
     }
 
     /// Les photos référencées par cette page (balayage des médias).

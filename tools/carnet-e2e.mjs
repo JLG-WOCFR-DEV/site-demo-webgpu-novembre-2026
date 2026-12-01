@@ -12,6 +12,7 @@ import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
+import { testPhotoPrint } from "./carnet-e2e-photo-print.mjs";
 import { testStamps } from "./carnet-e2e-stamps.mjs";
 import { testWashi } from "./carnet-e2e-washi.mjs";
 import { testRepeats } from "./carnet-e2e-repetitions.mjs";
@@ -1462,6 +1463,8 @@ await step("titres dessinés : cinq décors, même tracé en jour et semaine, re
 await step("washi : pose souris, doigt et clavier, retrait, annulation et reprise hors ligne", () => testWashi(b, url));
 
 await step("tampons : pose, date, rotation, retrait, annulation et reprise hors ligne", () => testStamps(b, url));
+
+await step("tirages : EXIF, date du fichier, fixation, déplacement et reprise hors ligne", () => testPhotoPrint(b, url));
 
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });

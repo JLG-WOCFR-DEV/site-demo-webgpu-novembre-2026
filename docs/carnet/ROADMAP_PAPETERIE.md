@@ -26,7 +26,7 @@ contre le code. Elle prolonge `ROADMAP_P7.md` (dont elle reprend les lots resté
 | Titres dessinés à la plume | **Retenu, lot A** | Déjà L3.1 ; micro-variation tirée du jour, donc stable. |
 | Washi à bords déchirés | **Retenu, lot A** | Déjà L3.3 ; nouvel objet de page. |
 | Tampons encreurs, sceau de fin de mois | **Retenu, lot A** | Le sceau donne une fin à « Faire le point du mois ». |
-| Photos en tirage (bord blanc, coins, date) | **Retenu, lot A** | Rendu seul : la photo et sa date existent déjà (`media.ts`). |
+| Photos en tirage (bord blanc, coins, date) | **Retenu, lot A** | Date lue à l’import par `media.ts`, puis conservée avec la photo. |
 | Tranche du carnet, onglets des mois, feuilletage | **Retenu, lot B** | Présence physique dès l'ouverture ; navigation réelle. |
 | Marge « Ce jour-là » sur plusieurs années | **Retenu, lot B** | `year_ago` existe pour un an ; l'étendre coûte peu et gagne en valeur chaque année. |
 | Bureau dégagé (plein écran sans interface) | **Retenu, lot B** | Peu de code, sert l'écriture. |
@@ -67,6 +67,12 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
   propose un retour au calendrier. Le WASM d’A2 conserve les tampons et le sceau lors d’une sauvegarde.
   [Planche](p15/tampons.png), [calendrier avant](p15/sceau-avant.png), [calendrier avec le sceau](p15/sceau.png).
 - **A4 Tirages** : bord blanc, légère inclinaison, date de prise de vue en bas ; coins ou washi au choix.
+  **Livré le 2 décembre.** Sélectionner la photo, ou presser Entrée, ouvre le choix de fixation.
+  La date de prise de vue et la fixation suivent le tirage lors d’un déplacement entre blocs.
+  Une date tirée du fichier porte le signe ≈. Les tirages anciens sans date portent « Date inconnue ».
+  A3 conserve ces champs lors d’une modification sur place. Un déplacement entre blocs effectué
+  depuis A3 recrée la photo avec les champs connus par cette version.
+  [Tirage avec coins](p15/tirage-coins.png), [tirage avec washi](p15/tirage-washi.png).
 - **Modèle** : `page.rs` gagne deux types d'objets. Vérifier d'abord qu'un client plus ancien ignore un
   type inconnu sans l'effacer (test de compatibilité), sinon monter le schéma.
   **Prérequis vérifié sur le lecteur précédant A2** : `unknown_page_item_survives_edit_and_snapshot`

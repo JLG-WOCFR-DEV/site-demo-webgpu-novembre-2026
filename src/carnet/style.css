@@ -1281,44 +1281,59 @@ body.is-erasing .cn-ink path {
   }
 }
 
-/* Photos collées : un tirage à bord blanc, ombre de papier. */
+/* Tirages sur papier ivoire, avec une date en marge et une fixation amovible. */
 .cn-photo {
   background: #fffdf8;
-  padding: 6px 6px 18px;
-  box-sizing: content-box;
+  color: #514437;
+  border: 0;
+  padding: 0;
   border-radius: 2px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 14px rgba(0, 0, 0, 0.12);
 }
 .cn-photo img {
   display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  left: var(--photo-x);
+  top: var(--photo-y);
+  width: var(--photo-w);
+  height: var(--photo-h);
   object-fit: cover;
   background: #e9e5dc;
+  pointer-events: none;
 }
-.cn-photo.is-missing img {
-  visibility: hidden;
+.cn-photo-date {
+  position: absolute;
+  inset-inline: 5%;
+  top: var(--photo-caption);
+  transform: translateY(-50%);
+  font: 500 var(--photo-type)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
+.cn-photo-fastener { position: absolute; inset: 0; pointer-events: none; }
+.cn-photo.is-missing img { visibility: hidden; }
 .cn-photo.is-missing::after {
   content: carnet-texte(photos.photoAbsente);
   position: absolute;
-  inset: 6px 6px 18px;
+  inset: 10% 12% 18%;
   display: grid;
   place-items: center;
   font: 11px var(--mono);
-  color: var(--ink-soft);
-}
-.cn-photo.is-approx::before {
-  content: "≈";
-  position: absolute;
-  right: 6px;
-  bottom: 2px;
-  font: 12px var(--mono);
-  color: #8b8e95;
+  pointer-events: none;
 }
 .cn-photo.is-selected,
 .cn-photo:focus-visible {
   box-shadow: 0 0 0 2px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.12);
+}
+.cn-sticker-tools:has(.cn-photo-mount) {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+}
+.cn-photo-mount { grid-column: 1 / -1; }
+.cn-photo-mount button { flex: 1; }
+@media (hover: none) {
+  .cn-photo-mount button { min-height: 44px; }
 }
 
 /* Météo : à côté du jour, au trait ; une prévision est plus pâle. */

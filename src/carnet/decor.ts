@@ -24,20 +24,20 @@
  *   - annuler, rétablir : Ctrl+Z / Ctrl+Maj+Z, boutons, ou toucher à deux / trois doigts.
  */
 import { publishPaper } from "./paper-scene.ts";
-import { commun, dessin } from "./textes.ts";
+import { commun, dessin, photos } from "./textes.ts";
 import { getStroke } from "perfect-freehand";
 import { announce, createAutoScroll } from "@ui-sdk/core";
 import { arrowGroup } from "./arrows.ts";
 import type { PageItem, PhotoItem, StampItem, StickerItem, StrokeItem, WashiItem } from "./core.ts";
 import { InkHistory, inverse, lassoPick, MultiTap, recognize, straight, type InkOp, type Pt, type ShapeKind } from "./ink.ts";
-import { mediaUrl } from "./media.ts";
+import { mediaUrl, type Prepared } from "./media.ts";
+import { photoMountSvg, photoPrintCaption, photoPrintSize } from "./photo-print.ts";
 import type { Pages } from "./pages.ts";
 import { ensureDieFilter, GROUPS, paletteStyle, SEASONS, seasonOf, stickerById, STICKERS, stickerSvg, type Season, type StickerGroup } from "./stickers.ts";
 import { STAMP_WIDTH, STAMP_HEIGHT, STAMP_MODELS, stampCaption, stampName, stampSvg, type StampModel } from "./stamp.ts";
 import { WASHI_LENGTH, WASHI_PATTERNS, washiName, washiSegment, washiSize, washiSvg } from "./washi.ts";
 
 const BASE = 56; // côté d'un autocollant à l'échelle 1 (px CSS)
-const PHOTO = 150; // grand côté d'une photo à l'échelle 1
 type Movable = Exclude<PageItem, StrokeItem>;
 type Armed = { type: "sticker"; id: string; tint: Season } | { type: "stamp"; id: StampModel; tint: Season };
 const NS = "http://www.w3.org/2000/svg";
@@ -333,36 +333,57 @@ export class Decor {
     stamp.classList.toggle("is-selected", this.selected?.id === it.id);
   }
 
-  /** Une photo collée : un tirage à bord blanc, de travers, comme dans un carnet papier. */
-  private syncPhoto(layer: HTMLElement, key: string, it: PhotoItem, w: number) {
-    let el = layer.querySelector<HTMLElement>(`.cn-sticker[data-id="${it.id}"]`);
-    if (!el) {
-      el = document.createElement("div");
-      el.className = "cn-sticker cn-photo";
-      el.dataset.id = it.id;
-      el.tabIndex = 0;
-      el.setAttribute("role", "button");
+  private syncPhoto(layer: HTMLElement, key: string, it: PhotoItem, width: number) {
+    let print = layer.querySelector<HTMLButtonElement>(`.cn-photo[data-id="${CSS.escape(it.id)}"]`);
+    if (!print) {
+      print = document.createElement("button");
+      print.type = "button";
+      print.className = "cn-sticker cn-photo";
+      print.dataset.id = it.id;
+      print.dataset.key = key;
+      print.addEventListener("click", ev => {
+        this.select(key, it.id);
+        if (ev.detail === 0) this.tools.querySelector<HTMLButtonElement>(".cn-photo-mount [aria-pressed=true]")?.focus();
+      });
       const img = document.createElement("img");
       img.alt = "";
       img.decoding = "async";
       img.draggable = false;
-      el.append(img);
-      layer.append(el);
-      void mediaUrl(it.sha).then((u) => {
-        if (u) img.src = u;
-        else el!.classList.add("is-missing");
+      const caption = document.createElement(it.takenDay ? "time" : "span");
+      caption.className = "cn-photo-date";
+      if (caption instanceof HTMLTimeElement && it.takenDay) caption.dateTime = it.takenDay;
+      const date = photoPrintCaption(it);
+      caption.textContent = date.text;
+      print.setAttribute("aria-label", dessin.manipulerPhoto(date.label));
+      print.title = date.label;
+      const mount = document.createElement("span");
+      mount.className = "cn-photo-fastener";
+      mount.setAttribute("aria-hidden", "true");
+      print.append(img, caption, mount);
+      layer.append(print);
+      const element = print;
+      void mediaUrl(it.sha).then(url => {
+        if (url) img.src = url;
+        else {
+          element.classList.add("is-missing");
+          element.setAttribute("aria-label", dessin.manipulerPhoto(`${date.label}. ${photos.photoAbsente}`));
+        }
       });
     }
-    el.dataset.key = key;
-    const s = w / it.anchor.w;
-    const long = PHOTO * it.scale * s;
-    const pw = it.ratio >= 1 ? long : long * it.ratio;
-    const ph = it.ratio >= 1 ? long / it.ratio : long;
-    el.style.cssText = `left:${it.anchor.x * s - pw / 2}px;top:${it.anchor.y * s - ph / 2}px;width:${pw}px;height:${ph}px;transform:rotate(${it.rot}deg)`;
-    el.setAttribute("aria-label", dessin.manipulerPhoto(it.approx ? dessin.dateApproximative : ""));
-    el.title = it.approx ? dessin.explicationDateApproximative : "";
-    el.classList.toggle("is-approx", it.approx);
-    el.classList.toggle("is-selected", this.selected?.id === it.id);
+    const mount = it.washi ? "washi" : "coins";
+    if (print.dataset.mount !== mount) {
+      print.dataset.mount = mount;
+      print.querySelector(".cn-photo-fastener")!.innerHTML = photoMountSvg(it, `cn-photo-tape-${it.id}`);
+    }
+    const size = photoPrintSize(it.ratio);
+    const s = width / it.anchor.w;
+    const scale = s * it.scale;
+    const px = (value: number) => `${value * scale}px`;
+    print.style.cssText = `left:${it.anchor.x * s - size.width * scale / 2}px;top:${it.anchor.y * s - size.height * scale / 2}px;
+      width:${px(size.width)};height:${px(size.height)};transform:rotate(${it.rot}deg);
+      --photo-x:${px(size.imageX)};--photo-y:${px(size.imageY)};--photo-w:${px(size.imgWidth)};--photo-h:${px(size.imgHeight)};
+      --photo-caption:${px(size.captionY)};--photo-type:${px(9)}`;
+    print.classList.toggle("is-selected", this.selected?.id === it.id);
   }
 
   private syncStroke(ink: SVGSVGElement, it: StrokeItem, w: number) {
@@ -893,11 +914,11 @@ export class Decor {
    * Colle une photo sur la page d'un bloc (pas forcément affiché : une photo du 5 va au 5). Position
    * par défaut : en haut à droite, en cascade avec les photos déjà là.
    */
-  pastePhoto(key: string, sha: string, ratio: number, approx: boolean) {
+  pastePhoto(key: string, sha: string, photo: Omit<Prepared, "blob">) {
     const block = this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(key)}"]`);
     const w = block?.clientWidth || 540;
     const n = this.h.pages.items(key).filter((i) => i.type === "photo").length;
-    const id = this.h.pages.mutate(key, (p) => p.addPhoto(sha, ratio, approx, w - 110 - (n % 3) * 26, 70 + (n % 4) * 22, w, Math.round((Math.random() - 0.5) * 10), 1));
+    const id = this.h.pages.mutate(key, (p) => p.addPhoto(sha, photo.ratio, photo.approx, w - 110 - (n % 3) * 26, 92 + (n % 4) * 22, w, n % 2 === 0 ? -4 : 4, 1, photo.day ?? undefined));
     if (block) {
       this.refresh(key);
       this.select(key, id);
@@ -942,14 +963,45 @@ export class Decor {
       btn("+", dessin.plusGrand, () => this.resize(1.15));
       const washi = el.classList.contains("cn-washi");
       const stamp = el.classList.contains("cn-stamp");
-      this.tools.setAttribute("aria-label", stamp ? dessin.tamponSelectionne : washi ? dessin.washiSelectionne : dessin.autocollantSelectionne);
-      btn(commun.retirer, stamp ? dessin.retirerTampon : washi ? dessin.retirerWashi : dessin.retirerLAutocollant, () => this.remove());
+      const photo = el.classList.contains("cn-photo");
+      this.tools.setAttribute("aria-label", photo ? photos.photoSelectionnee : stamp ? dessin.tamponSelectionne : washi ? dessin.washiSelectionne : dessin.autocollantSelectionne);
+      btn(commun.retirer, photo ? photos.retirerLaPhoto : stamp ? dessin.retirerTampon : washi ? dessin.retirerWashi : dessin.retirerLAutocollant, () => this.remove());
+      if (photo) this.addPhotoMountControls();
+    }
+    for (const button of this.tools.querySelectorAll<HTMLButtonElement>("[data-mount-choice]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.mountChoice === el.dataset.mount));
     }
     const r = el.getBoundingClientRect();
     this.tools.hidden = false;
     const tw = this.tools.offsetWidth;
     this.tools.style.left = `${Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)) + scrollX}px`;
     this.tools.style.top = `${Math.max(8, r.top - this.tools.offsetHeight - 8) + scrollY}px`;
+  }
+
+  private addPhotoMountControls() {
+    const group = document.createElement("div");
+    group.className = "cn-photo-mount cn-seg";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", photos.fixation);
+    for (const mount of ["coins", "washi"] as const) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.mountChoice = mount;
+      button.textContent = photos[mount];
+      button.addEventListener("click", () => {
+        const selected = this.selected;
+        if (!selected || button.getAttribute("aria-pressed") === "true" || !this.guard()) return;
+        this.h.pages.mutate(selected.key, p => p.setPhotoWashi(selected.id, mount === "washi"));
+        this.refresh(selected.key);
+      });
+      group.append(button);
+    }
+    group.addEventListener("keydown", ev => {
+      if (ev.key !== "Escape" || !this.selected) return;
+      ev.stopPropagation();
+      this.focusSticker(this.selected.key, this.selected.id);
+    });
+    this.tools.append(group);
   }
 
   private guard() {
@@ -1807,7 +1859,7 @@ export class Decor {
       const srcRect = srcBlock.getBoundingClientRect();
       const s = srcW / it.anchor.w;
       // Les décors allongés suivent le point de prise et leur échelle reste stable.
-      const preserveAnchor = it.type === "washi" || it.type === "stamp";
+      const preserveAnchor = it.type !== "sticker";
       const x = preserveAnchor ? srcRect.left + it.anchor.x * s + e.clientX - x0 - r.left : e.clientX - r.left;
       const y = preserveAnchor ? srcRect.top + it.anchor.y * s + e.clientY - y0 - r.top : e.clientY - r.top;
       const to = block.dataset.block!;
@@ -1824,7 +1876,7 @@ export class Decor {
         const nid = this.h.pages.mutate(to, (p) => {
           if (it.type === "washi") return p.addWashi(it.pattern, it.tint, x / s, y / s, block.clientWidth / s, it.length, it.rot, it.scale, it.tear);
           if (it.type === "stamp") return p.addStamp(it.model, it.tint, it.value, x / s, y / s, block.clientWidth / s, it.rot, it.scale, it.seed);
-          if (it.type === "photo") return p.addPhoto(it.sha, it.ratio, it.approx, x, y, block.clientWidth, it.rot, scale);
+          if (it.type === "photo") return p.addPhoto(it.sha, it.ratio, it.approx, x / s, y / s, block.clientWidth / s, it.rot, it.scale, it.takenDay ?? undefined, it.washi);
           return p.addSticker(it.sticker, it.tint, x, y, block.clientWidth, it.rot, scale);
         });
         this.h.pages.mutate(from, (p) => p.deleteItem(id));

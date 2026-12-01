@@ -1395,33 +1395,44 @@ export class CarnetPage {
      * @param {number} w
      * @param {number} rot
      * @param {number} scale
+     * @param {string | null} [taken_day]
+     * @param {boolean | null} [washi]
      * @returns {string}
      */
-    addPhoto(sha, ratio, approx, x, y, w, rot, scale) {
-        let deferred10_0;
-        let deferred10_1;
+    addPhoto(sha, ratio, approx, x, y, w, rot, scale, taken_day, washi) {
+        let deferred11_0;
+        let deferred11_1;
         try {
-            const val2 = +ratio;
-            const val3 = +approx;
-            const val4 = +x;
-            const val5 = +y;
-            const val6 = +w;
-            const val7 = +rot;
-            const val8 = +scale;
-            const ptr0 = passStringToWasm0(sha, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.carnetpage_addPhoto(this.__wbg_ptr, ptr0, len0, val2, val3, val4, val5, val6, val7, val8);
-            var ptr9 = ret[0];
-            var len9 = ret[1];
+            const val3 = +ratio;
+            const val4 = +approx;
+            const val5 = +x;
+            const val6 = +y;
+            const val7 = +w;
+            const val8 = +rot;
+            const val9 = +scale;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(sha, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(taken_day) ? 0 : passStringToWasm0(taken_day, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.carnetpage_addPhoto(this.__wbg_ptr, ptr0, len0, val3, val4, val5, val6, val7, val8, val9, ptr1, len1, isLikeNone(washi) ? 0xFFFFFF : washi ? 1 : 0);
+            var ptr10 = ret[0];
+            var len10 = ret[1];
             if (ret[3]) {
-                ptr9 = 0; len9 = 0;
+                ptr10 = 0; len10 = 0;
                 throw takeFromExternrefTable0(ret[2]);
             }
-            deferred10_0 = ptr9;
-            deferred10_1 = len9;
-            return getStringFromWasm0(ptr9, len9);
+            deferred11_0 = ptr10;
+            deferred11_1 = len10;
+            return getStringFromWasm0(ptr10, len10);
         } finally {
-            wasm.__wbindgen_free(deferred10_0, deferred10_1, 1);
+            wasm.__wbindgen_free(deferred11_0, deferred11_1, 1);
         }
     }
     /**
@@ -1728,6 +1739,19 @@ export class CarnetPage {
             throw takeFromExternrefTable0(ret[1]);
         }
         return ret[0] !== 0;
+    }
+    /**
+     * @param {string} id
+     * @param {boolean} washi
+     */
+    setPhotoWashi(id, washi) {
+        const val2 = +washi;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.carnetpage_setPhotoWashi(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
     /**
      * @returns {Array<any>}

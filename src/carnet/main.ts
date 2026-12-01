@@ -1074,6 +1074,7 @@ $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
   toast(photos.preparation(files.length));
   const byDay = new Map<string, number>();
   let approx = 0;
+  let unknown = 0;
   let failed = 0;
   for (const f of files) {
     try {
@@ -1081,9 +1082,10 @@ $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
       const day = p.day ?? today();
       // Fichier écrit et confirmé d'abord ; la référence ensuite (§ 3.3).
       const sha = await putMedia(p.blob);
-      decor!.pastePhoto(`day:${day}`, sha, p.ratio, p.approx);
+      decor!.pastePhoto(`day:${day}`, sha, p);
       byDay.set(day, (byDay.get(day) ?? 0) + 1);
-      if (p.approx) approx++;
+      if (!p.day) unknown++;
+      else if (p.approx) approx++;
     } catch (e) {
       console.warn("[carnet] photo", f.name, e);
       failed++;
@@ -1094,6 +1096,7 @@ $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
   const n = files.length - failed;
   const msg = [photos.photosCollees(n, where ? ` : ${where}` : "")];
   if (approx) msg.push(photos.dateApproximative(approx));
+  if (unknown) msg.push(photos.datesInconnues(unknown));
   if (failed) msg.push(photos.fichiersIllisibles(failed));
   const first = days[0];
   toast(msg.join(" · "), first ? { label: photos.voir, run: () => void openView("day", first) } : undefined);
