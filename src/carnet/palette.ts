@@ -5,6 +5,17 @@ import { validDay } from "./page-route.ts";
 import { commun, pageNav as words, recherche } from "./textes.ts";
 
 const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr").trim();
+const dateWord = (s: string) => folded(s).replace(/\.$/, "");
+function frenchDateNames(part: "month" | "weekday", dates: Date[]) {
+  const names = new Map<string, number>();
+  for (const style of ["long", "short"] as const) {
+    const format = new Intl.DateTimeFormat("fr-FR", { [part]: style, timeZone: "UTC" });
+    dates.forEach((date, index) => names.set(dateWord(format.format(date)), index));
+  }
+  return names;
+}
+const months = frenchDateNames("month", Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2024, i, 1))));
+const weekdays = frenchDateNames("weekday", Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2024, 0, 7 + i))));
 const pageSize = 50;
 const snippetLength = 120;
 const graphemeSegmenter = typeof Intl.Segmenter === "function"
@@ -25,13 +36,23 @@ export function rememberResult(key: string) {
     /* privé */
   }
 }
+function checkedDay(year: string, month: string, day: string) {
+  const key = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return validDay(key) ? key : null;
+}
 export function naturalDay(raw: string, day = today()) {
   const text = folded(raw).replaceAll("’", "'").replace(/\s+/g, " ");
   if (validDay(text)) return text;
   const numeric = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
-  if (numeric) {
-    const date = `${numeric[3]}-${numeric[2]!.padStart(2, "0")}-${numeric[1]!.padStart(2, "0")}`;
-    return validDay(date) ? date : null;
+  if (numeric) return checkedDay(numeric[3]!, numeric[2]!, numeric[1]!);
+  const written = /^(?:([a-z]+\.?),? )?(1er|\d{1,2}) ([a-z]+\.?) (\d{4})$/.exec(text);
+  if (written) {
+    const [, weekday, date, month, year] = written;
+    const monthIndex = months.get(dateWord(month!));
+    if (monthIndex === undefined) return null;
+    const key = checkedDay(year!, String(monthIndex + 1), date!.replace(/er$/, ""));
+    if (key && weekday && weekdays.get(dateWord(weekday)) !== parseDay(key).getDay()) return null;
+    return key;
   }
   if (text === "aujourd'hui" || text === "aujourdhui") return day;
   if (text === "hier") return addDays(day, -1);

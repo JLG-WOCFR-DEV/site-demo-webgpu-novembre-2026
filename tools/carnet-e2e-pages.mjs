@@ -268,6 +268,12 @@ export async function testSearchPages(browser, url) {
     await p.keyboard.press("Control+k");
     assert.equal(await q.inputValue(), "");
     assert.equal(await from.inputValue(), "");
+    await q.fill("dimanche 4 mai 2008");
+    const dateResult = hits.first();
+    assert.equal(await dateResult.getAttribute("data-result"), "day:2008-05-04");
+    await q.fill("sam. 1er janv. 2000");
+    await q.press("Enter");
+    await p.waitForURL(u => u.searchParams.get("page") === "day:2000-01-01");
   } finally { await context.close(); }
 }
 

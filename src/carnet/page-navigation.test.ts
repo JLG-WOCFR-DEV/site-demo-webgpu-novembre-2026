@@ -175,3 +175,19 @@ test("priorités sans mot-clé · pages, modifications et pagination", async () 
     assert.deepEqual(ids(b.searchFiltered("", filter, 10)), [event]);
   } finally { b.free(); }
 });
+
+test("dates en toutes lettres · libellés de Carnet et dates impossibles", () => {
+  const date = new Date(2024, 1, 29);
+  for (const options of [
+    { dateStyle: "full" },
+    { weekday: "short", day: "numeric", month: "short", year: "numeric" },
+  ] as const) {
+    const label = new Intl.DateTimeFormat("fr-FR", options).format(date);
+    assert.equal(naturalDay(label), "2024-02-29", label);
+  }
+  assert.equal(naturalDay("1er août 2027"), "2027-08-01");
+  assert.equal(naturalDay(" 29 FEVRIER 2024 "), "2024-02-29");
+  for (const query of ["29 février 2025", "31 avril 2025", "vendredi 29 février 2024", "notes du 4 mai 2008"]) {
+    assert.equal(naturalDay(query), null, query);
+  }
+});

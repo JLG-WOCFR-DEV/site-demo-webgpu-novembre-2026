@@ -188,7 +188,7 @@ destination dans un carnet qui la contient, y compris hors ligne. Les déplaceme
 les rétroliens après annulation et la préparation d’une même semaine sur deux appareils sont
 couverts par les tests du module WebAssembly.
 
-Dans la palette, saisis par exemple **hier**, **lundi dernier**, **après-demain** ou **29/02/2024**, puis appuie sur **Entrée** pour ouvrir ce jour.
+Dans la palette, saisis par exemple **hier**, **lundi dernier**, **29/02/2024** ou **29 février 2024**, puis appuie sur **Entrée** pour ouvrir ce jour. Tu peux aussi coller une date affichée dans les résultats, comme **jeu. 29 févr. 2024**.
 
 Dans **Filtres**, coche **Priorités uniquement** pour retrouver les lignes étoilées du carnet. Tu peux aussi combiner ce filtre avec **Voir les tâches ouvertes**.
 
