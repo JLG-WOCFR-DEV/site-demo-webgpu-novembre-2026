@@ -192,3 +192,54 @@ fn photos_reference_media() {
     p.delete_item(&id).unwrap();
     assert_eq!(p.media(), vec![sha]);
 }
+
+#[test]
+fn unknown_page_item_survives_edit_and_snapshot() {
+    use yrs::updates::decoder::Decode;
+    use yrs::{Doc, Map, MapPrelim, Out, ReadTxn, StateVector, Transact, Update};
+
+    // Un producteur futur écrit un objet avec une ancre valide et un champ inconnu.
+    let producer = Doc::new();
+    let items = producer.get_or_insert_map("items");
+    {
+        let mut txn = producer.transact_mut();
+        let item = items.insert(&mut txn, "future-id", MapPrelim::default());
+        item.insert(&mut txn, "type", "future-decoration");
+        item.insert(&mut txn, "pattern", "rayures");
+        item.insert(&mut txn, "x", 30.0);
+        item.insert(&mut txn, "y", 40.0);
+        item.insert(&mut txn, "w", 400.0);
+    }
+    let clock = clock(1_700_000_000_000.0);
+    let mut reader = page(1, &clock);
+    reader
+        .apply_update(
+            &producer
+                .transact()
+                .encode_state_as_update_v1(&StateVector::default()),
+        )
+        .unwrap();
+    assert!(reader.items().is_empty());
+    assert!(!reader.is_empty(), "la page doit être sauvegardée");
+    reader
+        .add_sticker("saison/feuille", "automne", at(0.0, 0.0), 0.0, 1.0)
+        .unwrap();
+
+    // Un appareil vierge ne reçoit que l'instantané réécrit par le lecteur.
+    let restored = Doc::new();
+    let items = restored.get_or_insert_map("items");
+    restored
+        .transact_mut()
+        .apply_update(Update::decode_v1(&reader.encode_state()).unwrap())
+        .unwrap();
+    let txn = restored.transact();
+    assert_eq!(items.len(&txn), 2);
+    let Some(Out::YMap(item)) = items.get(&txn, "future-id") else {
+        panic!("objet inconnu perdu");
+    };
+    assert_eq!(item.get(&txn, "pattern"), Some(Out::Any("rayures".into())));
+    assert_eq!(
+        item.get(&txn, "type"),
+        Some(Out::Any("future-decoration".into()))
+    );
+}

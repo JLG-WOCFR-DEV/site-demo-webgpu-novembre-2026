@@ -2709,3 +2709,35 @@ body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan
   .cn-gbtn { position: relative; }
   .cn-gbtn::after { content: ""; position: absolute; inset: -11px -3px; }
 }
+
+#cn-title-style { margin-inline-start: .75em; font: inherit; color: inherit; background: var(--paper); }
+[data-title-mark] {
+  position: relative;
+  isolation: isolate;
+  padding-inline: .95em;
+}
+.cn-title-mark {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
+  stroke: currentColor;
+  fill: none;
+  pointer-events: none;
+}
+:is([data-titres="banniere"], [data-titres="cadre"], [data-titres="etiquette"]) .is-today .cn-dname,
+:is([data-titres="banniere"], [data-titres="cadre"], [data-titres="etiquette"], [data-titres="pastille"]) .is-today .cn-dname b {
+  color: var(--paper);
+}
+.is-today .cn-title-mark { fill: currentColor; }
+[data-titres="souligne"] .cn-title-mark { fill: none; }
+[data-titres="pastille"] .cn-dname[data-title-mark] { padding-inline: 4px; }
+[data-titres="pastille"] .cn-dname b {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  min-width: 1.4em;
+}

@@ -48,6 +48,10 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
 ### Lot A — Scrapbooking (2,5 sessions)
 - **A1 Titres dessinés** (L3.1) : rendre la préférence `titres` (bannière, cadre, souligné, pastille,
   étiquette) sur les en-têtes de jour et de section. SVG inline, variation stable par jour.
+  **Livré le 2 décembre.** Le choix se trouve dans Réglages → Apparence → Décor des titres.
+  Le parcours vérifie les cinq silhouettes, le retour au style sobre et le même tracé en vues Jour
+  et Semaine après réouverture hors ligne. Captures du même jour en [style sobre](p15/sobre.png)
+  et en [bannière](p15/banniere.png).
 - **A2 Washi** (L3.3) : objet de page `washi` (deux points, motif, teinte), glisser de A à B, déchirure
   tirée de l'identifiant, fusion `multiply`.
 - **A3 Tampons** : objet `stamp` (modèle, teinte, manque d'encre tiré de l'identifiant). Dateur du jour,
@@ -55,6 +59,10 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
 - **A4 Tirages** : bord blanc, légère inclinaison, date de prise de vue en bas ; coins ou washi au choix.
 - **Modèle** : `page.rs` gagne deux types d'objets. Vérifier d'abord qu'un client plus ancien ignore un
   type inconnu sans l'effacer (test de compatibilité), sinon monter le schéma.
+  **Prérequis vérifié sur le lecteur précédant A2** : `unknown_page_item_survives_edit_and_snapshot`
+  injecte un objet de type inconnu, ajoute un autocollant avec le lecteur actuel et vérifie que
+  l’instantané restauré contient encore le type et le motif d’origine. La porte de fin de lot
+  reste à tester avec les vrais objets washi et tampon.
 
 ### Lot B — L'objet (2 sessions)
 - **B1 Tranche et onglets** : feuilles empilées sur les bords, épaisseur selon la date dans l'année, douze

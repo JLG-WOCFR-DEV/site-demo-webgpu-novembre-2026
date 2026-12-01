@@ -63,7 +63,7 @@ import { initShell, sampleBannerHidden, showSampleBanner } from "./shell.ts";
 import { seedDecor } from "./sample-decor.ts";
 import { dailyOpening } from "./daily-opening.ts";
 import { buildPaperControls, inks, papers, syncPaperControls } from "./paper.ts";
-import { choice, monthTheme } from "./prefs.ts";
+import { CHOICES, choice, monthTheme } from "./prefs.ts";
 import { accents, borderMask, pageMonth, THEMES, themeFor, type Theme } from "./themes.ts";
 import { ago, connectCloud, deviceId, type Cloud, type CloudMeta } from "./cloud.ts";
 import { initEntryDrag, type DropTarget } from "./drag-entry.ts";
@@ -180,6 +180,16 @@ function buildAppearance() {
     act(() => core.setPref(key, value));
     syncPaperControls(host, choice(core, "fond"), choice(core, "encre"));
   });
+  const titleLabel = document.createElement("label");
+  titleLabel.className = "cn-set-row";
+  titleLabel.textContent = navigation.decorDesTitres;
+  const titleStyle = document.createElement("select");
+  titleStyle.id = "cn-title-style";
+  for (const value of CHOICES.titres) titleStyle.add(new Option(navigation.stylesTitres[value], value));
+  titleStyle.value = choice(core, "titres");
+  titleStyle.addEventListener("change", () => act(() => core.setPref("titres", titleStyle.value)));
+  titleLabel.append(titleStyle);
+  host.append(titleLabel);
   for (const [key, name] of [["ecriture", navigation.titresManuscrits], ["couverture", navigation.couvertureALouverture]] as const) {
     const button = document.createElement("button");
     button.type = "button";
@@ -234,6 +244,8 @@ function applyAppearance() {
   for (const [key, value] of [["ecriture", handwriting], ["couverture", cover]]) {
     host.querySelector(`[data-appearance-toggle="${key}"]`)?.setAttribute("aria-pressed", String(value === "oui"));
   }
+  const select = host.querySelector<HTMLSelectElement>("#cn-title-style");
+  if (select) select.value = choice(core, "titres");
   if (root.dataset.fond === paper && root.dataset.encre === ink && root.dataset.ecriture === handwriting) return;
   root.dataset.ecriture = handwriting;
   // L’atlas Caveat excède le budget. Le titre manuscrit reste dessiné par le navigateur.

@@ -429,6 +429,8 @@ export const navigation = {
   semaineSuivante: "Semaine suivante",
   themeAutomatique: (nom: string) => `Automatique (${nom})`,
   themeDuMois: (mois: string) => `Thème de ${mois}`,
+  decorDesTitres: "Décor des titres",
+  stylesTitres: { sobre: "Sobre", banniere: "Bannière", cadre: "Cadre", souligne: "Souligné", pastille: "Pastille", etiquette: "Étiquette" },
   titresManuscrits: "Titres manuscrits",
 } as const;
 

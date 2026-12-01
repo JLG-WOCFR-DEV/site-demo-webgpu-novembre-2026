@@ -1393,6 +1393,42 @@ await step("fonds et encres : aperçu, contraste en clair et sombre, reprise hor
   } finally { await c.close(); }
 });
 
+await step("titres dessinés : cinq décors, même tracé en jour et semaine, reprise hors ligne", async () => {
+  const c = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  try {
+    const q = await c.newPage();
+    await q.goto(url);
+    await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await q.locator("button[data-view=week]").first().click();
+    const day = q.locator(".cn-day[data-day] .cn-dname").first();
+    const path = day.locator(".cn-title-mark path");
+    eq(await path.count(), 0, "style sobre à l’ouverture");
+    const dayName = await day.getAttribute("aria-label");
+    await openSettings(q);
+    const select = q.getByLabel("Décor des titres");
+    const paths = [];
+    for (const style of ["banniere", "cadre", "pastille", "souligne", "etiquette"]) {
+      await select.selectOption(style);
+      paths.push(await path.getAttribute("d"));
+      eq(await day.getAttribute("aria-label"), dayName, "nom accessible du jour");
+      eq(await day.locator("svg[aria-hidden=true]").count(), 1, "un seul décor par titre");
+      eq(await day.locator("b svg").count(), Number(style === "pastille"), "pastille autour du numéro");
+      eq(await q.locator(".cn-dhead > .cn-label svg").count(), 1, "décor des notes de semaine");
+    }
+    eq(new Set(paths).size, 5, "cinq silhouettes");
+    await q.click("#cn-settings-close");
+    await day.click();
+    eq(await path.getAttribute("d"), paths.at(-1), "tracé conservé en vue Jour");
+    await q.evaluate(() => window.__carnet.store.flush());
+    await c.setOffline(true);
+    await q.reload();
+    eq(await path.getAttribute("d"), paths.at(-1), "tracé conservé hors ligne");
+    await openSettings(q);
+    await select.selectOption("sobre");
+    eq(await path.count(), 0, "retrait du décor");
+  } finally { await c.close(); }
+});
+
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });
   try {
