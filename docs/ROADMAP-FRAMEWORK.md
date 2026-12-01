@@ -29,7 +29,7 @@ par numéro.
 | 1a | Scène gardée : au calme, ne rejouer que l'effet final | PixiJS v8 (calques mis en cache), Three.js | moyen | fait (critères vérifiés le 2026-12-01) |
 | 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | à faire, après 1a mesuré |
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
-| 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | à faire |
+| 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | étude d'abord |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
 | 6 | États explicites pour Folio | Rive | faible | facultatif |
@@ -208,6 +208,20 @@ depuis ce qui est à l'écran. **Ce qu'on ne prend pas** : l'animation de taille
 
 **Critères.** `tools/visual/folio-interactions.mjs` réussit sans modification de ses assertions. Le poids de Folio
 (`couts.json`) ne grossit pas de plus de 0,3 Ko.
+
+**Fait (2026-12-01).**
+
+- `src/presse/flip.ts` : `planVague` (pure), `relever` et `jouerEcart` (DOM). Folio s'en sert pour `vaguer` et
+  `deplacerCartes` ; `flight.ts` n'est pas touché.
+- `src/presse/flip.test.ts` (5 tests) simule la vague sur la courbe `cubic-bezier(0.23,1,0.32,1)` échantillonnée toutes
+  les 2 ms : files de 3 à 40 éléments, montantes et descendantes, de 40 à 2 400 px, hors champ compris ; éléments
+  immobiles au milieu ; reprise depuis les positions peintes d'une vague coupée entre 20 et 300 ms.
+- **Défaut trouvé et corrigé.** La règle d'avant posait d'un coup toute vignette restée à plus d'une colonne de marge.
+  Derrière une voisine encore en route, une vignette ainsi posée passait devant elle hors champ ; une vague reprise
+  aussitôt (un pas de 2 vignettes puis un saut de 10, à 20 ms) les faisait se recouvrir de 57 px au bas de la
+  colonne. Désormais, seuls les éléments de tête loin de la zone sont posés d'un coup ; dès qu'un élément glisse, ceux
+  qui le suivent glissent aussi. La contre-épreuve (l'ancienne règle) fait échouer le test de reprise.
+- Critères : `folio-interactions.mjs` réussit sans changement d'assertion ; Folio passe de 7,6 à 7,8 Ko (+0,2 Ko).
 
 ---
 

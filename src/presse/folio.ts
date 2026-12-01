@@ -1,4 +1,5 @@
 import "./folio.css";
+import { jouerEcart, planVague } from "./flip.ts";
 import { projette, REGLAGES, Ressort, Vitesse } from "./gesture.ts";
 
 type Vue = "bande" | "grille" | "album";
@@ -410,24 +411,21 @@ function monter(racine: HTMLElement) {
     const zone = index.getBoundingClientRect();
     const arrivees = visibles.map(i => vignettes[i]!.getBoundingClientRect());
     // La tête de colonne part d'abord, dans le sens du défilement : chaque vignette suit la précédente, l'écart
-    // s'ouvre puis se referme, sans qu'aucune ne passe sur sa voisine.
-    const montee = visibles.some((i, rang) => (avant.get(vignettes[i]!)?.haut ?? 0) > arrivees[rang]!.top + 0.5);
-    let file = 0, entrees = 0;
-    const ordre = montee ? visibles.map((_, r) => r) : visibles.map((_, r) => visibles.length - 1 - r);
-    const retards = new Map<number, number>();
-    // Toute la colonne glisse d'un bloc, une colonne de marge au-delà de ce qu'on voit : une vignette posée d'un coup
-    // ferait, au feuilletage suivant, un départ qui ne suit plus ses voisines (elle passerait sur l'une d'elles).
+    // s'ouvre puis se referme, sans qu'aucune ne passe sur sa voisine (flip.ts, testé).
+    const retards = planVague(
+      visibles.map((i, rang) => {
+        const depart = avant.get(vignettes[i]!);
+        return depart && { depart: depart.haut, arrivee: arrivees[rang]!.top, longueur: arrivees[rang]!.height };
+      }),
+      { ecart: CASCADE_MS, plafond: 8, zone: { debut: zone.top, fin: zone.bottom } },
+    );
+    let entrees = 0;
     const dedans = (haut: number, hauteur: number) => haut + hauteur > zone.top && haut < zone.bottom;
-    const proche = (haut: number, hauteur: number) => haut + hauteur > zone.top - zone.height && haut < zone.bottom + zone.height;
-    for (const rang of ordre) {
-      const depart = avant.get(vignettes[visibles[rang]!]!), fin = arrivees[rang]!;
-      if (depart && Math.abs(depart.haut - fin.top) >= 0.5 && (proche(fin.top, fin.height) || proche(depart.haut, fin.height))) retards.set(rang, CASCADE_MS * Math.min(8, file++));
-    }
     visibles.forEach((i, rang) => {
       const b = vignettes[i]!, depart = avant.get(b), fin = arrivees[rang]!;
       if (!depart) return;
-      const retard = retards.get(rang);
-      if (retard !== undefined) jouer(b, [{ transform: `translateY(${depart.haut - fin.top}px)` }, { transform: "none" }], 380, retard);
+      const retard = retards[rang];
+      if (retard !== undefined) jouerEcart(jouer, b, 0, depart.haut - fin.top, 380, { retard });
       // Hors de la colonne avant le défilement, dedans après : papier, puis développement, de haut en bas.
       const miniature = b.querySelector("img");
       if (!depart.vue && miniature && dedans(fin.top, fin.height)) {
@@ -479,8 +477,9 @@ function monter(racine: HTMLElement) {
       const opacite = origine?.opacite ?? 0;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && opacite === 1) return;
       if (reduit.matches && opacite === 1) return;
-      const depart = reduit.matches ? "none" : `translate(${dx}px,${dy}px)`;
-      jouer(figures[i]!, [{ transform: depart, opacity: opacite }, { transform: "none", opacity: 1 }], reduit.matches ? 100 : 250);
+      // Mouvement réduit : l'opacité seule.
+      if (reduit.matches) jouerEcart(jouer, figures[i]!, 0, 0, 100, { opacite });
+      else jouerEcart(jouer, figures[i]!, dx, dy, 250, { opacite });
     });
   }
 
