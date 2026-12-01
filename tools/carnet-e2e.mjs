@@ -222,6 +222,7 @@ const strokes = () => p.evaluate(() => {
   const k = document.querySelector("#spread [data-block]").dataset.block;
   return window.__carnet.decor.items(k).filter((i) => i.type === "stroke");
 });
+const penControls = 'button, a[href], input, textarea, select, label, [role="button"]:not([data-act="edit"]), [data-tracker], .cn-sticker';
 /** Un coin libre du premier bloc (ni bouton, ni champ) : là où l'on écrit à la main. */
 let free;
 await step("stylet : écrire sur la page sans le mode Dessin ; souris et tape inchangées", async () => {
@@ -231,20 +232,19 @@ await step("stylet : écrire sur la page sans le mode Dessin ; souris et tape in
   // proviennent d’un document chargé après les lignes. Attendre son trait avant
   // de prendre le décompte de référence et les coordonnées du papier.
   await p.locator("#spread .cn-day.is-today .cn-ink path[data-id]").first().waitFor({ state: "attached" });
-  free = await p.evaluate(() => {
+  free = await p.evaluate((controls) => {
     const b = document.querySelector("#spread [data-block]");
     b.scrollIntoView({ block: "start" });
     const r = b.getBoundingClientRect();
-    const bad = 'button, a[href], input, textarea, select, label, [role="button"]:not([data-act="edit"]), [data-tracker], .cn-sticker';
     for (let y = r.bottom - 30; y > r.top + 40; y -= 12) {
       const ok = [0, 40, 80, 120].every((dx) => {
         const n = document.elementFromPoint(r.left + 40 + dx, y);
-        return n && b.contains(n) && !n.closest(bad);
+        return n && b.contains(n) && !n.closest(controls);
       });
       if (ok) return [r.left + 40, y];
     }
     return null;
-  });
+  }, penControls);
   ok(free, "pas de coin libre");
   const n0 = (await strokes()).length;
   await pen(Array.from({ length: 16 }, (_, i) => [free[0] + i * 7, free[1] + Math.sin(i / 2) * 6, 0.3 + i * 0.04]));
@@ -302,10 +302,35 @@ await step("stylet : pointe tenue → cercle ; Ctrl+Z, Ctrl+Maj+Z", async () => 
 
 await step("gomme au bouton du stylet, d'un seul geste ; lasso : retirer, annuler", async () => {
   const n0 = (await strokes()).length;
-  for (const dy of [0, 14]) await pen([[free[0] + 150, free[1] - 70 + dy], [free[0] + 200, free[1] - 70 + dy], [free[0] + 230, free[1] - 70 + dy]]);
+  const field = p.locator("#spread [data-block] .cn-form input").first();
+  await field.scrollIntoViewIfNeeded();
+  const input = await field.boundingBox();
+  const inputY = input.y + input.height / 2;
+  await pen([[input.x + 10, inputY], [input.x + 45, inputY]]);
+  eq((await strokes()).length, n0, "le champ de saisie reste utilisable au stylet");
+  ok(await field.evaluate((el) => el === document.activeElement), "la pointe donne le focus au champ");
+  await field.blur();
+  // Les décors et les lignes du jour peuvent déplacer le champ. Repérer le papier
+  // auprès des coordonnées où les trois gestes seront envoyés.
+  const paper = await p.evaluate((controls) => {
+    const block = document.querySelector("#spread [data-block]");
+    const rect = block.getBoundingClientRect();
+    const x = rect.left + 190;
+    for (let y = Math.min(rect.bottom, innerHeight) - 25; y > Math.max(rect.top, 0) + 18; y -= 6) {
+      const clear = [-15, 0, 40, 80, 95].every(dx => [-15, 0, 14, 22].every(dy => {
+        const target = document.elementFromPoint(x + dx, y + dy);
+        return target && block.contains(target) && !target.closest(controls);
+      }));
+      if (clear) return [x, y];
+    }
+    return null;
+  }, penControls);
+  ok(paper, "pas de zone de papier libre pour le stylet");
+  const [x, y] = paper;
+  for (const dy of [0, 14]) await pen([[x, y + dy], [x + 50, y + dy], [x + 80, y + dy]]);
   eq((await strokes()).length, n0 + 2, "deux traits");
   // Bouton du stylet enfoncé : la gomme, à travers les deux traits.
-  await pen(Array.from({ length: 10 }, (_, i) => [free[0] + 190, free[1] - 85 + i * 4]), { button: "right" });
+  await pen(Array.from({ length: 10 }, (_, i) => [x + 40, y - 15 + i * 4]), { button: "right" });
   eq((await strokes()).length, n0, "gomme");
   ok(/2 traits effacés/.test(await p.textContent("#cn-toast")), "toast");
   await p.locator("body").press("Control+z");
@@ -313,7 +338,7 @@ await step("gomme au bouton du stylet, d'un seul geste ; lasso : retirer, annule
   // Lasso, en mode Dessin, à la souris : entourer les deux traits, les retirer, annuler.
   await p.click("#cn-draw");
   await p.click('#cn-drawbar [data-tool="lasso"]');
-  const [x0, y0, x1, y1] = [free[0] + 135, free[1] - 82, free[0] + 245, free[1] - 48];
+  const [x0, y0, x1, y1] = [x - 15, y - 12, x + 95, y + 22];
   await pen([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0 + 2]], { pointerType: "mouse" });
   await p.waitForSelector(".cn-pick");
   eq(await p.locator(".cn-ink path.is-picked").count(), 2, "traits pris au lasso");
