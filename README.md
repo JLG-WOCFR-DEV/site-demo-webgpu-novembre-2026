@@ -1,54 +1,42 @@
-# Presse-WebGPU
+<!-- readme-explicatif-fr -->
 
-**Presse** : un framework de pages WebGPU par attributs, une sorte de « Webflow » GPU. On écrit du HTML ordinaire, des
-attributs `data-*` disent au GPU ce qu'il doit en faire, une ligne de script lance le moteur. Le HTML reste la source de
-vérité (mise en page, liens, sélection, lecteurs d'écran) ; sans WebGPU, la page reste son HTML.
+# Démos WebGPU · Explorer les effets d’une page
 
-Le dépôt contient le framework (`src/presse/`, registre des effets `src/registre/`), ses outils (Studio, Sampler,
-Créateur, Vitrine, diaporamas, CLI et serveur MCP `presse`) et le site de démonstration qui les montre (PLI, chapitres
-sur l'impression, l'accessibilité, les matières, etc.).
+Parcourir des démonstrations d’interaction, de rendu et d’édition de pages, dont le framework Presse qui attache des effets à du HTML.
 
-| Lire d'abord | Pour |
-|---|---|
-| [`AGENTS.md`](AGENTS.md) | Agents IA (ChatGPT, Codex, Gemini, Claude) : règles du dépôt, commandes, où chercher |
-| [`PRESSE.md`](PRESSE.md) | La référence : chaque attribut, chaque module, le Studio, le mouvement, la CLI et le MCP |
-| [`docs/ROADMAP-STUDIO.md`](docs/ROADMAP-STUDIO.md) | Ce qui est fait, ce qui reste, les décisions |
-| [`.claude/skills/presse-page/SKILL.md`](.claude/skills/presse-page/SKILL.md) | Construire ou vérifier une page Presse, pas à pas |
+*Version documentée sur la branche `main`, révision `3acc49f8`.*
 
-## La démo PLI
+![Index des démonstrations WebGPU dans Chrome.](docs/readme/01-apercu.webp)
 
-Démo et guide d'un site rendu en **WebGPU natif**, en direction « éditorial imprimé ».
+*Index des démonstrations WebGPU dans Chrome.* [Source](https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/blob/3acc49f82f780e29e2492c5ca4145973d048a87d/src/main.ts)
 
-Le principe : **le DOM compose, le GPU imprime.** La page est du HTML sémantique, mis en page par le navigateur, lisible, sélectionnable, navigable au clavier. Le moteur relit chaque boîte, chaque lettre (via `Range`) et chaque photo, puis repeint tout dans un seul canvas avec une chaîne d'effets d'imprimerie. Sans WebGPU, la page reste son HTML.
+## L’idée centrale
 
-## Lancer
+Les attributs du DOM décrivent la scène à assembler. Le code de rendu prend en charge les effets GPU, les affichages continus et leur coût, pendant que la page garde sa structure HTML.
 
+## Suivre le code
+
+- [`src/main.ts`](https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/blob/3acc49f82f780e29e2492c5ca4145973d048a87d/src/main.ts)
+- [`src/fluide/main.ts`](https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/blob/3acc49f82f780e29e2492c5ca4145973d048a87d/src/fluide/main.ts)
+- [`src/liquide/main.ts`](https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/blob/3acc49f82f780e29e2492c5ca4145973d048a87d/src/liquide/main.ts)
+- [`package.json`](https://github.com/JLG-WOCFR-DEV/site-demo-webgpu-novembre-2026/blob/3acc49f82f780e29e2492c5ca4145973d048a87d/package.json)
+
+## Stack technique
+
+TypeScript, Vite, WebGPU/WGSL, Paper Shaders, outils de compilation, mesure Playwright et exports WebM.
+
+## Essayer
+
+Ouvrir l’index, comparer deux démos et examiner l’effet d’un attribut sur la page source. Se servir du banc de mesure pour vérifier le coût du mouvement sur la cible choisie.
+
+Installer les dépendances verrouillées et lancer le serveur de développement.
+
+```sh
+npm ci
+npm run dev
 ```
-npm install
-npm run dev        # http://localhost:8080
-npm test           # tests Node, sans GPU
-npm run build      # dist/, chemins relatifs, hébergeable tel quel
-```
 
-## Carte du code
+## Pour aller plus loin
 
-| Fichier | Rôle |
-|---|---|
-| `index.html` | Le contenu : 10 chapitres, chacun explique un principe et le montre sur lui-même ; le 10 est un cours d'accessibilité en huit leçons |
-| `src/gpu/engine.ts` | Pipelines, cibles, boucle, horodatages GPU, perte de device |
-| `src/gpu/wgsl.ts` | Tous les shaders : plans SDF, glyphes instanciés, calcul (lettres à ressorts, encre en bruit rotationnel), bloom dual-filter, composite fusionné (lentille, repérage, 5 filtres d'image, trame CMJN, grain) |
-| `src/gpu/chain.ts` | L'ordre réel des passes ; la page 04 en génère sa liste |
-| `src/gpu/text.ts` | Atlas de glyphes SDF (TinySDF) pour le texte courant, atlas MTSDF pour les titres, placement lu sur le DOM |
-| `tools/msdf.py` | Régénère `public/msdf/` : fige les instances d'Archivo des titres et lance msdfgen |
-| `src/gpu/images.ts` | `createImageBitmap` → `copyExternalImageToTexture` → mipmaps GPU |
-| `src/menu.ts` | Sommaire en feuilles (8 présentations) : une matrice par feuille, posée sur le lien du DOM en `matrix3d` et envoyée au GPU |
-| `src/gpu/atlas.ts` | Rangement d'atlas et maths de placement, purs et testés |
-| `tools/tour.mjs` | Visite de recette : une capture par chapitre (WebGPU via SwiftShader, ou `--nogpu`) |
-
-## Ancienne démo
-
-La première version (générée par Grok) reste servie telle quelle sous `legacy/`, liée depuis le colophon.
-
-## Historique
-
-La première démo (générée par Grok, TanStack Start) est archivée sur la branche `archive/grok-pli`.
+- [Guide d’origine](README-GUIDE.md)
+- [Tutoriel Nodevember de yapitw, modèle éditorial](https://github.com/yapitw/nodevember/blob/main/2026/day02-furniture-v3-corner/tutorial/README.md)
