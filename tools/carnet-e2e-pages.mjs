@@ -76,6 +76,8 @@ export async function testPages(browser, url) {
     await search.press("Enter");
     await openPalette();
     assert.match(await p.locator(".cn-hit").first().textContent(), /Étape de crête/);
+    await search.press("Escape");
+    await openPalette();
     await search.fill("29/02/2024");
     await search.press("Enter");
     await p.waitForURL(u => u.searchParams.get("page") === "day:2024-02-29");
@@ -238,6 +240,9 @@ export async function testSearchPages(browser, url) {
     await q.fill("observatoire lyon");
     assert.equal(await hits.count(), 1);
     await q.fill("observatoire");
+    await filters.locator("summary").click();
+    await from.fill("2008-05-04");
+    await to.fill("2034-03-21");
     await next.click();
     await next.click();
     await hits.filter({ hasText: "Observatoire de Lyon" }).click();
@@ -245,6 +250,24 @@ export async function testSearchPages(browser, url) {
     const found = p.locator(`.cn-row.is-found[data-id="${oldest}"]`);
     await found.waitFor();
     assert.match(await found.textContent(), /Introduction .*étude de l’éclipse/);
+    await p.keyboard.press("Control+k");
+    assert.equal(await q.inputValue(), "observatoire");
+    assert.equal(await from.inputValue(), "2008-05-04");
+    assert.equal(await to.inputValue(), "2034-03-21");
+    assert.equal(await status.textContent(), "Résultats 101 à 101");
+    const restored = hits.filter({ hasText: "Observatoire de Lyon" });
+    assert.equal(await restored.evaluate(n => n === document.activeElement), true);
+    await restored.press("Enter");
+    await p.evaluate(id => window.__carnet.core.delete(id), oldest);
+    await p.click("#cn-more-open");
+    await p.click('#cn-more [data-proxy="cn-search"]');
+    assert.equal(await status.textContent(), "Résultats 51 à 100");
+    assert.equal(await restored.count(), 0);
+    assert.equal(await q.evaluate(n => n === document.activeElement), true);
+    await q.press("Escape");
+    await p.keyboard.press("Control+k");
+    assert.equal(await q.inputValue(), "");
+    assert.equal(await from.inputValue(), "");
   } finally { await context.close(); }
 }
 

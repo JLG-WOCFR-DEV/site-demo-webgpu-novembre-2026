@@ -3,7 +3,7 @@ import { rhythmLabel } from "./repeat.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
-import { palette, rememberResult } from "./palette.ts";
+import { palette, rememberResult, type SearchResume } from "./palette.ts";
 import { pageTree, pageDetails } from "./page-tree.ts";
 import { pageHistory, readRoute, validDay } from "./page-route.ts";
 import { el } from "./dom.ts";
@@ -1368,14 +1368,19 @@ async function reveal(e: Entry) {
     li.querySelector<HTMLElement>('[data-act="edit"]')?.focus({ preventScroll: true });
   });
 }
+let searchResume: { core: Core; state: SearchResume } | undefined;
 function openSearch(anchor: HTMLElement) {
   const existing = document.querySelector<HTMLInputElement>(".cn-search-input");
   if (existing) return existing.focus();
-  palette(core, anchor, {
+  const book = core;
+  const resume = searchResume?.core === book ? searchResume.state : undefined;
+  searchResume = undefined;
+  palette(book, anchor, {
     page: visitPage, day: d => void openView("day", d), entry: e => void reveal(e),
     create: () => createPage(null), backup: () => void exportNow(),
+    rememberSearch: state => { searchResume = { core: book, state }; },
     where: (e, names) => placeWords(e.place, names),
-  });
+  }, resume);
 }
 $("#cn-search").addEventListener("click", (ev) => openSearch(ev.currentTarget as HTMLElement));
 

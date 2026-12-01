@@ -78,18 +78,28 @@ function marked(text: string, ranges: [number, number][]) {
   if (end < text.length) frag.append(" …");
   return frag;
 }
+export type SearchResume = {
+  query: string;
+  filter: Omit<SearchFilter, "after">;
+  filtersOpen: boolean;
+  collectionName?: string;
+  index: number;
+  result: string;
+  recent: string[];
+};
 type Hooks = {
   page(id: string): void;
   day(date: string): void;
   entry(entry: Entry): void;
   create(): void;
   backup(): void;
+  rememberSearch(state: SearchResume): void;
   where(entry: Entry, pages: Map<string, string>): string;
 };
 type Result = { key: string; name: string; run(): void; keepOpen?: boolean; where?: string; ranges?: [number, number][] };
-export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
+export function palette(core: Core, anchor: HTMLElement, hooks: Hooks, resume?: SearchResume) {
   const pages = new Map(core.collections().map((p) => [p.id, p.name]));
-  const recent = recents();
+  const recent = resume?.recent ?? recents();
   const panel = el("div", "cn-move cn-wxpanel cn-searchpanel");
   panel.setAttribute("role", "dialog");
   panel.ariaLabel = recherche.rechercherDansLeCarnet;
@@ -190,7 +200,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     if (last) filter.after = [last.sortTime, last.id];
     return added;
   }
-  function run() {
+  function run(index = 0) {
     query = q.value.trim();
     const needle = folded(query);
     filter = {};
@@ -251,7 +261,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
       return i < 0 ? Infinity : i;
     };
     ordered = [...results.values()].sort((a, b) => rank(a.key) - rank(b.key));
-    showPage(0);
+    showPage(index);
   }
   function showPage(index: number) {
     const end = (index + 1) * pageSize;
@@ -283,6 +293,18 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
       hit.append(what);
       if (r.where) hit.append(el("span", "cn-hit-where", r.where));
       hit.onclick = () => {
+        if (!r.key.startsWith("cmd:")) {
+          const { after: _cursor, ...criteria } = filter;
+          hooks.rememberSearch({
+            query: q.value,
+            filter: criteria,
+            filtersOpen: filters.open,
+            collectionName: page.selectedOptions[0]?.text,
+            index: pageIndex,
+            result: r.key,
+            recent,
+          });
+        }
         if (!r.keepOpen) close();
         r.run();
         rememberResult(r.key);
@@ -305,8 +327,8 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   });
   previous.onclick = () => turnPage(-1);
   next.onclick = () => turnPage(1);
-  q.oninput = run;
-  filters.onchange = run;
+  q.oninput = () => run();
+  filters.onchange = () => run();
   clear.onclick = () => {
     for (const control of [kind, state, page, from, to]) control.value = "";
     priority.checked = false;
@@ -352,8 +374,23 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     removeEventListener("keydown", escape, true);
   }
   document.body.append(panel);
-  run();
-  q.focus();
+  if (resume) {
+    const saved = resume.filter;
+    q.value = resume.query;
+    filters.open = resume.filtersOpen;
+    kind.value = saved.kind ?? "";
+    state.value = saved.state ?? "";
+    if (saved.page && !pages.has(saved.page)) {
+      page.add(new Option(resume.collectionName ?? saved.page, saved.page));
+    }
+    page.value = saved.page ?? "";
+    from.value = saved.from ?? "";
+    to.value = saved.to ?? "";
+    priority.checked = saved.priority ?? false;
+  }
+  run(resume?.index);
+  const selected = resume && list.querySelector<HTMLButtonElement>(`[data-result="${CSS.escape(resume.result)}"]`);
+  (selected || q).focus();
   addEventListener("pointerdown", outside, true);
   addEventListener("keydown", escape, true);
 }
