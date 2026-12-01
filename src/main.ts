@@ -1,5 +1,6 @@
 import "./styles.css";
 import { createEngine, type Engine } from "./gpu/engine.ts";
+import { cycleMoteur } from "./presse/cycle-moteur.ts";
 import { setupHtmlInCanvas } from "./html-in-canvas.ts";
 import { bindLayers } from "./layers-ui.ts";
 import { setupMenu } from "./menu.ts";
@@ -11,6 +12,11 @@ import { applyA11y, bindControls, setStatus, showContrast, showForced, showLayou
 /**
  * Démarrage. Sans WebGPU, ou si quoi que ce soit échoue, la page reste son
  * HTML : la classe gl-on n'est posée qu'une fois la première frame prête.
+ *
+ * Perte du GPU : le même cycle que les pages Presse (src/presse/cycle-moteur.ts) — la page revient aussitôt à son
+ * HTML, une relance, puis le HTML pour de bon. Chaque démarrage (premier, « Réessayer WebGPU », fin des couleurs
+ * forcées) a son cycle ; le précédent est détruit, et un moteur qu'il créait encore est détruit à son arrivée : jamais
+ * deux moteurs, jamais deux boucles (lot 8, tools/essai-repli-html.mjs).
  */
 
 const root = document.documentElement;
@@ -18,13 +24,14 @@ const canvas = document.getElementById("gl") as HTMLCanvasElement;
 let engine: Engine | null = null;
 /** Le moteur en cours, pour le sampler (capture vidéo). */
 export const currentEngine = () => engine;
-let retried = false;
+let cycle: ReturnType<typeof cycleMoteur<Engine>> | null = null;
 let userOff = false;
 
 function fallback(reason: string) {
+  cycle?.detruire();
+  cycle = null;
   setupHtmlInCanvas(null);
   root.classList.remove("gl-on");
-  engine?.destroy();
   engine = null;
   setStatus(`HTML seul — ${reason}`);
   const btn = document.querySelector<HTMLButtonElement>("[data-action='toggle-gpu']");
@@ -67,6 +74,50 @@ async function start() {
     fallback("couleurs forcées par le système");
     return;
   }
+  cycle?.detruire();
+  const c = (cycle = cycleMoteur<Engine>({
+    creer: (perdu) =>
+      createEngine(canvas, {
+        onTimings: showTimings,
+        onLayout: showLayout,
+        onContrast: showContrast,
+        onLost: (reason) => {
+          setStatus("GPU perdu, reprise");
+          perdu(reason);
+        },
+      }),
+    allumer: (eng) => {
+      engine = eng;
+      eng.pause(settings.dom.hideGpu);
+      if (!settings.dom.hideGpu) root.classList.add("gl-on");
+      setStatus(`WebGPU natif${eng.canTime ? " · horodaté" : ""}`);
+      setDebugCaps({
+        wire: (on) => (settings.debug.wire = on),
+        grid: (g) => {
+          Object.assign(settings.debug, g);
+          return true;
+        },
+        record: (o) => eng.record(o),
+        stopRecord: () => eng.stopRecording(),
+        snapshot: (cb) => eng.snapshot(cb),
+      });
+      setupHtmlInCanvas(eng.device);
+      const btn = document.querySelector<HTMLButtonElement>("[data-action='toggle-gpu']");
+      if (btn) btn.textContent = "Couper WebGPU";
+    },
+    // Perte du GPU, ou démarrage remplacé : la page revient à son HTML tout de suite (le moteur perdu ne peint plus).
+    eteindre: () => {
+      engine = null;
+      setupHtmlInCanvas(null);
+      root.classList.remove("gl-on");
+    },
+    // Seconde perte, ou relance qui échoue : la page reste au HTML.
+    signaler: (message, detail) => {
+      console.warn("[pli]", message, detail ?? "");
+      if (cycle !== c) return;
+      fallback(detail instanceof Error ? detail.message.slice(0, 80) : `GPU perdu (${String(detail ?? message)})`);
+    },
+  }));
   setStatus("Démarrage · fontes");
   const slow = slowStart();
   try {
@@ -80,45 +131,15 @@ async function start() {
       .catch(() => undefined)
       .then(() => document.fonts.ready);
     await Promise.race([fonts, new Promise((r) => setTimeout(r, 3000))]);
+    // Remplacé pendant l'attente des fontes (couleurs forcées, bouton) : rien à démarrer.
+    if (cycle !== c) return slow.done();
     setStatus("Démarrage · GPU");
-    engine = await createEngine(canvas, {
-      onTimings: showTimings,
-      onLayout: showLayout,
-      onContrast: showContrast,
-      onLost: (reason) => {
-        if (!retried) {
-          retried = true;
-          setStatus("GPU perdu, reprise");
-          engine?.destroy();
-          engine = null;
-          setTimeout(() => void start(), 400);
-        } else {
-          fallback(`GPU perdu (${reason})`);
-        }
-      },
-    });
-    engine.pause(settings.dom.hideGpu);
-    if (!settings.dom.hideGpu) root.classList.add("gl-on");
+    await c.demarrer();
     slow.done();
-    setStatus(`WebGPU natif${engine.canTime ? " · horodaté" : ""}`);
-    const eng = engine;
-    setDebugCaps({
-      wire: (on) => (settings.debug.wire = on),
-      grid: (g) => {
-        Object.assign(settings.debug, g);
-        return true;
-      },
-      record: (o) => eng.record(o),
-      stopRecord: () => eng.stopRecording(),
-      snapshot: (cb) => eng.snapshot(cb),
-    });
-    setupHtmlInCanvas(engine.device);
-    const btn = document.querySelector<HTMLButtonElement>("[data-action='toggle-gpu']");
-    if (btn) btn.textContent = "Couper WebGPU";
   } catch (err) {
     slow.done();
     console.warn("[pli]", err);
-    fallback(err instanceof Error ? err.message.slice(0, 80) : "échec");
+    if (cycle === c) fallback(err instanceof Error ? err.message.slice(0, 80) : "échec");
   }
 }
 
@@ -210,7 +231,6 @@ document.querySelector("[data-action='toggle-gpu']")?.addEventListener("click", 
     fallback("coupé à la main");
   } else {
     userOff = false;
-    retried = false;
     void start();
   }
 });

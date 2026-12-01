@@ -34,6 +34,7 @@ par numéro.
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, ses deux défauts de focus corrigés ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
 | 6 | Interruptions de Folio | Rive | faible | défaut de filtrage corrigé, état actuel conservé |
 | 7 | Démarrage : mesurer (7a), puis réduire (7b) | — | faible | 7a : mesuré (2026-12-01) ; 7b : fait (2026-12-01), image GPU −49 à −55 % à froid |
+| 8 | Repli HTML : sans WebGPU, échec au démarrage, perte du GPU, reprise | — | faible | fait (2026-12-01) : essai navigateur `npm run essai:repli`, cinq défauts corrigés (dont la reprise, qui ne rendait jamais) |
 
 Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
 
@@ -1044,6 +1045,157 @@ Les coûts des effets ont été régénérés et vérifiés sur le build. Le tab
 - « Lisible » compte l'encre du HTML de référence à un pixel près : il ne dit rien de la netteté ni des couleurs, et
   une mise en page qui diffère entre la page sans WebGPU et la page avec (c'est ce qui a montré le saut de 41 px)
   compte comme de l'encre absente. Trois visites par cas.
+
+---
+
+## Lot 8 — Repli HTML : sans WebGPU, échec, perte du GPU, reprise (2026-12-01)
+
+**Objet.** Vérifier dans un vrai navigateur ce que promet Presse (`AGENTS.md`, `PRESSE.md`) : sans WebGPU, la page
+reste son HTML, lisible et utilisable ; un démarrage qui échoue la laisse telle quelle ; une perte du GPU après une
+première image la rend aussitôt à son HTML ; une reprise, quand le moteur la permet, rend vraiment l'image. Jusqu'ici, seuls
+`src/presse/cycle-moteur.test.ts` et `perte-gpu.test.ts` le vérifiaient, sous Node, avec de faux moteurs ; aucun essai
+ne chargeait la page.
+
+**Commande.** `npm run build && npm run essai:repli` (`tools/essai-repli-html.mjs`), options `--crash-gpu` (perte
+réelle, voir plus bas), `--pages`, `--scenarios`, `--preuves dossier` (captures), `--json fichier`, `--dist dossier`
+(une autre construction), `--canal`, `--fenetre`. Code de sortie 1 dès qu'un contrôle échoue, avec la liste des
+contrôles en échec. Durée : environ 2 min, 2 min 20 s avec `--crash-gpu`. Elle sert `dist/` (même serveur que
+`essai-composition.mjs`) au Chrome installé, jamais au Chromium fourni, en mouvement réduit (l'heure des shaders est
+figée : deux images se comparent au pixel près), 1440 × 900, DPR 1.
+
+**Pages.** `index.html` (son propre démarrage, `src/main.ts`), `presse.html` (`presseFromHtml()` et ses composants
+`<x-…>` sur un second device, `src/components/device.ts`), `diapo-demos.html` (`presseFromHtml()` et le diaporama, ses
+transitions à deux images). Les trois pages de 7a et 7b : les deux points d'entrée du moteur, le device partagé des
+composants, un diaporama sans lien mais au clavier.
+
+**Ce qui est provoqué.** Une sonde posée avant tout script de la page (`addInitScript`) :
+
+| Scénario | Ce que fait la sonde | Réel ou simulé |
+|---|---|---|
+| `sans-webgpu` | `navigator.gpu` retiré | simulé : la page ne voit jamais WebGPU |
+| `adaptateur-nul` | `requestAdapter()` rend `null` | simulé : GPU sur liste noire, pilote absent |
+| `echec-pipeline` | la pipeline `composite-leger` est refusée (`GPUPipelineError`) | simulé : le démarrage échoue après l'obtention du device, pendant la compilation asynchrone |
+| `echec-groupe` | les pipelines `composite-<masque>` (groupes d'effets du lot 7b) sont refusées, puis la page défile jusqu'à une plaque à effet | simulé |
+| `perte-init` | le device du moteur est perdu 30 ms après sa première pipeline demandée | simulé : perte pendant la compilation |
+| `perte` | après la première image, tous les devices de la page (moteur et composants) perdus ; la relance du moteur retenue le temps des contrôles HTML, puis relâchée ; puis une seconde perte | simulé |
+| `crash-gpu` (`--crash-gpu`) | `Browser.crashGpuProcess` (protocole DevTools) tue le processus GPU de Chrome | **réel** : Chrome perd chaque device de la page (« A valid external Instance reference no longer exists. ») puis en redonne un neuf |
+
+Une perte simulée tient la promesse `device.lost` de la page avec `{ reason: "unknown" }` (ce que donne un pilote
+réinitialisé), puis détruit le vrai device : il ne rend plus rien et ignore ses appels, comme un device perdu. C'est
+le chemin des pages (la promesse) et l'état du GPU (inutilisable) ; ce n'est pas le moment exact où le pilote lâche,
+qui peut tomber au milieu d'une soumission. `chrome://gpucrash` n'est pas ouvrable depuis Playwright
+(`net::ERR_ABORTED`) ; d'où le protocole DevTools. Après quelques plantages du processus GPU, Chrome coupe
+l'accélération pour toute la session : chaque `crash-gpu` a son propre Chrome (vu : le troisième plantage dans un même
+Chrome laissait la page au HTML, sans adaptateur).
+
+**Ce qui est vérifié.** D'abord une référence par page, sans WebGPU, 3 s sans bouger le pointeur : l'encre du premier
+écran (la mesure « lisible » de 7b : pixels qui s'écartent du fond, retrouvés à un pixel près) et l'ordre de focus
+au clavier.
+
+- *HTML* : pas de `html.gl-on`, canvas du moteur non affiché ; encre ≥ 90 % de la référence ; images du premier écran
+  chargées, d'opacité ≥ 0,5 ; le premier lien ou bouton au premier écran atteint au pointeur (`elementFromPoint`) ;
+  Tab, huit fois depuis le haut de la page : même ordre de focus que la référence, chaque élément focalisé visible et
+  non recouvert ; dans les états définitifs (sans WebGPU, échec, seconde perte), un lien interne suivi jusqu'à la
+  page suivante, ou → qui change de diapo.
+- *GPU* : `gl-on`, canvas affiché ; encre ≥ 80 % ; le canvas ajoute au moins 1 % des pixels de l'écran (masqué un
+  instant, comme `--verifier` de 7a) ; le moteur rend encore après un mouvement du pointeur ; mêmes contrôles de focus.
+- *Perte et reprise* : `gl-on` retirée deux images après la perte ; à la reprise, encre ≥ 80 % dès la deuxième image
+  après `gl-on` (relais sans blanc) et l'image à moins de 3 % de pixels de celle d'avant la perte ; après la seconde
+  perte, la page reste au HTML, deux devices du moteur demandés en tout.
+- *Ressources* : un seul device du moteur vivant (aucun après un échec ou une seconde perte) ; aucune image rendue
+  sur un device perdu ou détruit (une étape de rendu dont la cible est la texture du canvas : c'est une double boucle) ;
+  écouteurs de `window`, `document`, `<html>` et `document.fonts`, intervalles, observateurs et canvas revenus à leur
+  nombre d'avant la perte (pas d'effet monté deux fois ; `veille` et `vigie`, que la cadence branche et débranche,
+  hors du compte) ; composants montés (`__presse.mounted()`) en même nombre ; aucune erreur de page, de console ni
+  promesse rejetée sans gestionnaire.
+
+**Défauts trouvés, tous corrigés** (constatés sur la construction de `090c671`) :
+
+1. **La reprise ne rendait jamais, sur aucune page.** `src/gpu/engine.ts` ne créait ses cibles de rendu (`scene`,
+   bloom) qu'au changement de taille du canvas. Un moteur relancé reprend le canvas du moteur perdu, déjà à la bonne
+   taille : `scene` restait nulle et chaque image levait `TypeError: Cannot read properties of null (reading
+   'createView')`. La page revenait en `gl-on`, le texte DOM transparent, sur un canvas vide : encre du premier écran
+   2,9 % (`index`), 14,4 % (`presse`), 1,5 % (`diapo-demos`) après une perte simulée comme après un vrai plantage du
+   processus GPU. Une perte réelle laissait donc la page blanche. Correction : `!scene` force la création des cibles.
+2. **`index.html` restait en `gl-on` pendant la reprise, et pouvait tourner deux fois.** `src/main.ts` avait sa
+   propre reprise : à la perte, le moteur était détruit, mais `gl-on` restait posée jusqu'à la relance (texte
+   transparent, images à opacité 0, canvas figé). Une perte pendant le démarrage (moteur pas encore rendu) laissait le
+   moteur perdu allumer la page, puis tourner à côté du suivant : 278 images rendues sur le device perdu en 2,5 s.
+   Correction : `main.ts` passe par `cycleMoteur` (`src/presse/cycle-moteur.ts`), comme les pages Presse ; chaque
+   démarrage (premier, « Réessayer WebGPU », fin des couleurs forcées) a son cycle, le précédent est détruit, et un
+   moteur qu'il créait encore l'est à son arrivée.
+3. **Écouteurs du pointeur jamais retirés.** `createEngine` en posait six (`pointermove` ×3, `pointerdown` ×2,
+   `pointerleave`) que `destroy()` oubliait : chaque reprise en ajoutait un jeu (63 → 69 écouteurs sur `index`).
+   Correction : un `AbortController` défait par `destroy()`.
+4. **Device gardé après un démarrage en échec.** Une pipeline refusée faisait lever `createEngine` sans détruire le
+   device obtenu (vivant jusqu'au ramasse-miettes, avec ses pipelines et ses textures). Correction : `createEngine`
+   obtient le device puis appelle `monter()`, qui porte le corps du moteur, inchangé ; un échec détruit le device.
+5. **`diapo-demos.html` : liens du menu invisibles au focus clavier.** Le menu de sortie, retiré après 2 s sans
+   pointeur, revenait au focus par un fondu de 0,35 s, une animation déclenchée par le clavier (règle 4 d'`AGENTS.md`) :
+   le lien focalisé restait invisible pendant le fondu, avec ou sans WebGPU. Correction (`src/presse/diapo.css`) :
+   `.diapo-menu:has(:focus-visible) { transition: none }`.
+
+**Résultats** (Chrome 158.0.8127.38, Windows 11, NVIDIA Lovelace, adaptateur matériel, sans fenêtre ; une visite par
+scénario ; encre : part de l'encre de la référence, `+` : pixels que le canvas ajoute) :
+
+| Page · scénario | `090c671` | après |
+|---|---|---|
+| index · sans-webgpu, adaptateur-nul | ok (HTML 100 / 99,9 %) | ok (HTML 100 / 99,9 %) |
+| index · echec-pipeline | **échec** : device du moteur gardé | ok (HTML 99,9 %) |
+| index · echec-groupe | ok (GPU 99,6 %, +22,4 %, 1 refus) | ok (GPU 99,6 %, +22,4 %, 1 refus) |
+| index · perte-init | **échec** : 278 images sur le device perdu, `TypeError` | ok (GPU 99,7 %, +22,4 %) |
+| index · perte | **échec** : `gl-on` gardée après la perte, images à opacité 0 ; reprise 2,9 %, +0 % ; écouteurs 63 → 69 | ok : HTML 99,9 %, relais 99,7 %, reprise 99,7 %, +22,4 %, écart 0,0 % |
+| index · crash-gpu | **échec** : 2,9 %, +0 %, une erreur par image | ok : GPU revenu, 99,7 %, +22,4 % |
+| presse · sans-webgpu, adaptateur-nul | ok (HTML 100 %) | ok (HTML 100 %) |
+| presse · echec-pipeline | **échec** : device du moteur gardé | ok (HTML 100 %) |
+| presse · echec-groupe | ok (GPU 100 %, +5,5 %, 2 refus) | ok (GPU 100 %, +5,5 %, 2 refus) |
+| presse · perte-init | ok | ok (GPU 100 %, +5,5 %) |
+| presse · perte | **échec** : reprise 14,4 %, +0,5 % ; écouteurs 141 → 147 | ok : HTML 100 %, relais 100 %, reprise 100 %, +5,5 %, écart 0,0 % |
+| presse · crash-gpu (moteur et composants perdus) | **échec** : 14,4 %, +0,5 % | ok : GPU revenu, 100 %, +5,5 % |
+| diapo-demos · sans-webgpu, adaptateur-nul | **échec** : menu invisible au focus | ok (HTML 100 %) |
+| diapo-demos · echec-pipeline | **échec** : menu invisible au focus, device gardé | ok (HTML 100 %) |
+| diapo-demos · echec-groupe | ok (aucune plaque à effet : 0 refus) | ok (GPU 100 %, +3,8 %) |
+| diapo-demos · perte-init | ok | ok (GPU 100 %, +3,8 %) |
+| diapo-demos · perte | **échec** : reprise 1,5 %, +0 % ; écouteurs 62 → 68 | ok : HTML 100 %, relais 100 %, reprise 100 %, +3,8 %, écart 0,0 % |
+| diapo-demos · crash-gpu | **échec** : 1,5 %, +0 % | ok : GPU revenu, 100 %, +3,8 % |
+
+Sur toutes les lignes « après » : même ordre de focus qu'en HTML seul (8 éléments sur `index` et `presse`, 3 sur
+`diapo-demos`, qui boucle), élément focalisé visible et libre, un device du moteur vivant ou aucun selon l'état, aucune
+image rendue par un moteur mort, écouteurs, intervalles, observateurs, canvas et composants revenus à leur nombre,
+aucune erreur de page. Sur `090c671`, la commande sort en erreur (1511 contrôles en échec, la plupart les erreurs
+répétées à chaque image du défaut 1).
+
+**Risques du lot 7b couverts.** *Compilation asynchrone* : la pipeline légère refusée laisse la page au HTML et rend le
+device (`echec-pipeline`) ; un groupe d'effets refusé laisse l'image légère, sans erreur de page ni nouvelle demande
+pour le même masque (`echec-groupe` : 1 refus sur `index`, 2 sur `presse`, deux masques) ; une perte pendant la
+compilation des pipelines donne une relance et un seul moteur (`perte-init`) ; aucun scénario ne laisse de promesse
+rejetée sans gestionnaire. *Relais HTML ⇄ GPU* : le retour au HTML est complet (encre 100 % de la
+référence, à 0,1 % près sur `index`), et `relaisSansBlanc` se rejoue à la reprise : la première image du moteur
+relancé a déjà le contenu (encre au relais 99,7 à 100 %).
+
+**Limites.**
+
+- Une machine, un GPU NVIDIA, Windows, Chrome 158 sans fenêtre, une taille d'écran ; ni Firefox, ni Safari, ni
+  mobile (où la perte vient surtout d'un onglet longtemps en arrière-plan : la relance attend que la page soit
+  visible, testé sous Node seulement).
+- Les pertes sont simulées, sauf `--crash-gpu`. Une réinitialisation du pilote (TDR de Windows) n'est pas provoquée :
+  il faudrait les droits de l'administrateur et elle touche toute la machine.
+- La relance retenue (`perte`) est un artifice de l'essai : elle laisse le temps des contrôles HTML. Sans elle, la
+  page reste au HTML 0,4 s plus le démarrage du moteur (environ 1,5 s, voir 7b).
+- Le premier écran seulement, en haut de page ; huit appuis sur Tab ; le relais à la reprise est relevé sur une
+  capture, deux images après `gl-on`, pas sur un film image par image comme `--lisible` de 7b.
+- Pas de lecteur d'écran : l'arbre d'accessibilité n'est pas comparé (la règle 5 le garde : les modules ne changent ni
+  rôle, ni nom).
+- Les composants de `presse.html` sont comptés (montés, canvas), pas leurs pixels ; `html-in-canvas` (leçon 10.1
+  d'`index.html`) n'est pas regardé.
+
+**Contrôles.** `npx tsc --noEmit -p .` et `npm run build` réussissent. `npm run valider` : 0 erreur, 453
+avertissements sur 43 pages, comme avant. Tests sous Windows, commande à guillemets doubles : dans la copie de travail
+(fins de ligne CRLF), 576 tests découverts, 573 réussis, 3 en échec, tous de référence (`090c671` les a aussi) : les
+empreintes de l'export de diapo et le diff d'`ajouterEffetAPage`, faussés par les fins de ligne CRLF, et le test
+`unzip`, que l'`unzip` de Git Bash fait échouer (noms UTF-8). Sur une copie aux fins de ligne du dépôt (LF),
+construite, sous PowerShell : 576 découverts, **573 réussis, 0 échec, 3 ignorés** (`unzip` et `patch` absents). Aucun
+effet ni WGSL modifié : ni `mesurer:effets`, ni `skill:tableau`, ni `gpu:verifier` relancés.
 
 ---
 

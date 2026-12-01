@@ -561,6 +561,11 @@ html.diapo-laser-on .diapo-menu:not([data-fixe]) {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+/* Au clavier, le menu paraît d'un coup : pas de fondu déclenché par une touche, et le lien focalisé est visible dès
+   l'appui (lot 8). */
+.diapo-menu:has(:focus-visible) {
+  transition: none;
+}
 @media print {
   .diapo-menu { display: none !important; }
 }

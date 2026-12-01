@@ -21,6 +21,7 @@
     "urls:publiees": "node tools/gen-urls-publiees.mjs",
     "mesurer:effets": "node tools/mesurer-effets.mjs",
     "mesurer:demarrage": "node tools/mesurer-demarrage.mjs",
+    "essai:repli": "node tools/essai-repli-html.mjs",
     "budgets": "node tools/budgets.mjs",
     "veille:paper": "node tools/veille-paper.mjs",
     "mouvement:audit": "node tools/mouvement-audit.mjs",

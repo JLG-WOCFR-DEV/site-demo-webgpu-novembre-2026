@@ -111,7 +111,17 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   if (!adapter) throw new Error("Aucun adaptateur WebGPU");
   const canTime = adapter.features.has("timestamp-query");
   const device = await adapter.requestDevice({ requiredFeatures: canTime ? ["timestamp-query"] : [] });
+  // Un démarrage qui échoue après l'obtention du device (pipeline refusée, erreur de validation) le rend : sinon il
+  // reste vivant jusqu'au ramasse-miettes, avec ses textures et ses pipelines (lot 8, essai-repli-html).
+  try {
+    return await monter(canvas, hooks, device, canTime);
+  } catch (e) {
+    device.destroy();
+    throw e;
+  }
+}
 
+async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPUDevice, canTime: boolean) {
   let destroyed = false;
   // Installé dès l'obtention du device : une perte pendant l'initialisation
   // est traitée comme les autres.
@@ -900,26 +910,38 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     pointer.y = e.clientY;
     pointer.inside = e.pointerType !== "touch" || e.pressure > 0;
   };
-  addEventListener("pointermove", onPtr, { passive: true });
-  addEventListener("pointerdown", onPtr, { passive: true });
-  document.documentElement.addEventListener("pointerleave", () => (pointer.inside = false));
+  // Les écouteurs du pointeur partent avec le moteur (destroy) : après une perte du GPU, le moteur relancé n'en ajoute
+  // pas un second jeu à celui du moteur perdu (lot 8).
+  const pointeurs = new AbortController();
+  const surPointeur = { passive: true, signal: pointeurs.signal };
+  addEventListener("pointermove", onPtr, surPointeur);
+  addEventListener("pointerdown", onPtr, surPointeur);
+  document.documentElement.addEventListener("pointerleave", () => (pointer.inside = false), surPointeur);
   // Ondes et champ de force (effets Canvas UI) : chaque clic sur la page lance une onde.
-  addEventListener("pointerdown", (e) => {
-    const fx = settings.cui.effect;
-    if (fx !== 1 && fx !== 9 && fx !== 14) return;
-    if ((e.target as Element | null)?.closest?.("button, a, input, select, textarea, label, summary, [role=button]")) return;
-    pushRipple(e.clientX, e.clientY);
-  });
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      const fx = settings.cui.effect;
+      if (fx !== 1 && fx !== 9 && fx !== 14) return;
+      if ((e.target as Element | null)?.closest?.("button, a, input, select, textarea, label, summary, [role=button]")) return;
+      pushRipple(e.clientX, e.clientY);
+    },
+    surPointeur,
+  );
   // Tissu : le pointeur qui passe laisse une ride, d'autant plus forte qu'il va vite.
   let lastStroke = { x: 0, y: 0, t: 0 };
-  addEventListener("pointermove", (e) => {
-    if (settings.cui.effect !== 14) return;
-    const now = performance.now();
-    if (now - lastStroke.t < 70) return;
-    const v = Math.hypot(e.clientX - lastStroke.x, e.clientY - lastStroke.y) / Math.max(1, now - lastStroke.t);
-    lastStroke = { x: e.clientX, y: e.clientY, t: now };
-    if (v > 0.25) pushRipple(e.clientX, e.clientY, Math.min(1, v / 2.5));
-  });
+  addEventListener(
+    "pointermove",
+    (e) => {
+      if (settings.cui.effect !== 14) return;
+      const now = performance.now();
+      if (now - lastStroke.t < 70) return;
+      const v = Math.hypot(e.clientX - lastStroke.x, e.clientY - lastStroke.y) / Math.max(1, now - lastStroke.t);
+      lastStroke = { x: e.clientX, y: e.clientY, t: now };
+      if (v > 0.25) pushRipple(e.clientX, e.clientY, Math.min(1, v / 2.5));
+    },
+    surPointeur,
+  );
   // Déplacement : un geste vif du pointeur pousse les cellules voisines dans son sens ; la poussée retombe seule.
   // Huit impulsions (position, poussée en px) tournent dans le tableau des ondes, que cet effet n'emploie pas.
   const cuiPush = Array.from({ length: MAX_RIPPLES }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
@@ -948,7 +970,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       slot.vx = Math.max(-90, Math.min(90, slot.vx + (dx / len) * push));
       slot.vy = Math.max(-90, Math.min(90, slot.vy + (dyp / len) * push));
     },
-    { passive: true },
+    surPointeur,
   );
   // Bulle : la goutte de verre suit le pointeur, et une traîne de sphères la suit, chacune tirée par la précédente.
   const cuiTrail = Array.from({ length: MAX_RIPPLES }, () => ({ x: 0, y: 0 }));
@@ -1189,11 +1211,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     enImage = true;
     televerse = false;
     // Scène gardée : ce qui oblige à la rendre, relevé avant que l'image ne le consomme.
-    const miseEnPage = needLayout || canvas.width !== w || canvas.height !== h || nextDpr !== dpr;
+    // `!scene` : un moteur relancé après une perte du GPU reprend le canvas du moteur perdu, déjà à la bonne taille ;
+    // ses cibles de rendu n'existent pas encore (lot 8 : sans cela, la reprise ne rendait jamais).
+    const cibles = !scene || canvas.width !== w || canvas.height !== h || nextDpr !== dpr;
+    const miseEnPage = needLayout || cibles;
     const capture = recorder !== null || snapshot.busy;
     // Les lectures de l'heure dans la scène (frame.viewport.w, src/gpu/wgsl.ts), relevées pendant la collecte.
     let sceneAnimee = false;
-    if (canvas.width !== w || canvas.height !== h || nextDpr !== dpr) {
+    if (cibles) {
       canvas.width = w;
       canvas.height = h;
       dpr = nextDpr;
@@ -2141,6 +2166,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       removeEventListener(PAUSE_EVENT, onHold);
       slideTr.destroy();
       removeEventListener("focusin", onFocus);
+      pointeurs.abort();
       for (const el of document.querySelectorAll(".is-printed")) el.classList.remove("is-printed");
       images.destroy();
       text.texture.destroy();
