@@ -1,6 +1,17 @@
 import type { Plugin } from "vite";
 
 /**
+ * Essai du lot 4b (src/presse/vol-natif.ts) : le départ a demandé la transition native (n), le navigateur l'a, le
+ * mouvement n'est pas réduit, et cette page est la photo entière (data-flight-fill) : on accepte la transition et on
+ * attend pagereveal. La transition est là et l'image prête : l'image plein écran, nommée « presse-vol », est la capture
+ * d'arrivée ; le navigateur la fait voler depuis la page d'avant, puis elle s'efface sur la page. Sinon (pas de
+ * transition, image pas prête) : on saute la transition et l'image est posée pour le vol JavaScript (pose).
+ * Durée et courbe : celles du vol JavaScript (flight.ts, fly). S'insère dans FLIGHT_INLINE (f, h, pose) : voir
+ * FLIGHT_NATIF_INLINE, posé seulement sur les pages qui portent data-flight-fill.
+ */
+export const VOL_NATIF_INLINE = `if(f.n&&window.CSSViewTransitionRule&&"onpagereveal"in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(h.dataset.flightFill||"").split(/\\s+/).indexOf(f.id)>=0){var ms=Math.round(Math.min(950,560+Math.hypot(f.x,f.y)*.35)),s=document.createElement("style");s.setAttribute("data-presse-vol-natif","");s.textContent="@view-transition{navigation:auto}::view-transition-group(presse-vol){animation-duration:"+ms+"ms;animation-timing-function:cubic-bezier(0.65,0,0.15,1)}::view-transition-old(presse-vol),::view-transition-new(presse-vol){height:100%;object-fit:cover}";document.head.appendChild(s);var w=window.__presseVolNatif={attente:1,natif:0};addEventListener("pagereveal",function(ev){var v=ev.viewTransition,i=new Image();i.src=f.src;i.alt="";i.decoding="sync";i.setAttribute("aria-hidden","true");i.className="presse-flight presse-vol-natif";w.attente=0;if(v&&i.complete&&i.naturalWidth){i.style.cssText="position:fixed;z-index:2147483000;left:0;top:0;width:100vw;height:100vh;object-fit:cover;pointer-events:none;margin:0;max-width:none;view-transition-name:presse-vol";h.appendChild(i);sessionStorage.removeItem("presse:flight");w.natif=1;w.el=i;var fin=function(){s.remove();i.style.viewTransitionName="none";i.animate([{opacity:1},{opacity:0}],{duration:520,fill:"forwards"}).finished.then(function(){i.remove()},function(){i.remove()})};v.finished.then(fin,fin)}else{if(v)v.skipTransition();s.remove();pose()}dispatchEvent(new Event("presse:vol-natif"))},{once:true});return}`;
+
+/**
  * Le passage, côté construction : un script en ligne, en tête de chaque page.
  * Si la page précédente a noté une photo en partance pour cette adresse
  * (src/presse/flight.ts), il la pose aussitôt à sa place d'avant, avant le
@@ -8,6 +19,18 @@ import type { Plugin } from "vite";
  * module de la page la reprend ensuite (window.__presseFlight).
  */
 export const FLIGHT_INLINE = `(()=>{try{var f=JSON.parse(sessionStorage.getItem("presse:flight")||"null");if(!f||Date.now()-f.t>15e3)return;if(f.to){var u=new URL(f.to,location.href);if(u.pathname!==location.pathname||u.search!==location.search)return}var i=new Image();i.src=f.src;i.alt="";i.decoding="sync";i.setAttribute("aria-hidden","true");i.className="presse-flight";i.style.cssText="position:fixed;z-index:2147483000;left:"+f.x+"px;top:"+f.y+"px;width:"+f.w+"px;height:"+f.h+"px;object-fit:cover;border-radius:"+f.r+"px;pointer-events:none;margin:0;max-width:none";document.documentElement.appendChild(i);var t=f.tt,e=null;if(t){e=document.createElement("div");e.className="presse-flight-title";e.setAttribute("aria-hidden","true");e.textContent=t.text;e.style.cssText="position:fixed;z-index:2147483001;left:"+t.x+"px;top:"+t.y+"px;margin:0;white-space:pre;pointer-events:none;transform-origin:0 0;font:"+t.font+";color:"+t.color+";letter-spacing:"+t.ls+";text-transform:"+t.tt+";font-variation-settings:"+t.fvs;document.documentElement.appendChild(e)}window.__presseFlight={f:f,el:i,tt:e}}catch(e){}})()`;
+
+/**
+ * Le passage avec l'essai du lot 4b, pour les pages qui sont une photo entière (`<html data-flight-fill>`) : la pose
+ * du vol JavaScript devient une fonction (pose), appelée tout de suite, ou après pagereveal si la transition native ne
+ * porte pas le vol. Les autres pages gardent FLIGHT_INLINE tel quel.
+ */
+const DEBUT_POSE = "return}var i=new Image();";
+const FIN_POSE = "window.__presseFlight={f:f,el:i,tt:e}}catch";
+export const FLIGHT_NATIF_INLINE = FLIGHT_INLINE.replace(DEBUT_POSE, "return}var h=document.documentElement,pose=function(){var i=new Image();").replace(
+  FIN_POSE,
+  `window.__presseFlight={f:f,el:i,tt:e}};${VOL_NATIF_INLINE}pose()}catch`,
+);
 
 /**
  * Le balayage ASCII (src/presse/sweep.ts), à l'arrivée : si la page précédente
@@ -33,9 +56,10 @@ export const ANIM_INLINE = `(()=>{try{var h=document.documentElement;if(matchMed
 export function presseFlight(opts: { transition?: "ascii" } = {}): Plugin {
   return {
     name: "presse-flight",
-    transformIndexHtml: () => [
+    transformIndexHtml: (html: string) => [
       ...(opts.transition ? [{ tag: "meta", attrs: { name: "presse-transition", content: opts.transition }, injectTo: "head" as const }] : []),
-      { tag: "script", children: FLIGHT_INLINE, injectTo: "head" },
+      // Essai du lot 4b : seules les pages qui sont une photo entière peuvent recevoir le vol natif.
+      { tag: "script", children: /<html[^>]*\sdata-flight-fill=/i.test(html) ? FLIGHT_NATIF_INLINE : FLIGHT_INLINE, injectTo: "head" },
       ...(opts.transition ? [{ tag: "script", children: SWEEP_INLINE, injectTo: "head" as const }] : []),
       { tag: "script", children: INTRO_INLINE, injectTo: "head" as const },
       { tag: "script", children: ANIM_INLINE, injectTo: "head" as const },

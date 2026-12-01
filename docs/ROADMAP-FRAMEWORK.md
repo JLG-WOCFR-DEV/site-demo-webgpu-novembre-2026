@@ -30,7 +30,7 @@ par numéro.
 | 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | fait (2026-12-01) |
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
-| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b, 4c en attente |
+| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c en attente |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
 | 6 | États explicites pour Folio | Rive | faible | facultatif |
 
@@ -267,7 +267,7 @@ depuis ce qui est à l'écran. **Ce qu'on ne prend pas** : l'animation de taille
 ## Lot 4 — Ce que le navigateur fait seul (étude, puis un essai par point)
 
 Chaque point commence par une note d’étude qui précise la compatibilité des navigateurs et l’impact sur la
-navigation actuelle. Le lot 4a est en essai, avec activation au build.
+navigation actuelle. Le lot 4a est en essai, avec activation au build ; le lot 4b, sur un trajet, par attribut.
 
 - **4a — Règles de spéculation.** Précharger (`prefetch`, pas `prerender` : une page prérendue lancerait son moteur
   WebGPU cachée) les pages liées, au survol. Le build ajoute la règle sur option. L’essai mesure le délai entre
@@ -350,6 +350,86 @@ coûteux, mais il ne sert que les navigations sans balayage, et seulement quand 
 WebGPU ; sinon, le laisser désactivé. Si on l'active : `survol` (pas `appui`, qui ne laisse que le temps entre
 l'appui et le relâchement), et une étape suivante — retirer le `<link rel=prefetch>` du balayage quand les règles
 sont là — à décider à part.
+
+### 4b — Note d'étude et essai (2026-12-01)
+
+**Support, d'après les sources officielles lues le 2026-12-01.** Transitions entre documents (`@view-transition {
+navigation: auto }`) : Chrome et Edge 126 ; `pageswap` et `pagereveal` : Chrome et Edge 124 ; Safari 18.2 ; Firefox
+162, d'après les badges de [Chrome for Developers](https://developer.chrome.com/docs/web-platform/view-transitions/cross-document)
+(page non datée ; le tableau de compatibilité de MDN n'a pas pu être lu, la version de Firefox n'est pas recoupée).
+Conditions : les deux documents de même origine, chacun avec la règle ; navigation `push`, `replace` ou `traverse`
+lancée depuis la page (pas la barre d'adresse, un favori, ni un rechargement) ; aucune redirection vers une autre
+origine ; au-delà de 4 s dans Chrome, la transition est abandonnée (`TimeoutError`). `pagereveal` part avant le
+premier rendu, à chaque activation (réseau, cache arrière, prérendu) : son écouteur doit être un script classique
+du `<head>` ([MDN, pagereveal](https://developer.mozilla.org/en-US/docs/Web/API/Window/pagereveal_event), modifiée le
+2026-10-26 ; [MDN, View Transition API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API/Using),
+2026-09-15 ; [MDN, @view-transition](https://developer.mozilla.org/en-US/docs/Web/CSS/@view-transition), 2026-04-20 ;
+[CSS View Transitions 2](https://drafts.csswg.org/css-view-transitions-2/), brouillon du 2026-08-31). Pas trouvé
+dans les sources : le moment où l'accord de l'ancienne page est lu, le mouvement réduit (rien d'automatique décrit),
+les éléments `rel=expect` posés par script. Les deux premiers sont tranchés par l'essai ci-dessous.
+
+**Pourquoi un seul trajet : l'orbite → une application** (`orbite.html` → `liquide.html`, `grille.html`,
+`galerie.html`, `atelier.html`, pages `<html data-flight-fill>`). Le navigateur capture la page d'arrivée au premier
+rendu après `pagereveal`, sans pouvoir attendre un module. Or la grille et la galerie ne savent où poser la photo
+qu'une fois leur composant monté (la page de la photo est construite par script, `gr-hero`), et leur photo HTML est
+transparente quand le GPU la peint (`.gr-gl .gr-hero-img`, `.is-gl .lq-img` : `opacity: 0`) : la capture serait vide
+ou au mauvais endroit. Défaut inhérent, déjà noté dans PRESSE.md (« Pourquoi pas les View Transitions entre
+documents ») ; ces trajets restent au vol JavaScript. Seule la page « photo entière » a une arrivée connue avant le
+premier rendu : tout l'écran.
+
+**L'essai** (`data-flight-natif` sur un lien de passage ou un ancêtre ; posé sur le `<main>` de `orbite.html`).
+
+- Départ (`src/presse/vol-natif.ts`, appelé par `flight.ts`) : au clic au pointeur, la note du vol porte `n: 1`,
+  l'image est décodée d'avance, et la règle `@view-transition` est ajoutée à la page à ce moment-là seulement (les
+  autres liens et les autres pages ne changent pas). À `pageswap`, si la navigation va bien vers l'adresse notée et
+  que l'image est prête, une copie est posée là où est la carte, nommée `presse-vol` ; toute autre transition est
+  sautée (`skipTransition`). Le balayage ASCII s'écarte pour ces liens (`sweep.ts`, `sansBalayage`).
+- Arrivée (`presse/build/flight.ts`, `FLIGHT_NATIF_INLINE`, injecté seulement dans les pages `data-flight-fill` ; les
+  39 autres gardent `FLIGHT_INLINE` à l'octet près) : avec `n`, l'API, sans mouvement réduit et si la page est celle
+  de la photo, le script pose la règle (durée et courbe du vol JS : `min(950, 560 + distance × 0,35)` ms,
+  `cubic-bezier(0.65, 0, 0.15, 1)`) et attend `pagereveal`. Transition présente et image prête : l'image plein écran,
+  nommée `presse-vol`, est la capture d'arrivée, la note est consommée, puis l'image s'efface sur la page (520 ms,
+  comme le vol JS vers une page entière) et la règle est retirée. Sinon : `skipTransition` et la pose du vol JS,
+  toujours avant le premier rendu ; `flight.ts` attend l'événement `presse:vol-natif` pour reprendre. Jamais les deux.
+- Mouvement réduit : pas d'essai (le vol JS pose l'image sans voler, comme avant). Clavier (le Gate) : un lien de la
+  portée part sans vol ni balayage ; la dernière action (touche ou pointeur) est suivie, car l'orbite clique son lien
+  par script après la plongée.
+- Coût : `FLIGHT_NATIF_INLINE` fait 2,6 Ko (contre 1,1 Ko) sur les 4 pages d'application ; `vol-natif.ts` est
+  dans le morceau du balayage.
+
+**Constat de l'essai : la règle posée au clic n'est vue qu'après un calcul des styles.** Sans lui (photo peinte par le
+GPU, aucune lecture de style entre l'ajout et le départ), `pageswap` arrivait sans transition dans Chrome 158 ; d'où
+la lecture `getComputedStyle` qui suit l'ajout. Le clic par script de l'orbite, 650 ms après le geste, déclenche bien
+la transition.
+
+**Vérifications** (`npm run build && node tools/essai-vol-natif.mjs`, Chrome 158 installé, Windows, WebGPU actif ;
+27/27 sur trois passages) :
+
+| Cas | Attendu | Résultat |
+|---|---|---|
+| aller | transition à `pageswap` et `pagereveal`, image `presse-vol` capturée (prête, 1310 px), animation de `::view-transition-group(presse-vol)` : 580 ms, `cubic-bezier(0.65, 0, 0.15, 1)` ; ni image du vol JS ni balayage ; transition finie (~730 ms) ; titre `WebGPU-demo-UBS · Liquide`, adresse `/liquide.html`, défilement 0, note consommée, rien qui reste ; aucune erreur | passe |
+| retour (historique) | aucune transition, ni règle ni image laissées sur l'orbite, titre et adresse | passe (page rechargée : le Chrome piloté n'a pas servi le cache arrière) |
+| cache arrière | règle et image retirées à `pageshow` persistant | passe (simulé : événement `pageshow` persistant) |
+| chargement direct | rien de posé | passe |
+| hors pilote | liquide → grille (`data-flight` sans `data-flight-natif`) : vol JS et balayage, aucune transition | passe |
+| extérieur | lien de passage vers une autre origine, dans la portée : ni transition ni vol | passe |
+| repli, sans l'API | `CSSViewTransitionRule` retiré avant tout script : vol JS et balayage comme avant, image partie, aucune erreur | passe |
+| repli, image pas prête | image retenue 1,5 s par le réseau : transition sautée au départ, vol JS à l'arrivée, jamais une capture vide | passe |
+| clavier | Entrée sur « Entrer » : ni transition, ni vol, ni balayage ; la page suit | passe |
+| mouvement réduit | pas de transition ni de balayage ; l'image posée sans voler s'en va | passe |
+
+**Limites.** Un seul trajet (vers une page entière) : la photo vers la page d'une photo (grille, galerie) reste au vol
+JS, pour la raison dite plus haut. Le titre ne vole pas en natif : celui de la carte part avec la capture de la page
+(fondu enchaîné par défaut du navigateur, 250 ms, sous la photo). Le vrai retour du cache arrière n'a pas été
+observé (simulé). Le refus côté arrivée (transition là, image pas prête) n'a pas été provoqué seul : il prend la même
+branche que le cas mesuré. Firefox et Safari ne sont pas essayés. Un lien de la portée vers une page qui n'est pas la
+photo entière part sans balayage, avec le vol JS à l'arrivée.
+
+**Recommandation.** Tous les critères sont remplis sur ce trajet dans Chrome : l'essai reste posé sur l'orbite
+(`data-flight-natif`). L'étendre à la grille ou à la galerie demanderait que leur page connaisse la place de la photo
+avant le premier rendu (HTML statique de la page d'une photo) : hors de ce lot. Retirer : l'attribut de
+`orbite.html` (le reste devient inerte), ou `src/presse/vol-natif.ts`, ses appels dans `flight.ts` et `sweep.ts`,
+`FLIGHT_NATIF_INLINE` et sa ligne dans `presseFlight`, la ligne de PRESSE.md.
 
 ## Lot 5 — Texte (étude seulement)
 

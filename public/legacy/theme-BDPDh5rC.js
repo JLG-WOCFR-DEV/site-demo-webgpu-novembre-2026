@@ -337,9 +337,9 @@ var O = {
 			]
 		},
 		folio: {
-			js: 6.3,
+			js: 7.8,
 			differe: 0,
-			fichiers: ["assets/folio-CXDDJ64P.js", "assets/gesture-bpaOsbMa.js"]
+			fichiers: ["assets/folio-D6jwsbeT.js", "assets/gesture-bpaOsbMa.js"]
 		},
 		rail: {
 			js: 3.5,
@@ -608,7 +608,7 @@ var O = {
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-DJ6z-YGZ.js"),
+		charger: () => import("./logo-BuZUnD7Z.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -616,7 +616,7 @@ var O = {
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-CRZDCMvk.js")
+		parametres: () => import("./logo-DB3zJ4F_.js")
 	}),
 	k({
 		id: "cinetique",
@@ -723,7 +723,7 @@ var O = {
 			"data-folio-filtres",
 			"data-folio-famille"
 		],
-		charger: () => import("./folio-DeuFvYDT.js"),
+		charger: () => import("./folio-Do0Ahfc8.js"),
 		armer: (e, t) => e.initFolio(t),
 		rendu: "DOM",
 		gpu: "aucun",

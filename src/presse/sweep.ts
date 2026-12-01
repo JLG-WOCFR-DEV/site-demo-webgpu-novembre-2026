@@ -24,6 +24,7 @@
  * liens.
  */
 import { getDevice } from "../components/device.ts";
+import { sansBalayage } from "./vol-natif.ts";
 
 const KEY = "presse:sweep";
 const CW = 9;
@@ -429,6 +430,8 @@ export function initSweep() {
     const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
     if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.origin !== location.origin) return;
     if (a.dataset.transition === "none" || a.closest("[data-transition=none]")) return;
+    // Essai du lot 4b (src/presse/vol-natif.ts) : la transition native porte le vol, ou le lien est pris au clavier.
+    if (sansBalayage(a)) return;
     const to = new URL(a.href);
     // Même page (une ancre, un paramètre de la même page) : pas de balayage.
     if (to.pathname === location.pathname) return;

@@ -23,6 +23,7 @@
  */
 
 import { lintOn, lintSample } from "./motion-lint.ts";
+import { armerNatif, dansPortee, departNatif, nettoyerNatif, parClavier, tenteNatif } from "./vol-natif.ts";
 
 const KEY = "presse:flight";
 /** Au-delà, une note de départ est périmée (navigation abandonnée, onglet rouvert). */
@@ -30,7 +31,8 @@ const FRESH_MS = 15000;
 
 /** Un titre qui passe avec sa photo (D8) : son texte, sa boîte, sa typographie. */
 export type FlightTitle = { text: string; x: number; y: number; w: number; h: number; font: string; size: number; color: string; ls: string; tt: string; fvs: string };
-export type FlightData = { id: string; src: string; x: number; y: number; w: number; h: number; r: number; t: number; to: string | null; tt?: FlightTitle };
+/** n : le départ tente la transition native (essai du lot 4b, src/presse/vol-natif.ts). */
+export type FlightData = { id: string; src: string; x: number; y: number; w: number; h: number; r: number; t: number; to: string | null; tt?: FlightTitle; n?: 1 };
 type Rect = { x: number; y: number; w: number; h: number };
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -353,10 +355,19 @@ export function initFlights() {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[data-flight]");
     if (!a || (a.target && a.target !== "_self") || a.origin !== location.origin) return;
+    // Essai du lot 4b : au clavier, un lien de la portée part sans vol (le Gate : pas d'animation au clavier).
+    if (dansPortee(a) && parClavier()) return;
     const id = a.dataset.flight!;
     const src = sources.get(a.closest("[data-presse-component]") as Element)?.(id);
     const box = src ? null : boxFor(id, a);
-    if ((src && launchFrom(src, id, a.href)) || (box && launch(box, id, a.href))) clicked = Date.now();
+    if ((src && launchFrom(src, id, a.href)) || (box && launch(box, id, a.href))) {
+      clicked = Date.now();
+      const d = read();
+      if (d && tenteNatif(a)) {
+        write({ ...d, n: 1 });
+        armerNatif(d);
+      }
+    }
   });
   // Départ, en revenant en arrière : la photo affichée en grand repart vers la page d'avant.
   const leave = (to: string | null) => {
@@ -366,19 +377,27 @@ export function initFlights() {
       if (f && ("box" in f ? launch(f.box, f.id, to) : launchFrom(f.source, f.id, to))) return;
     }
   };
-  addEventListener("pageswap", ((e: Event & { activation?: { navigationType: string; entry: { url: string } } | null }) => {
+  addEventListener("pageswap", ((e: Event & { activation?: { navigationType: string; entry: { url: string } } | null; viewTransition?: { skipTransition(): void } | null }) => {
+    // Une transition native n'a lieu que si ce départ l'a armée (essai du lot 4b) ; toute autre est sautée.
+    if (e.viewTransition) departNatif(e.viewTransition, e.activation ?? null);
     if (e.activation?.navigationType === "traverse") leave(e.activation.entry.url);
   }) as EventListener);
   addEventListener("pageshow", (e) => {
     clicked = 0;
+    if (e.persisted) nettoyerNatif();
     // Restaurée du cache arrière : le script en ligne n'a pas tourné.
     if (e.persisted) arrive(read(), null);
   });
 
   // Arrivée : l'image posée par le script en ligne.
-  const w = window as { __presseFlight?: { f: FlightData; el: HTMLImageElement; tt?: HTMLElement } };
-  if (w.__presseFlight) {
-    arrive(w.__presseFlight.f, w.__presseFlight.el, w.__presseFlight.tt ?? null);
-    delete w.__presseFlight;
-  } else arrive(read(), null);
+  const w = window as { __presseFlight?: { f: FlightData; el: HTMLImageElement; tt?: HTMLElement }; __presseVolNatif?: { attente: number } };
+  const arriver = () => {
+    if (w.__presseFlight) {
+      arrive(w.__presseFlight.f, w.__presseFlight.el, w.__presseFlight.tt ?? null);
+      delete w.__presseFlight;
+    } else arrive(read(), null);
+  };
+  // Essai du lot 4b : le script en ligne attend pagereveal pour savoir qui porte le vol (le navigateur, ou nous).
+  if (w.__presseVolNatif?.attente) addEventListener("presse:vol-natif", arriver, { once: true });
+  else arriver();
 }
