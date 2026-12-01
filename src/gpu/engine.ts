@@ -9,6 +9,7 @@ import { beginFrame, frameInterval, timeScale } from "./clock.ts";
 import { PAUSE_EVENT, type PauseDetail } from "./hold.ts";
 import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedAtlas, type MsdfMeta } from "./text.ts";
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
+import { constantesComposition, CUI, groupeDuType, KINDS_AT, masqueComposition, meilleureComposition, PAPER as GROUPE_PAPER, STAGES_AT } from "./composite-plein.ts";
 import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
 import { cadence, CONTROLE_MS, Empreinte, garderScene, imageLegere, jusquALaTranche, type SceneRendue } from "./cadence.ts";
@@ -218,11 +219,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const fireMod = device.createShaderModule({ label: "fire", code: FIRE });
   const procMod = device.createShaderModule({ label: "proc", code: PROC });
   const inkMod = device.createShaderModule({ label: "ink", code: INK });
-  for (const m of [planeMod, glyphMod, boxMod, bloomMod, postMod, simMod, inkMod, layersMod, sheetMod, traceMod, fireMod, procMod]) {
-    const info = await m.getCompilationInfo();
-    const errors = info.messages.filter((x) => x.type === "error");
-    if (errors.length) throw new Error(`WGSL ${m.label}: ${errors.map((e) => `${e.lineNum}:${e.message}`).join(" | ")}`);
-  }
+  // Ensemble : chaque module se traduit de son côté, aucun n'attend le précédent (lot 7b).
+  await Promise.all(
+    [planeMod, glyphMod, boxMod, bloomMod, postMod, simMod, inkMod, layersMod, sheetMod, traceMod, fireMod, procMod].map(async (m) => {
+      const info = await m.getCompilationInfo();
+      const errors = info.messages.filter((x) => x.type === "error");
+      if (errors.length) throw new Error(`WGSL ${m.label}: ${errors.map((e) => `${e.lineNum}:${e.message}`).join(" | ")}`);
+    }),
+  );
 
   const planePipeLayout = device.createPipelineLayout({ bindGroupLayouts: [frameLayout, planeLayout, texLayout] });
   const strip: GPUPrimitiveState = { topology: "triangle-strip" };
@@ -276,13 +280,18 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const prePipe$ = bloomPipe("fs_prefilter");
   const downPipe$ = bloomPipe("fs_down");
   const upPipe$ = bloomPipe("fs_up", additive);
-  const postPipe$ = device.createRenderPipelineAsync({
-    label: "composite",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [postLayout] }),
-    vertex: { module: postMod, entryPoint: "vs" },
-    fragment: { module: postMod, entryPoint: "fs", targets: [{ format }] },
-    primitive: { topology: "triangle-list" },
-  });
+  // Composition (lot 7b) : une pipeline par masque de groupes d'effets coûteux (voir composite-plein.ts). La légère
+  // (masque 0) se compile en quelques centaines de ms et sert la première image ; les autres seulement à la demande.
+  const postPipeLayout = device.createPipelineLayout({ bindGroupLayouts: [postLayout] });
+  const postPipeline = (masque: number) =>
+    device.createRenderPipelineAsync({
+      label: masque ? `composite-${masque}` : "composite-leger",
+      layout: postPipeLayout,
+      vertex: { module: postMod, entryPoint: "vs" },
+      fragment: { module: postMod, entryPoint: "fs", constants: constantesComposition(masque), targets: [{ format }] },
+      primitive: { topology: "triangle-list" },
+    });
+  const postPipe$ = postPipeline(0);
 
   const simPipe$ = device.createComputePipelineAsync({
     label: "sim",
@@ -390,12 +399,6 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     primitive: strip,
   });
 
-  // Compilés ensemble, hors du fil principal : la page reste vive pendant que le pilote travaille (D2).
-  const [shadowPipe, planePipe, peelFlatPipe, peelCurlPipe, glyphPipe, boxPipe, prePipe, downPipe, upPipe, postPipe, simPipe, inkSimPipe, inkDrawPipe, layersPipe, tracePipe, firePipe, procPipe, sheetPipe] = await Promise.all([shadowPipe$, planePipe$, peelFlatPipe$, peelCurlPipe$, glyphPipe$, boxPipe$, prePipe$, downPipe$, upPipe$, postPipe$, simPipe$, inkSimPipe$, inkDrawPipe$, layersPipe$, tracePipe$, firePipe$, procPipe$, sheetPipe$]);
-  const validation = await device.popErrorScope();
-  if (validation) throw new Error(`Validation : ${validation.message}`);
-
-  /* ───── Ressources ───── */
   const linear = device.createSampler({
     magFilter: "linear",
     minFilter: "linear",
@@ -406,6 +409,71 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   });
   // Diaporama : l'image d'une diapo qui s'en va, redessinée par-dessus la suivante (src/gpu/slide-transition.ts).
   const slideTr = new SlideTransitionPass(device, format, linear);
+  // Pendant que le pilote compile (lot 7b) : les photos, les pipelines du fluide et les atlas précalculés partent tout
+  // de suite, au lieu d'attendre la fin du lot. Un échec est relu plus bas, au même endroit qu'avant.
+  const images = new ImageLayer(device, texLayout, linear);
+  images.collect();
+  const fluid$ = createFluid(device, linear);
+  fluid$.catch(() => undefined);
+  const nobake = new URLSearchParams(location.search).has("presse-nobake");
+  const lire = <T>(chemin: string, corps: (r: Response) => Promise<T>) =>
+    fetch(new URL(chemin, document.baseURI)).then((r) => (r.ok ? corps(r) : null));
+  const atlasTexte$ = nobake
+    ? null
+    : Promise.all([lire("./sdf/text.json", (r) => r.json() as Promise<BakedAtlas>), lire("./sdf/text.png", (r) => r.blob())]);
+  atlasTexte$?.catch(() => undefined);
+  const atlasTitres$ = Promise.all([lire("./msdf/display.json", (r) => r.json() as Promise<MsdfMeta>), lire("./msdf/display.png", (r) => r.blob())]);
+  atlasTitres$.catch(() => undefined);
+
+  // Compilés ensemble, hors du fil principal : la page reste vive pendant que le pilote travaille (D2).
+  const [shadowPipe, planePipe, peelFlatPipe, peelCurlPipe, glyphPipe, boxPipe, prePipe, downPipe, upPipe, postPipe, simPipe, inkSimPipe, inkDrawPipe, layersPipe, tracePipe, firePipe, procPipe, sheetPipe] = await Promise.all([shadowPipe$, planePipe$, peelFlatPipe$, peelCurlPipe$, glyphPipe$, boxPipe$, prePipe$, downPipe$, upPipe$, postPipe$, simPipe$, inkSimPipe$, inkDrawPipe$, layersPipe$, tracePipe$, firePipe$, procPipe$, sheetPipe$]);
+  const validation = await device.popErrorScope();
+  if (validation) throw new Error(`Validation : ${validation.message}`);
+  // Les pipelines de composition prêtes, par masque, et celles en cours. Le masque demandé ne fait que croître
+  // (`compositionVoulue`) : une page qui a montré un filtre puis une matière compile {filtre} puis {filtre, matière},
+  // jamais plus de quatre fois. Une compilation longue en cours retient le processus GPU, jusqu'à la page suivante
+  // si l'on part (lot 7b, mesuré) : rien ne se compile sans plaque proche ni effet choisi.
+  const postPipes = new Map<number, GPURenderPipeline>([[0, postPipe]]);
+  const postEnCours = new Map<number, Promise<GPURenderPipeline | null>>();
+  let compositionVoulue = 0;
+  const ANTICIPER_MS = 2000;
+  let premiereImage = Number.POSITIVE_INFINITY;
+  let compositionManque = false;
+  let surComposition = () => {};
+  const demanderComposition = (masque: number) => {
+    compositionVoulue |= masque;
+    const m = compositionVoulue;
+    if (!m || postPipes.has(m)) return Promise.resolve(postPipes.get(m) ?? null);
+    let p = postEnCours.get(m);
+    if (!p) {
+      p = postPipeline(m).then(
+        (pipe) => {
+          postPipes.set(m, pipe);
+          postEnCours.delete(m);
+          if (compositionManque) surComposition();
+          return pipe;
+        },
+        (err) => {
+          console.warn("[pli] composition indisponible", m, err);
+          return null;
+        },
+      );
+      postEnCours.set(m, p);
+    }
+    return p;
+  };
+  /** La pipeline de composition de cette image, d'après ses uniformes déjà écrits. */
+  const pipeComposition = (post: Float32Array) => {
+    const m = masqueComposition(post);
+    if (!m) return postPipe;
+    void demanderComposition(m);
+    const choix = meilleureComposition(postPipes.keys(), m);
+    // Un groupe manque à cette image (la pipeline qui l'a se compile) : le moteur sera réveillé à son arrivée.
+    compositionManque = (choix & m) !== m;
+    return postPipes.get(choix)!;
+  };
+
+  /* ───── Ressources ───── */
   const frameBuf = device.createBuffer({ size: TAILLES.Frame, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const frameBind = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: frameBuf } }] });
   const planeBuf = device.createBuffer({
@@ -430,11 +498,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // Atlas SDF du texte courant, précalculé à la construction (tools/bake.mjs) :
   // les glyphes qu'il contient ne sont plus dessinés au démarrage.
   try {
-    if (new URLSearchParams(location.search).has("presse-nobake")) throw new Error("atlas précalculé désactivé");
-    const [meta, blob] = await Promise.all([
-      fetch(new URL("./sdf/text.json", document.baseURI)).then((r) => (r.ok ? (r.json() as Promise<BakedAtlas>) : null)),
-      fetch(new URL("./sdf/text.png", document.baseURI)).then((r) => (r.ok ? r.blob() : null)),
-    ]);
+    if (!atlasTexte$) throw new Error("atlas précalculé désactivé");
+    const [meta, blob] = await atlasTexte$;
     if (meta && blob) {
       const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
       const c = new OffscreenCanvas(bmp.width, bmp.height);
@@ -454,10 +519,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   // Atlas MTSDF des titres. S'il manque, les titres restent en SDF simple.
   let msdfTex = device.createTexture({ size: [1, 1], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING });
   try {
-    const [meta, blob] = await Promise.all([
-      fetch(new URL("./msdf/display.json", document.baseURI)).then((r) => (r.ok ? (r.json() as Promise<MsdfMeta>) : null)),
-      fetch(new URL("./msdf/display.png", document.baseURI)).then((r) => (r.ok ? r.blob() : null)),
-    ]);
+    const [meta, blob] = await atlasTitres$;
     if (meta && blob) {
       const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
       msdfTex.destroy();
@@ -483,7 +545,6 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   } catch (err) {
     console.warn("[pli] atlas MTSDF indisponible", err);
   }
-  const images = new ImageLayer(device, texLayout, linear);
   const atlasBind = images.bindFor(text.texture);
 
   /* Calcul : lettres de l'ouverture */
@@ -532,7 +593,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
   const simData = new Float32Array(TAILLES.SimU / 4);
   let inkTime = 0;
   /* Chapitre 08.2 : encre fraîche, fluides stables */
-  const fluid = await createFluid(device, linear);
+  const fluid = await fluid$;
   /* Chapitre 04.2 : calques */
   const layersBuf = device.createBuffer({ size: TAILLES.LayersU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layersData = new Float32Array(TAILLES.LayersU / 4);
@@ -787,12 +848,49 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     if (st) st.target = 1e6;
   };
   addEventListener("focusin", onFocus);
+  /**
+   * Relais DOM → GPU sans blanc (lot 7b). Au moment où html.gl-on est posée, le DOM cesse de peindre le texte : ce que
+   * le premier écran montrait déjà en HTML doit être dans la première image GPU, pas réimprimé depuis le papier vierge.
+   * Chaque section imprimée visible part donc imprimée jusqu'au bas de l'écran (2,6 largeurs de front plus bas : le
+   * front, `printed()` dans wgsl.ts, finit à 2,5). Ce qui arrive ensuite (défilement, diapo suivante, « rejouer »)
+   * s'imprime comme avant. Sous le rideau d'entrée (intro.ts), rien n'était lisible : l'impression reste l'arrivée.
+   */
+  // Vrai jusqu'à la première image complète : les éléments de texte visibles partent révélés (voir la collecte).
+  let relais = false;
+  const relaisSansBlanc = () => {
+    if (document.documentElement.classList.contains("presse-intro-pending")) return;
+    relais = true;
+    const cssH = innerHeight;
+    // Les lettres de l'ouverture (data-gl-fx="hero") déjà lues en HTML ne retombent pas du haut de l'écran : elles
+    // partent posées, et le pointeur les anime comme avant.
+    for (const el of document.querySelectorAll<HTMLElement>('[data-gl-fx="hero"]')) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > 0 && r.top < cssH) introPending = false;
+    }
+    const marge = cssH * settings.transition.width * 2.6;
+    for (const ch of document.querySelectorAll(".chapter, .colophon, [data-gl-print]")) {
+      const r = ch.getBoundingClientRect();
+      if (r.height <= 0 || r.bottom <= 0 || r.top >= cssH) continue;
+      const page = (ch as HTMLElement).dataset?.glPrint === "page";
+      const d = (page ? r.height : Math.min(r.height, cssH - r.top)) + marge;
+      printDepth.set(ch, { shown: d, target: d });
+      // Ce que le DOM peint lui-même reste peint : la classe est posée avant html.gl-on, sans fondu.
+      for (const el of ch.querySelectorAll<HTMLElement>(DOM_INK)) {
+        if (el.getBoundingClientRect().top - r.top < d - cssH * 0.08) el.classList.add("is-printed");
+      }
+    }
+  };
   let lastPx = pointer.x;
   let lastPy = pointer.y;
   let pvx = 0;
   let pvy = 0;
 
   const stages = () => [...document.querySelectorAll<HTMLElement>("[data-gl-stage], [data-gl-material], [data-gl-filter]")].filter((s) => stageName(s) !== "dechirure");
+  /** Le groupe d'effets de composition qu'une plaque demande (le filtre du chapitre 06 peut être un filtre de Paper). */
+  const groupeStage = (s: HTMLElement) => {
+    const k = STAGE_KIND[stageName(s)] ?? 0;
+    return k === 3 && chapterPaper(settings.filter, 100) ? GROUPE_PAPER : groupeDuType(k);
+  };
   // Pointeur amorti de la matière lentille, et sa force au survol.
   const lensP = { x: 0, y: 0, k: 0 };
   // Le pointeur, suivi par le moteur lui-même : une page Presse n'a pas d'autre script pour le faire
@@ -1068,7 +1166,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         label: "composite",
         colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [PAPER[0], PAPER[1], PAPER[2], 1] }],
       });
-      post.setPipeline(postPipe);
+      post.setPipeline(pipeComposition(postData));
       post.setBindGroup(0, postBind!);
       post.draw(3);
       if (nBoxesPrec) {
@@ -1113,6 +1211,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const now = clockNow();
     const time = (now - t0) / 1000;
     const reduced = motion.reduced;
+    if (premiereImage === Number.POSITIVE_INFINITY) premiereImage = now;
     // Sommaire ouvert : la page est masquée (inert), le GPU ne peint que les feuilles.
     const menuOpen = menuGL.open;
     if (menuOpen) menuGL.step?.(now);
@@ -1166,10 +1265,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     const boxes: number[] = [];
     elems.forEach((e, i) => {
       const r = e.el.getBoundingClientRect();
-      if (e.revealStart < 0 && r.top < cssH * 0.92 && r.bottom > 0) e.revealStart = now;
+      // -1 : pas encore entré. Au relais DOM → GPU, ce qui est déjà à l'écran est daté d'avant : il était lu en HTML.
+      if (e.revealStart === -1 && r.top < cssH * 0.92 && r.bottom > 0) e.revealStart = relais && r.top < cssH ? now - 1e5 : now;
       // Lignes, érosion : une cascade par ligne, la durée grandit avec le nombre de lignes ; la courbe se joue par ligne.
       const dur = e.rv === 1 ? 650 + e.lines * 120 : e.rv === 2 ? 1000 + e.lines * 160 : e.fx === 1 ? 1500 : 900;
-      const reveal = reduced ? 1 : e.revealStart < 0 ? 0 : Math.min(1, (now - e.revealStart) / dur);
+      const reveal = reduced ? 1 : e.revealStart === -1 ? 0 : Math.min(1, (now - e.revealStart) / dur);
       const hideSpecimen = e.fx === 2 && settings.glyph.atlas;
       const ms = text.morphSince.get(e.el);
       const morph = ms === undefined || reduced ? 1 : Math.min(1, (now - ms) / MORPH_MS);
@@ -1189,6 +1289,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       }
       if (settings.dom.boxes && r.bottom > 0 && r.top < cssH) boxes.push(r.left, r.top, r.width, r.height, 0, 0.627, 0.863, 0.9);
     });
+    relais = false;
     if (elemBuf && elems.length) device.queue.writeBuffer(elemBuf, 0, elemData, 0, elems.length * 16);
 
     /* Plans */
@@ -1282,9 +1383,12 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         }
       }
     }
+    // Plaques à moins d'un écran au-dessus ou de deux en dessous : leur pipeline se compile avant qu'elles n'entrent.
+    let compositionProche = settings.cui.effect > 0 && !menuOpen ? CUI : 0;
     for (const s of stageEls) {
       const r = s.getBoundingClientRect();
       const kind = STAGE_KIND[stageName(s)] ?? 0;
+      if (r.width > 0 && r.bottom > -cssH && r.top < cssH * 3) compositionProche |= groupeStage(s);
       if (kind >= 4 && kind <= 9 && r.width > 0 && r.bottom > 0 && r.top < cssH) {
         // Matière visible : sa couche de traces avance d'un pas.
         const layer = traceLayers.get(s) ?? -1;
@@ -1321,7 +1425,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         pushPlane(a, [0, 0, Math.min(1, aw * zoom), Math.min(used, ah * zoom)], [2, 0, 0, 1], [0, 1, 0, 0], atlasBind, false);
       }
       if (si < MAX_STAGES && kind > 0 && r.bottom > 0 && r.top < cssH) {
-        postData.set([r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr], 28 + si * 4);
+        postData.set([r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr], STAGES_AT + si * 4);
         // Pour une matière, le type porte aussi sa couche de traces : type + 16 × couche.
         let k = kind;
         // Filtres de Paper : ceux d'un élément (data-gl-filter), ou ceux du chapitre 06 qui en viennent.
@@ -1331,10 +1435,13 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
           postData[PFK_AT + si] = pf.id;
           postData.set(pf.data, PFX_AT + si * PAPER_FLOATS);
         }
-        postData[28 + MAX_STAGES * 4 + si] = k >= 4 && k <= 9 ? k + 16 * Math.max(0, traceLayers.get(s) ?? 0) : k;
+        postData[KINDS_AT + si] = k >= 4 && k <= 9 ? k + 16 * Math.max(0, traceLayers.get(s) ?? 0) : k;
         si++;
       }
     }
+    // L'anticipation attend ANTICIPER_MS après la première image : une compilation en cours quand on quitte la page
+    // retarde la première peinture de la suivante (mesuré, lot 7b), et l'on quitte souvent une page tout de suite.
+    if (compositionProche && now - premiereImage > ANTICIPER_MS) void demanderComposition(compositionProche);
     if (slot) device.queue.writeBuffer(planeBuf, 0, planeData, 0, (slot * PLANE_STRIDE) / 4);
 
     const c = settings.chain;
@@ -1803,7 +1910,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       colorAttachments: [{ view: out, loadOp: "clear", storeOp: "store", clearValue: [PAPER[0], PAPER[1], PAPER[2], 1] }],
       timestampWrites: ts(5, "both"),
     });
-    post.setPipeline(postPipe);
+    post.setPipeline(pipeComposition(postData));
     post.setBindGroup(0, postBind!);
     post.draw(3);
     if (nBoxes) {
@@ -1836,7 +1943,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
       const printedOk = !printOn || (!!st && !!pr && st.shown >= pr.bottom - ch!.getBoundingClientRect().top);
       // Les lettres apparaissent aussi une à une : on attend la fin de leur entrée.
       const te = probe ? text.elems.find((e) => e.el === probe || e.el.contains(probe) || probe.contains(e.el)) : undefined;
-      const inked = printedOk && (reduced || !te || (te.revealStart >= 0 && now - te.revealStart > 1000));
+      const inked = printedOk && (reduced || !te || (te.revealStart !== -1 && now - te.revealStart > 1000));
       if (pr && inked && pr.bottom > 0 && pr.top < cssH && pr.width > 0) {
         const x0 = Math.max(0, Math.floor(pr.left * dpr));
         const y0 = Math.max(0, Math.floor(pr.top * dpr));
@@ -1937,7 +2044,20 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
     if (!needLayout && !recorder && !snapshot.busy && cad.attendre(performance.now(), !motion.reduced)) attendreTranche(time);
   };
 
+  surComposition = () => reveiller();
+  relaisSansBlanc();
+  // Une page dont le premier écran montre déjà un filtre, une matière ou un effet Canvas UI attend la pipeline qui les
+  // a, comme avant le lot 7b : sa première image n'arrive pas sans l'effet qu'on y voit.
+  {
+    let premier = settings.cui.effect > 0 ? CUI : 0;
+    for (const s of stages()) {
+      const r = s.getBoundingClientRect();
+      if (r.width > 0 && r.bottom > 0 && r.top < innerHeight) premier |= groupeStage(s);
+    }
+    if (premier) await demanderComposition(premier);
+  }
   images.collect();
+  await images.visibles(400);
   raf = requestAnimationFrame(frame);
   // Recette : combien d'images le moteur a rendues, et s'il dort (et pour qui).
   {
@@ -1956,6 +2076,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hooks: EngineHooks
         cpuComplete,
         gpu: canTime ? avg.reduce((x, y) => x + y, 0) : null,
         cadence: { ...raisons, calme: cad.calme, dort: !raf && !attente, film: !!attente },
+        // Pipelines de composition prêtes (masques, composite-plein.ts) et le masque demandé jusqu'ici (lot 7b).
+        composition: { pretes: [...postPipes.keys()], voulue: compositionVoulue, manque: compositionManque },
       }),
     });
   }
@@ -2141,11 +2263,14 @@ async function createFluid(device: GPUDevice, sampler: GPUSampler) {
       layout: device.createPipelineLayout({ bindGroupLayouts: [g0Layout, l] }),
       compute: { module: mod, entryPoint },
     });
-  const advPipe = await pipe("advect_vel", advLayout);
-  const divPipe = await pipe("divergence", divLayout);
-  const jacPipe = await pipe("jacobi", jacLayout);
-  const projPipe = await pipe("project", projLayout);
-  const dyePipe = await pipe("advect_dye", dyeLayout);
+  // Ensemble, comme les autres pipelines (lot 7b) : elles n'ont aucune raison de s'attendre l'une l'autre.
+  const [advPipe, divPipe, jacPipe, projPipe, dyePipe] = await Promise.all([
+    pipe("advect_vel", advLayout),
+    pipe("divergence", divLayout),
+    pipe("jacobi", jacLayout),
+    pipe("project", projLayout),
+    pipe("advect_dye", dyeLayout),
+  ]);
 
   const bg = (l: GPUBindGroupLayout, ...res: GPUTexture[]) =>
     device.createBindGroup({ layout: l, entries: res.map((r, i) => ({ binding: i, resource: r.createView() })) });

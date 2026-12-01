@@ -15,8 +15,10 @@
 html.gl-on .presse-canvas {
   display: block;
 }
-/* Le contenu passe au-dessus du canvas, transparent là où le GPU peint. */
-html.gl-on body > :not(.presse-canvas) {
+/* Le contenu passe au-dessus du canvas, transparent là où le GPU peint. Spécificité nulle (:where) : un enfant de
+   <body> déjà positionné par la page (pastille « Pages » fixe, barre collante) le reste ; avec la règle forte, il
+   passait en relative à la pose de html.gl-on et décalait toute la page au relais DOM → GPU (lot 7b). */
+:where(html.gl-on body > :not(.presse-canvas)) {
   position: relative;
   z-index: 1;
 }

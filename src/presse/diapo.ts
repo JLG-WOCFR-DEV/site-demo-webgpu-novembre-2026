@@ -644,9 +644,9 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   });
   void ready.then((a) => {
     api = a;
-    // Le moteur arrive après la première diapo : il l'imprime.
+    // Le moteur arrive après la première diapo, déjà lue en HTML : il la reprend telle quelle (relais sans blanc,
+    // lot 7b). Les diapos suivantes s'impriment à leur arrivée.
     settings.transition.style = slides[cur]!.transition;
-    api?.replay();
     api?.relayout();
   });
 }

@@ -1667,8 +1667,22 @@ fn fs_sheet(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4f
 export const MAX_STAGES = 8;
 export const MAX_CHAPTERS = 12;
 
+/**
+ * Les effets de composition dont la compilation coûte (lot 7b) : ensemble, 2 à 3 s de pilote, contre 0,3 à 0,6 s pour
+ * le reste. Chacun est une constante surchargeable du module : à faux, la traduction écarte son code. Le moteur
+ * compile la pipeline légère (toutes à faux) pour la première image, puis une pipeline avec les seuls groupes qu'une
+ * plaque proche de l'écran demande (src/gpu/composite-plein.ts). Ordre = bits du masque.
+ */
+export const COMPOSITE_GROUPES = ["COMPOSITE_FILTRES", "COMPOSITE_PAPER", "COMPOSITE_MATIERES", "COMPOSITE_CUI"] as const;
+
 export const COMPOSITE = /* wgsl */ `
 ${FULLSCREEN_VS}
+
+// Groupes d'effets coûteux à compiler (COMPOSITE_GROUPES) : vrais par défaut, mis à faux pipeline par pipeline.
+override COMPOSITE_FILTRES: bool = true;
+override COMPOSITE_PAPER: bool = true;
+override COMPOSITE_MATIERES: bool = true;
+override COMPOSITE_CUI: bool = true;
 
 struct Post {
   res: vec4f,      // pw, ph, dpr, time
@@ -2607,7 +2621,7 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   // Tri de pixels : la traînée relit la ligne du front, plus haut.
   lens.y -= sort_pull(px);
   // Effets d'après Canvas UI : d'abord la déviation de la lecture.
-  lens += cui_offset(px);
+  if (COMPOSITE_CUI) { lens += cui_offset(px); }
   // Courbure (d'après Aristide Benoist) : quand la page file, elle se bombe comme une feuille sur un cylindre — les
   // bords haut et bas se resserrent, le milieu traîne un peu derrière le geste ; au repos, la page est plane.
   let bendK = u.filt.w;
@@ -2623,17 +2637,17 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   }
   var col = select(source(px, lens), u.paper.rgb, bentOut);
 
-  if (kind > 2.5 && kind < 3.5) {
+  if (COMPOSITE_FILTRES && kind > 2.5 && kind < 3.5) {
     col = image_filter(px, stage);
-  } else if (kind > 11.5 && kind < 12.5) {
+  } else if (COMPOSITE_PAPER && kind > 11.5 && kind < 12.5) {
     col = paper_filter(px, stage, stageIdx);
-  } else if (kind > 3.5 && kind < 9.5) {
+  } else if (COMPOSITE_MATIERES && kind > 3.5 && kind < 9.5) {
     col = matter(kind, px, stage);
   } else if (kind > 10.5 && kind < 11.5 && u.matter.w > 0.001) {
     col = m_dust(px, stage, u.matter.w);
   }
   // … puis la couleur.
-  col = cui_color(px, col, lens);
+  if (COMPOSITE_CUI) { col = cui_color(px, col, lens); }
 
   if (u.chain.z > 0.5) {
     if (kind > 0.5 && kind < 1.5) {

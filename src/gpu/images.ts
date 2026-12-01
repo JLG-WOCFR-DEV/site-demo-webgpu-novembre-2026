@@ -30,6 +30,8 @@ export type Plate = {
   /** Progression de la révélation (0 → 1), et l'instant où elle a commencé (−1 : pas encore). */
   reveal: number;
   revealT0: number;
+  /** Le chargement en cours ou fini (voir `visibles`). */
+  charge?: Promise<void>;
 };
 
 export const HOVER_MODES = ["", "deplacement", "rvb", "onde", "pixels"];
@@ -88,7 +90,21 @@ export class ImageLayer {
     }
     for (const p of old.values()) this.drop(p);
     this.plates = next;
-    for (const p of next) if (!p.texture && !p.loading) void this.load(p);
+    for (const p of next) if (!p.texture && !p.loading) p.charge = this.load(p);
+  }
+
+  /**
+   * Les images du premier écran chargées, ou le délai écoulé (ms) : au relais DOM → GPU (lot 7b), une photo que le
+   * HTML montrait ne disparaît pas le temps de sa texture. Après le délai, elle arrive comme avant, à son chargement.
+   */
+  async visibles(delai: number) {
+    const vues = this.plates.filter((p) => {
+      const r = p.img.getBoundingClientRect();
+      return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    });
+    let t = 0;
+    await Promise.race([Promise.all(vues.map((p) => p.charge)), new Promise((r) => (t = window.setTimeout(r, delai)))]);
+    clearTimeout(t);
   }
 
   private plateOf(img: HTMLImageElement): Plate {

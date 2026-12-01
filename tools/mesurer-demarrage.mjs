@@ -4,7 +4,8 @@
  *
  *   npm run build && npm run mesurer:demarrage -- [--n 10] [--pages index.html,presse.html,diapo-demos.html]
  *                                                [--cas froid,tiede,chaud] [--latence 0] [--canal chrome] [--fenetre]
- *                                                [--verifier] [--json sortie.json]
+ *                                                [--verifier] [--lisible] [--preuves dossier] [--dist dossier]
+ *                                                [--json sortie.json]
  *
  * Sert dist/ comme tools/mesurer-prechargement.mjs (petit serveur, « cache-control: max-age=600 » comme un hébergeur
  * statique, latence ajoutée au choix, journal des requêtes et de leurs octets), dans le Chrome installé (le Chromium
@@ -44,10 +45,22 @@
  * GPU relevée, comparées à une capture où le canvas est masqué (gl-on gardé : le DOM ne peint plus ce que le GPU
  * peint) : la part de pixels que le canvas ajoute dit si l'image relevée montre déjà le contenu. Une capture prend
  * elle-même quelques dizaines de ms : « 0 ms » est approché.
+ *
+ * --lisible (lot 7b) : quand le contenu est-il réellement lisible, et le reste-t-il au relais DOM → GPU ? Une visite
+ * de référence sans WebGPU (navigator.gpu retiré : la page reste son HTML) donne l'encre du premier écran (pixels
+ * loin du fond, le ton le plus fréquent). Puis, pour chaque cas demandé, des visites filmées (screencast de Chrome,
+ * chaque image horodatée) : pour chaque image, la part de cette encre présente à l'écran (à un pixel près). On en tire
+ *   lisible      première image où au moins 80 % de l'encre est là (le HTML, puis le GPU)
+ *   creux        part minimale de l'encre entre gl-on et la fin du film (100 % : aucun blanc au relais)
+ *   sous 50 %    durée cumulée, après la première image lisible, où moins de la moitié de l'encre est à l'écran
+ *   stable       heure à partir de laquelle l'encre reste au-dessus de 80 % jusqu'à la fin du film
+ * Le film dure jusqu'à 3 s après l'image GPU relevée. --preuves dossier : les images du film autour du relais (la
+ * dernière avant gl-on, la première après, +250 ms, la dernière), en PNG, pour les regarder.
+ * --dist dossier : sert ce dossier au lieu de dist/ (comparer deux constructions sur la même machine).
  */
 import { chromium } from "playwright";
 import http from "node:http";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +76,7 @@ const PAGES = String(opt("pages", "index.html,presse.html,diapo-demos.html")).sp
 const CAS = String(opt("cas", "froid,tiede,chaud")).split(",");
 const LATENCE = +opt("latence", 0);
 const DELAI = 20000;
-const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist");
+const racine = path.resolve(opt("dist", path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist")));
 for (const p of PAGES) if (!existsSync(path.join(racine, p))) throw new Error(`dist/${p} absent : npm run build d'abord`);
 
 // ——— Le serveur (comme mesurer-prechargement.mjs) ———
@@ -352,15 +365,127 @@ if (a.includes("--verifier")) {
   }
   await nav.close();
 }
+// ——— Lisibilité (lot 7b) : l'encre du premier écran est-elle à l'écran, avant, pendant et après le relais ? ———
+if (a.includes("--lisible")) {
+  const N_LIS = +opt("n-lisible", 3);
+  const PREUVES = opt("preuves", "");
+  if (PREUVES) await mkdir(PREUVES, { recursive: true });
+  // Luminance d'une image PNG décodée, et le fond : le ton le plus fréquent.
+  const lum = (png) => {
+    const l = new Uint8Array(png.width * png.height);
+    for (let i = 0, j = 0; j < l.length; i += 4, j++) l[j] = (png.data[i] * 54 + png.data[i + 1] * 183 + png.data[i + 2] * 19) >> 8;
+    return l;
+  };
+  const fondDe = (l) => {
+    const h = new Uint32Array(256);
+    for (const v of l) h[v]++;
+    return h.indexOf(Math.max(...h));
+  };
+  const SEUIL = 60;
+  /** Part de l'encre de référence présente dans l'image (un pixel d'encre, à un pixel près). */
+  const part = (ref, img) => {
+    const { l: lr, fond, w, h, n } = ref;
+    const li = lum(img);
+    let vus = 0;
+    for (let y = 1; y < h - 1; y++)
+      for (let x = 1; x < w - 1; x++) {
+        const k = y * w + x;
+        if (Math.abs(lr[k] - fond) <= SEUIL) continue;
+        let ok = false;
+        for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1 && !ok; dx++) ok = Math.abs(li[k + dy * w + dx] - fond) > SEUIL;
+        if (ok) vus++;
+      }
+    return n ? vus / n : NaN;
+  };
+  const SANS_GPU = () => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true });
+  /** Une visite filmée : chaque image du screencast, horodatée en ms depuis le début de la navigation. */
+  async function filmer(ctx, page, ref, etiquette) {
+    const p = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(p);
+    const brutes = [];
+    cdp.on("Page.screencastFrame", (f) => {
+      brutes.push({ ts: f.metadata.timestamp * 1000, data: f.data });
+      cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => undefined);
+    });
+    await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1, maxWidth: 1440, maxHeight: 900 });
+    await p.goto(base + page, { waitUntil: "commit" });
+    const vue = await p.waitForFunction(() => window.__dem?.image !== null, null, { timeout: DELAI }).then(() => true, () => false);
+    await p.waitForTimeout(3000);
+    const { origine, glOn, image, fcp } = await p.evaluate(() => ({ origine: performance.timeOrigin, glOn: window.__dem.glOn, image: window.__dem.image, fcp: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null }));
+    await cdp.send("Page.stopScreencast").catch(() => undefined);
+    await p.close();
+    const film = brutes.map((f) => ({ t: f.ts - origine, png: PNG.sync.read(Buffer.from(f.data, "base64")) })).filter((f) => f.t >= 0);
+    for (const f of film) f.part = f.png.width === ref.w && f.png.height === ref.h ? part(ref, f.png) : NaN;
+    const SEUIL_LISIBLE = 0.8;
+    const lisible = film.find((f) => f.part >= SEUIL_LISIBLE)?.t ?? null;
+    const apres = film.filter((f) => glOn !== null && f.t >= glOn);
+    const creux = apres.length ? Math.min(...apres.map((f) => f.part)) : NaN;
+    let sous50 = 0;
+    for (let i = 0; i < film.length - 1; i++) if (lisible !== null && film[i].t >= lisible && film[i].part < 0.5) sous50 += film[i + 1].t - film[i].t;
+    let stable = null;
+    for (let i = film.length - 1; i >= 0 && film[i].part >= SEUIL_LISIBLE; i--) stable = film[i].t;
+    if (PREUVES && film.length) {
+      const avant = film.filter((f) => glOn !== null && f.t < glOn).at(-1);
+      const premiere = apres[0];
+      const plus250 = apres.find((f) => f.t >= (premiere?.t ?? 0) + 250);
+      for (const [nom, f] of [["1-avant-gl-on", avant], ["2-premiere-apres", premiere], ["3-plus-250ms", plus250], ["4-fin", film.at(-1)]]) {
+        if (f) await writeFile(path.join(PREUVES, `${etiquette}-${nom}-${Math.round(f.t)}ms-${Math.round(f.part * 100)}pc.png`), PNG.sync.write(f.png));
+      }
+    }
+    return { vue, fcp, glOn, image, lisible, creux, sous50, stable, images: film.length, courbe: film.map((f) => [Math.round(f.t), Math.round(f.part * 1000) / 1000]) };
+  }
+  resultats.lisibilite = {};
+  console.log("\nLisibilité : part de l'encre du premier écran HTML présente à l'écran (screencast)");
+  for (const page of PAGES) {
+    // Référence : la page sans WebGPU, fontes chargées, au repos.
+    const navRef = await lancer();
+    const ctxRef = await navRef.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await ctxRef.addInitScript(SANS_GPU);
+    const pr = await ctxRef.newPage();
+    await pr.goto(base + page, { waitUntil: "load" });
+    await pr.evaluate(() => document.fonts.ready);
+    await pr.waitForTimeout(1500);
+    const pngRef = PNG.sync.read(await pr.screenshot());
+    await navRef.close();
+    const lr = lum(pngRef);
+    const fond = fondDe(lr);
+    let n = 0;
+    for (const v of lr) if (Math.abs(v - fond) > SEUIL) n++;
+    const ref = { l: lr, fond, w: pngRef.width, h: pngRef.height, n };
+    if (PREUVES) await writeFile(path.join(PREUVES, `${page}-0-reference-html.png`), PNG.sync.write(pngRef));
+    const r = (resultats.lisibilite[page] = { encreReference: n / (ref.w * ref.h), fond, cas: {} });
+    for (const c of CAS.filter((x) => x !== "chaud")) {
+      const visites = (r.cas[c] = []);
+      let nav = c === "tiede" ? await lancer() : null;
+      if (nav) {
+        const ctx = await nouveauContexte(nav);
+        await (await ctx.newPage()).goto(base + page).catch(() => undefined);
+        await new Promise((res) => setTimeout(res, 4000));
+        await ctx.close();
+      }
+      for (let i = 0; i < N_LIS; i++) {
+        const nv = nav ?? (await lancer());
+        const ctx = await nouveauContexte(nv);
+        visites.push(await filmer(ctx, page, ref, `${page}-${c}-${i + 1}`));
+        await ctx.close();
+        if (!nav) await nv.close();
+      }
+      if (nav) await nav.close();
+      const q = (g) => quantile(visites.map(g), 0.5);
+      const f0 = (x) => (Number.isFinite(x) ? x.toFixed(0) : "—");
+      console.log(`  ${page.padEnd(18)} ${c.padEnd(6)} FCP ${f0(q((v) => v.fcp))} · lisible ${f0(q((v) => v.lisible))} · gl-on ${f0(q((v) => v.glOn))} · creux ${(q((v) => v.creux) * 100).toFixed(0)} % · sous 50 % ${f0(q((v) => v.sous50))} ms · stable ${f0(q((v) => v.stable))} (médianes, ${visites.length} visites, ${f0(q((v) => v.images))} images filmées)`);
+    }
+  }
+}
 serveur.close();
 
 // ——— Statistiques ———
-const quantile = (xs, q) => {
+function quantile(xs, q) {
   const v = xs.filter((x) => Number.isFinite(x)).sort((p, r) => p - r);
   if (!v.length) return NaN;
   const i = (v.length - 1) * q;
   return v[Math.floor(i)] + (v[Math.ceil(i)] - v[Math.floor(i)]) * (i - Math.floor(i));
-};
+}
 const JALONS = [
   ["html", (m) => m.html],
   ["peinture (FCP)", (m) => m.peinture],

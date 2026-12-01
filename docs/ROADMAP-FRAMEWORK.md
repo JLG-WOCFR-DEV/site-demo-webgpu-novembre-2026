@@ -33,7 +33,7 @@ par numéro.
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c : `data-scroll` en `view()`, repli vérifié (2026-12-01) |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, ses deux défauts de focus corrigés ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
 | 6 | Interruptions de Folio | Rive | faible | défaut de filtrage corrigé, état actuel conservé |
-| 7 | Démarrage : mesurer (7a), puis réduire (7b) | — | faible | 7a : mesuré (2026-12-01) ; 7b : à faire |
+| 7 | Démarrage : mesurer (7a), puis réduire (7b) | — | faible | 7a : mesuré (2026-12-01) ; 7b : fait (2026-12-01), image GPU −49 à −55 % à froid |
 
 Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
 
@@ -782,7 +782,7 @@ sont rejoués dans une même tâche. Firefox et Safari non essayés.
 ## Lot 7 — Démarrage : de la première peinture HTML à la première image GPU
 
 Le lot 4a l'a montré en passant : sur un trajet entre deux pages, la première image GPU (3,2 à 5,9 s) est dominée par
-le démarrage du moteur. 7a mesure ce démarrage, étape par étape ; 7b (non fait) le réduira d'après ces mesures.
+le démarrage du moteur. 7a mesure ce démarrage, étape par étape ; 7b l'a réduit d'après ces mesures.
 
 ### 7a — Mesure du démarrage (2026-12-01)
 
@@ -895,10 +895,155 @@ fin de l'impression.
 - La sonde enveloppe des appels WebGPU : son propre coût (quelques appels de `performance.now()`) est négligeable
   face aux durées relevées, mais non nul.
 
-**Pour 7b (non fait).** La cible évidente est `composite` (module `COMPOSITE` de `src/gpu/wgsl.ts`, pipeline
+**Pour 7b** (fait, voir plus bas). La cible évidente est `composite` (module `COMPOSITE` de `src/gpu/wgsl.ts`, pipeline
 « composite » de `src/gpu/engine.ts`) : savoir pourquoi sa compilation coûte 2 à 3 s, puis la raccourcir ou ne plus
 attendre qu'elle soit finie pour la première image. Ensuite : demander l'atlas et créer les pipelines du fluide sans
 attendre la fin du lot de pipelines. Mesurer avec la même commande.
+
+### 7b — Réduire le démarrage, relais sans blanc (2026-12-01)
+
+**Diagnostic.** `composite` est un « uber-shader » : un seul `fs` qui contient toutes les étapes de la chaîne. Sous
+Windows, Dawn le traduit en HLSL et le compilateur du pilote D3D12 met tout en ligne : `source()` (deux à quatre
+lectures de texture) est appelée depuis des dizaines d'endroits, dans des boucles déroulées (filtres, Paper, matières,
+Canvas UI). Banc d'essai (une pipeline seule, Chrome neuf à chaque mesure, trois mesures) : `composite` entier 2,2 à
+2,7 s ; sans aucun de ces groupes 0,15 à 0,25 s ; tout sauf les plaques et Canvas UI 0,3 à 0,6 s. Le coût vient de
+quatre groupes : filtres d'image (`image_filter`), filtres de Paper (`paper_filter`), matières (`matter`), Canvas UI
+(`cui_offset`, `cui_color`) ; les autres étapes (trame, impression, écran, plis, déchirures, vision) pèsent peu.
+Retirer un groupe à la fois ne suffit pas : le temps reste dominé par les autres, et varie de ±40 % d'une compilation
+à l'autre.
+
+**Solution retenue.**
+
+- **Constantes surchargeables.** Chaque groupe est derrière une constante WGSL `override COMPOSITE_FILTRES`,
+  `COMPOSITE_PAPER`, `COMPOSITE_MATIERES`, `COMPOSITE_CUI` (`bool`, vraie par défaut ; `src/gpu/wgsl.ts`,
+  `COMPOSITE_GROUPES`). Un seul module ; à faux, la traduction écarte le code du groupe (mesuré : 0,4 s au lieu de
+  2,5 s, comme une source sans ces appels). `src/gpu/composite-plein.ts` (sans DOM ni GPU, testé) désigne une
+  pipeline par un masque de groupes, lit le masque qu'une image demande dans ses uniformes `Post` (plaques visibles,
+  effet Canvas UI) et choisit la meilleure pipeline prête.
+- **La légère d'abord, les autres à la demande.** Le moteur (`src/gpu/engine.ts`) n'attend que la pipeline légère
+  (masque 0). Une plaque visible demande son groupe ; tant que la pipeline n'est pas prête, l'image prend la meilleure
+  disponible (le contenu est là, l'effet manque) et le moteur est réveillé à son arrivée. Le masque demandé ne fait que
+  croître : au plus quatre compilations par page. Une page dont le **premier écran** montre déjà un filtre, une
+  matière ou un effet Canvas UI attend la pipeline qui l'a avant sa première image : elle ne paraît jamais sans
+  l'effet. Anticipation : une plaque à moins d'un écran au-dessus ou de deux en dessous fait compiler son groupe, mais
+  seulement 2 s après la première image (voir les essais écartés).
+- **Plus rien n'attend sans raison.** Les `getCompilationInfo()` sont attendus ensemble ; les cinq pipelines du
+  fluide aussi (elles l'étaient l'une après l'autre) ; le fluide, les atlas précalculés et les textures des photos
+  partent pendant la compilation du lot au lieu d'après. La pipeline des transitions de diapo est devenue asynchrone
+  (créée synchrone, elle bloquait le processus GPU environ 250 ms au démarrage) ; une transition demandée avant
+  qu'elle soit prête attend l'image suivante (si sa création échoue, la diapo change sans transition plutôt que
+  jamais).
+
+**Relais DOM → GPU sans blanc.** Vérifié image par image (voir « Lisible » plus bas) : trois ruptures, toutes
+corrigées.
+
+- *Le texte se réimprimait depuis le papier vierge.* Au relais, chaque section imprimée visible (`.chapter`,
+  `[data-gl-print]`) repartait de la profondeur 0, et `src/presse/diapo.ts` rejouait l'impression de la première diapo
+  à l'arrivée du moteur ; chaque élément de texte rejouait aussi son entrée « encre » (0,9 à 1,5 s), et les lettres de
+  l'ouverture d'`index.html` retombaient du haut de l'écran. C'était le blanc d'environ 250 ms de
+  `diapo-demos.html` (et 1 à 2 s de titre absent sur `index.html`). Désormais (`relaisSansBlanc`, `engine.ts`), ce que
+  le premier écran montrait en HTML part imprimé et révélé, et les lettres de l'ouverture partent posées ; ce qui
+  arrive ensuite (défilement, diapo suivante, « Rejouer ») s'imprime comme avant. Sous le rideau d'entrée
+  (`data-presse-intro`), rien n'était lisible : l'impression reste l'arrivée. **Changement visible** : l'impression
+  d'arrivée du premier écran ne se joue plus au chargement.
+- *Les photos disparaissaient le temps de leur texture* (environ 200 ms) : le moteur attend celles du premier écran,
+  400 ms au plus (`ImageLayer.visibles`), et elles se chargent pendant la compilation.
+- *La page descendait de 41 px sur `presse.html`* : `html.gl-on body > :not(.presse-canvas) { position: relative }`
+  remettait dans le flux la pastille « Pages », fixe. La règle est passée en `:where(…)` (spécificité nulle) : un
+  enfant de `<body>` déjà positionné le reste (`src/presse/presse.css`).
+
+**Essais écartés.**
+
+- *Compiler la pipeline complète tout de suite, en arrière-plan.* Image GPU aussi rapide, mais la première peinture
+  de la page **suivante** passait de 130 à 230 ms à 1,1 à 1,3 s (tiède et chaud, mesuré deux fois) : une compilation
+  de 2,5 s encore en cours quand on quitte la page retient le processus GPU que partagent les pages. D'où la
+  compilation à la demande, par groupe, et l'anticipation retardée de 2 s (sans ce délai, `presse.html`, qui a des
+  filtres de Paper et du givre à moins de trois écrans, retardait encore la page suivante de 200 à 300 ms).
+- *Une seule constante* (léger ou complet) : remplacée par quatre groupes, chacun bien moins long à compiler que
+  l'ensemble (Paper ou matières seuls : 0,3 à 1 s).
+
+**Résultats.** Même machine et mêmes conditions que 7a (Chrome 158.0.8127.38, NVIDIA Lovelace, 1440 × 900, sans
+fenêtre, latence 0), les deux constructions servies l'une après l'autre (`--dist`), 10 tours par page et par cas,
+médiane / p90 en ms, 90 visites chacune : **90 images GPU, 0 erreur de page, de console, GPU ou de serveur**, avant
+comme après.
+
+| Cas · page | FCP avant | FCP après | image GPU avant | image GPU après | gain | FCP → image avant | après | pipelines avant | après |
+|---|---|---|---|---|---|---|---|---|---|
+| froid · index | 764 / 870 | 724 / 889 | 4460 / 4947 | **2268 / 2358** | **−49 %** | 3708 | 1377 | 3237 | 957 |
+| froid · presse | 750 / 824 | 636 / 799 | 5017 / 5259 | **2372 / 2655** | **−53 %** | 4289 | 1692 | 3546 | 916 |
+| froid · diapo-demos | 682 / 766 | 710 / 749 | 4062 / 4554 | **1841 / 1927** | **−55 %** | 3432 | 1111 | 3250 | 866 |
+| tiède · index | 122 / 190 | 164 / 219 | 2747 / 4061 | 1348 / 1949 | −51 % | 2619 | 1182 | 2284 | 735 |
+| tiède · presse | 164 / 414 | 222 / 253 | 3067 / 4699 | 1989 / 2287 | −35 % | 2903 | 1751 | 2351 | 985 |
+| tiède · diapo-demos | 90 / 117 | 114 / 137 | 2945 / 3933 | 1424 / 1697 | −52 % | 2857 | 1308 | 2504 | 830 |
+| chaud · index | 82 / 98 | 98 / 130 | 2722 / 3938 | 1317 / 1594 | −52 % | 2640 | 1223 | 2445 | 916 |
+| chaud · presse | 100 / 118 | 138 / 165 | 2929 / 3990 | 1544 / 1850 | −47 % | 2823 | 1408 | 2411 | 1050 |
+| chaud · diapo-demos | 62 / 106 | 84 / 124 | 2486 / 3770 | 1129 / 1542 | −55 % | 2426 | 1053 | 2236 | 752 |
+
+La pipeline la plus longue est désormais `composite-leger` (0,68 à 1,05 s, contre `composite` 1,9 à 3,1 s), puis
+`slide-transition` (0,27 à 0,53 s, hors du chemin critique). **FCP** : à froid, inchangée (−114 à +28 ms, dans le
+bruit). Tiède et chaud, la série ci-dessus donne +16 à +58 ms à la médiane ; rejouée dans l'ordre inverse (après puis
+avant, 6 tours), après ≤ avant à la médiane sur cinq lignes sur six (tiède 170 / 204 / 124 contre 186 / 218 / 124 ;
+chaud 110 / 148 / 86 contre 136 / 144 / 138) : un effet de l'ordre de passage, pas un coût. Une visite tiède
+d'`index.html` à 896 ms reste inexpliquée dans cette seconde série.
+
+**Lisible** (`--lisible --n-lisible 3`, cas froid et tiède : la part de l'encre du premier écran HTML présente à
+l'écran, film image par image ; médianes, cas froid) :
+
+| Page | lisible avant → après (ms) | creux au relais avant → après | sous 50 % avant → après | stable dès avant → après (ms) |
+|---|---|---|---|---|
+| index | 723 → 712 | 8 % → **99 %** | 558 → **0** ms | 6585 → **712** |
+| presse | 476 → 750 | 3 % → **100 %** | 3014 → **0** ms | jamais → **750** |
+| diapo-demos | 252 → 189 | 1 % → **87 %** | 315 → **0** ms | 4861 → **189** |
+
+Mêmes creux dans le cas tiède, identiques sur les trois visites de chaque cas. « Lisible » suit la FCP et ses
+variations ; il ne dépend pas du GPU. Sur `diapo-demos.html`, 87 % n'est pas un blanc : la valeur est atteinte à la
+première image GPU et ne bouge plus jusqu'à la fin du film (écart d'anticrénelage entre le texte GPU et le texte DOM
+de référence). Captures avec `--preuves` : la dernière image avant gl-on, la première après, +250 ms, la dernière.
+`--verifier` (part des pixels que le canvas ajoute à +0 / +250 / +500 / +1000 / +2000 ms) : avant 9,7 → 22,0 %
+(index), 0,9 → 4,6 % (presse), 0,0 → 3,8 % (diapo-demos) ; après 22,4 % (index), 5,4 % (presse), 3,8 % (diapo-demos)
+**dès +0 ms**, constants : l'image GPU relevée montre tout le contenu.
+
+**Effets à la demande** (`node tools/essai-composition.mjs --avant <dist de 762b77b>` : un Chrome par scénario,
+mouvement réduit puis ordinaire) :
+
+| Scénario | délai de l'effet (réduit ; ordinaire) | plus long intervalle d'images après / avant (réduit ; ordinaire) | écart au rendu d'avant (réduit) |
+|---|---|---|---|
+| index : défiler jusqu'au filtre (Paper) | 840 ; 872 ms | 67 / 67 ; 18 / 18 ms | 0,00 % |
+| index : filtre d'image (papier froissé) | 880 ; 945 ms | 6 / 6 ; 73 / 97 ms | 0,00 % |
+| index : défiler jusqu'aux flammes | 929 ; 1293 ms | 79 / 61 ; 127 / 115 ms | 0,00 % |
+| presse : défiler jusqu'aux filtres de Paper | 875 ; 1342 ms | 6 / 6 ; 55 / 55 ms | 0,28 % |
+| presse : défiler jusqu'au givre | 891 ; 734 ms | 6 / 6 ; 55 / 37 ms | 0,28 % |
+| sampler : choisir un effet Canvas UI | 1469 ; 1524 ms | 6 / 6 ; 6 / 6 ms | 0,00 % |
+| sampler : Canvas UI au premier écran | 10 ; 10 ms (déjà là) | 6 / 6 ; 6 / 6 ms | 0,00 % |
+
+Aucune erreur, avant comme après. Une fois sa pipeline arrivée, chaque effet est rendu au pixel près comme avant (les
+0,28 % de `presse.html` sont la pastille « Pages », que l'ancienne règle déplaçait). Pas de saccade ajoutée : la
+compilation reste hors du fil principal, et la pipeline se remplace d'une image à l'autre. Le prix : après un
+**saut** jusqu'à une plaque à effet (ancre, scénarios ci-dessus), l'effet arrive 0,7 à 1,5 s après le contenu ; en
+défilant, l'anticipation le compile avant.
+
+**Contrôles.** Sur la copie de publication construite avec les fins de ligne du dépôt, Node découvre 576 tests,
+dont 575 réussis et un ignoré (outil externe `unzip` absent). Sous Windows, la commande explicite avec les motifs
+entre guillemets doubles est indiquée en tête du document. TypeScript et le build réussissent. Le validateur
+relève 0 erreur et 453 avertissements sur 43 pages, comme avant. Les 54 modules WGSL compilent.
+Les tests de `composite-plein` couvrent les décalages de `Post`, les constantes, les masques et le choix de pipeline.
+Les coûts des effets ont été régénérés et vérifiés sur le build. Le tableau de la compétence a également été régénéré.
+
+**Limites.**
+
+- Une machine, un GPU NVIDIA, Windows, Chrome 158 sans fenêtre ; le gain tient au compilateur D3D12 du pilote.
+  Ailleurs (Metal, Vulkan, GPU intégré), la pipeline complète coûte peut-être moins et le gain serait moindre ; non
+  mesuré.
+- Une page quittée pendant la compilation d'un groupe retarde encore la première peinture de la suivante, de la durée
+  restante (0,3 à 1,5 s). L'anticipation attend 2 s pour l'éviter au chargement ; un départ juste après un défilement
+  vers un effet n'est pas protégé.
+- Après un saut brusque vers un effet, ou au choix d'un effet Canvas UI, l'effet manque 0,7 à 1,5 s (le contenu est
+  là).
+- L'impression d'arrivée du premier écran ne se joue plus au chargement (choix de continuité, réversible : l'appel de
+  `relaisSansBlanc()` dans `engine.ts`, et `api?.replay()` dans `diapo.ts`).
+- « Lisible » compte l'encre du HTML de référence à un pixel près : il ne dit rien de la netteté ni des couleurs, et
+  une mise en page qui diffère entre la page sans WebGPU et la page avec (c'est ce qui a montré le saut de 41 px)
+  compte comme de l'encre absente. Trois visites par cas.
 
 ---
 

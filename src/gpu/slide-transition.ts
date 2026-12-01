@@ -663,7 +663,9 @@ fn sable_d(k: f32, a: f32, px: vec2f) -> vec2f {
 export const SLIDE_TRANSITION_WGSL = WGSL;
 
 export class SlideTransitionPass {
-  private pipe: GPURenderPipeline;
+  /** Compilée hors du fil (lot 7b) : null tant qu'elle n'est pas prête ; une demande faite avant attend. */
+  private pipe: GPURenderPipeline | null = null;
+  private sansPipe = false;
   private layout: GPUBindGroupLayout;
   private ubuf: GPUBuffer;
   private data = new Float32Array(24);
@@ -689,17 +691,23 @@ export class SlideTransitionPass {
         { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
       ],
     });
-    this.pipe = device.createRenderPipeline({
-      label: "slide-transition",
-      layout: device.createPipelineLayout({ bindGroupLayouts: [this.layout] }),
-      vertex: { module: mod, entryPoint: "vs" },
-      fragment: {
-        module: mod,
-        entryPoint: "fs",
-        targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
-      },
-      primitive: { topology: "triangle-list" },
-    });
+    // Asynchrone : une création synchrone bloquait le processus GPU environ 200 ms pendant le démarrage du moteur.
+    void device
+      .createRenderPipelineAsync({
+        label: "slide-transition",
+        layout: device.createPipelineLayout({ bindGroupLayouts: [this.layout] }),
+        vertex: { module: mod, entryPoint: "vs" },
+        fragment: {
+          module: mod,
+          entryPoint: "fs",
+          targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
+        },
+        primitive: { topology: "triangle-list" },
+      })
+      .then(
+        (p) => (this.pipe = p),
+        () => (this.sansPipe = true),
+      );
     this.ubuf = device.createBuffer({ size: this.data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   }
 
@@ -717,6 +725,16 @@ export class SlideTransitionPass {
   /** Après la composition : garde l'image si une transition est demandée. */
   capture(enc: GPUCommandEncoder, out: GPUTexture, now: number) {
     if (!this.want) return;
+    if (!this.pipe) {
+      // Pipeline pas encore prête : la demande attend l'image suivante (le moteur reste éveillé, `active`) ; perdue,
+      // la diapo change sans transition plutôt que jamais.
+      if (this.sansPipe) {
+        const w = this.want;
+        this.want = null;
+        queueMicrotask(w.resolve);
+      }
+      return;
+    }
     if (!this.prev || this.prev.width !== out.width || this.prev.height !== out.height) {
       this.prev?.destroy();
       this.prev = this.device.createTexture({
@@ -745,7 +763,7 @@ export class SlideTransitionPass {
   /** Dans la passe de composition, après tout le reste : l'ancienne image par-dessus, selon le style. */
   draw(pass: GPURenderPassEncoder, now: number, w: number, h: number, dpr: number) {
     const r = this.run;
-    if (!r || !this.bind) return;
+    if (!r || !this.bind || !this.pipe) return;
     const p = Math.max(0, (now - r.t0) / r.dur);
     if (p >= 1) {
       this.run = null;
