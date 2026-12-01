@@ -61,7 +61,7 @@ type Hooks = {
   backup(): void;
   where(entry: Entry, pages: Map<string, string>): string;
 };
-type Result = { key: string; name: string; run(): void; where?: string; ranges?: [number, number][] };
+type Result = { key: string; name: string; run(): void; keepOpen?: boolean; where?: string; ranges?: [number, number][] };
 export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   const pages = new Map(core.collections().map((p) => [p.id, p.name]));
   const recent = recents();
@@ -133,6 +133,16 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   const actions: Result[] = [
     { key: "cmd:new", name: words.nouvelle, run: hooks.create },
     { key: "cmd:export", name: commun.exporter, run: hooks.backup },
+    {
+      key: "cmd:open-tasks", name: recherche.tachesOuvertes, keepOpen: true,
+      run() {
+        q.value = "";
+        state.value = "open";
+        filters.open = true;
+        run();
+        q.focus();
+      },
+    },
   ];
   let query = "";
   let filter: SearchFilter = {};
@@ -158,6 +168,8 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     const needle = folded(query);
     filter = {};
     results.clear();
+    state.disabled = kind.value === "note" || kind.value === "event";
+    if (state.disabled) state.value = "";
     if (kind.value) filter.kind = kind.value as Kind;
     if (state.value) filter.state = state.value as State;
     if (page.value) filter.page = page.value;
@@ -242,7 +254,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
       hit.append(what);
       if (r.where) hit.append(el("span", "cn-hit-where", r.where));
       hit.onclick = () => {
-        close();
+        if (!r.keepOpen) close();
         r.run();
         rememberResult(r.key);
       };

@@ -146,8 +146,12 @@ export async function testSearchPages(browser, url) {
     const oldest = await p.evaluate(async () => {
       const { core, store } = window.__carnet;
       core.createCollection("Observatoire");
-      for (let i = 0; i < 100; i++) core.add({ scope: "day", day: "2034-03-21" },
-        { kind: i < 50 ? "task" : "note", text: "Observatoire " + i });
+      for (let i = 0; i < 100; i++) {
+        const task = core.add({ scope: "day", day: "2034-03-21" },
+          { kind: i < 50 ? "task" : "note", text: "Observatoire " + i });
+        if (i === 0) core.setState(task, "done");
+        if (i === 1) core.setState(task, "cancelled");
+      }
       const id = core.add({ scope: "day", day: "2008-05-04" }, { kind: "note", text: "Observatoire de Lyon" });
       store.commit();
       await store.flush();
@@ -161,7 +165,20 @@ export async function testSearchPages(browser, url) {
     const next = p.getByRole("button", { name: "Résultats suivants" });
     const prev = p.getByRole("button", { name: "Résultats précédents" });
     const status = p.locator(".cn-searchpanel [aria-live]");
+    await q.fill("taches ouvertes");
+    await q.press("Enter");
+    const state = p.getByLabel("État de la tâche", { exact: true });
+    assert.equal(await state.inputValue(), "open");
     await q.fill("observatoire");
+    assert.equal(await hits.count(), 48);
+    await state.selectOption("done");
+    assert.deepEqual(await hits.locator(".cn-hit-text").allTextContents(), ["Observatoire 0"]);
+    await p.getByLabel("Type", { exact: true }).selectOption("note");
+    assert.equal(await state.isDisabled(), true);
+    assert.equal(await state.inputValue(), "");
+    await p.getByRole("button", { name: "Effacer les filtres" }).click();
+    assert.equal(await state.isEnabled(), true);
+    await p.locator(".cn-search-filters summary").click();
     const first = await keys();
     assert.equal(first.length, 50);
     await hits.last().press("ArrowDown");
