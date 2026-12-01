@@ -133,7 +133,7 @@ export interface Core {
   isDismissed(key: string): boolean;
   repeats(): Repeat[];
   repeatOf(id: string): Repeat | null;
-  importCalendar(plan: string): { added: number; series: number; already: number; skipped: number };
+  importCalendar(plan: string): { added: number; series: number; cancelled: number; already: number; skipped: number };
   repeatEntry(id: string, every: Every): string;
   removeRepeat(id: string): boolean;
   createCollection(name: string): string;

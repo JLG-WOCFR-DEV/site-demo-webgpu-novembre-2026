@@ -20,9 +20,9 @@ export async function testDenseAgenda(browser, url) {
       "DTSTART:" + date + "T" + String(hour).padStart(2, "0") + "0000",
       ...(hour === 13 ? [] : ["RRULE:FREQ=DAILY;COUNT=2"]), "END:VEVENT",
     ].join("\r\n"));
-    const load = async () => page.locator("#cn-ics-file").setInputFiles({
+    const load = async (contents = events) => page.locator("#cn-ics-file").setInputFiles({
       name: "journee.ics", mimeType: "text/calendar",
-      buffer: Buffer.from(["BEGIN:VCALENDAR", "VERSION:2.0", ...events, "END:VCALENDAR"].join("\r\n")),
+      buffer: Buffer.from(["BEGIN:VCALENDAR", "VERSION:2.0", ...contents, "END:VCALENDAR"].join("\r\n")),
     });
     await context.setOffline(true);
     await page.goto(url + "?vue=mois&date=" + day);
@@ -60,5 +60,14 @@ export async function testDenseAgenda(browser, url) {
     await page.reload();
     await page.locator(".cn-row:not(.cn-ghost) .cn-text",{hasText:"Atelier déplacé"}).waitFor();
     assert.equal(await proposals.filter({hasText:"Rendez-vous 14"}).count(), 0);
+    const noon = proposals.filter({ hasText: "Rendez-vous 12" });
+    await noon.waitFor();
+    await load(["METHOD:CANCEL", "BEGIN:VEVENT", "UID:rdv-12",
+      "RECURRENCE-ID:" + date + "T120000", "END:VEVENT"]);
+    await page.locator("#cn-toast", { hasText: "1 annulation appliquée" }).waitFor();
+    await noon.waitFor({ state: "detached" });
+    await page.reload();
+    await proposals.filter({ hasText: "Rendez-vous 11" }).waitFor();
+    assert.equal(await noon.count(), 0);
   } finally { await context.close(); }
 }

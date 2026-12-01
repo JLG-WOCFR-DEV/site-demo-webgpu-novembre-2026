@@ -45,6 +45,7 @@ test("ICS · UTC, fuseau nommé, heure flottante, jour entier, texte replié et 
     assert.deepEqual(await load(source), {
       added: 4,
       series: 0,
+      cancelled: 0,
       already: 0,
       skipped: 1,
     });
@@ -233,4 +234,75 @@ test("calendrier · priorité, premier rendez-vous et propositions passées", as
     assert.equal(monthDay("2026-03-11").count, 3);
     assert.equal(book.dayView(day, day, 0).suggestionCount, 1);
   } finally { book.free(); }
+});
+
+test("ICS · un avis isolé annule la séance d’origine, même déplacée", async () => {
+  const { book, load } = await setup();
+  const day = (date: string) => book.dayView(date, date, 10);
+  const cancel = (...events: string[]) => file("METHOD:CANCEL", ...events);
+  const session = (uid: string, recurrence: string) =>
+    event("UID:" + uid, "RECURRENCE-ID" + recurrence);
+  try {
+    await load(file(
+      event("UID:atelier", "DTSTART;TZID=America/New_York:20260302T090000",
+        "RRULE:FREQ=WEEKLY;COUNT=4", "SUMMARY:Atelier"),
+      event("UID:atelier", "RECURRENCE-ID;TZID=America/New_York:20260309T090000",
+        "DTSTART;TZID=America/New_York:20260310T110000"),
+      event("UID:libre", "DTSTART:20260310T160000", "RRULE:FREQ=DAILY;COUNT=2", "SUMMARY:Pause"),
+      event("UID:jour", "DTSTART;VALUE=DATE:20260310", "RRULE:FREQ=DAILY;COUNT=2", "SUMMARY:Congé"),
+    ));
+    const kept = day("2026-03-02").suggestions[0]!;
+    book.keep(kept.key, "2026-03-02");
+
+    // L’heure civile de la série flottante reste la même dans un autre fuseau.
+    const notice = cancel(
+      session("atelier", ":20260309T130000Z"),
+      session("atelier", ":20260309T130000Z"),
+      session("libre", ":20260310T160000"),
+      session("jour", ";VALUE=DATE:20260310"),
+      session("inconnue", ";VALUE=DATE:20260310"),
+      session("atelier", ";RANGE=THISANDFUTURE:20260316T130000Z"),
+    );
+    const report = book.importCalendar(await readCalendar(notice, "2026-03-01", "Asia/Tokyo"));
+    assert.equal(report.cancelled, 3);
+    assert.equal(report.skipped, 2);
+    assert.equal(day("2026-03-10").suggestions.length, 0);
+    assert.equal(day("2026-03-11").suggestionCount, 2);
+    assert.equal(day("2026-03-16").suggestionCount, 1);
+    assert.equal((await load(notice)).cancelled, 0);
+    assert.equal((await load(file(event("UID:atelier", "STATUS:CANCELLED",
+      "RECURRENCE-ID;TZID=America/New_York:20260316T090000")))).cancelled, 1);
+    assert.equal(day("2026-03-16").suggestionCount, 0);
+    assert.equal((await load(cancel(event("UID:atelier")))).cancelled, 1);
+    assert.equal(day("2026-03-23").suggestionCount, 0);
+    assert.equal(day("2026-03-02").lines.length, 1);
+  } finally { book.free(); }
+});
+
+test("ICS · deux annulations hors ligne se rejoignent puis un export complet rétablit les dates", async () => {
+  const { book: a, load } = await setup();
+  const b = await createCore();
+  try {
+    const source = file(event("UID:club", "DTSTART:20260310T090000",
+      "RRULE:FREQ=DAILY;COUNT=3", "SUMMARY:Club"));
+    await load(source);
+    b.apply([a.encodeState()]);
+    const beforeA = a.stateVector();
+    const beforeB = b.stateVector();
+    const notice = (d: number) => readCalendar(file("METHOD:CANCEL",
+      event("UID:club", `RECURRENCE-ID:202603${d}T090000`)), "2026-03-01", "Europe/Paris");
+    a.importCalendar(await notice(10));
+    b.importCalendar(await notice(11));
+    const deltaA = a.diff(beforeA);
+    const deltaB = b.diff(beforeB);
+    a.apply([deltaB]);
+    b.apply([deltaA]);
+    const counts = (book: typeof a) => ["2026-03-10", "2026-03-11", "2026-03-12"]
+      .map(day => book.dayView(day, day, 5).suggestionCount);
+    assert.deepEqual(counts(a), [0, 0, 1]);
+    assert.deepEqual(counts(b), [0, 0, 1]);
+    await load(source);
+    b.apply([a.diff(b.stateVector())]);
+    assert.deepEqual(counts(b), [1, 1, 1]);
+  } finally { a.free(); b.free(); }
 });

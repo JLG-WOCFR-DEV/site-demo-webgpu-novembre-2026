@@ -9,8 +9,11 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use ical::{property::Property, IcalParser};
 use rrule::{RRule, RRuleSet, Tz, Unvalidated};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
-type Props = Vec<Property>;
+use std::collections::{BTreeMap, BTreeSet};
+struct Event {
+    props: Vec<Property>,
+    cancelled: bool,
+}
 fn prop<'a>(p: &'a [Property], name: &str) -> Option<&'a Property> {
     p.iter().find(|x| x.name.eq_ignore_ascii_case(name))
 }
@@ -108,7 +111,7 @@ fn cancelled(p: &[Property]) -> bool {
 
 fn slots(
     master: &[Property],
-    exceptions: &[Props],
+    exceptions: &[Event],
     first: Stamp,
     device: Tz,
     from: Day,
@@ -201,14 +204,15 @@ fn slots(
             .slot(device, token, None)?,
         );
     }
-    for p in exceptions {
+    for event in exceptions {
+        let p = &event.props;
         let rid = prop(p, "RECURRENCE-ID")?;
         if param(rid, "RANGE").is_some() {
             return None;
         }
         let token = identity(start(p, "RECURRENCE-ID", zone)?.at);
         result.remove(&token);
-        if !cancelled(p) {
+        if !event.cancelled {
             let changed = start(p, "DTSTART", zone)?;
             let name = title(p, master);
             result.insert(token, changed.slot(device, token, Some(name))?);
@@ -227,13 +231,21 @@ pub fn parse(input: &str, today: Day, timezone: &str) -> Result<CalendarImport, 
         .parse::<chrono_tz::Tz>()
         .map_err(|_| Error::Invalid("Fuseau de l’appareil inconnu".into()))?
         .into();
-    let mut groups: BTreeMap<String, Vec<Props>> = BTreeMap::new();
+    let mut groups: BTreeMap<String, Vec<Event>> = BTreeMap::new();
     let mut parsed = false;
+    let mut result = CalendarImport::default();
     for calendar in IcalParser::new(input.trim_start_matches('\u{feff}').as_bytes()) {
         let calendar = calendar.map_err(|e| Error::Invalid(e.to_string()))?;
         parsed = true;
+        let cancellation =
+            value(&calendar.properties, "METHOD").is_some_and(|s| s.eq_ignore_ascii_case("CANCEL"));
         for ev in calendar.events {
             let p = ev.properties;
+            let cancelled = cancellation || cancelled(&p);
+            if cancelled && value(&p, "UID").is_none_or(str::is_empty) {
+                result.skipped += 1;
+                continue;
+            }
             let uid = value(&p, "UID")
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned)
@@ -244,7 +256,10 @@ pub fn parse(input: &str, today: Day, timezone: &str) -> Result<CalendarImport, 
                         value(&p, "DTSTART").unwrap_or("")
                     )
                 });
-            groups.entry(uid).or_default().push(p);
+            groups.entry(uid).or_default().push(Event {
+                cancelled,
+                props: p,
+            });
         }
     }
     if !parsed {
@@ -256,21 +271,39 @@ pub fn parse(input: &str, today: Day, timezone: &str) -> Result<CalendarImport, 
         m: 3,
         d: 1,
     });
-    let mut result = CalendarImport::default();
     for (uid, events) in groups {
         let (mut masters, exceptions): (Vec<_>, Vec<_>) = events
             .into_iter()
-            .partition(|p| prop(p, "RECURRENCE-ID").is_none());
+            .partition(|ev| prop(&ev.props, "RECURRENCE-ID").is_none());
+        let id = format!("ics-{:x}", Sha256::digest(uid.as_bytes()));
+        if masters.is_empty() {
+            let mut tokens = BTreeSet::new();
+            for ev in exceptions {
+                let rid = prop(&ev.props, "RECURRENCE-ID").unwrap();
+                // Une identité flottante est enregistrée en heure civile, même en voyage.
+                if ev.cancelled && param(rid, "RANGE").is_none() {
+                    if let Some(stamp) = start(&ev.props, "RECURRENCE-ID", Tz::UTC) {
+                        tokens.insert(stamp.at.timestamp());
+                        continue;
+                    }
+                }
+                result.skipped += 1;
+            }
+            if !tokens.is_empty() {
+                result.items.push(CalendarItem::CancelDates { id, tokens });
+            }
+            continue;
+        }
         if masters.len() != 1 {
             result.skipped += 1;
             continue;
         }
         let master = masters.pop().unwrap();
-        let id = format!("ics-{:x}", Sha256::digest(uid.as_bytes()));
-        if cancelled(&master) {
+        if master.cancelled {
             result.items.push(CalendarItem::Cancel(id));
             continue;
         }
+        let master = master.props;
         let Some(first) = start(&master, "DTSTART", device) else {
             result.skipped += 1;
             continue;

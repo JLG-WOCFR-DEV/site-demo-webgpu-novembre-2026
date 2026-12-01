@@ -10,7 +10,8 @@
 //! d'avant n'en ont pas, le schéma ne change pas. La dernière écriture gagne (CRDT).
 
 use serde::{Deserialize, Serialize};
-use yrs::{Any, Map, MapPrelim, Out};
+use std::collections::{HashMap, HashSet};
+use yrs::{Any, Map, MapPrelim, MapRef, Out, TransactionMut};
 
 use crate::date::{days_in_month, Day};
 use crate::id::Ulid;
@@ -123,6 +124,15 @@ impl Notebook {
         let Some(Out::YMap(all)) = self.meta_ref().get(&t, "repeats") else {
             return Vec::new();
         };
+        // Les avis isolés ont chacun leur clé : deux appareils peuvent annuler deux séances hors ligne.
+        let mut cancelled: HashMap<&str, HashSet<i64>> = HashMap::new();
+        for key in all.keys(&t) {
+            if let Some((id, token)) = key.split_once(':') {
+                if let Ok(token) = token.parse() {
+                    cancelled.entry(id).or_default().insert(token);
+                }
+            }
+        }
         let mut v: Vec<Repeat> = all
             .iter(&t)
             .filter_map(|(k, v)| match v {
@@ -133,6 +143,11 @@ impl Notebook {
                 _ => None,
             })
             .collect();
+        for rule in &mut v {
+            if let Some(tokens) = cancelled.get(rule.id.as_str()) {
+                rule.dates.retain(|d| !tokens.contains(&d.token));
+            }
+        }
         v.sort_by(|a, b| a.id.cmp(&b.id));
         v
     }
@@ -215,6 +230,9 @@ impl Notebook {
                 Some(Out::YMap(m)) => m,
                 _ => meta.insert(txn, "repeats", MapPrelim::default()),
             };
+            if rule.every == Every::Calendar {
+                clear_calendar_notices(txn, &all, id);
+            }
             all.insert(txn, id.as_str(), Any::from(json.as_str()));
             Ok(())
         })
@@ -229,9 +247,26 @@ impl Notebook {
     }
     pub(crate) fn drop_repeat(&mut self, id: &str) -> Result<bool, Error> {
         self.write(|txn, _, meta| match meta.get(txn, "repeats") {
-            Some(Out::YMap(all)) => Ok(all.remove(txn, id).is_some()),
+            Some(Out::YMap(all)) => {
+                if id.starts_with("ics-") {
+                    clear_calendar_notices(txn, &all, id);
+                }
+                Ok(all.remove(txn, id).is_some())
+            }
             _ => Ok(false),
         })
+    }
+}
+
+fn clear_calendar_notices(txn: &mut TransactionMut, all: &MapRef, id: &str) {
+    let prefix = format!("{id}:");
+    let keys: Vec<String> = all
+        .keys(txn)
+        .filter(|k| k.starts_with(&prefix))
+        .map(str::to_owned)
+        .collect();
+    for key in keys {
+        all.remove(txn, &key);
     }
 }
 

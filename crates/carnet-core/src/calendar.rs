@@ -1,7 +1,8 @@
 //! Résultat de la lecture d'un fichier iCalendar et application au document local.
 use crate::{notebook::Error, Day, Every, Kind, NewEntry, Notebook, Place, Repeat, Scope};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use yrs::{Map, Out};
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Slot {
     pub day: Day,
@@ -16,6 +17,7 @@ pub struct Slot {
 pub struct CalendarReport {
     pub added: usize,
     pub series: usize,
+    pub cancelled: usize,
     pub already: usize,
     pub skipped: usize,
 }
@@ -32,6 +34,10 @@ pub enum CalendarItem {
         rule: Repeat,
     },
     Cancel(String),
+    CancelDates {
+        id: String,
+        tokens: BTreeSet<i64>,
+    },
 }
 #[derive(Default, Debug, Serialize, Deserialize)]
 pub struct CalendarImport {
@@ -54,8 +60,36 @@ impl Notebook {
                 CalendarItem::Cancel(id) => {
                     if existing.remove(&id).is_some() {
                         self.drop_repeat(&id)?;
+                        report.cancelled += 1;
+                    } else {
+                        report.skipped += 1;
                     }
-                    report.skipped += 1;
+                }
+                CalendarItem::CancelDates { id, tokens } => {
+                    let Some(rule) = existing.get_mut(&id) else {
+                        report.skipped += tokens.len();
+                        continue;
+                    };
+                    let removed: BTreeSet<_> = rule
+                        .dates
+                        .iter()
+                        .map(|s| s.token)
+                        .filter(|token| tokens.contains(token))
+                        .collect();
+                    if !removed.is_empty() {
+                        self.write(|txn, _, meta| {
+                            let Some(Out::YMap(all)) = meta.get(txn, "repeats") else {
+                                return Err(Error::NotFound(id.clone()));
+                            };
+                            for token in &removed {
+                                all.insert(txn, format!("{id}:{token}"), true);
+                            }
+                            Ok(())
+                        })?;
+                        rule.dates.retain(|s| !removed.contains(&s.token));
+                    }
+                    report.cancelled += removed.len();
+                    report.skipped += tokens.len() - removed.len();
                 }
                 CalendarItem::Event { uid, text, slot } => {
                     let key = format!("ics:{uid}:{}", slot.day);

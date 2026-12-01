@@ -52,8 +52,8 @@ pub fn import(store: &mut Store, path: &Path, day: Day) -> Result<String> {
             store.edit(|b| {
                 let r = b.apply_calendar(plan)?;
                 Ok(format!(
-                    "{} rendez-vous importé(s), {} série(s) au crayon, {} déjà là, {} écarté(s)",
-                    r.added, r.series, r.already, r.skipped
+                    "{} rendez-vous importé(s), {} série(s) au crayon, {} annulation(s) appliquée(s), {} déjà là, {} écarté(s)",
+                    r.added, r.series, r.cancelled, r.already, r.skipped
                 ))
             })
         }

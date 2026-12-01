@@ -23,4 +23,6 @@ Dans **Réglages → Agenda et météo → Importer un agenda**, choisis un fich
 
 Dans le calendrier du mois, touche le titre ou le compteur « +N » pour ouvrir la journée. Les propositions avec une heure se lisent dans l’ordre des rendez-vous. Si la liste est longue, **Afficher les autres propositions** permet de les consulter avant de décider lesquelles garder.
 
+Si l’organisateur t’envoie un fichier d’annulation pour une série déjà importée, ouvre-le avec **Importer un agenda** (ou **Importer** sur le bureau). Carnet retire la séance indiquée, même si elle avait changé de jour. Si l’avis annule toute la série, ses propositions disparaissent. Les lignes que tu as déjà gardées restent dans ton journal. Si tu réimportes ensuite la série complète, Carnet reprend les dates de ce fichier.
+
 L’import couvre les séries de 30 jours avant la lecture du fichier jusqu’à un an après. Réimporter un export récent prolonge cette fenêtre. Les dates de fin, les exceptions, les occurrences déplacées et les changements d’heure sont pris en compte pour les fuseaux IANA reconnus. Une série horaire ou une modification portant sur toutes les occurrences suivantes est signalée dans le nombre d’événements écartés. Le fichier est lu sur l’appareil, sans abonnement à l’agenda.

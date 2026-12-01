@@ -1180,11 +1180,15 @@ $<HTMLInputElement>("#cn-ics-file").addEventListener("change", async (ev) => {
     if (target !== core) return;
     const r = act(() => core.importCalendar(plan));
     if (!r) return;
-    const parts = [agenda.rendezVousImportes(r.added)];
+    const parts = [];
+    if (r.added) parts.push(agenda.rendezVousImportes(r.added));
     if (r.series) parts.push(agenda.series(r.series));
+    if (r.cancelled) parts.push(agenda.annulations(r.cancelled));
     if (r.already) parts.push(agenda.dejaPresents(r.already));
     if (r.skipped) parts.push(agenda.ignores(r.skipped));
-    toast(agenda.resultatImport(parts.join(", ")));
+    const resume = parts.join(", ");
+    if (r.added || r.series) toast(agenda.resultatImport(resume));
+    else toast(resume ? resume + "." : agenda.agendaVide);
   } catch (e) { toast(String(e)); }
 });
 
