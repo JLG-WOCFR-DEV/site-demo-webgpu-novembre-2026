@@ -112,6 +112,45 @@ await step("rechercher (sans accents) et ouvrir le résultat", async () => {
   ok((await p.textContent("#cn-title")).length > 3, "pas de page ouverte");
 });
 
+await step("migration datée : annuler ou confirmer au clavier", async () => {
+  const row = p.locator(".cn-row.is-found", { hasText: "Tester Carnet de bout en bout" });
+  const id = await row.getAttribute("data-id");
+  const place = () => p.evaluate(id => window.__carnet.core.get(id).place, id);
+  const original = await place();
+  const trigger = row.locator('[data-act="migrate"]');
+  const dialog = p.getByRole("dialog", { name: "Choisir un jour" });
+  const date = dialog.getByLabel("Jour de destination");
+  const confirm = dialog.getByRole("button", { name: "Déplacer", exact: true });
+  async function chooseDate() {
+    await trigger.click();
+    const menu = p.getByRole("menu", { name: "Déplacer vers" });
+    await p.keyboard.press("End");
+    const choice = menu.getByRole("menuitem", { name: "Choisir un jour…" });
+    ok(await choice.evaluate(el => el === document.activeElement), "dernier choix");
+    await p.keyboard.press("Enter");
+    await dialog.waitFor();
+    ok(await date.evaluate(el => el === document.activeElement), "saisie de la date au clavier");
+  }
+  await chooseDate();
+  await confirm.click();
+  ok(await dialog.isVisible(), "une date est obligatoire");
+  await date.fill("2034-05-04");
+  eq(await place(), original, "la date seule ne déclenche pas la migration");
+  await date.press("Control+k");
+  eq(await p.locator(".cn-search-input").count(), 0, "la saisie conserve le focus");
+  await date.press("Escape");
+  await p.locator("dialog.cn-move-dialog").waitFor({ state: "detached" });
+  ok(await trigger.evaluate(el => el === document.activeElement), "retour au bouton de la ligne");
+  eq(await place(), original, "migration annulée");
+  await chooseDate();
+  await date.fill("2034-05-04");
+  await dialog.getByRole("button", { name: "Annuler" }).focus();
+  await p.keyboard.press("Tab");
+  ok(await confirm.evaluate(el => el === document.activeElement), "Tab atteint le bouton Déplacer");
+  await p.keyboard.press("Enter");
+  eq(await place(), { scope: "day", day: "2034-05-04" }, "migration confirmée");
+});
+
 await step("humeur du jour, puis l'année en pixels", async () => {
   await p.click('[data-view="day"]');
   await p.click("#today");

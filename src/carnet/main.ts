@@ -973,6 +973,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]"
 }
 document.addEventListener("keydown", (ev) => {
   const t = ev.target as HTMLElement;
+  if (t instanceof Element && t.closest(".cn-move-dialog[open]")) return;
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k" && !ev.altKey) {
     ev.preventDefault();
     if (core) openSearch($("#cn-search"));

@@ -2,12 +2,11 @@
  * Carnet — « Déplacer vers… » (roadmap P4a) : la migration sans glisser-déposer.
  *
  * Un menu ancré au bouton › de la ligne : aujourd'hui, demain, lundi prochain, la page du mois
- * suivant, une collection, ou un jour choisi au calendrier natif. Au clavier : flèches, Entrée,
- * Échap (le focus revient au bouton). Au doigt : des cibles de 44 px. Avec TalkBack : un vrai
- * menu (role="menu"), chaque choix dit sa destination.
+ * suivant, une collection, ou un jour choisi et confirmé au calendrier natif.
  */
 import { commun, deplacement } from "./textes.ts";
 import type { Collection, Place } from "./core.ts";
+import { el } from "./dom.ts";
 import { addDays, parseDay, weekStart, type Day } from "./model.ts";
 
 export type MoveChoice = { label: string; place: Place; hint?: string };
@@ -35,6 +34,41 @@ export function moveChoices(from: Place, now: Day, cols: Collection[]): MoveChoi
 }
 
 let open: { close: () => void } | null = null;
+
+function chooseDay(anchor: HTMLElement, pick: (p: Place) => void) {
+  const dialog = el("dialog", "cn-move-dialog");
+  dialog.dataset.glIgnore = "";
+  dialog.setAttribute("aria-labelledby", "cn-move-day-title");
+  const title = el("h2", "", deplacement.choisirUnJour);
+  title.id = "cn-move-day-title";
+  const form = el("form");
+  const label = el("label", "", deplacement.jourDeDestination);
+  const date = el("input");
+  date.type = "date";
+  date.required = true;
+  date.autofocus = true;
+  label.append(date);
+  const actions = el("footer");
+  const cancel = el("button", "cn-btn", commun.annuler);
+  cancel.type = "button";
+  cancel.onclick = () => dialog.close();
+  const move = el("button", "cn-btn", deplacement.deplacer);
+  move.type = "submit";
+  actions.append(cancel, move);
+  form.append(label, actions);
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    dialog.close();
+    pick({ scope: "day", day: date.value });
+  };
+  dialog.onclose = () => {
+    dialog.remove();
+    if (anchor.isConnected) anchor.focus({ preventScroll: true });
+  };
+  dialog.append(title, form);
+  document.body.append(dialog);
+  dialog.showModal();
+}
 
 /** Ouvre le menu sous `anchor` ; `pick` reçoit la place choisie. */
 export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (p: Place) => void) {
@@ -69,25 +103,11 @@ export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (
       pick(c.place);
     });
   }
-  // Un jour quelconque : le calendrier du système (accessible, et le bon sur Android).
-  const date = document.createElement("input");
-  date.type = "date";
-  date.className = "cn-move-date";
-  date.setAttribute("aria-label", deplacement.choisirUnJour);
-  date.tabIndex = -1;
-  date.addEventListener("change", () => {
-    if (!date.value) return;
-    close();
-    pick({ scope: "day", day: date.value });
-  });
   const pickDay = add(deplacement.choisirDate, undefined, () => {
-    date.hidden = false;
-    date.focus();
-    (date as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+    close();
+    chooseDay(anchor, pick);
   });
-  date.hidden = true;
-  pickDay.after(date);
-  items.push(date);
+  pickDay.setAttribute("aria-haspopup", "dialog");
 
   const r = anchor.getBoundingClientRect();
   document.body.append(menu);
