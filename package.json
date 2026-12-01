@@ -20,6 +20,7 @@
     "export:diapo": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/export-diapo.mjs",
     "urls:publiees": "node tools/gen-urls-publiees.mjs",
     "mesurer:effets": "node tools/mesurer-effets.mjs",
+    "mesurer:demarrage": "node tools/mesurer-demarrage.mjs",
     "budgets": "node tools/budgets.mjs",
     "veille:paper": "node tools/veille-paper.mjs",
     "mouvement:audit": "node tools/mouvement-audit.mjs",

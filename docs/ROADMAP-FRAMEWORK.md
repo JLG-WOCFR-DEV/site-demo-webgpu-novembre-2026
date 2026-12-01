@@ -33,6 +33,7 @@ par numéro.
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c : `data-scroll` en `view()`, repli vérifié (2026-12-01) |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, ses deux défauts de focus corrigés ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
 | 6 | Interruptions de Folio | Rive | faible | défaut de filtrage corrigé, état actuel conservé |
+| 7 | Démarrage : mesurer (7a), puis réduire (7b) | — | faible | 7a : mesuré (2026-12-01) ; 7b : à faire |
 
 Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
 
@@ -775,6 +776,129 @@ défaut. Rouvrir si un défaut tient à l'ordre entre ces drapeaux.
 **Limites.** Un Chrome de bureau, une taille d'écran pour les essais ciblés (le test existant couvre 390 et 1280 px),
 souris et molette simulées (pas de tactile réel, pas d'inertie de pavé tactile), minuteries réelles : les cas à 0 ms
 sont rejoués dans une même tâche. Firefox et Safari non essayés.
+
+---
+
+## Lot 7 — Démarrage : de la première peinture HTML à la première image GPU
+
+Le lot 4a l'a montré en passant : sur un trajet entre deux pages, la première image GPU (3,2 à 5,9 s) est dominée par
+le démarrage du moteur. 7a mesure ce démarrage, étape par étape ; 7b (non fait) le réduira d'après ces mesures.
+
+### 7a — Mesure du démarrage (2026-12-01)
+
+**Commande.** `npm run build && npm run mesurer:demarrage -- --n 10 --verifier [--json sortie.json]`
+(`tools/mesurer-demarrage.mjs`). Elle reprend le serveur de `tools/mesurer-prechargement.mjs` (dist/ servi avec
+`cache-control: max-age=600`, latence au choix par `--latence`, journal des requêtes) et le Chrome installé, adaptateur
+matériel demandé ; l'adaptateur obtenu est relevé à chaque visite et un adaptateur logiciel compte comme erreur. Options :
+`--pages`, `--cas`, `--canal`, `--fenetre` (Chrome visible au lieu de sans fenêtre). Durée : environ 10 min pour
+10 tours.
+
+**Instrumentation.** Rien n'est ajouté au code des pages : une sonde posée avant tout script (`addInitScript`)
+enveloppe `requestAdapter`, `requestDevice`, `createShaderModule`, `getCompilationInfo`, `create*Pipeline*`,
+`FontFaceSet.load` et `getCurrentTexture`, puis lit les entrées de performance (navigation, FCP, ressources, la mesure
+`presse:text-layout` de `src/gpu/text.ts`). Seul le device du moteur de page compte (adaptateur demandé en
+`high-performance`, `src/gpu/engine.ts`) ; les composants (`<x-…>` de `presse.html`, `src/components/device.ts`)
+ont le leur, compté à part. Heures en ms depuis le début de la navigation.
+
+| Jalon | Définition |
+|---|---|
+| peinture | première peinture avec contenu (FCP) : le HTML est lisible |
+| modules | dernier `.js` arrivé avant la demande d'adaptateur (le code qu'il faut pour démarrer) |
+| polices | dernière fonte arrivée, ou dernier `document.fonts.load()` tenu, avant la demande d'adaptateur ; « tardives » : arrivées ensuite |
+| adaptateur, device | durée de `requestAdapter()` puis de `requestDevice()` du moteur |
+| WGSL | du premier module de shaders au dernier `getCompilationInfo()` attendu par le moteur |
+| pipelines | du premier `create*Pipeline*` à la dernière promesse tenue avant l'image ; chaque pipeline par étiquette |
+| atlas | atlas précalculés (`sdf/text.*`, `msdf/display.*`) demandés puis reçus ; texte : fin de la première mise en page du texte |
+| gl-on | `html.gl-on` posée : le canvas paraît, le DOM ne peint plus ce que le GPU peint |
+| image GPU visible | le rappel `requestAnimationFrame` qui suit le premier `getCurrentTexture()` du canvas du moteur une fois gl-on posé : l'image présentée sur un canvas affiché |
+
+**Cas.**
+
+- **froid** : un Chrome lancé pour chaque visite, profil neuf : cache HTTP vide, processus GPU neuf, cache de
+  shaders de Chrome vide.
+- **tiède** : un Chrome déjà lancé, chaque page visitée une fois avant de compter ; contexte neuf à chaque visite :
+  cache HTTP vide, processus GPU et caches de shaders chauds.
+- **chaud** : la même page rechargée dans ce contexte : tout vient du cache.
+
+Les pages alternent à chaque tour. 10 tours par page et par cas, médiane et p90 (interpolé ; sur 10 valeurs, le p90
+est proche du maximum, à lire comme une borne haute).
+
+**Toutes les pages démarrent le GPU au chargement.** `index.html` par `src/main.ts`, `presse.html` et
+`diapo-demos.html` par `presseFromHtml()` (`src/presse/index.ts`). Aucune ne reste au HTML seul. `presse.html` ouvre
+deux adaptateurs et deux devices (le moteur, plus ses composants).
+
+**Résultats** (Chrome 158.0.8127.38, Windows 11, NVIDIA Lovelace, adaptateur matériel, 1440 × 900, DPR 1, Chrome
+sans fenêtre, latence 0 ; médiane / p90 en ms ; 90 visites, 90 images GPU, 0 erreur de page, de console, GPU ou de
+serveur).
+
+| Cas · page | FCP | modules | polices | adaptateur | device | WGSL | pipelines | dont `composite` | gl-on | image GPU | FCP → image |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| froid · index | 754 / 801 | 52 / 65 | 314 / 356 | 610 / 708 | 42 / 320 | 70 / 71 | 3452 / 3573 | 2960 | 4522 / 4684 | **4675 / 4832** | 3991 / 4082 |
+| froid · presse | 786 / 842 | 281 / 302 | 288 / 308 | 289 / 388 | 252 / 286 | 270 / 277 | 3459 / 3656 | 2994 | 4775 / 4936 | **4960 / 5129** | 4190 / 4330 |
+| froid · diapo-demos | 714 / 756 | 46 / 53 | 119 / 131 | 323 / 342 | 293 / 306 | 70 / 73 | 3415 / 3586 | 2934 | 4247 / 4456 | **4323 / 4531** | 3603 / 3785 |
+| tiède · index | 162 / 192 | 39 / 44 | 257 / 307 | 137 / 155 | 38 / 43 | 62 / 69 | 2734 / 3326 | 2411 | 3233 / 3920 | **3339 / 4073** | 3175 / 3881 |
+| tiède · presse | 170 / 237 | 204 / 289 | 166 / 236 | 97 / 103 | 62 / 104 | 238 / 317 | 2598 / 3293 | 2263 | 3245 / 4179 | **3359 / 4369** | 3189 / 4131 |
+| tiède · diapo-demos | 102 / 132 | 37 / 47 | 95 / 124 | 189 / 259 | 33 / 41 | 50 / 68 | 2540 / 3365 | 2217 | 2921 / 3879 | **2974 / 3945** | 2872 / 3813 |
+| chaud · index | 84 / 106 | 9 / 13 | 93 / 120 | 44 / 52 | 44 / 56 | 49 / 69 | 2613 / 3281 | 2265 | 2844 / 3593 | **2920 / 3713** | 2834 / 3593 |
+| chaud · presse | 108 / 152 | 88 / 126 | 67 / 87 | 62 / 69 | 37 / 72 | 234 / 316 | 2504 / 3360 | 2190 | 2917 / 3961 | **3013 / 4107** | 2911 / 3951 |
+| chaud · diapo-demos | 82 / 107 | 7 / 8 | 52 / 58 | 101 / 133 | 34 / 38 | 49 / 68 | 2568 / 3323 | 2238 | 2808 / 3644 | **2841 / 3693** | 2755 / 3601 |
+
+« pipelines » couvre les 18 pipelines créées ensemble, puis les 5 du fluide, créées l'une après l'autre après l'atlas
+(`createFluid`) : la durée va donc au-delà de la réception de l'atlas. Comptes (médianes) : 25 à 45 fichiers `.js`
+avant l'adaptateur (336 à 617 Kio transférés à froid, 0 à chaud) ; 25 ou 26 pipelines, dont 2 ou 3 synchrones
+(moins de 1 ms) ; 44 à 91 requêtes (2,1 à 3,9 Mio servis) à froid.
+
+**Ce qu'on lit.**
+
+- **La pipeline `composite` fait l'essentiel de l'attente.** Médiane 2,2 à 3,0 s selon le cas, soit 71 à 82 % du
+  temps entre la première peinture et la première image GPU, dans les trois cas et sur les trois pages. Les 17 autres
+  pipelines du même lot finissent en moins de 100 ms ; vient ensuite `advect_vel` (fluide, 220 à 340 ms). Le cache de
+  shaders de Chrome ne la fait presque pas baisser : 2,96 s à froid, 2,2 à 2,4 s tiède ou chaud.
+- **Le démarrage est une chaîne.** Polices attendues → adaptateur → device → WGSL (chaque `getCompilationInfo()`
+  attendu l'un après l'autre) → 18 pipelines ensemble → atlas → 5 pipelines du fluide en série → gl-on → image.
+  L'atlas n'est demandé qu'à la fin du lot de pipelines (dans la milliseconde où `composite` se termine) : ce n'est
+  pas le réseau qui le retarde.
+- **Le reste pèse peu.** À chaud, modules, polices, adaptateur, device et WGSL ensemble prennent moins de 400 ms. À
+  froid, l'adaptateur prend 290 à 610 ms et le device jusqu'à 320 ms ; FCP passe de 80 à 170 ms (tiède, chaud) à
+  710 à 790 ms (froid : un Chrome qui vient de se lancer). `presse.html` est la seule page où les modules (88 à
+  281 ms) et le WGSL (234 à 270 ms) se voient.
+- **Polices tardives** sur `diapo-demos.html` : une fonte arrive pendant la première mise en page du texte, après la
+  demande d'adaptateur (médiane 4313 ms à froid, 2969 tiède, rien à chaud). Elle ne retarde pas l'image GPU :
+  le texte attend déjà les pipelines.
+
+**L'image relevée montre-t-elle le contenu ?** (`--verifier` : capture d'écran 0, 250, 500, 1000 et 2000 ms
+après l'image GPU, comparée à la même vue canvas masqué ; part des pixels que le canvas ajoute, cas tiède, une
+visite.)
+
+| Page | +0 | +250 | +500 | +1000 | +2000 ms |
+|---|---|---|---|---|---|
+| index | 9,7 % | 11,1 % | 14,8 % | 20,5 % | 21,9 % |
+| presse | 0,9 % | 2,3 % | 3,7 % | 4,5 % | 4,6 % |
+| diapo-demos | 0,0 % | 1,0 % | 3,3 % | 3,8 % | 3,8 % |
+
+Le canvas est affiché et peint dès l'image relevée, mais l'impression d'arrivée dépose le contenu ensuite, sur 0,5 à
+2 s. Sur `diapo-demos.html`, la première image GPU est une page vierge : entre gl-on et environ +250 ms, le texte
+que le DOM ne peint plus n'est pas encore imprimé. « Image GPU visible » date donc la prise de main du GPU, pas la
+fin de l'impression.
+
+**Limites.**
+
+- Une machine, un GPU (NVIDIA), un pilote, Windows, Chrome 158 sans fenêtre, une taille d'écran. Ni Firefox, ni
+  Safari, ni mobile, ni GPU intégré.
+- Le cache de shaders du pilote (propre au système) n'est jamais vidé : le cas froid est froid pour Chrome, pas
+  pour le pilote. Une première visite après une mise à jour du pilote peut être plus lente.
+- Latence nulle : serveur local, aucun délai réseau. `--latence` en ajoute un à chaque réponse ; non mesuré ici.
+- 10 tours : le p90 est à peu près le second plus mauvais tour. La dispersion tiède et chaud (p90 à +0,7 s de la
+  médiane) vient de `composite`, non du réseau.
+- « Image GPU visible » suppose que l'image est présentée au rappel `requestAnimationFrame` suivant ; le moment
+  exact de l'affichage à l'écran n'est pas mesuré. Les captures ne vérifient qu'une visite par page.
+- La sonde enveloppe des appels WebGPU : son propre coût (quelques appels de `performance.now()`) est négligeable
+  face aux durées relevées, mais non nul.
+
+**Pour 7b (non fait).** La cible évidente est `composite` (module `COMPOSITE` de `src/gpu/wgsl.ts`, pipeline
+« composite » de `src/gpu/engine.ts`) : savoir pourquoi sa compilation coûte 2 à 3 s, puis la raccourcir ou ne plus
+attendre qu'elle soit finie pour la première image. Ensuite : demander l'atlas et créer les pipelines du fluide sans
+attendre la fin du lot de pipelines. Mesurer avec la même commande.
 
 ---
 
