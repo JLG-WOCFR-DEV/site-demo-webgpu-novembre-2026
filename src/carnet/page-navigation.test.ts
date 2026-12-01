@@ -145,3 +145,13 @@ test("recherche paginée · le repère survit aux suppressions et respecte les d
     assert.deepEqual(b.searchFiltered(term, { ...dates, after: [0, "absent"] }, 5), []);
   } finally { b.free(); }
 });
+
+test("dates françaises de la palette et jours autour du changement d’année", () => {
+  for (const [query, expected] of [
+    ["Hier", "2024-12-31"], ["avant-hier", "2024-12-30"],
+    [" APRÈS DEMAIN ", "2025-01-03"], ["mercredi dernier", "2024-12-25"],
+    ["mardi dernier", "2024-12-31"], ["mercredi prochain", "2025-01-08"],
+    [" 1/2/2024 ", "2024-02-01"], ["29/02/2024", "2024-02-29"],
+    ["29/02/2025", null], ["31/04/2025", null], ["1/2/24", null], ["notes d’hier", null],
+  ] as const) assert.equal(naturalDay(query, "2025-01-01"), expected, query);
+});

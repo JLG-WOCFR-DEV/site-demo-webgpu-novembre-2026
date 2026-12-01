@@ -76,6 +76,10 @@ export async function testPages(browser, url) {
     await search.press("Enter");
     await openPalette();
     assert.match(await p.locator(".cn-hit").first().textContent(), /Étape de crête/);
+    await search.fill("29/02/2024");
+    await search.press("Enter");
+    await p.waitForURL(u => u.searchParams.get("page") === "day:2024-02-29");
+    await openPalette();
     await search.fill("mardi prochain");
     await search.press("Enter");
     assert.match(new URL(p.url()).searchParams.get("page"), /^day:/);

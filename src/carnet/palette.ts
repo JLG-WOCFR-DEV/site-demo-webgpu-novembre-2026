@@ -23,12 +23,24 @@ export function rememberResult(key: string) {
   }
 }
 export function naturalDay(raw: string, day = today()) {
-  if (validDay(raw)) return raw;
-  const text = folded(raw).replaceAll("’", "'");
+  const text = folded(raw).replaceAll("’", "'").replace(/\s+/g, " ");
+  if (validDay(text)) return text;
+  const numeric = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  if (numeric) {
+    const date = `${numeric[3]}-${numeric[2]!.padStart(2, "0")}-${numeric[1]!.padStart(2, "0")}`;
+    return validDay(date) ? date : null;
+  }
   if (text === "aujourd'hui" || text === "aujourdhui") return day;
+  if (text === "hier") return addDays(day, -1);
+  if (/^avant[- ]hier$/.test(text)) return addDays(day, -2);
   if (text === "demain") return addDays(day, 1);
-  const weekday = words.jours.indexOf(text.replace(/ prochain$/, ""));
-  if (weekday >= 0) return addDays(day, (weekday - parseDay(day).getDay() + 7) % 7 || 7);
+  if (/^apres[- ]demain$/.test(text)) return addDays(day, 2);
+  const weekday = words.jours.indexOf(text.replace(/ (?:prochain|dernier)$/, ""));
+  if (weekday >= 0) {
+    const current = parseDay(day).getDay();
+    if (text.endsWith(" dernier")) return addDays(day, -((current - weekday + 7) % 7 || 7));
+    return addDays(day, (weekday - current + 7) % 7 || 7);
+  }
   return null;
 }
 function marked(text: string, ranges: [number, number][]) {
@@ -170,6 +182,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     }
     readBatch();
     const rank = (key: string) => {
+      if (query && key.startsWith("day:")) return -1;
       const i = recent.indexOf(key);
       return i < 0 ? Infinity : i;
     };
