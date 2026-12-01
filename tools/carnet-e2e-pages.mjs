@@ -133,6 +133,68 @@ export async function testPages(browser, url) {
   }
 }
 
+export async function testSearchPages(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 820 }, reducedMotion: "reduce" });
+  try {
+    const p = await context.newPage();
+    await p.goto(url);
+    await p.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    const oldest = await p.evaluate(async () => {
+      const { core, store } = window.__carnet;
+      core.createCollection("Observatoire");
+      for (let i = 0; i < 100; i++) core.add({ scope: "day", day: "2034-03-21" },
+        { kind: i < 50 ? "task" : "note", text: "Observatoire " + i });
+      const id = core.add({ scope: "day", day: "2008-05-04" }, { kind: "note", text: "Observatoire de Lyon" });
+      store.commit();
+      await store.flush();
+      return id;
+    });
+    await context.setOffline(true);
+    await p.keyboard.press("Control+k");
+    const q = p.locator(".cn-search-input");
+    const hits = p.locator(".cn-hit");
+    const keys = () => hits.evaluateAll(nodes => nodes.map(n => n.dataset.result));
+    const next = p.getByRole("button", { name: "Résultats suivants" });
+    const prev = p.getByRole("button", { name: "Résultats précédents" });
+    const status = p.locator(".cn-searchpanel [aria-live]");
+    await q.fill("observatoire");
+    const first = await keys();
+    assert.equal(first.length, 50);
+    await hits.last().press("ArrowDown");
+    assert.equal(await next.evaluate(n => n === document.activeElement), true);
+    await p.keyboard.press("Enter");
+    const second = await keys();
+    assert.equal(second.length, 50);
+    assert.equal(await hits.first().evaluate(n => n === document.activeElement), true);
+    assert.equal(await status.textContent(), "Résultats 51 à 100");
+    await hits.first().press("PageUp");
+    assert.deepEqual(await keys(), first);
+    assert.equal(await prev.isDisabled(), true);
+    await q.press("PageDown");
+    assert.deepEqual(await keys(), second);
+    await next.click();
+    assert.equal(await status.textContent(), "Résultats 101 à 102");
+    assert.equal(await next.isDisabled(), true);
+    assert.equal(new Set([...first, ...second, ...await keys()]).size, 102);
+    await p.locator(".cn-search-filters summary").click();
+    const kind = p.locator(".cn-search-filters").getByLabel("Type", { exact: true });
+    await kind.selectOption("task");
+    assert.equal(await status.textContent(), "50 résultats");
+    assert.equal(await next.isVisible(), false);
+    await kind.selectOption("");
+    assert.equal(await status.textContent(), "Résultats 1 à 50");
+    await next.click();
+    await q.fill("observatoire lyon");
+    assert.equal(await hits.count(), 1);
+    await q.fill("observatoire");
+    await next.click();
+    await next.click();
+    await hits.filter({ hasText: "Observatoire de Lyon" }).click();
+    await p.waitForURL(u => u.searchParams.get("page") === "day:2008-05-04");
+    await p.locator(`.cn-row.is-found[data-id="${oldest}"]`).waitFor();
+  } finally { await context.close(); }
+}
+
 export async function benchPalette(browser, url) {
   const context = await browser.newContext({ reducedMotion: "reduce" });
   try {

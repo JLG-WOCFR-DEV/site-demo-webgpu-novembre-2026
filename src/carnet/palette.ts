@@ -5,6 +5,7 @@ import { validDay } from "./page-route.ts";
 import { commun, pageNav as words, recherche } from "./textes.ts";
 
 const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr").trim();
+const pageSize = 50;
 const recentKey = "carnet.palette.recent";
 function recents(): string[] {
   try {
@@ -89,7 +90,17 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   const from = field(words.depuis, el("input")),
     to = field(words.jusque, el("input"));
   from.type = to.type = "date";
-  panel.append(q, filters, status, list);
+  const pager = el("div", "cn-search-pager");
+  const previous = el("button", "cn-btn", recherche.precedents);
+  const next = el("button", "cn-btn", recherche.suivants);
+  for (const button of [previous, next]) {
+    button.type = "button";
+    button.setAttribute("aria-controls", list.id);
+  }
+  previous.setAttribute("aria-keyshortcuts", "PageUp");
+  next.setAttribute("aria-keyshortcuts", "PageDown");
+  pager.append(previous, next);
+  panel.append(q, filters, status, list, pager);
   const pageItem = (id: string, name: string): Result => ({ key: "page:" + id, name, run: () => hooks.page(id) });
   const dayItem = (day: string): Result => ({
     key: "day:" + day,
@@ -107,16 +118,35 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     { key: "cmd:new", name: words.nouvelle, run: hooks.create },
     { key: "cmd:export", name: commun.exporter, run: hooks.backup },
   ];
+  let query = "";
+  let filter: SearchFilter = {};
+  let hasMore = false;
+  let pageIndex = 0;
+  let ordered: Result[] = [];
+  const results = new Map<string, Result>();
+  function readBatch() {
+    const hits = core.searchFiltered(query, filter, pageSize + 1);
+    hasMore = hits.length > pageSize;
+    const added: Result[] = [];
+    for (const hit of hits.slice(0, pageSize)) {
+      const item = entryItem(hit, hit.ranges);
+      if (!results.has(item.key)) added.push(item);
+      results.set(item.key, item);
+    }
+    const last = hits[pageSize - 1];
+    if (last) filter.after = [last.sortTime, last.id];
+    return added;
+  }
   function run() {
-    const query = q.value.trim(),
-      needle = folded(query);
-    const filter: SearchFilter = {};
+    query = q.value.trim();
+    const needle = folded(query);
+    filter = {};
+    results.clear();
     if (kind.value) filter.kind = kind.value as Kind;
     if (state.value) filter.state = state.value as State;
     if (page.value) filter.page = page.value;
     if (from.value) filter.from = from.value;
     if (to.value) filter.to = to.value;
-    const results = new Map<string, Result>();
     const put = (item: Result) => results.set(item.key, item);
     if (!Object.keys(filter).length) {
       const day = naturalDay(query);
@@ -138,19 +168,31 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
       for (const item of actions) if (folded(item.name).includes(needle)) put(item);
       for (const [id, name] of pages) if (folded(name).includes(needle)) put(pageItem(id, name));
     }
-    for (const h of core.searchFiltered(query, filter, 50)) put(entryItem(h, h.ranges));
+    readBatch();
     const rank = (key: string) => {
       const i = recent.indexOf(key);
       return i < 0 ? Infinity : i;
     };
-    const shown = [...results.values()].sort((a, b) => rank(a.key) - rank(b.key)).slice(0, 50);
+    ordered = [...results.values()].sort((a, b) => rank(a.key) - rank(b.key));
+    showPage(0);
+  }
+  function showPage(index: number) {
+    const end = (index + 1) * pageSize;
+    while (ordered.length < end && hasMore) {
+      // La première page privilégie les choix récents. Les suivantes continuent dans l’ordre de l’index.
+      ordered.push(...readBatch());
+    }
+    pageIndex = Math.min(index, Math.max(0, Math.ceil(ordered.length / pageSize) - 1));
+    const start = pageIndex * pageSize;
+    const shown = ordered.slice(start, start + pageSize);
+    previous.disabled = pageIndex === 0;
+    next.disabled = start + shown.length === ordered.length && !hasMore;
+    pager.hidden = previous.disabled && next.disabled;
     list.replaceChildren();
-    status.textContent =
-      shown.length === 50
-        ? recherche.limiteResultats
-        : shown.length
-          ? recherche.nombreResultats(shown.length)
-          : recherche.rienTrouve;
+    list.scrollTop = 0;
+    status.textContent = !pager.hidden
+      ? recherche.plageResultats(start + 1, start + shown.length)
+      : shown.length ? recherche.nombreResultats(shown.length) : recherche.rienTrouve;
     for (const r of shown) {
       const hit = el("button", "cn-move-item cn-hit");
       hit.type = "button";
@@ -169,6 +211,21 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
       list.append(hit);
     }
   }
+  function turnPage(direction: number) {
+    showPage(pageIndex + direction);
+    (list.querySelector<HTMLButtonElement>("button") ?? q).focus();
+  }
+  panel.addEventListener("keydown", (ev) => {
+    if (ev.target !== q && !list.contains(ev.target as Node)) return;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
+    const button = ev.key === "PageDown" ? next : ev.key === "PageUp" ? previous : null;
+    if (button && !button.disabled) {
+      ev.preventDefault();
+      button.click();
+    }
+  });
+  previous.onclick = () => turnPage(-1);
+  next.onclick = () => turnPage(1);
   q.oninput = run;
   filters.onchange = run;
   q.onkeydown = (ev) => {
@@ -186,7 +243,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     const hit = document.activeElement;
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
-      (hit?.nextElementSibling as HTMLElement)?.focus();
+      ((hit?.nextElementSibling as HTMLElement | null) ?? (next.disabled ? null : next))?.focus();
     }
     if (ev.key === "ArrowUp") {
       ev.preventDefault();

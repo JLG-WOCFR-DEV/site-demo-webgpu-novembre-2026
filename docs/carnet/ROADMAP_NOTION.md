@@ -188,6 +188,8 @@ destination dans un carnet qui la contient, y compris hors ligne. Les déplaceme
 les rétroliens après annulation et la préparation d’une même semaine sur deux appareils sont
 couverts par les tests du module WebAssembly.
 
+Dans la palette, **Résultats suivants** et **Résultats précédents** permettent de parcourir les correspondances par groupes de 50, même hors ligne. Les touches **Page suivante** et **Page précédente** fonctionnent depuis le champ de recherche et la liste. Changer les mots ou les filtres ramène au premier groupe.
+
 Sur 10 000 entrées, le p95 le plus élevé des sept recherches est de 2,17 ms sur le Mac de
 développement. Le banc mesure la requête et le transfert des résultats depuis un index déjà chargé.
 La commande `npm run carnet:bench:recherche` reproduit la [mesure](bench-recherche.json).

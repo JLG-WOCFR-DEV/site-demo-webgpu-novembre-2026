@@ -1472,6 +1472,13 @@ body > .cn-wxpanel.cn-wxpanel.cn-wxpanel {
   overflow-y: auto;
   padding-bottom: 6px;
 }
+.cn-search-pager:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .4rem .75rem;
+}
 .cn-hit {
   display: grid;
   gap: 1px;

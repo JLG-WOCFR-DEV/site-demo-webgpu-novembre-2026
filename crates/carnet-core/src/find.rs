@@ -88,6 +88,7 @@ pub struct SearchHit {
     pub entry: Entry,
     /// Passages trouvés dans le texte, en positions UTF-16 `[début, fin)` (pour les surligner).
     pub ranges: Vec<(u32, u32)>,
+    pub sort_time: i64,
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -97,6 +98,8 @@ pub struct SearchFilter {
     pub from: Option<Day>,
     pub to: Option<Day>,
     pub state: Option<State>,
+    /// Dernier résultat lu dans cet ordre, même si sa ligne a été supprimée depuis.
+    pub after: Option<(i64, String)>,
 }
 
 // Un octet sentinelle conserve la longueur du fragment, y compris pour le texte UTF-8.
@@ -267,62 +270,67 @@ impl Notebook {
             return Vec::new();
         }
         let restrict_date = f.from.is_some() || f.to.is_some();
-        let iter: Box<dyn Iterator<Item = &Order>> = if restrict_date {
-            use std::ops::Bound::{Excluded, Included};
-            let newest =
-                f.to.map(|d| (d.to_days() + 1) * 86_400_000 - 1)
-                    .unwrap_or(i64::MAX);
-            let oldest = f
-                .from
-                .map(|d| d.to_days() * 86_400_000)
-                .unwrap_or(i64::MIN + 1);
-            Box::new(idx.by_date.range((
-                Included((Reverse(newest), Rc::from(""))),
-                Excluded((Reverse(oldest - 1), Rc::from(""))),
-            )))
-        } else {
-            Box::new(candidates.iter())
-        };
-        iter.filter_map(|(_, id)| {
-            let e = cache.get(id.as_ref())?;
-            if matches!(&e.place.scope,Scope::Collection(p) if archived.contains(p))
-                || f.kind.is_some_and(|k| k != e.kind)
-                || f.state
-                    .is_some_and(|s| e.kind != Kind::Task || s != e.state)
-                || f.page
-                    .as_ref()
-                    .is_some_and(|p| !matches!(&e.place.scope,Scope::Collection(id) if id==p))
-            {
-                return None;
+        use std::ops::Bound::{Excluded, Included, Unbounded};
+        let newest = f.to.map(|d| (d.to_days() + 1) * 86_400_000 - 1);
+        let oldest = f.from.map(|d| d.to_days() * 86_400_000);
+        let mut start = newest.map_or(Unbounded, |ms| Included((Reverse(ms), Rc::from(""))));
+        let end = oldest.map_or(Unbounded, |ms| Excluded((Reverse(ms - 1), Rc::from(""))));
+        if let Some((ms, id)) = &f.after {
+            if oldest.is_some_and(|min| *ms < min) {
+                return Vec::new();
             }
-            let doc = idx.docs.get(id)?;
-            let mut ranges = Vec::new();
-            for term in &terms {
-                let mut found = false;
-                for (at, _) in doc.folded.match_indices(term) {
-                    found = true;
-                    ranges.push((doc.offsets[at].0, doc.offsets[at + term.len() - 1].1));
-                }
-                if !found {
+            if newest.is_none_or(|max| *ms <= max) {
+                start = Excluded((Reverse(*ms), Rc::from(id.as_str())));
+            }
+        }
+        let ordered = if restrict_date {
+            &idx.by_date
+        } else {
+            candidates
+        };
+        ordered
+            .range((start, end))
+            .filter_map(|(Reverse(time), id)| {
+                let e = cache.get(id.as_ref())?;
+                if matches!(&e.place.scope,Scope::Collection(p) if archived.contains(p))
+                    || f.kind.is_some_and(|k| k != e.kind)
+                    || f.state
+                        .is_some_and(|s| e.kind != Kind::Task || s != e.state)
+                    || f.page
+                        .as_ref()
+                        .is_some_and(|p| !matches!(&e.place.scope,Scope::Collection(id) if id==p))
+                {
                     return None;
                 }
-            }
-            ranges.sort_unstable();
-            let mut merged: Vec<(u32, u32)> = Vec::new();
-            for r in ranges {
-                if let Some(p) = merged.last_mut().filter(|p| p.1 >= r.0) {
-                    p.1 = p.1.max(r.1);
-                } else {
-                    merged.push(r);
+                let doc = idx.docs.get(id)?;
+                let mut ranges = Vec::new();
+                for term in &terms {
+                    let mut found = false;
+                    for (at, _) in doc.folded.match_indices(term) {
+                        found = true;
+                        ranges.push((doc.offsets[at].0, doc.offsets[at + term.len() - 1].1));
+                    }
+                    if !found {
+                        return None;
+                    }
                 }
-            }
-            Some(SearchHit {
-                entry: e.clone(),
-                ranges: merged,
+                ranges.sort_unstable();
+                let mut merged: Vec<(u32, u32)> = Vec::new();
+                for r in ranges {
+                    if let Some(p) = merged.last_mut().filter(|p| p.1 >= r.0) {
+                        p.1 = p.1.max(r.1);
+                    } else {
+                        merged.push(r);
+                    }
+                }
+                Some(SearchHit {
+                    entry: e.clone(),
+                    ranges: merged,
+                    sort_time: *time,
+                })
             })
-        })
-        .take(limit)
-        .collect()
+            .take(limit)
+            .collect()
     }
     pub fn backlinks(&self, target: &str) -> Vec<Entry> {
         self.refresh();

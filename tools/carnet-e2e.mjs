@@ -9,7 +9,7 @@
  * Sortie : une ligne par étape, code 1 au premier échec.
  */
 import { testDatabases } from "./carnet-e2e-bases.mjs";
-import { testPages, benchPalette } from "./carnet-e2e-pages.mjs";
+import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
 import { testRepeats } from "./carnet-e2e-repetitions.mjs";
@@ -1439,6 +1439,7 @@ await step("blocs : clavier, imbrication, deux onglets, annuler, collage riche e
 await step("agenda chargé : ouvrir le compteur, déplier la journée, garder et écarter hors ligne", () => testDenseAgenda(b, url));
 await step("répétitions : régler, retrouver au crayon, garder, écarter, arrêter, Réglages", () => testRepeats(b, url));
 await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));
+await step("recherche hors ligne : feuilleter, filtrer et ouvrir une ancienne entrée", () => testSearchPages(b, url));
 await step("budget de la palette sur 10 000 entrées", () => benchPalette(b, url));
 await step("bases : cellules, sept vues, glisser, grille virtuelle, GPU et bloc hors ligne", () => testDatabases(b,url));
 await b.close();

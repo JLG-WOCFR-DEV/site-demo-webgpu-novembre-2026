@@ -124,3 +124,24 @@ test("liens canoniques et historiques, prochain mardi y compris un mardi", () =>
   assert.deepEqual(route("?page=abc"), route("?vue=collections&collection=abc"));
   assert.deepEqual(route("?page=day:2034-03-21"), route("?vue=jour&date=2034-03-21"));
 });
+
+test("recherche paginée · le repère survit aux suppressions et respecte les dates du journal", async () => {
+  const b = await fresh();
+  try {
+    const term = "carnaval";
+    for (const date of ["2034-03-19", day, day, day, "2034-03-22"])
+      b.add(dayPlace(date), { text: term });
+    b.add(weekPlace("2034-03-20"), { text: term });
+    const dates = { from: "2034-03-20", to: day };
+    const expected = b.searchFiltered(term, dates, 20);
+    assert.equal(expected.length, 4);
+    const first = b.searchFiltered(term, dates, 2);
+    assert.deepEqual(ids(first), ids(expected.slice(0, 2)));
+    const last = first[1]!;
+    b.delete(last.id);
+    b.add(dayPlace("2034-03-22"), { text: term });
+    const rest = b.searchFiltered(term, { ...dates, after: [last.sortTime, last.id] }, 10);
+    assert.deepEqual(ids(rest), ids(expected.slice(2)));
+    assert.deepEqual(b.searchFiltered(term, { ...dates, after: [0, "absent"] }, 5), []);
+  } finally { b.free(); }
+});
