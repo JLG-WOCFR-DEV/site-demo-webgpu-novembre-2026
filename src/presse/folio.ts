@@ -29,6 +29,10 @@ const DISSOLUTION_MS = 160;
 const BLANC_MS = 70;
 const DEVELOPPEMENT_MS = 480;
 const CASCADE_CARTE_MS = 45;
+// Le compteur « 02 / 06 » roule comme un totaliseur : seuls les chiffres qui changent tournent, le plus à droite
+// d'abord (CASCADE_CHIFFRE_MS d'écart), vers le haut quand on avance, vers le bas quand on recule.
+const ROULEMENT_MS = 280;
+const CASCADE_CHIFFRE_MS = 40;
 
 // Boîte du bitmap et partie visible. Deux cartes peuvent montrer la même photo avec des
 // cadrages différents (cover, contain, centrée ou alignée au bord).
@@ -232,7 +236,10 @@ function monter(racine: HTMLElement) {
     }
     index.hidden = vue !== "album" || !visibles.length;
     const rang = visibles.indexOf(courant);
+    const texteAvant = compteur.textContent ?? "";
     compteur.textContent = rang < 0 ? "Aucune image" : `${numero(rang + 1)} / ${numero(visibles.length)}`;
+    if (anime) rouler(texteAvant, compteur.textContent);
+    else effacerRouleau();
     const focus = document.activeElement;
     precedent.disabled = rang <= 0;
     suivant.disabled = rang < 0 || rang === visibles.length - 1;
@@ -253,6 +260,51 @@ function monter(racine: HTMLElement) {
       void index.offsetWidth;
       index.classList.remove("folio-immediat");
     }
+  }
+
+  // Le totaliseur : un calque (aria-hidden) posé sur le compteur le temps du roulement. Le compteur garde son texte
+  // (lu par les lecteurs d'écran), simplement rendu transparent pendant ce temps.
+  let rouleau: HTMLElement | null = null;
+  function effacerRouleau() {
+    rouleau?.remove();
+    rouleau = null;
+    compteur.style.removeProperty("color");
+  }
+  function rouler(avant: string, apres: string) {
+    effacerRouleau();
+    const a = Number.parseInt(avant, 10), b = Number.parseInt(apres, 10);
+    if (avant === apres || avant.length !== apres.length || !Number.isFinite(a) || !Number.isFinite(b) || a === b) return;
+    const monte = b > a;
+    const calque = document.createElement("span");
+    calque.className = "folio-rouleau";
+    calque.setAttribute("aria-hidden", "true");
+    const zone = navigation.getBoundingClientRect(), boite = compteur.getBoundingClientRect();
+    Object.assign(calque.style, { left: boite.left - zone.left + "px", top: boite.top - zone.top + "px" });
+    let fin = 0, rangChiffre = 0;
+    const cellules: HTMLElement[] = [];
+    for (let k = apres.length - 1; k >= 0; k--) {
+      const cellule = document.createElement("span");
+      cellule.className = "folio-chiffre";
+      if (avant[k] === apres[k]) cellule.textContent = apres[k]!;
+      else {
+        const pile = document.createElement("span");
+        const [haut, bas] = monte ? [avant[k]!, apres[k]!] : [apres[k]!, avant[k]!];
+        for (const c of [haut, bas]) { const l = document.createElement("span"); l.textContent = c; pile.append(l); }
+        cellule.append(pile);
+        const delai = CASCADE_CHIFFRE_MS * rangChiffre++;
+        fin = Math.max(fin, delai + ROULEMENT_MS);
+        pile.animate(monte ? [{ transform: "translateY(0)" }, { transform: "translateY(-50%)" }] : [{ transform: "translateY(-50%)" }, { transform: "translateY(0)" }],
+          // Un déplacement à l'écran : ui-ecran (PRESSE.md, « Mouvement »), le chiffre part et se pose en douceur.
+          { duration: ROULEMENT_MS, delay: delai, easing: "cubic-bezier(0.77,0,0.175,1)", fill: "both" });
+      }
+      cellules.unshift(cellule);
+    }
+    calque.append(...cellules);
+    // Juste après le compteur : l'ordre des boutons de la navigation ne change pas.
+    compteur.after(calque);
+    compteur.style.color = "transparent";
+    rouleau = calque;
+    window.setTimeout(() => { if (rouleau === calque) effacerRouleau(); }, fin + 20);
   }
 
   function signaler() {
@@ -479,6 +531,10 @@ function monter(racine: HTMLElement) {
       const img = f.querySelector("img");
       if (img) jouer(img, [{ filter: PAPIER_FILTRE }, { filter: PAPIER_FILTRE, offset: 0.12 }, { filter: "none" }], DEVELOPPEMENT_MS, delai, "linear");
       revelerLegende(f, undefined, delai + 40);
+      // Le trait de la carte choisie (une ombre portée de la légende, hors du masque du texte) paraît avec le titre.
+      const legende = f.querySelector("figcaption");
+      const trait = legende && f.classList.contains("folio-selection") ? getComputedStyle(legende).boxShadow : "none";
+      if (legende && trait !== "none") jouer(legende, [{ boxShadow: "inset 0 0 0 transparent" }, { boxShadow: trait }], TITRE_MS, delai + 40 + 70);
     });
   }
 

@@ -243,8 +243,57 @@ try {
   for (let i = 0; i < ecarts.length; i++) for (let j = 0; j < ecarts.length; j++)
     if (Math.abs(i - choisi) < Math.abs(j - choisi)) assert.ok(ecarts[i] <= ecarts[j] + 0.01, `arc : ${ecarts.join(", ")}`);
   assert.ok(ecarts[choisi] < Math.max(...ecarts) - 5);
+  // Le compteur roule comme un totaliseur : seul le chiffre qui change tourne, vers le haut en avançant, vers le
+  // bas en reculant ; le compteur garde son texte, le calque disparaît ensuite ; au clavier, rien ne roule.
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.reload();
+  await folio.waitFor();
+  await bouton("Album").focus();
+  await page.keyboard.press("Enter");
+  const roule = await folio.evaluate(el => {
+    const nav = el.querySelector(".folio-navigation"), [prec, suiv] = nav.querySelectorAll("button");
+    const cliquer = b => b.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    const lire = () => {
+      const calque = nav.querySelector(".folio-rouleau");
+      const piles = calque ? [...calque.querySelectorAll(".folio-chiffre > span")] : [];
+      return {
+        texte: nav.querySelector("output").textContent, cache: calque?.getAttribute("aria-hidden"),
+        transparent: getComputedStyle(nav.querySelector("output")).color === "rgba(0, 0, 0, 0)",
+        piles: piles.length, depart: piles[0]?.getAnimations()[0]?.effect.getKeyframes()[0].transform,
+      };
+    };
+    cliquer(suiv);
+    const avance = lire();
+    cliquer(prec);
+    const recule = lire();
+    return { avance, recule };
+  });
+  assert.equal(roule.avance.texte, "02 / 06");
+  assert.ok(roule.avance.cache === "true" && roule.avance.transparent && roule.avance.piles === 1);
+  assert.match(roule.avance.depart, /translateY\(0(px)?\)/);
+  assert.equal(roule.recule.texte, "01 / 06");
+  assert.ok(roule.recule.piles === 1 && /-50%/.test(roule.recule.depart));
+  await page.waitForFunction(() => !document.querySelector(".folio-rouleau") && !document.querySelector(".folio-navigation output").style.color);
+  await bouton("Image suivante").focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await compteur.innerText(), "02 / 06");
+  assert.equal(await folio.locator(".folio-rouleau").count(), 0);
+
+  // Après un filtre, le trait de la carte choisie paraît avec son titre, pas avant la carte.
+  await bouton("Bande").click();
+  await bouton("Tout").click();
+  await page.waitForFunction(() => !document.querySelector(".folio-pret").getAnimations({ subtree: true }).length);
+  await bouton("Reliefs").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-folio-piste] > figure:not([hidden])").length === 3);
+  const trait = await folio.evaluate(el => {
+    const legende = el.querySelector("figure.folio-selection figcaption");
+    const a = legende?.getAnimations().find(x => x.effect.getKeyframes().some(k => k.boxShadow));
+    return a ? { debut: a.effect.getKeyframes()[0].boxShadow, retard: a.effect.getTiming().delay } : null;
+  });
+  assert.ok(trait && /transparent|rgba\(0, 0, 0, 0\)/.test(trait.debut) && trait.retard > 0);
+
   assert.deepEqual(erreurs, []);
-  console.log("Folio : filtres interrompus, reprise du lancer, révélateur, vague des vignettes, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
+  console.log("Folio : filtres dissous puis développés, reprise du lancer, révélateur, vague et arc des vignettes, totaliseur, cadrage, hiérarchie et ordre de lecture vérifiés sur mobile et sur grand écran.");
 } finally {
   await navigateur?.close();
   await serveur.close();

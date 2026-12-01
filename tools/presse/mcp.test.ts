@@ -127,7 +127,8 @@ test("mcp : ressources — skill presse-page, catalogue, registre", async () => 
   assert.deepEqual(result.resources.map((r: { uri: string }) => r.uri).sort(), ["presse://catalogue", "presse://registre", "presse://skill/presse-page"]);
   const skill = await serveur.requete("resources/read", { uri: "presse://skill/presse-page" });
   assert.equal(skill.result.contents[0].mimeType, "text/markdown");
-  assert.match(skill.result.contents[0].text, /^---\nname: presse-page/);
+  // Fins de ligne de la copie de travail : LF, ou CRLF sous Windows (core.autocrlf).
+  assert.match(skill.result.contents[0].text, /^---\r?\nname: presse-page/);
   const cat = JSON.parse((await serveur.requete("resources/read", { uri: "presse://catalogue" })).result.contents[0].text);
   assert.equal(cat.version, 1);
   assert.ok(cat.attributes.some((a: { name: string }) => a.name.includes("data-goo")));
