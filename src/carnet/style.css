@@ -1457,6 +1457,8 @@ body > .cn-wxpanel.cn-wxpanel.cn-wxpanel {
 .cn-searchpanel {
   width: min(30em, calc(100vw - 16px));
 }
+.cn-search-clear { margin-inline: .75rem; }
+.cn-search-clear[hidden] { display: none; }
 .cn-search-input {
   margin: 8px 10px 4px;
   width: calc(100% - 20px);

@@ -82,7 +82,11 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   const status = el("p", "cn-wx-intro");
   status.setAttribute("aria-live", "polite");
   const filters = el("details", "cn-search-filters");
-  filters.append(el("summary", "", words.filtres));
+  const summary = el("summary", "", words.filtres);
+  filters.append(summary);
+  const clear = el("button", "cn-btn cn-search-clear", recherche.effacerFiltres);
+  clear.type = "button";
+  status.id = "cn-search-status";
   function field<T extends HTMLElement>(label: string, control: T) {
     const node = el("label", "", label);
     control.ariaLabel = label;
@@ -112,7 +116,7 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   previous.setAttribute("aria-keyshortcuts", "PageUp");
   next.setAttribute("aria-keyshortcuts", "PageDown");
   pager.append(previous, next);
-  panel.append(q, filters, status, list, pager);
+  panel.append(q, filters, clear, status, list, pager);
   const pageItem = (id: string, name: string): Result => ({ key: "page:" + id, name, run: () => hooks.page(id) });
   const dayItem = (day: string): Result => ({
     key: "day:" + day,
@@ -160,7 +164,27 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     if (from.value) filter.from = from.value;
     if (to.value) filter.to = to.value;
     const put = (item: Result) => results.set(item.key, item);
-    if (!Object.keys(filter).length) {
+    const count = Object.keys(filter).length;
+    clear.hidden = count === 0;
+    summary.textContent = count ? recherche.filtresActifs(count) : words.filtres;
+    const inverted = from.valueAsNumber > to.valueAsNumber;
+    for (const date of [from, to]) {
+      if (inverted) {
+        date.setAttribute("aria-invalid", "true");
+        date.setAttribute("aria-describedby", status.id);
+      } else {
+        date.removeAttribute("aria-invalid");
+        date.removeAttribute("aria-describedby");
+      }
+    }
+    if (inverted) {
+      ordered = [];
+      hasMore = false;
+      showPage(0);
+      status.textContent = recherche.datesInversees;
+      return;
+    }
+    if (!count) {
       const day = naturalDay(query);
       if (day) put(dayItem(day));
       if (!query)
@@ -205,7 +229,8 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
     list.scrollTop = 0;
     status.textContent = !pager.hidden
       ? recherche.plageResultats(start + 1, start + shown.length)
-      : shown.length ? recherche.nombreResultats(shown.length) : recherche.rienTrouve;
+      : shown.length ? recherche.nombreResultats(shown.length)
+      : clear.hidden ? recherche.rienTrouve : recherche.aucunAvecFiltres;
     for (const r of shown) {
       const hit = el("button", "cn-move-item cn-hit");
       hit.type = "button";
@@ -241,6 +266,11 @@ export function palette(core: Core, anchor: HTMLElement, hooks: Hooks) {
   next.onclick = () => turnPage(1);
   q.oninput = run;
   filters.onchange = run;
+  clear.onclick = () => {
+    for (const control of [kind, state, page, from, to]) control.value = "";
+    run();
+    q.focus();
+  };
   q.onkeydown = (ev) => {
     const first = list.querySelector<HTMLButtonElement>("button");
     if (ev.key === "Enter") {
