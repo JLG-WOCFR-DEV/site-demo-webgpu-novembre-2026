@@ -482,6 +482,8 @@ kbd {
 .cn-form input::placeholder {
   color: var(--pencil);
   font-style: italic;
+  /* Le navigateur rogne le texte d'aide à la hauteur de ligne : l'accent de « Écris » y passait. */
+  overflow: visible;
 }
 .cn-form input:hover {
   border-bottom-color: var(--line);
@@ -2650,3 +2652,19 @@ body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan
 .cn-repeat-rhythm { grid-column: 1; font: 11.5px/1.5 var(--mono); color: var(--ink-soft); }
 #cn-repeat-list button { grid-column: 2; grid-row: 1 / span 2; min-height: 44px; }
 .cn-block-panel select[data-repeat] { max-width: 100%; }
+
+/* Téléphone : les deux pages s'empilent. La marge de bas de la première ne s'ajoute plus à celle de
+   tête de la seconde, et un bloc replié ne réserve plus la hauteur d'un jour. */
+@media (max-width: 860px) {
+  .cn-spread:is([data-view="week"], [data-view="collections"]) .cn-left { padding-bottom: 0; }
+  .cn-spread[data-view="week"] .cn-right { padding-top: 0; }
+  /* Le mois montre d'abord sa page (à droite sur ordinateur), puis le calendrier. */
+  .cn-spread[data-view="month"] .cn-right { padding-bottom: 0; }
+  .cn-spread[data-view="month"] .cn-left { padding-top: calc(var(--g) / 2); }
+  .cn-summary:not([open]), .cn-trackers { min-height: 0; }
+}
+/* Au doigt, « Garder » et « Écarter » gardent leur taille de carnet mais se touchent sur 44 px de haut. */
+@media (pointer: coarse) {
+  .cn-gbtn { position: relative; }
+  .cn-gbtn::after { content: ""; position: absolute; inset: -11px -3px; }
+}
