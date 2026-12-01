@@ -58,6 +58,7 @@ export class Carnet {
      */
     hasPending(): boolean;
     historyState(): any;
+    importCalendar(plan: string): any;
     /**
      * Importe le carnet v0 (`localStorage["carnet.v0"]`). Idempotent.
      */
@@ -237,6 +238,7 @@ export interface InitOutput {
     readonly carnet_get: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_hasPending: (a: number) => number;
     readonly carnet_historyState: (a: number) => [number, number, number];
+    readonly carnet_importCalendar: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_importV0: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_isDismissed: (a: number, b: number, c: number) => number;
     readonly carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];

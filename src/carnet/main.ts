@@ -55,7 +55,6 @@ import { applyBlockFolds, installBlockActions } from "./block-actions.ts";
 import { openEditor } from "./edit.ts";
 import { Pages } from "./pages.ts";
 import { Decor } from "./decor.ts";
-import { icsKey, parseIcs } from "./ics.ts";
 import { getMedia, mediaAvailable, prepare, putMedia, restoreMedia, sweep } from "./media.ts";
 import { fetchDaily, isStale, locate, savedPlace, savePlace, searchPlaces, type Daily, type Place as WxPlace } from "./weather.ts";
 import { addMonths, monthOf, reviewMonthFor, render, titleFor, type RenderCtx, type View } from "./view.ts";
@@ -1168,26 +1167,19 @@ $<HTMLInputElement>("#cn-ics-file").addEventListener("change", async (ev) => {
   const f = input.files?.[0];
   input.value = "";
   if (!f) return;
-  const r = parseIcs(await f.text());
-  let added = 0;
-  let already = 0;
-  // Une seule commande, un seul enregistrement, une seule annonce.
-  act(() => {
-    for (const e of r.events) {
-      const key = icsKey(e);
-      if (core.isDismissed(key)) {
-        already++;
-        continue;
-      }
-      core.add(monthPlace(e.day.slice(0, 7), e.day), { kind: "event", text: e.location ? `${e.summary} — ${e.location}` : e.summary, time: e.time });
-      core.dismiss(key);
-      added++;
-    }
-  });
-  const parts = [agenda.rendezVousImportes(added)];
-  if (already) parts.push(agenda.dejaPresents(already));
-  if (r.unsupported) parts.push(agenda.repetitionsNonImportees(r.unsupported));
-  toast(agenda.resultatImport(parts.join(", ")));
+  const target = core;
+  try {
+    const { readCalendar } = await import("./ics.ts");
+    const plan = await readCalendar(await f.text(), today());
+    if (target !== core) return;
+    const r = act(() => core.importCalendar(plan));
+    if (!r) return;
+    const parts = [agenda.rendezVousImportes(r.added)];
+    if (r.series) parts.push(agenda.series(r.series));
+    if (r.already) parts.push(agenda.dejaPresents(r.already));
+    if (r.skipped) parts.push(agenda.ignores(r.skipped));
+    toast(agenda.resultatImport(parts.join(", ")));
+  } catch (e) { toast(String(e)); }
 });
 
 /* ───── Répétitions (Réglages) ───── */

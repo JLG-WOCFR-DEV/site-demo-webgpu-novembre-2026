@@ -506,7 +506,7 @@ Faite avant P3b (choix du 8 novembre : les enrichissements passent par les vues 
 - [x] Dessin à la pression (perfect-freehand) : encre, crayon, surligneur, gomme ; le stylet écarte la paume
 - [x] Photos : OPFS adressé par SHA-256, fichier confirmé avant la référence, 1 600 px WebP, date EXIF (sinon « vers le … »),
       balayage au démarrage ; dans la sauvegarde (format 3)
-- [x] Import ICS ponctuel : récurrences simples dépliées, réimport sans doublon (`ics:UID:date`), le reste signalé
+- [x] Import ICS ponctuel : séries proposées au crayon sur le web et le bureau, exceptions et fuseaux pris en compte, réimport sans doublon
 - [x] Trackers du mois (core : `meta.trackers`, une case par jour, corbeille et retour)
 - [x] Météo (Open-Meteo, sans compte) : lieu gardé sur l'appareil, jours passés notés dans le carnet et figés,
       prévisions affichées pâles et jamais écrites

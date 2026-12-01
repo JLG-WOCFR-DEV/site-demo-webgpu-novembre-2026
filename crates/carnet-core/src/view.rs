@@ -183,20 +183,11 @@ impl Notebook {
             let due: Vec<_> = self
                 .repeats()
                 .into_iter()
-                .filter(|r| r.occurs(d))
-                // Un rythme quotidien ne remplit pas d'avance toute la semaine : il se propose le jour même.
                 .filter(|r| d == today || !matches!(r.every, Every::Day | Every::Weekday))
+                .flat_map(|r| r.suggestions(d))
                 .collect();
-            repeated = due.iter().map(|r| (r.kind, r.text.clone())).collect();
-            out.extend(due.into_iter().map(|r| Suggestion {
-                key: r.key(d),
-                kind: SuggestionKind::Repeat,
-                entry_id: r.id,
-                text: r.text,
-                entry_kind: r.kind,
-                time: r.time,
-                from: Place::day(d),
-            }));
+            repeated = due.iter().map(|s| (s.entry_kind, s.text.clone())).collect();
+            out.extend(due);
         }
         // Reportées : seulement aujourd'hui.
         if d == today {
@@ -286,6 +277,12 @@ impl Notebook {
             .cloned()
             .collect();
         sort_month(&mut v);
+        let imported: Vec<_> = self
+            .repeats()
+            .into_iter()
+            .filter(|r| r.every == Every::Calendar)
+            .collect();
+        let hidden: std::collections::HashSet<_> = self.dismissed().into_iter().collect();
         let calendar = (1..=m.days())
             .map(|i| {
                 let d = Day {
@@ -308,9 +305,15 @@ impl Notebook {
                     .or_else(|| those.iter().find(|e| e.kind == Kind::Event))
                     .or(those.first())
                     .map(|e| e.text.clone());
+                let mut pencil = imported
+                    .iter()
+                    .flat_map(|r| r.suggestions(d))
+                    .filter(|s| !hidden.contains(&s.key))
+                    .peekable();
+                let headline = headline.or_else(|| pencil.peek().map(|s| s.text.clone()));
                 CalendarDay {
                     day: d,
-                    count: those.len(),
+                    count: those.len() + pencil.count(),
                     headline,
                 }
             })
@@ -379,12 +382,18 @@ impl Notebook {
                 .into_iter()
                 .find(|r| r.id == id)
                 .ok_or_else(|| Error::NotFound(id.clone()))?;
-            let out = self.add(
+            let item = rule
+                .suggestions(day)
+                .into_iter()
+                .find(|s| s.key == key && !self.is_dismissed(key))
+                .ok_or_else(|| Error::Invalid("Occurrence indisponible".into()))?;
+            let out = self.add_occurrence(
+                key,
                 Place::day(day),
                 NewEntry {
-                    kind: Some(rule.kind),
-                    text: rule.text,
-                    time: rule.time,
+                    kind: Some(item.entry_kind),
+                    text: item.text,
+                    time: item.time,
                     ..Default::default()
                 },
             )?;

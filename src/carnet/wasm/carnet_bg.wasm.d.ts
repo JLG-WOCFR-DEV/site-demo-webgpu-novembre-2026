@@ -33,6 +33,7 @@ export const carnet_formatText: (a: number, b: number, c: number, d: number, e: 
 export const carnet_get: (a: number, b: number, c: number) => [number, number, number];
 export const carnet_hasPending: (a: number) => number;
 export const carnet_historyState: (a: number) => [number, number, number];
+export const carnet_importCalendar: (a: number, b: number, c: number) => [number, number, number];
 export const carnet_importV0: (a: number, b: number, c: number) => [number, number, number];
 export const carnet_isDismissed: (a: number, b: number, c: number) => number;
 export const carnet_keep: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];

@@ -16,3 +16,9 @@ Le rapport indique le résultat par fichier. Les documents identiques sont recon
 **Rappels des tâches datées et horaires** demande l’autorisation d’afficher des notifications sur cet appareil. Carnet vérifie les tâches ouvertes pendant que la page fonctionne. Au retour dans l’application, il peut signaler une échéance des dernières 24 heures si les rappels étaient déjà actifs. Une application fermée ne programme pas d’alarme système.
 
 Sur Android, choisis **Carnet** dans le menu de partage pour ajouter du texte, un lien ou des photos JPEG, PNG ou WebP au jour courant (32 Mio de photos par partage). Sur l’écran d’accueil Android, le widget **Aujourd’hui** ouvre directement cette page. Sa construction est décrite dans le [guide Android](twa.md).
+
+## Importer un agenda
+
+Dans **Réglages → Agenda et météo → Importer un agenda**, choisis un fichier `.ics`. Sur le bureau, utilise **Importer**. Un rendez-vous isolé rejoint la page du mois. Pour une série quotidienne, hebdomadaire, mensuelle ou annuelle, tu peux **Garder** ou **Écarter** chaque occurrence au crayon. Sur le web, **Réglages → Écriture → Répétitions** permet aussi de retirer la série en conservant les lignes déjà gardées.
+
+L’import couvre les séries de 30 jours avant la lecture du fichier jusqu’à un an après. Réimporter un export récent prolonge cette fenêtre. Les dates de fin, les exceptions, les occurrences déplacées et les changements d’heure sont pris en compte pour les fuseaux IANA reconnus. Une série horaire ou une modification portant sur toutes les occurrences suivantes est signalée dans le nombre d’événements écartés. Le fichier est lu sur l’appareil, sans abonnement à l’agenda.

@@ -633,6 +633,34 @@ impl Notebook {
     /* ───── Commandes ───── */
 
     pub fn add(&mut self, place: Place, e: NewEntry) -> Result<String, Error> {
+        let now = self.env.now_ms();
+        let id = Ulid::new(now as u64, self.env.random()).to_string();
+        self.add_with_id(id, now, place, e)
+    }
+
+    /// Une même occurrence gardée sur deux appareils fusionne en une seule entrée.
+    pub(crate) fn add_occurrence(
+        &mut self,
+        key: &str,
+        place: Place,
+        e: NewEntry,
+    ) -> Result<String, Error> {
+        use sha2::{Digest, Sha256};
+        let hash = Sha256::digest(key.as_bytes());
+        let id = Ulid(u128::from_be_bytes(hash[..16].try_into().expect("SHA-256"))).to_string();
+        if self.get(&id).is_some() {
+            return Ok(id);
+        }
+        let now = self.env.now_ms();
+        self.add_with_id(id, now, place, e)
+    }
+    fn add_with_id(
+        &mut self,
+        id: String,
+        now: f64,
+        place: Place,
+        e: NewEntry,
+    ) -> Result<String, Error> {
         place.check()?;
         let time = match e.time.as_deref() {
             Some(t) if !t.is_empty() => {
@@ -640,8 +668,6 @@ impl Notebook {
             }
             _ => None,
         };
-        let now = self.env.now_ms();
-        let id = Ulid::new(now as u64, self.env.random()).to_string();
         self.edit(|txn, entries, _| {
             Self::insert_entry(txn, entries, &id, &place, e, time, now);
             Ok(())

@@ -560,7 +560,10 @@ export const deplacement = {
 export const agenda = {
   dejaPresents: (nombre: number) => `${nombreFr(nombre)} déjà là`,
   rendezVousImportes: (nombre: number) => `${nombreFr(nombre)} rendez-vous importé${pluriel(nombre)}`,
-  repetitionsNonImportees: (nombre: number) => `${nombreFr(nombre)} répétition${pluriel(nombre)} à ajouter manuellement`,
+  serieImportee: "Série de l’agenda",
+  fenetreImport: "Les séries sont proposées au crayon jusqu’à un an après l’import. Réimporte le fichier pour prolonger la période.",
+  series: (nombre: number) => `${nombreFr(nombre)} série${pluriel(nombre)} au crayon`,
+  ignores: (nombre: number) => `${nombreFr(nombre)} événement${pluriel(nombre)} écarté${pluriel(nombre)}`,
   resultatImport: (resume: string) => `${resume}. Retrouve les rendez-vous sur la page du mois, puis au crayon le jour prévu.`,
 } as const;
 

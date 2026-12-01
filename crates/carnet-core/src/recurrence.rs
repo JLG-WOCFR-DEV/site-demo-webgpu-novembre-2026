@@ -33,6 +33,7 @@ pub enum Every {
     Month,
     /// La même date ; un 29 février revient le 28 les années ordinaires.
     Year,
+    Calendar,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +48,8 @@ pub struct Repeat {
     pub start: Day,
     /// La ligne d'origine, pour retrouver la règle depuis son menu.
     pub entry: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dates: Vec<crate::calendar::Slot>,
 }
 
 impl Repeat {
@@ -57,12 +60,44 @@ impl Repeat {
         }
         let gap = d.to_days() - self.start.to_days();
         match self.every {
+            Every::Calendar => false, // Les créneaux importés ont chacun leur propre heure et identité.
             Every::Day => true,
             Every::Weekday => d.weekday() < 5,
             Every::Week => gap % 7 == 0,
             Every::TwoWeeks => gap % 14 == 0,
             Every::Month => d.d == self.start.d.min(days_in_month(d.y, d.m)),
             Every::Year => d.m == self.start.m && d.d == self.start.d.min(days_in_month(d.y, d.m)),
+        }
+    }
+
+    pub(crate) fn suggestions(&self, day: Day) -> Vec<crate::Suggestion> {
+        let make = |key: String, text: &str, time: Option<String>| crate::Suggestion {
+            key,
+            kind: crate::SuggestionKind::Repeat,
+            entry_id: self.id.clone(),
+            text: text.to_owned(),
+            entry_kind: self.kind,
+            time,
+            from: crate::Place::day(day),
+        };
+        if self.every == Every::Calendar {
+            let i = self.dates.partition_point(|s| s.day < day);
+            return self.dates[i..]
+                .iter()
+                .take_while(|s| s.day == day)
+                .map(|s| {
+                    make(
+                        format!("rec:{}:{}", self.id, s.token),
+                        s.title.as_deref().unwrap_or(&self.text),
+                        s.time.clone(),
+                    )
+                })
+                .collect();
+        }
+        if self.occurs(day) {
+            vec![make(self.key(day), &self.text, self.time.clone())]
+        } else {
+            Vec::new()
         }
     }
 
@@ -121,6 +156,9 @@ impl Notebook {
 
     /// Fait revenir une ligne d'un jour. Une ligne déjà réglée change seulement de rythme.
     pub fn repeat_entry(&mut self, entry_id: &str, every: Every) -> Result<String, Error> {
+        if every == Every::Calendar {
+            return Err(Error::Invalid("Rythme réservé aux imports".into()));
+        }
         let e = self
             .get(entry_id)
             .filter(|e| e.deleted_at.is_none())
@@ -164,8 +202,14 @@ impl Notebook {
             every,
             start,
             entry: Some(entry_id.to_string()),
+            dates: Vec::new(),
         };
-        let json = serde_json::to_string(&rule).map_err(|e| Error::Invalid(e.to_string()))?;
+        self.save_repeat(&rule)?;
+        Ok(id)
+    }
+    pub(crate) fn save_repeat(&mut self, rule: &Repeat) -> Result<(), Error> {
+        let id = &rule.id;
+        let json = serde_json::to_string(rule).map_err(|e| Error::Invalid(e.to_string()))?;
         self.write(|txn, _, meta| {
             let all = match meta.get(txn, "repeats") {
                 Some(Out::YMap(m)) => m,
@@ -173,12 +217,17 @@ impl Notebook {
             };
             all.insert(txn, id.as_str(), Any::from(json.as_str()));
             Ok(())
-        })?;
-        Ok(id)
+        })
     }
 
     /// Retire une répétition. Les lignes déjà gardées restent. Rend vrai si elle existait.
     pub fn remove_repeat(&mut self, id: &str) -> Result<bool, Error> {
+        if id.starts_with("ics-") {
+            self.dismiss(&format!("off:{id}"))?;
+        }
+        self.drop_repeat(id)
+    }
+    pub(crate) fn drop_repeat(&mut self, id: &str) -> Result<bool, Error> {
         self.write(|txn, _, meta| match meta.get(txn, "repeats") {
             Some(Out::YMap(all)) => Ok(all.remove(txn, id).is_some()),
             _ => Ok(false),
@@ -221,6 +270,7 @@ mod tests {
             every,
             start: d(start),
             entry: None,
+            dates: Vec::new(),
         }
     }
     fn task(n: &mut Notebook, day: &str, text: &str) -> String {

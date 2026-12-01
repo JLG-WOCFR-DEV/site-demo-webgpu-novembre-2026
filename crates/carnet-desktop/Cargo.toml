@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 gpui-kit = "=0.9.1"
+carnet-ical = { path = "../carnet-ical" }
 carnet-sync = { path = "../carnet-sync" }
 carnet-core = { path = "../carnet-core" }
 carnet-theme = { path = "../carnet-theme" }
@@ -26,7 +27,7 @@ tempfile = "3"
 zip = { version = "9.9", default-features = false, features = ["deflate"] }
 percent-encoding = "2"
 imagesize = "0.14"
-chrono-tz = "0.10"
+iana-time-zone = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

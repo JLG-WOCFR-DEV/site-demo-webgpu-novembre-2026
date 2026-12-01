@@ -460,6 +460,19 @@ export class Carnet {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * @param {string} plan
+     * @returns {any}
+     */
+    importCalendar(plan) {
+        const ptr0 = passStringToWasm0(plan, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.carnet_importCalendar(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Importe le carnet v0 (`localStorage["carnet.v0"]`). Idempotent.
      * @param {string} json
      * @returns {any}

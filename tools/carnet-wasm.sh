@@ -24,6 +24,9 @@ opt() {
 build carnet-wasm
 wasm-bindgen --target web --out-dir src/carnet/wasm --out-name carnet "target/$T/release/carnet_wasm.wasm"
 opt src/carnet/wasm/carnet_bg.wasm
+build carnet-ical
+wasm-bindgen --target web --out-dir src/carnet/ical --out-name ical "target/$T/release/carnet_ical.wasm"
+opt src/carnet/ical/ical_bg.wasm
 build carnet-vault
 wasm-bindgen --target web --out-dir src/carnet/vault --out-name vault "target/$T/release/carnet_vault.wasm"
 opt src/carnet/vault/vault_bg.wasm

@@ -6,7 +6,7 @@
  * (« Chaque mardi », « Le 5 de chaque mois »), pour le menu d'une ligne, la marge d'une suggestion
  * et la liste des Réglages.
  */
-import { repetitions } from "./textes.ts";
+import { agenda, repetitions } from "./textes.ts";
 import type { Day, Every } from "./core.ts";
 
 const utc = (day: Day) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))));
@@ -20,6 +20,7 @@ export function rhythmLabel(every: Every, start: Day): string {
   const date = utc(start);
   const dom = date.getUTCDate();
   switch (every) {
+    case "calendar": return agenda.serieImportee;
     case "day": return repetitions.chaqueJour;
     case "weekday": return repetitions.joursOuvres;
     case "week": return repetitions.chaqueSemaine(fWeekday.format(date));

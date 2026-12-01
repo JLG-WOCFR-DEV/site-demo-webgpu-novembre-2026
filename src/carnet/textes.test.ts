@@ -102,7 +102,7 @@ function textesDirects(source: string) {
 }
 
 test("les modules du carnet prennent leurs libellés dans le catalogue", () => {
-  for (const fichier of globSync("src/carnet/**/*.{ts,js}", { cwd: racine, exclude: ["**/*.test.ts", "**/*.d.ts", "src/carnet/wasm/carnet.js", "src/carnet/vault/vault.js", "**/textes.ts"] })) {
+  for (const fichier of globSync("src/carnet/**/*.{ts,js}", { cwd: racine, exclude: ["**/*.test.ts", "**/*.d.ts", "src/carnet/wasm/carnet.js", "src/carnet/vault/vault.js", "src/carnet/ical/ical.js", "**/textes.ts"] })) {
     assert.deepEqual(textesDirects(lire(fichier)), [], fichier);
   }
 });

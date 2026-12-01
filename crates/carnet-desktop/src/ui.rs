@@ -387,11 +387,38 @@ impl Desk {
             ));
         }
         for suggestion in view.suggestions {
-            list = list.child(
-                div()
-                    .text_color(color(tokens::PENCIL_LIGHT))
-                    .child(format!("○  {}", suggestion.text)),
-            );
+            let label = match &suggestion.time {
+                Some(t) => format!("○  {t} · {}", suggestion.text),
+                None => format!("○  {}", suggestion.text),
+            };
+            let mut row = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(div().text_color(color(tokens::PENCIL_LIGHT)).child(label));
+            for (keep, action) in [(true, "Garder"), (false, "Écarter")] {
+                let key = suggestion.key.clone();
+                let day = self.day;
+                row = row.child(
+                    self.button(format!("{action}-{key}"), action, cx, move |v, _, cx| {
+                        let r = v.store.update(cx, |s, cx| {
+                            s.edit(|b| {
+                                if keep {
+                                    b.keep(&key, day)?;
+                                } else {
+                                    b.dismiss(&key)?;
+                                }
+                                Ok(())
+                            })?;
+                            cx.notify();
+                            Ok(None)
+                        });
+                        v.report(r, cx)
+                    })
+                    .accessibility_label(format!("{action} {}", suggestion.text)),
+                );
+            }
+            list = list.child(row);
         }
         list
     }

@@ -28,6 +28,13 @@ try {
   await page.tap("#cn-more-open");
   await page.tap('#cn-more [data-proxy="cn-settings-open"]');
   await context.setOffline(true);
+  const day=await page.evaluate(()=>window.__carnet.ctx.now);
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","BEGIN:VEVENT","UID:agenda-mobile",
+    "DTSTART;VALUE=DATE:"+day.replaceAll("-",""),"RRULE:FREQ=WEEKLY;COUNT=3",
+    "SUMMARY:Agenda hors ligne","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  await page.locator("#cn-ics-file").setInputFiles({name:"agenda.ics",mimeType:"text/calendar",buffer:Buffer.from(ics)});
+  await page.waitForFunction(()=>window.__carnet.core.repeats().some(r=>r.text==="Agenda hors ligne"));
+  assert.equal(await page.evaluate(()=>window.__carnet.core.all().some(e=>e.text==="Agenda hors ligne")),false);
   await page.locator("#cn-doc-files").setInputFiles({
     name: "Journal.json",
     mimeType: "application/json",

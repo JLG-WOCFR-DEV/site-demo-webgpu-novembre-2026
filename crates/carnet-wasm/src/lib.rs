@@ -325,6 +325,16 @@ impl Carnet {
         self.nb.keep(key, day(on)?).map_err(err)
     }
 
+    #[wasm_bindgen(js_name = importCalendar)]
+    pub fn import_calendar(&mut self, plan: &str) -> Result<JsValue, JsError> {
+        to_js(
+            &self
+                .nb
+                .apply_calendar(serde_json::from_str(plan).map_err(err)?)
+                .map_err(err)?,
+        )
+    }
+
     /// Importe le carnet v0 (`localStorage["carnet.v0"]`). Idempotent.
     #[wasm_bindgen(js_name = importV0)]
     pub fn import_v0(&mut self, json: &str) -> Result<JsValue, JsError> {
@@ -620,7 +630,12 @@ impl Carnet {
 
     /// Les répétitions du carnet, dans l'ordre de leur création.
     pub fn repeats(&self) -> Result<JsValue, JsError> {
-        to_js(&self.nb.repeats())
+        let mut rules = self.nb.repeats();
+        // La liste des réglages ne transporte pas tous les créneaux calculés.
+        for rule in &mut rules {
+            rule.dates.clear();
+        }
+        to_js(&rules)
     }
 
     /// La répétition liée à une ligne (son origine, ou une occurrence gardée), sinon `null`.

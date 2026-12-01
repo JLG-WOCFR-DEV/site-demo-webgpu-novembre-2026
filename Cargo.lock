@@ -831,6 +831,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "yrs",
 ]
 
@@ -840,12 +841,13 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "carnet-core",
+ "carnet-ical",
  "carnet-sync",
  "carnet-theme",
  "chrono",
- "chrono-tz",
  "dirs 6.0.0",
  "gpui-kit",
+ "iana-time-zone",
  "imagesize 0.14.0",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -862,6 +864,20 @@ dependencies = [
  "url",
  "windows-sys 0.61.2",
  "zip",
+]
+
+[[package]]
+name = "carnet-ical"
+version = "0.1.0"
+dependencies = [
+ "carnet-core",
+ "chrono",
+ "chrono-tz",
+ "ical",
+ "rrule",
+ "serde_json",
+ "sha2 0.10.9",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -3212,6 +3228,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "ical"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b7cab7543a8b7729a19e2c04309f902861293dcdae6558dfbeb634454d279f6"
+dependencies = [
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -5715,6 +5740,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "rrule"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "720acfb4980b9d8a6a430f6d7a11933e701ebbeba5eee39cc9d8c5f932aaff74"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "log",
+ "regex",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
