@@ -53,6 +53,21 @@ try {
   assert.ok(await folio.evaluate(el => [...el.querySelectorAll("[data-folio-piste] > figure, [data-folio-piste] > figure *")]
     .every(n => !n.style.opacity && !n.style.filter && !n.style.clipPath)));
   assert.equal(await piste.locator("figure:visible").count(), 3);
+  // Un clic réel sur une carte que le nouveau filtre écarte, pendant qu'elle se dissout, n'ouvre pas un album vide :
+  // la dissolution continue et la nouvelle rangée paraît.
+  const ecartee = await piste.locator("figure", { has: page.locator("h2", { hasText: "Yosemite" }) }).boundingBox();
+  await piste.evaluate(el => el.addEventListener("click", e => {
+    const f = e.target.closest("figure");
+    window.__carteCliquee = f && { cachee: f.hidden, dissolution: f.getAnimations().some(a => a.effect.getKeyframes().at(-1).opacity === "0") };
+  }, { capture: true, once: true }));
+  await bouton("Baie").click();
+  await page.mouse.click(ecartee.x + ecartee.width / 2, ecartee.y + ecartee.height / 3);
+  const cliquee = await page.evaluate(() => window.__carteCliquee);
+  assert.ok(cliquee && !cliquee.cachee && cliquee.dissolution, JSON.stringify(cliquee));
+  assert.equal(await folio.getAttribute("data-folio"), "grille", "un clic sur la carte écartée a ouvert l’album");
+  await page.waitForFunction(() => document.querySelectorAll("[data-folio-piste] > figure:not([hidden])").length === 2, null, { timeout: 3000 });
+  assert.equal(await folio.getAttribute("data-folio"), "grille");
+  assert.equal(await compteur.innerText(), "02 / 02");
   await bouton("Tout").click();
 
   // Une pression pendant le lancer arrête le rail. Un clic ultérieur ouvre toujours l'image.

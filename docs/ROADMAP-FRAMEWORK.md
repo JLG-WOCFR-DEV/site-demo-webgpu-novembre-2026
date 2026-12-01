@@ -32,7 +32,7 @@ par numéro.
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
 | 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c : `data-scroll` en `view()`, repli vérifié (2026-12-01) |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude faite (2026-12-01) : 5a garder `cinetique`, ses deux défauts de focus corrigés ; 5b Pretext abandonné ; 5c Slug non retenu, MSDF gardé |
-| 6 | États explicites pour Folio | Rive | faible | facultatif |
+| 6 | Interruptions de Folio | Rive | faible | défaut de filtrage corrigé, état actuel conservé |
 
 Ordre : 1a → 2 → 3 → 1b → 4. Les lots 5 et 6 ne se lancent que sur demande.
 
@@ -743,6 +743,38 @@ transformation ni effet du moteur (encre, cinétique).
 Folio tient son état dans des drapeaux (`bascule`, `voiles`, `geste`, `rappel`, `finMolette`). Une petite machine à
 états (repos, glisse, lancer, dissolution, révélateur) rendrait les interruptions lisibles. À ne faire que si un
 nouveau défaut d'interruption apparaît : aujourd'hui le test Chrome les couvre.
+
+**Essais (Chrome 1280 × 900, souris et clavier réels par Playwright, `folio.html` du build).** Chaque cas attend la
+fin des animations puis relève l'état final : vue et boutons pressés, cartes visibles, carte choisie, compteur,
+opacités, styles posés, voiles, animations restantes, centrage de la bande, erreurs de page.
+
+| Chevauchement | Résultat |
+|---|---|
+| Inversion rapide de mode (7 clics à 25 ms ; bande, album, bande, album dans la même tâche) | état cohérent, rien ne reste |
+| Second filtre pendant la dissolution, puis changement de mode ; filtre puis album pendant le blanc | état cohérent |
+| Sortie d'album pendant le révélateur (0, 50, 300 ms) ; filtre pendant le révélateur | aucun voile, aucun style restant |
+| Lancer, molette pendant le rappel, pression et glissement vertical ; molette puis filtre ; album : glisse, molette et flèche pendant le geste | rail calé, `translate` effacé |
+| Clavier pendant la dissolution (Fin, flèche) ; vignettes au clavier pendant le révélateur | focus gardé, état cohérent |
+| Mouvement réduit : filtres, modes, navigation enchaînés à 20 ms ; clic sur une carte juste après un filtre | état cohérent (sans dissolution, la carte écartée est déjà cachée) |
+| **Grille : clic sur une carte que le filtre écarte, pendant sa dissolution (40 ms, 200 ms)** | **défaut : album vide, « Aucune image »** |
+
+**Défaut et correction.** Pendant la dissolution (160 ms, plus 70 ms de blanc), l'ancienne rangée reste affichée et
+cliquable alors que `visibles` porte déjà le nouveau filtre. En grille, `pointerdown` ne pose pas la bascule ; le clic
+ouvrait l'album sur une carte exclue, donc cachée. En bande, `pointerdown` pose la bascule avant le clic, qui ne
+retombe plus sur la carte : pas de défaut. Correction : le clic sur une carte hors de `visibles` est ignoré
+(`folio.ts`, une garde) ; la dissolution continue et la nouvelle rangée paraît. Régression dans
+`tools/visual/folio-interactions.mjs` (clic réel pendant la dissolution, précondition vérifiée : carte non cachée,
+animation de dissolution en cours), qui échouait avant la garde.
+
+**Décision : pas de machine à états.** Le défaut venait d'un écart entre l'état logique (`visibles`) et la rangée
+peinte, pas d'une confusion entre `bascule`, `voiles`, `geste`, `rappel` et `finMolette` : `annuler()` les remet tous
+à zéro ensemble et chaque essai ci-dessus finit propre. Des états exclusifs ne décriraient pas bien des mécanismes qui
+se superposent légitimement (dissolution et molette, révélateur et vague des vignettes) et n'auraient pas évité ce
+défaut. Rouvrir si un défaut tient à l'ordre entre ces drapeaux.
+
+**Limites.** Un Chrome de bureau, une taille d'écran pour les essais ciblés (le test existant couvre 390 et 1280 px),
+souris et molette simulées (pas de tactile réel, pas d'inertie de pavé tactile), minuteries réelles : les cas à 0 ms
+sont rejoués dans une même tâche. Firefox et Safari non essayés.
 
 ---
 

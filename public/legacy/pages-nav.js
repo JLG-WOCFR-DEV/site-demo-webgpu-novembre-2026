@@ -1,4 +1,4 @@
-import { C as e, D as t, E as n, S as r, _ as i, d as a, f as o, p as s, t as c, v as l, x as u } from "./theme-Cz7eeZ7t.js";
+import { C as e, D as t, E as n, S as r, _ as i, d as a, f as o, p as s, t as c, v as l, x as u } from "./theme-DP94VmG_.js";
 import { n as d, t as f } from "./motion-lint-EfEMk6cY.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
 import { r as g } from "./look-BnXlF57J.js";
@@ -1084,7 +1084,7 @@ function yt(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var bt = null, xt = () => bt ??= import("./palette-Bv78Pj8O.js"), St = { base: "./" }, Ct = !1;
+var bt = null, xt = () => bt ??= import("./palette-DF7hmM7k.js"), St = { base: "./" }, Ct = !1;
 function wt(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 	xt().then((e) => e.basculerPalette(St, t));

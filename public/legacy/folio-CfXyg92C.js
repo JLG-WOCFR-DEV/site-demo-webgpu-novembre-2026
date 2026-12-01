@@ -550,7 +550,7 @@ function y(y) {
 		}
 		if (C === "album" || e.target.closest("a,button")) return;
 		let t = e.target.closest("figure"), n = x.indexOf(t);
-		n < 0 || (T = n, Ae("album", e.detail > 0));
+		E.includes(n) && (T = n, Ae("album", e.detail > 0));
 	}), b.addEventListener("wheel", (e) => {
 		let t = e.deltaX || (e.shiftKey ? e.deltaY : 0);
 		if (C === "grille" || !t || e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) > Math.abs(t) || !E.length) return;

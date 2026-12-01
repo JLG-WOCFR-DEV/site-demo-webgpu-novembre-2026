@@ -674,7 +674,9 @@ function monter(racine: HTMLElement) {
     if (vue === "album" || (e.target as Element).closest("a,button")) return;
     const f = (e.target as Element).closest("figure");
     const i = figures.indexOf(f as HTMLElement);
-    if (i < 0) return;
+    // Une carte que le filtre vient d'écarter reste cliquable tant qu'elle se dissout : l'ouvrir donnerait un album
+    // vide. Le clic est ignoré, la nouvelle rangée paraît comme prévu.
+    if (!visibles.includes(i)) return;
     courant = i;
     montrerVue("album", e.detail > 0);
   });

@@ -339,7 +339,7 @@ var O = {
 		folio: {
 			js: 7.8,
 			differe: 0,
-			fichiers: ["assets/folio-D6jwsbeT.js", "assets/gesture-bpaOsbMa.js"]
+			fichiers: ["assets/folio-DBopZkAp.js", "assets/gesture-bpaOsbMa.js"]
 		},
 		rail: {
 			js: 3.5,
@@ -723,7 +723,7 @@ var O = {
 			"data-folio-filtres",
 			"data-folio-famille"
 		],
-		charger: () => import("./folio-Do0Ahfc8.js"),
+		charger: () => import("./folio-CfXyg92C.js"),
 		armer: (e, t) => e.initFolio(t),
 		rendu: "DOM",
 		gpu: "aucun",
