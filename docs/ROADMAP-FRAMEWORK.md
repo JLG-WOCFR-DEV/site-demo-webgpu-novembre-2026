@@ -30,7 +30,7 @@ par numéro.
 | 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | fait (2026-12-01) |
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
-| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | étude d'abord |
+| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b, 4c en attente |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
 | 6 | États explicites pour Folio | Rive | faible | facultatif |
 
@@ -266,13 +266,12 @@ depuis ce qui est à l'écran. **Ce qu'on ne prend pas** : l'animation de taille
 
 ## Lot 4 — Ce que le navigateur fait seul (étude, puis un essai par point)
 
-Rien de tout cela n'est dans le dépôt (recherche du 2026-12-01 : ni `@view-transition`, ni `animation-timeline`,
-ni `speculationrules`). Chaque point commence par une note d'une page dans ce fichier (support des navigateurs
-vérifié à la date de l'étude, ce que ça remplace, ce que ça casse), avant tout code.
+Chaque point commence par une note d’étude qui précise la compatibilité des navigateurs et l’impact sur la
+navigation actuelle. Le lot 4a est en essai, avec activation au build.
 
 - **4a — Règles de spéculation.** Précharger (`prefetch`, pas `prerender` : une page prérendue lancerait son moteur
-  WebGPU cachée) les pages liées, au survol. Émis par le build à côté de `pages-nav`. Chromium seulement, sans effet
-  ailleurs. Critère : le délai entre le clic et la première image de la page suivante, mesuré avant et après.
+  WebGPU cachée) les pages liées, au survol. Le build ajoute la règle sur option. L’essai mesure le délai entre
+  le clic et le premier affichage de la page suivante dans Chrome.
 - **4b — Transitions entre pages.** `flight.ts` fait voler une photo d'une page à l'autre à la main
   (`sessionStorage`, script en ligne, `pageswap`). Étudier si `@view-transition { navigation: auto }` avec
   `view-transition-name` peut porter ce vol là où il existe, `flight.ts` restant le repli. Risque : deux systèmes
@@ -280,6 +279,77 @@ vérifié à la date de l'étude, ce que ça remplace, ce que ça casse), avant 
 - **4c — Révélations au défilement en CSS.** Recenser les révélations du DOM pilotées par JavaScript (module
   `douceur`, `data-douceur-revele`) ; celles qui ne font que suivre le défilement peuvent passer à
   `animation-timeline: view()` sous `@supports`, hors du fil principal.
+
+### 4a — Note d'étude et essai (2026-12-01)
+
+**Support, d'après les sources officielles lues le 2026-12-01.** `<script type="speculationrules">` : Chrome et Edge
+depuis 109 (règles « document » sans `source` depuis 121-122), Opera ; Safari 27.3 et suivants ; Firefox partiel à
+partir de 164. La navigation standard reste disponible avec les navigateurs qui ignorent la règle.
+[Référence de compatibilité MDN](https://developer.mozilla.org/fr/docs/Web/HTML/Reference/Elements/script/type/speculationrules#compatibilité_des_navigateurs).
+
+**Empressement des règles « document »**, d’après Chrome for Developers (mise à jour du 2026-11-13).
+`moderate` = survol de 200 ms ou appui sur ordinateur ; sur mobile, depuis août 2025, une heuristique de la zone
+visible (500 ms après l'arrêt du défilement, sans survol) ; `conservative` = appui seulement ; `eager` = survol de
+10 ms depuis Chrome 143. Préchargements gardés : 2 sur ordinateur (le plus ancien sort), 6 sur mobile depuis
+Chrome 150 ; gardés 5 min. Pas de préchargement en économie de données, en économie d'énergie sur batterie faible,
+mémoire basse, réglage « Précharger les pages » coupé (aussi par certaines extensions), onglet en arrière-plan.
+Une page préchargée n'exécute rien ; `prerender` l'exécuterait (moteur WebGPU, intro, notes de session) : exclu.
+Chrome recommande ces règles pour les navigations. [Documentation Chrome](https://developer.chrome.com/docs/web-platform/prerender-pages).
+
+**Ce qui existe déjà.** Le balayage ASCII (`src/presse/sweep.ts`, actif avec WebGPU et mouvement permis) intercepte
+le clic, pose un `<link rel=prefetch>` vers la page suivante et joue 520 ms avant de naviguer : il précharge déjà,
+au clic. Sans WebGPU ou en mouvement réduit, pas de balayage : la navigation part tout de suite, rien n'est préchargé.
+
+**L'essai.** `presse/build/prechargement.ts`, branché dans `vite.config.ts`, désactivé par défaut (HTML construit
+identique, vérifié sur les 43 pages) ; `PRESSE_PRECHARGER=survol npm run build` (ou `appui`) pose une règle
+« document » `prefetch` : liens vers `/*.html` ou `/*/` de la même origine, sauf `a[download]`, `target` autre que
+`_self`, `rel~="nofollow"`. Retirer : supprimer le fichier et sa ligne dans `vite.config.ts`. Test :
+`src/nav/prechargement.test.ts`. Mesure : `npm run build && node tools/mesurer-prechargement.mjs` (Chrome installé,
+serveur de dist/ avec latence ajoutée à chaque réponse, mêmes pages sans et avec règles, ordre alterné, un tour
+d'échauffement ; survol de 400 ms puis clic ; temps depuis le clic).
+
+**Mesures** (Chrome 158, Windows, vrai GPU, médianes de 12 tours par cas, `kerguehennec.html → index.html` : 86 Ko
+de HTML, moteur WebGPU à l'arrivée ; écart = avec − sans, en ms) :
+
+| Cas | latence | document reçu | première peinture | première image GPU |
+|---|---|---|---|---|
+| balayage | 0 | 696 → 705 (+9) | 965 → 1061 (+96, bruit) | 5885 → 5790 (−95, bruit) |
+| balayage | 100 | 652 → 661 (+9) | 989 → 996 (+7) | 4453 → 4423 (−30) |
+| balayage | 300 | 660 → 657 (−4) | 1400 → 1388 (−12) | 5658 → 5569 (−88) |
+| réduit | 0 | 8 → 6 (−2) | 169 → 165 (−4) | 3450 → 3251 (−199, bruit) |
+| réduit | 100 | 114 → 6 (−108) | 445 → 359 (**−86**) | 3985 → 3787 (−199) |
+| réduit | 300 | 312 → 78 (−233) | 1015 → 775 (**−240**) | 4481 → 4366 (−115) |
+
+`presse.html → metal.html`, 8 tours, latence 100 : balayage, peinture 693 → 702 (+9) ; réduit, document 111 → 5,
+peinture 245 → 149 (**−96**). Avec les règles, 100 % des arrivées ont `deliveryType = "navigational-prefetch"`.
+
+- **Gain réel** : seulement sans balayage (mouvement réduit, ou Chrome sans WebGPU), et à peu près égal à la latence
+  du document (un aller-retour plus son téléchargement), plafonné par l'avance du survol (400 − 200 ms ici : à
+  300 ms de latence, il reste 78 ms). Sur la première peinture : −86 à −96 ms à 100 ms de latence, −240 ms à 300 ms,
+  avec des quartiles disjoints.
+- **Avec le balayage : rien de mesurable.** Son `<link rel=prefetch>` au clic arrive pendant les 520 ms jusqu'à
+  300 ms de latence ; les écarts (−12 à +96 ms) restent dans la dispersion des tours. Pas de double téléchargement :
+  avec les règles, le lien du balayage ne refait aucune requête (12 préchargements par les règles, 0 par le lien,
+  0 à la navigation).
+- **Bruit** : sans latence, tout est du bruit (±100 ms sur la peinture d'un lancement à l'autre). La première image
+  GPU (3,2 à 5,9 s, quartiles larges de 0,3 à 1,3 s) est dominée par le démarrage du moteur : le préchargement n'y
+  change rien de mesurable. Ce démarrage est le vrai coût du trajet, hors lot 4a.
+- **Coût en octets** : un document par lien survolé 200 ms, téléchargé même sans clic. Sur `presse.html`, trois
+  survols sans clic : 2 à 3 préchargements, 39 à 59 Ko (HTML non compressé par le serveur d'essai ; un hébergeur
+  qui compresse en enverrait environ quatre fois moins). Rien d'autre (ni JS, ni images). Sur mobile, `moderate`
+  précharge sans survol : plus d'octets inutiles.
+- **Éligibilité vérifiée dans Chrome** (survol de 450 ms) : préchargés — page du site, page avec paramètre, dossier,
+  `target="_self"`, lien posé par script après le chargement ; ignorés — ancre de la même page, fichier non HTML,
+  `download`, `target="_blank"`, `rel="nofollow"`, autre origine.
+- **Repli vérifié** : préchargement refusé par le serveur (503) → la navigation se fait normalement (livraison
+  réseau, page et moteur au rendez-vous, aucune erreur). Au clavier, pas de survol : pas de gain, pas de coût.
+
+**Recommandation.** Le pilote est sûr (aucun script exécuté, aucun lien d'action dans le site, repli neutre) et peu
+coûteux, mais il ne sert que les navigations sans balayage, et seulement quand l'hébergeur a une latence réelle
+(≥ 100 ms). L'activer par défaut se justifie si le site publié vise aussi le mouvement réduit et les Chrome sans
+WebGPU ; sinon, le laisser désactivé. Si on l'active : `survol` (pas `appui`, qui ne laisse que le temps entre
+l'appui et le relâchement), et une étape suivante — retirer le `<link rel=prefetch>` du balayage quand les règles
+sont là — à décider à part.
 
 ## Lot 5 — Texte (étude seulement)
 

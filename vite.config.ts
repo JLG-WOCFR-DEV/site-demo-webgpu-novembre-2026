@@ -7,14 +7,17 @@ import { presseHead } from "./presse/build/head.ts";
 import { presseExport } from "./presse/build/export.ts";
 import { presseCatalog } from "./presse/build/catalog.ts";
 import { presseRedirections } from "./presse/build/redirections.ts";
+import { modePrechargement, pressePrechargement } from "./presse/build/prechargement.ts";
 
 // Chemins relatifs : le build tourne tel quel sur n'importe quel hébergeur
 // statique, y compris un artifact claude.ai.
 export default defineConfig({
   base: "./",
+  // Essai du lot 4a (docs/ROADMAP-FRAMEWORK.md) : PRESSE_PRECHARGER=survol (ou appui) pose les règles de spéculation
+  // qui préchargent le HTML des pages liées ; sans la variable, le HTML construit ne change pas.
   // Presse : les balises <x-…> sont déroulées en HTML statique, puis les
   // images préparées (tools/images.py) passent en AVIF/WebP aux bonnes tailles.
-  plugins: [presseComponents(), presseImages(import.meta.dirname), presseFlight({ transition: "ascii" }), presseWgsl(), presseHead(), presseExport(), presseCatalog(import.meta.dirname), presseRedirections()],
+  plugins: [presseComponents(), presseImages(import.meta.dirname), presseFlight({ transition: "ascii" }), presseWgsl(), presseHead(), presseExport(), presseCatalog(import.meta.dirname), presseRedirections(), pressePrechargement(modePrechargement(process.env.PRESSE_PRECHARGER))],
   build: {
     target: "es2022",
     assetsInlineLimit: 0,
