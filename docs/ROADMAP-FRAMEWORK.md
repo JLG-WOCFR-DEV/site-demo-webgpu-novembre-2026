@@ -30,7 +30,7 @@ par numéro.
 | 1b | Image légère : au calme, ne plus relire le DOM à chaque image | idem | élevé | fait (2026-12-01) |
 | 2 | Tailles des tampons GPU vérifiées contre le WGSL | TypeGPU, TSL | faible | fait (2026-12-01) |
 | 3 | `flip.ts` : la vague et la reprise de Folio en primitive testée | GSAP Flip, Motion « layout » | faible | fait (2026-12-01) |
-| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c en attente |
+| 4 | Plateforme : préchargement, transitions entre pages, défilement CSS | Astro, Motion | moyen | 4a : essai mesuré, désactivé par défaut (2026-12-01) ; 4b : essai sur un trajet, posé sur l’orbite (2026-12-01) ; 4c : `data-scroll` en `view()`, repli vérifié (2026-12-01) |
 | 5 | Texte : découpage, mesure, vectoriel | GSAP SplitText, Pretext, Slug | — | étude seulement |
 | 6 | États explicites pour Folio | Rive | faible | facultatif |
 
@@ -267,7 +267,8 @@ depuis ce qui est à l'écran. **Ce qu'on ne prend pas** : l'animation de taille
 ## Lot 4 — Ce que le navigateur fait seul (étude, puis un essai par point)
 
 Chaque point commence par une note d’étude qui précise la compatibilité des navigateurs et l’impact sur la
-navigation actuelle. Le lot 4a est en essai, avec activation au build ; le lot 4b, sur un trajet, par attribut.
+navigation actuelle. Le lot 4a est en essai, avec activation au build ; le lot 4b, sur un trajet, par attribut ; le lot 4c, sous
+`@supports`, sur le seul suivi lié à la position (`data-scroll`).
 
 - **4a — Règles de spéculation.** Précharger (`prefetch`, pas `prerender` : une page prérendue lancerait son moteur
   WebGPU cachée) les pages liées, au survol. Le build ajoute la règle sur option. L’essai mesure le délai entre
@@ -430,6 +431,92 @@ photo entière part sans balayage, avec le vol JS à l'arrivée.
 avant le premier rendu (HTML statique de la page d'une photo) : hors de ce lot. Retirer : l'attribut de
 `orbite.html` (le reste devient inerte), ou `src/presse/vol-natif.ts`, ses appels dans `flight.ts` et `sweep.ts`,
 `FLIGHT_NATIF_INLINE` et sa ligne dans `presseFlight`, la ligne de PRESSE.md.
+
+### 4c — Note d'étude et essai (2026-12-01)
+
+**Support, d'après les sources officielles lues le 2026-12-01.** `animation-timeline: view()` et `animation-range` :
+« Baseline 2026, nouvellement disponible » (depuis octobre 2026) d'après MDN
+([view()](https://developer.mozilla.org/en-US/docs/Web/CSS/animation-timeline/view), modifiée le 2026-04-27 ;
+[animation-range](https://developer.mozilla.org/en-US/docs/Web/CSS/animation-range), 2026-08-27) ; badges de
+[Chrome for Developers](https://developer.chrome.com/docs/css-ui/scroll-driven-animations) (publiée le 2023-05-05,
+sans date de mise à jour) : Chrome et Edge 115, Firefox 159, Safari 26. Les tableaux de compatibilité de MDN n'ont
+pas pu être lus : ces versions ne sont pas recoupées. `@property` : Baseline 2024
+([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/@property), 2026-05-01). Plages, d'après le
+[brouillon CSSWG](https://drafts.csswg.org/scroll-animations-1/) du 2026-09-25 : `cover` va du haut du sujet au bas
+du scrollport jusqu'à son bas au haut du scrollport ; `contain`, pour un sujet plus haut que le scrollport, de son
+haut contre le haut jusqu'à son bas contre le bas ; une borne prend un décalage en longueur (`cover 0% cover 66vh` ;
+MDN donne `cover 0% cover 200px`). Les plages se calculent sur la boîte non transformée. Le raccourci `animation`
+remet `animation-timeline` à son défaut : l'écrire après lui. Le brouillon permet aux navigateurs d'échantillonner
+ces animations hors du fil principal, sans l'exiger ; aucune source lue ne dit qu'une variable CSS animée l'est
+(elle ne fait pas partie des propriétés composées) : ce lot ne revendique pas le fil du compositeur, seulement **la
+fin du script par image**.
+
+**Inventaire (ce qui suit le défilement dans le DOM).**
+
+| Où | Quoi | Nature | Décision |
+|---|---|---|---|
+| `scroll.ts`, `data-scroll` | `--p` (traversée) et `--in` (entrée) recalculés à chaque image (`getBoundingClientRect`, écriture de `style`) | **liés à la position**, sans lissage ni état | **pilote** |
+| `scroll.ts`, `data-scroll="reveal"` | classe `.is-in` à 85 %, une fois | entrée ponctuelle | gardée au script |
+| `douceur.ts`, `data-douceur-revele` (et entrée, cascade) | `clip-path` d'une image par `IntersectionObserver`, **une fois**, 640 ms | entrée ponctuelle, durée en temps | gardée : liée à la position, elle se refermerait au retour (« une fois » perdu) |
+| `timeline.ts`, `data-anim-trigger="defilement"` | timeline JS calée sur la traversée, **lissée** (`data-anim-smooth`, 0,08 s), toute propriété | suivi lissé | gardé : view() ne lisse pas, le rendu changerait |
+| `typo.ts`, `data-typo-quand="defilement"` | progression lissée (80 ms) d'un découpage de lettres | suivi lissé | gardé |
+| `rail.ts` | `--rail-p` : position du rail **horizontal** (glisser, inertie) ; ruban accéléré par le défilement de la page | défilement propre, vitesse | gardé (pas un `view()` de la page) |
+| `cinetique.ts`, `typo.ts` et `timeline.ts` à l'entrée | `IntersectionObserver`, jouées une fois en temps | entrées ponctuelles | gardées |
+| `scroll.ts`, `--v` sur `html` | vitesse de défilement | dérivée dans le temps | gardé (aucune timeline CSS ne la donne) |
+
+Seul `data-scroll` est **directement** une fonction de la position : c'est le pilote, unique. Il sert la section
+épinglée de `presse.html` (`.pd-pin`) et le bloc « Section épinglée » du Créateur (`.ps-pin`).
+
+**L'essai** (`src/presse/scroll.ts` ; aucun attribut nouveau, sémantique de `data-scroll` inchangée).
+
+- Feuille du module : deux variables privées enregistrées (`@property --presse-vue-p` et `--presse-vue-in`,
+  `<number>`, non héritées) et leurs `@keyframes` 0 → 1. Sous `@supports (animation-timeline: view()) and
+  (animation-range: cover 0% cover 66vh)` (les propriétés écrites ; condition partagée avec le script,
+  `VUE_SUPPORTS`) : `:where([data-scroll]:not([data-scroll-repli]))` reçoit `--p: var(--presse-vue-p)`,
+  `--in: var(--presse-vue-in)` et deux animations `linear both` sur `view(), view()`, plages `cover` et
+  `cover 0% cover 66vh` ; `pin` : `contain` pour `--p`. Ce sont les formules d'avant (`progression`, pure, testée) :
+  `(H − haut) / (H + h)`, `−haut / (h − H)`, `(H − haut) / 0,66 H`. `--p` et `--in` ne sont pas enregistrées : la
+  page garde le droit de les écrire ailleurs.
+- Script : une décision par élément, à son arrivée. Pris par le CSS : plus observé, plus jamais lu ni écrit (sauf
+  `reveal`, observé jusqu'à sa classe). Sinon `data-scroll-repli` (valeur `animation` — une animation de la page
+  l'emporte sur la nôtre — ou `conteneur` — un ancêtre qui défile, que view() suivrait à la place de la fenêtre) et
+  le calcul par image d'avant. Sans le support, rien ne change.
+- Mouvement réduit : comme avant, `--p` suit la position et la page décide (`doc.css` retire la penchée,
+  `sections.css` pose l'état final). Clavier : le défilement au clavier déplace la position, que `--p` suit comme
+  avant ; rien n'est lancé en temps. Aucun rôle, nom ni ordre de focus changé ; sans JS, la feuille n'est pas posée
+  et le HTML reste celui d'avant.
+
+**Vérifications** (`npm run build && node tools/essai-defilement-vue.mjs`, Chrome 158 installé, Windows,
+1280 × 800 ; 32/32 sur trois passages) :
+
+| Cas | Attendu | Résultat |
+|---|---|---|
+| positions | `.pd-pin` et deux témoins posés après coup (`cover`, `reveal`) : à 9 positions (avant, entrée, épinglage 0/25/50/75/100 %, après) puis en sens inverse, `--p` et `--in` calculés par le navigateur = formule d'avant à 0,01 près | passe |
+| pas de double | pris par le CSS : 0 écriture de `--p` dans `style`, 0 lecture du rectangle par le module (`reveal` : 1, jusqu'à sa classe), exactement deux animations à timeline de vue | passe (au repli, même parcours : 15 écritures et 48 lectures sur `.pd-pin`) |
+| repli par élément | témoin dans un ancêtre `overflow: hidden`, témoin portant une animation de la page : `data-scroll-repli`, calcul d'avant, aucune animation de vue, valeurs justes | passe |
+| repli sans support | navigateur sans timelines simulé (`CSS.supports` répond non, condition du bloc `@supports` rendue inconnue ; Chrome 158 ne laisse plus couper la fonction) : calcul d'avant partout, valeurs justes, aucune animation de vue | passe |
+| réduit | `prefers-reduced-motion` : mêmes valeurs, même partage CSS / script ; la page garde son régime (mots sans penchée) | passe |
+| clavier | 80 tabulations : aucun élément focalisé caché sous un `data-scroll` (la section n'a rien de focalisable) ; PageDown : `--p` suit ; aucune animation en temps ni transition lancée dans la section | passe |
+| recharge à mi-section | position restaurée (6560 px), `--p` = 0,4997 | passe ; une fois sur trois, la toute première image montrait 0,54 (position des timelines figée en début d'image, avant la restauration), juste dès la suivante |
+| `.is-in` | `reveal` reçoit sa classe une fois, dans les deux régimes | passe |
+
+Aussi : `npx tsc --noEmit -p .`, `npm test` (571, dont `src/presse/scroll.test.ts`), `npm run valider` (0 erreur,
+453 avertissements, comme avant), `npm run build`. `scroll` est un module de toujours, pas un effet du registre :
+`mesurer:effets` et `skill:tableau` ne s'appliquent pas.
+
+**Limites.** Gain établi : plus de lecture de rectangle ni d'écriture de style par image pour ces éléments ; le
+recalcul de style que demandent les variables reste au fil principal (aucune mesure de temps faite). Si un `pin`
+devient aussi court que la fenêtre, le calcul JavaScript reprend pour conserver la progression historique. La
+décision est contrôlée quand la section ou la fenêtre change de taille. `--in` en
+`66vh` : sur mobile, `vh` est la grande hauteur d'écran, `innerHeight` la hauteur courante (écart de la barre
+d'adresse). La décision de repli est prise une fois, à l'arrivée de l'élément : un ancêtre devenu défilant plus tard
+n'est pas revu. Firefox et Safari ne sont pas essayés ; la page du Créateur (`.ps-pin`) n'est pas ouverte par
+l'essai (même module, même feuille).
+
+**Recommandation.** Garder : mêmes valeurs, aucun double calcul, repli automatique et vérifié. Les autres suivis du
+défilement sont lissés ou ponctuels et restent au script ; les passer à `view()` changerait leur rendu ou leur
+sémantique. Retirer : le bloc `@supports`, les `@property` et `@keyframes` de `CSS` dans `scroll.ts`, `parCss` (et le
+champ `css` de `Tracked`), `src/presse/scroll.test.ts`, `tools/essai-defilement-vue.mjs`.
 
 ## Lot 5 — Texte (étude seulement)
 

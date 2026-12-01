@@ -304,12 +304,12 @@ html.presse-cursor-on :is(input, textarea, select, [contenteditable=""], [conten
 .presse-cursor.is-stuck .pc-dot { scale: 0; }
 .presse-cursor.is-stuck .pc-ring { background: transparent; }
 [data-magnet] { transition: translate 0.5s ${m.out}; }
-`, Ee = "a[href], button, [role=button], label[for], summary, input[type=checkbox], input[type=radio], input[type=range]", De = ".gr-gl, .gx-gl, .or-gl, .ob-gl, .lq-card, [data-cursor=glisser]", Oe = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select, [contenteditable=\"\"], [contenteditable=\"true\"]", ke = !1;
-function Ae() {
-	if (ke || typeof window > "u") return;
+`, Ee = "a[href], button, [role=button], label[for], summary, input[type=checkbox], input[type=radio], input[type=range]", De = ".gr-gl, .gx-gl, .or-gl, .ob-gl, .lq-card, [data-cursor=glisser]", Oe = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select, [contenteditable=\"\"], [contenteditable=\"true\"]", z = !1;
+function ke() {
+	if (z || typeof window > "u") return;
 	let e = document.documentElement;
 	if (e.dataset.presseCursor === void 0 || !matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-	ke = !0;
+	z = !0;
 	let t = document.createElement("style");
 	t.dataset.presseCursor = "", t.textContent = Te, document.head.append(t);
 	let n = document.createElement("div");
@@ -354,23 +354,23 @@ function Ae() {
 	}), addEventListener("scroll", () => (f(document.elementFromPoint(o.x, o.y)), m()), { passive: !0 });
 }
 // src/presse/intro.ts
-var je = `
+var Ae = `
 html.presse-intro-pending [data-intro] { opacity: 0; translate: 0 26px; filter: blur(6px); }
 html.presse-intro-done [data-intro] { transition: opacity ${h[3]}ms ${m.out}, translate ${h[3]}ms ${m.out}, filter ${h[3]}ms ${m.out}; transition-delay: calc(var(--intro-i, 0) * 70ms + 120ms); }
 .presse-intro .pi-num { font-variant-numeric: tabular-nums; }
-`, Me = [
+`, je = [
 	"liquide",
 	"grille",
 	"galerie",
 	"objet",
 	"orbite"
 ];
-function Ne() {
+function Me() {
 	let e = window, t = e.__presseIntro, n = document.documentElement, r = () => document.querySelectorAll("[data-intro]").forEach((e, t) => e.style.setProperty("--intro-i", e.dataset.intro || String(t)));
 	if (!t) return;
 	delete e.__presseIntro;
 	let i = document.createElement("style");
-	i.textContent = je, document.head.append(i);
+	i.textContent = Ae, document.head.append(i);
 	let a = 0, o = 0, s = 0, c = 0, l = (e) => {
 		c++, e.catch(() => void 0).then(() => {
 			s++, a = s / c;
@@ -382,7 +382,7 @@ function Ne() {
 			t.width > 0 && t.top < innerHeight && t.bottom > 0 && l(Promise.race([e.decode(), u(3500)]));
 		}
 		for (let e of document.querySelectorAll("[data-presse-component]")) {
-			if (!Me.includes(e.dataset.presseComponent ?? "")) continue;
+			if (!je.includes(e.dataset.presseComponent ?? "")) continue;
 			let t = e.getBoundingClientRect();
 			t.bottom < 0 || t.top > innerHeight || l(Promise.race([e.dataset.painted === void 0 ? new Promise((t) => e.addEventListener("presse:painted", t, { once: !0 })) : Promise.resolve(), u(3800)]));
 		}
@@ -416,32 +416,39 @@ function Ne() {
 	};
 }
 // src/presse/scroll.ts
-var Pe = () => matchMedia("(prefers-reduced-motion: reduce)").matches, Fe = 9, Ie = "\nhtml.presse-scroll-doux { scroll-behavior: auto !important; }\n[data-scroll=\"pin\"] { position: relative; }\n[data-scroll=\"pin\"] > :first-child { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }\n", Le = /* @__PURE__ */ new Set(), Re = !1;
-function ze() {
-	if (Re || typeof window > "u") return;
-	Re = !0;
-	let e = document.documentElement, t = document.createElement("style");
-	t.dataset.presseScroll = "", t.textContent = Ie, document.head.append(t);
-	let n = 0, r = performance.now(), i = scrollY, a = 0, o = 0, s = (t) => {
-		n = 0;
-		let c = Math.min(.1, Math.max(.001, (t - r) / 1e3));
-		r = t;
-		let l = m(c), u = scrollY, d = u - i;
-		i = u;
-		let f = Math.abs(d) > innerHeight * .9 ? 0 : d / c;
-		a += (f - a) * (1 - Math.exp(-c * 10)), Math.abs(a) < 2 ? a = 0 : l = !0, e.style.setProperty("--v", Math.max(-1, Math.min(1, a / 3e3)).toFixed(3)), b();
-		for (let e of Le) e({
+var Ne = () => matchMedia("(prefers-reduced-motion: reduce)").matches, Pe = 9, Fe = "\nhtml.presse-scroll-doux { scroll-behavior: auto !important; }\n[data-scroll=\"pin\"] { position: relative; }\n[data-scroll=\"pin\"] > :first-child { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }\n@property --presse-vue-p { syntax: \"<number>\"; inherits: false; initial-value: 0; }\n@property --presse-vue-in { syntax: \"<number>\"; inherits: false; initial-value: 0; }\n@keyframes presse-vue-p { from { --presse-vue-p: 0; } to { --presse-vue-p: 1; } }\n@keyframes presse-vue-in { from { --presse-vue-in: 0; } to { --presse-vue-in: 1; } }\n@supports (animation-timeline: view()) and (animation-range: cover 0% cover 66vh) {\n  :where([data-scroll]:not([data-scroll-repli])) {\n    --p: var(--presse-vue-p);\n    --in: var(--presse-vue-in);\n    animation: presse-vue-p linear both, presse-vue-in linear both;\n    animation-duration: 1ms, 1ms;\n    animation-duration: auto, auto;\n    animation-timeline: view(), view();\n    animation-range: cover 0% cover 100%, cover 0% cover 66vh;\n  }\n  :where([data-scroll=\"pin\"]:not([data-scroll-repli])) {\n    animation-range: contain 0% contain 100%, cover 0% cover 66vh;\n  }\n}\n", Ie = (e) => Math.max(0, Math.min(1, e));
+function Le(e, t, n, r) {
+	return {
+		p: Ie(e === "pin" ? -t / Math.max(1, n - r) : (r - t) / Math.max(1, r + n)),
+		in: Ie((r - t) / (r * .66))
+	};
+}
+var Re = () => typeof globalThis.CSS?.supports == "function" && globalThis.CSS.supports("(animation-timeline: view()) and (animation-range: cover 0% cover 66vh)"), ze = (e, t) => !/^(visible|clip)$/.test(e) || !/^(visible|clip)$/.test(t), Be = /* @__PURE__ */ new Set(), Ve = !1;
+function He() {
+	if (Ve || typeof window > "u") return;
+	Ve = !0;
+	let e = document.documentElement, t = Re(), n = document.createElement("style");
+	n.dataset.presseScroll = "", n.textContent = Fe, document.head.append(n);
+	let r = 0, i = performance.now(), a = scrollY, o = 0, s = 0, c = (t) => {
+		r = 0;
+		let n = Math.min(.1, Math.max(.001, (t - i) / 1e3));
+		i = t;
+		let l = h(n), u = scrollY, d = u - a;
+		a = u;
+		let f = Math.abs(d) > innerHeight * .9 ? 0 : d / n;
+		o += (f - o) * (1 - Math.exp(-n * 10)), Math.abs(o) < 2 ? o = 0 : l = !0, e.style.setProperty("--v", Math.max(-1, Math.min(1, o / 3e3)).toFixed(3)), C();
+		for (let e of Be) e({
 			y: u,
-			v: a
+			v: o
 		});
-		(l || t < o) && (n = requestAnimationFrame(s));
-	}, c = (e = 120) => {
-		o = Math.max(o, performance.now() + e), n ||= (r = performance.now(), requestAnimationFrame(s));
-	}, l = () => e.dataset.presseScroll === "doux" && !Pe(), u = scrollY, d = scrollY, f = !1, p = () => document.documentElement.scrollHeight - innerHeight;
-	function m(e) {
-		return f ? (d += (u - d) * (1 - Math.exp(-e * Fe)), Math.abs(u - d) < .4 && (d = u, f = !1), scrollTo(0, d), f) : !1;
+		(l || t < s) && (r = requestAnimationFrame(c));
+	}, l = (e = 120) => {
+		s = Math.max(s, performance.now() + e), r ||= (i = performance.now(), requestAnimationFrame(c));
+	}, u = () => e.dataset.presseScroll === "doux" && !Ne(), d = scrollY, f = scrollY, p = !1, m = () => document.documentElement.scrollHeight - innerHeight;
+	function h(e) {
+		return p ? (f += (d - f) * (1 - Math.exp(-e * Pe)), Math.abs(d - f) < .4 && (f = d, p = !1), scrollTo(0, f), p) : !1;
 	}
-	let h = (t, n, r) => {
+	let g = (t, n, r) => {
 		for (let i = t; i && i !== document.body && i !== e; i = i.parentElement) {
 			if (i instanceof HTMLElement && i.closest("[data-scroll-native]")) return !0;
 			let e = getComputedStyle(i), t = /(auto|scroll)/.test(e.overflowY) && i.scrollHeight > i.clientHeight + 1, a = /(auto|scroll)/.test(e.overflowX) && i.scrollWidth > i.clientWidth + 1;
@@ -450,53 +457,83 @@ function ze() {
 		return !1;
 	};
 	addEventListener("wheel", (t) => {
-		if (!l() || t.defaultPrevented || t.ctrlKey || t.metaKey) return;
+		if (!u() || t.defaultPrevented || t.ctrlKey || t.metaKey) return;
 		let n = t.deltaY;
-		t.deltaMode === 1 ? n *= 16 : t.deltaMode === 2 && (n *= innerHeight), !n || Math.abs(t.deltaX) > Math.abs(n) || h(t.target, n, t.deltaX) || (t.preventDefault(), f || (d = u = scrollY), u = Math.max(0, Math.min(p(), u + n)), f = !0, e.classList.add("presse-scroll-doux"), c());
+		t.deltaMode === 1 ? n *= 16 : t.deltaMode === 2 && (n *= innerHeight), !n || Math.abs(t.deltaX) > Math.abs(n) || g(t.target, n, t.deltaX) || (t.preventDefault(), p || (f = d = scrollY), d = Math.max(0, Math.min(m(), d + n)), p = !0, e.classList.add("presse-scroll-doux"), l());
 	}, { passive: !1 }), addEventListener("scroll", () => {
-		f && Math.abs(scrollY - Math.round(d)) > 2 && (f = !1), f || (d = u = scrollY), c();
-	}, { passive: !0 }), l() && e.classList.add("presse-scroll-doux");
-	let g = [], _ = new IntersectionObserver((e) => {
+		p && Math.abs(scrollY - Math.round(f)) > 2 && (p = !1), p || (f = d = scrollY), l();
+	}, { passive: !0 }), u() && e.classList.add("presse-scroll-doux");
+	let _ = [], v = new IntersectionObserver((e) => {
 		for (let t of e) {
-			let e = g.find((e) => e.el === t.target);
+			let e = _.find((e) => e.el === t.target);
 			e && (e.on = t.isIntersecting);
 		}
-		c();
-	}, { rootMargin: "25% 0px" }), v = () => {
-		for (let e = g.length; e--;) g[e].el.isConnected || (_.unobserve(g[e].el), g.splice(e, 1));
-		for (let e of document.querySelectorAll("[data-scroll]")) g.some((t) => t.el === e) || (g.push({
-			el: e,
-			kind: e.dataset.scroll ?? "",
-			on: !1,
-			last: ""
-		}), _.observe(e));
-	}, y = (e) => Math.max(0, Math.min(1, e));
-	function b() {
+		l();
+	}, { rootMargin: "25% 0px" });
+	function y(e) {
+		!e.css || e.kind !== "pin" || e.el.offsetHeight > innerHeight + 1 || (e.el.setAttribute("data-scroll-repli", "hauteur"), e.css = !1, b?.unobserve(e.el), v.observe(e.el));
+	}
+	let b = t && typeof ResizeObserver == "function" ? new ResizeObserver((e) => {
+		for (let { target: t } of e) {
+			let e = _.find((e) => e.el === t);
+			e && y(e);
+		}
+	}) : null, x = () => {
+		for (let e = _.length; e--;) _[e].el.isConnected || (v.unobserve(_[e].el), b?.unobserve(_[e].el), _.splice(e, 1));
+		for (let e of document.querySelectorAll("[data-scroll]")) {
+			if (_.some((t) => t.el === e)) continue;
+			let t = e.dataset.scroll ?? "", n = S(e), r = {
+				el: e,
+				kind: t,
+				on: !1,
+				last: "",
+				css: n
+			};
+			_.push(r), n && t === "pin" && (y(r), r.css && b?.observe(e, { box: "border-box" })), r.css && t !== "reveal" || v.observe(e);
+		}
+	};
+	function S(n) {
+		if (!t) return !1;
+		let r = /\bpresse-vue-p\b/.test(getComputedStyle(n).animationName) ? "" : "animation", i = document.body, a = getComputedStyle(e), o = !ze(a.overflowX, a.overflowY);
+		for (let t = n.parentElement; !r && t && t !== e; t = t.parentElement) {
+			if (t === i && o) continue;
+			let e = getComputedStyle(t);
+			ze(e.overflowX, e.overflowY) && (r = "conteneur");
+		}
+		return r && n.setAttribute("data-scroll-repli", r), !r;
+	}
+	function C() {
 		let e = innerHeight;
-		for (let t of g) {
+		for (let t of _) {
 			if (!t.on) continue;
-			let n = t.el.getBoundingClientRect(), r;
-			r = t.kind === "pin" ? y(-n.top / Math.max(1, n.height - e)) : y((e - n.top) / Math.max(1, e + n.height));
-			let i = y((e - n.top) / (e * .66)), a = `${r.toFixed(4)}|${i.toFixed(4)}`;
+			if (t.css) {
+				if (t.kind !== "reveal" || t.el.classList.contains("is-in")) continue;
+				t.el.getBoundingClientRect().top < e * .85 && (t.el.classList.add("is-in"), v.unobserve(t.el), t.on = !1);
+				continue;
+			}
+			let n = t.el.getBoundingClientRect(), { p: r, in: i } = Le(t.kind, n.top, n.height, e), a = `${r.toFixed(4)}|${i.toFixed(4)}`;
 			a !== t.last && (t.last = a, t.el.style.setProperty("--p", r.toFixed(4)), t.el.style.setProperty("--in", i.toFixed(4)), t.kind === "reveal" && n.top < e * .85 && t.el.classList.add("is-in"));
 		}
 	}
-	let x = () => {
-		v();
+	let w = () => {
+		x();
 		let e = !1;
 		new MutationObserver(() => {
-			e || (e = !0, queueMicrotask(() => (e = !1, v())));
+			e || (e = !0, queueMicrotask(() => (e = !1, x())));
 		}).observe(document.body, {
 			childList: !0,
 			subtree: !0
-		}), c(300);
+		}), l(300);
 	};
-	document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", x, { once: !0 }) : x(), addEventListener("resize", () => c(200));
+	document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", w, { once: !0 }) : w(), addEventListener("resize", () => {
+		for (let e of _) y(e);
+		l(200);
+	});
 }
 // src/presse/sweep.ts
-var Be = "presse:sweep", z = 9, B = 16, Ve = 520, He = 720, Ue = " .,:;-=+*%#@aeinorstuldcmphbgfvqjykxwz", We = () => matchMedia("(prefers-reduced-motion: reduce)").matches, V = () => document.querySelector("meta[name=\"presse-transition\"]")?.getAttribute("content") === "ascii" && !!navigator.gpu && !We(), Ge = /* @__PURE__ */ new Set();
-function Ke(e, t, n, r, i, a) {
-	let o = H.get(t);
+var Ue = "presse:sweep", B = 9, V = 16, We = 520, Ge = 720, Ke = " .,:;-=+*%#@aeinorstuldcmphbgfvqjykxwz", qe = () => matchMedia("(prefers-reduced-motion: reduce)").matches, H = () => document.querySelector("meta[name=\"presse-transition\"]")?.getAttribute("content") === "ascii" && !!navigator.gpu && !qe(), Je = /* @__PURE__ */ new Set();
+function Ye(e, t, n, r, i, a) {
+	let o = U.get(t);
 	if (o) {
 		let t = o.width / o.height, [s, c] = [o.width, o.height];
 		t > i / a ? s = i / a * c : c = s / (i / a), e.drawImage(o, (o.width - s) / 2, (o.height - c) / 2, s, c, n, r, i, a);
@@ -505,42 +542,42 @@ function Ke(e, t, n, r, i, a) {
 		e.fillStyle = o && o !== "rgba(0, 0, 0, 0)" ? o : "#8a877c", e.fillRect(n, r, i, a);
 	}
 }
-var H = /* @__PURE__ */ new WeakMap(), U = /* @__PURE__ */ new WeakSet();
-function W() {
-	Je(Math.ceil(innerWidth / z), Math.ceil(innerHeight / B));
+var U = /* @__PURE__ */ new WeakMap(), W = /* @__PURE__ */ new WeakSet();
+function G() {
+	Ze(Math.ceil(innerWidth / B), Math.ceil(innerHeight / V));
 	for (let e of document.images) {
-		if (H.has(e) || U.has(e) || !e.complete || !e.naturalWidth || e.classList.contains("presse-flight")) continue;
+		if (U.has(e) || W.has(e) || !e.complete || !e.naturalWidth || e.classList.contains("presse-flight")) continue;
 		let t = e.getBoundingClientRect();
-		t.width > 0 && (t.bottom < -innerHeight || t.top > innerHeight * 2) || (U.add(e), createImageBitmap(e, {
+		t.width > 0 && (t.bottom < -innerHeight || t.top > innerHeight * 2) || (W.add(e), createImageBitmap(e, {
 			resizeWidth: 96,
 			resizeHeight: Math.max(1, Math.round(96 * e.naturalHeight / e.naturalWidth)),
 			resizeQuality: "medium"
-		}).then((t) => H.set(e, t)).catch(() => void 0).finally(() => U.delete(e)));
+		}).then((t) => U.set(e, t)).catch(() => void 0).finally(() => W.delete(e)));
 	}
 }
-var G = (e) => "requestIdleCallback" in window ? requestIdleCallback(e, { timeout: 1500 }) : setTimeout(e, 300), qe = () => {
+var K = (e) => "requestIdleCallback" in window ? requestIdleCallback(e, { timeout: 1500 }) : setTimeout(e, 300), Xe = () => {
 	for (let e of [document.body, document.documentElement]) {
 		let t = getComputedStyle(e).backgroundColor;
 		if (t && t !== "transparent" && !/rgba\(.*,\s*0\)$/.test(t)) return t;
 	}
 	return "#efeee8";
-}, K = null;
-function Je(e, t) {
-	if (!K) {
+}, q = null;
+function Ze(e, t) {
+	if (!q) {
 		let n = new OffscreenCanvas(e, t), r = new OffscreenCanvas(e, t);
-		K = {
+		q = {
 			img: n,
 			txt: r,
 			gi: n.getContext("2d"),
 			gt: r.getContext("2d")
 		};
 	}
-	for (let n of [K.img, K.txt]) (n.width !== e || n.height !== t) && (n.width = e, n.height = t);
-	for (let n of [K.gi, K.gt]) n.setTransform(1, 0, 0, 1, 0, 0), n.clearRect(0, 0, e, t);
-	return K;
+	for (let n of [q.img, q.txt]) (n.width !== e || n.height !== t) && (n.width = e, n.height = t);
+	for (let n of [q.gi, q.gt]) n.setTransform(1, 0, 0, 1, 0, 0), n.clearRect(0, 0, e, t);
+	return q;
 }
-function Ye(e, t) {
-	let { img: n, txt: r, gi: i, gt: a } = Je(e, t), o = e / innerWidth, s = t / innerHeight;
+function Qe(e, t) {
+	let { img: n, txt: r, gi: i, gt: a } = Ze(e, t), o = e / innerWidth, s = t / innerHeight;
 	i.imageSmoothingQuality = "high", i.setTransform(o, 0, 0, s, 0, 0);
 	for (let e of document.images) {
 		if (e.classList.contains("presse-flight")) continue;
@@ -548,10 +585,10 @@ function Ye(e, t) {
 		if (t.width < 12 || t.height < 12 || t.bottom < 0 || t.top > innerHeight || t.right < 0 || t.left > innerWidth) continue;
 		let n = getComputedStyle(e);
 		if (n.visibility !== "hidden" && n.display !== "none") try {
-			Ke(i, e, t.left, t.top, t.width, t.height);
+			Ye(i, e, t.left, t.top, t.width, t.height);
 		} catch {}
 	}
-	for (let e of Ge) try {
+	for (let e of Je) try {
 		i.save(), e(i), i.restore();
 	} catch {}
 	a.setTransform(o, 0, 0, s, 0, 0);
@@ -576,13 +613,13 @@ function Ye(e, t) {
 		txt: r
 	};
 }
-var Xe = "\nstruct U { size: vec2f, cell: vec2f, p: f32, dir: f32, t: f32, n: f32, hole: vec4f, paper: vec4f };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var imgT: texture_2d<f32>;\n@group(0) @binding(2) var txtT: texture_2d<f32>;\n@group(0) @binding(3) var atlas: texture_2d<f32>;\n@group(0) @binding(4) var samp: sampler;\n\n@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {\n  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));\n  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);\n}\nfn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }\n\n@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {\n  let px = fc.xy;\n  // La photo en passage n'est pas balayée.\n  if (px.x >= u.hole.x && px.y >= u.hole.y && px.x < u.hole.x + u.hole.z && px.y < u.hole.y + u.hole.w) { return vec4f(0.0); }\n  let cell = floor(px / u.cell);\n  let local = fract(px / u.cell);\n  let dims = vec2f(textureDimensions(imgT));\n  let ci = vec2i(clamp(cell, vec2f(0.0), dims - 1.0));\n  let im = textureLoad(imgT, ci, 0);\n  let tx = textureLoad(txtT, ci, 0);\n  // Le front : une diagonale, un peu déchiquetée cellule par cellule.\n  let q = (cell + 0.5) * u.cell / u.size;\n  let f = (q.x * 0.78 + q.y * 0.22) * 0.86 + hash(cell) * 0.14;\n  let band = 0.22;\n  let s = (u.p * (1.0 + band * 2.0) - band) - f;   // > 0 : le front est passé\n  // Sortie : page → caractères → papier. Entrée (dir < 0) : papier → caractères → page.\n  var k = clamp(s / band, 0.0, 1.0);\n  if (u.dir < 0.0) { k = 1.0 - k; }\n  // k : 0 = la page telle quelle, 1 = papier ; entre les deux, les caractères.\n  if (k <= 0.0) { return vec4f(0.0); }\n  let ground = smoothstep(0.0, 0.35, k);\n  let paper = u.paper.rgb;\n  // Le caractère : image (densité de la rampe), sinon texte (une lettre), sinon rien.\n  let lum = dot(im.rgb, vec3f(0.299, 0.587, 0.114));\n  let flick = floor(u.t * 18.0 + hash(cell + 3.1) * 7.0);\n  let busy = 1.0 - abs(k * 2.0 - 1.0);\n  var g = -1.0;\n  var col = vec3f(0.0);\n  if (tx.a > 0.25) {\n    g = 12.0 + floor(hash(cell + vec2f(flick * busy, 0.0)) * 26.0);\n    col = tx.rgb / max(tx.a, 0.001);\n  } else if (im.a > 0.25) {\n    // Sur papier clair, l'ombre de la photo est la plus dense ; les caractères gardent sa couleur.\n    let d = clamp(1.0 - lum + (hash(cell + flick) - 0.5) * 0.25 * busy, 0.0, 1.0);\n    g = floor(d * 11.0 + 0.5);\n    col = im.rgb / max(im.a, 0.001);\n  }\n  // Après le front, les caractères s'éteignent dans le papier.\n  let glyphA = select(0.0, 1.0, g > 0.0) * (1.0 - smoothstep(0.55, 1.0, k));\n  var a = 0.0;\n  if (g > 0.0) {\n    let uv = vec2f((g + mix(0.08, 0.92, local.x)) / u.n, mix(0.04, 0.96, local.y));\n    a = textureSampleLevel(atlas, samp, uv, 0.0).r;\n  }\n  let rgb = mix(paper, col, a * glyphA);\n  // La page apparaît entre les caractères pendant que le fond se pose.\n  let alpha = max(ground, a * glyphA);\n  return vec4f(rgb * alpha, alpha);\n}\n";
-function Ze() {
+var $e = "\nstruct U { size: vec2f, cell: vec2f, p: f32, dir: f32, t: f32, n: f32, hole: vec4f, paper: vec4f };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var imgT: texture_2d<f32>;\n@group(0) @binding(2) var txtT: texture_2d<f32>;\n@group(0) @binding(3) var atlas: texture_2d<f32>;\n@group(0) @binding(4) var samp: sampler;\n\n@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {\n  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));\n  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);\n}\nfn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }\n\n@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {\n  let px = fc.xy;\n  // La photo en passage n'est pas balayée.\n  if (px.x >= u.hole.x && px.y >= u.hole.y && px.x < u.hole.x + u.hole.z && px.y < u.hole.y + u.hole.w) { return vec4f(0.0); }\n  let cell = floor(px / u.cell);\n  let local = fract(px / u.cell);\n  let dims = vec2f(textureDimensions(imgT));\n  let ci = vec2i(clamp(cell, vec2f(0.0), dims - 1.0));\n  let im = textureLoad(imgT, ci, 0);\n  let tx = textureLoad(txtT, ci, 0);\n  // Le front : une diagonale, un peu déchiquetée cellule par cellule.\n  let q = (cell + 0.5) * u.cell / u.size;\n  let f = (q.x * 0.78 + q.y * 0.22) * 0.86 + hash(cell) * 0.14;\n  let band = 0.22;\n  let s = (u.p * (1.0 + band * 2.0) - band) - f;   // > 0 : le front est passé\n  // Sortie : page → caractères → papier. Entrée (dir < 0) : papier → caractères → page.\n  var k = clamp(s / band, 0.0, 1.0);\n  if (u.dir < 0.0) { k = 1.0 - k; }\n  // k : 0 = la page telle quelle, 1 = papier ; entre les deux, les caractères.\n  if (k <= 0.0) { return vec4f(0.0); }\n  let ground = smoothstep(0.0, 0.35, k);\n  let paper = u.paper.rgb;\n  // Le caractère : image (densité de la rampe), sinon texte (une lettre), sinon rien.\n  let lum = dot(im.rgb, vec3f(0.299, 0.587, 0.114));\n  let flick = floor(u.t * 18.0 + hash(cell + 3.1) * 7.0);\n  let busy = 1.0 - abs(k * 2.0 - 1.0);\n  var g = -1.0;\n  var col = vec3f(0.0);\n  if (tx.a > 0.25) {\n    g = 12.0 + floor(hash(cell + vec2f(flick * busy, 0.0)) * 26.0);\n    col = tx.rgb / max(tx.a, 0.001);\n  } else if (im.a > 0.25) {\n    // Sur papier clair, l'ombre de la photo est la plus dense ; les caractères gardent sa couleur.\n    let d = clamp(1.0 - lum + (hash(cell + flick) - 0.5) * 0.25 * busy, 0.0, 1.0);\n    g = floor(d * 11.0 + 0.5);\n    col = im.rgb / max(im.a, 0.001);\n  }\n  // Après le front, les caractères s'éteignent dans le papier.\n  let glyphA = select(0.0, 1.0, g > 0.0) * (1.0 - smoothstep(0.55, 1.0, k));\n  var a = 0.0;\n  if (g > 0.0) {\n    let uv = vec2f((g + mix(0.08, 0.92, local.x)) / u.n, mix(0.04, 0.96, local.y));\n    a = textureSampleLevel(atlas, samp, uv, 0.0).r;\n  }\n  let rgb = mix(paper, col, a * glyphA);\n  // La page apparaît entre les caractères pendant que le fond se pose.\n  let alpha = max(ground, a * glyphA);\n  return vec4f(rgb * alpha, alpha);\n}\n";
+function et() {
 	let e = new OffscreenCanvas(1216, 56), t = e.getContext("2d");
-	return t.fillStyle = "#fff", t.textAlign = "center", t.textBaseline = "middle", t.font = "500 40px \"IBM Plex Mono\", ui-monospace, monospace", [...Ue].forEach((e, n) => t.fillText(e, n * 32 + 16, 56 * .54)), e;
+	return t.fillStyle = "#fff", t.textAlign = "center", t.textBaseline = "middle", t.font = "500 40px \"IBM Plex Mono\", ui-monospace, monospace", [...Ke].forEach((e, n) => t.fillText(e, n * 32 + 16, 56 * .54)), e;
 }
-async function Qe(e, t, n, r, i) {
-	let a = await y(), o = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(innerWidth / z), c = Math.ceil(innerHeight / B), l = performance.now(), u = Ye(s, c);
+async function tt(e, t, n, r, i) {
+	let a = await y(), o = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(innerWidth / B), c = Math.ceil(innerHeight / V), l = performance.now(), u = Qe(s, c);
 	performance.measure("presse:capture", {
 		start: l,
 		end: performance.now()
@@ -605,7 +642,7 @@ async function Qe(e, t, n, r, i) {
 			texture: t,
 			premultipliedAlpha: !0
 		}, [e.width, e.height]), t;
-	}, h = m(u.img), g = m(u.txt), _ = m(Ze()), v = a.createShaderModule({ code: Xe }), b = await a.createRenderPipelineAsync({
+	}, h = m(u.img), g = m(u.txt), _ = m(et()), v = a.createShaderModule({ code: $e }), b = await a.createRenderPipelineAsync({
 		layout: "auto",
 		vertex: {
 			module: v,
@@ -676,8 +713,8 @@ async function Qe(e, t, n, r, i) {
 		w.set([
 			d.width,
 			d.height,
-			z * o,
 			B * o,
+			V * o,
 			t,
 			e,
 			n,
@@ -719,11 +756,11 @@ async function Qe(e, t, n, r, i) {
 		]) e.destroy();
 	};
 }
-var q = (e) => {
+var J = (e) => {
 	try {
-		e ? sessionStorage.setItem(Be, JSON.stringify(e)) : sessionStorage.removeItem(Be);
+		e ? sessionStorage.setItem(Ue, JSON.stringify(e)) : sessionStorage.removeItem(Ue);
 	} catch {}
-}, $e = () => {
+}, nt = () => {
 	try {
 		let e = JSON.parse(sessionStorage.getItem("presse:flight") ?? "null");
 		return e && Date.now() - e.t < 2e3 ? {
@@ -735,51 +772,51 @@ var q = (e) => {
 	} catch {
 		return null;
 	}
-}, et = !1, J = !1, tt = [
+}, rt = !1, Y = !1, it = [
 	"liquide",
 	"grille",
 	"galerie",
 	"objet",
 	"orbite"
 ];
-async function nt() {
+async function at() {
 	document.readyState === "loading" && await new Promise((e) => document.addEventListener("DOMContentLoaded", e, { once: !0 }));
 	let e = [...document.querySelectorAll("[data-presse-component]")].filter((e) => {
-		if (!tt.includes(e.dataset.presseComponent ?? "")) return !1;
+		if (!it.includes(e.dataset.presseComponent ?? "")) return !1;
 		let t = e.getBoundingClientRect();
 		return t.bottom > 0 && t.top < innerHeight && t.width > 0;
 	}), t = Promise.all(e.map((e) => e.dataset.painted === void 0 ? new Promise((t) => e.addEventListener("presse:painted", t, { once: !0 })) : null));
 	await Promise.race([t, new Promise((e) => setTimeout(e, 1400))]);
 }
-function rt() {
-	if (et || typeof window > "u") return;
-	et = !0;
+function ot() {
+	if (rt || typeof window > "u") return;
+	rt = !0;
 	let e = window;
 	if (e.__presseSweep) {
 		let { d: t, cover: n } = e.__presseSweep;
-		delete e.__presseSweep, q(null);
+		delete e.__presseSweep, J(null);
 		let r = () => n.remove();
-		V() ? (async () => {
-			await nt(), await new Promise((e) => requestAnimationFrame(() => requestAnimationFrame(e))), (await Qe(-1, He, t.paper, null, r).catch(() => (r(), null)))?.();
+		H() ? (async () => {
+			await at(), await new Promise((e) => requestAnimationFrame(() => requestAnimationFrame(e))), (await tt(-1, Ge, t.paper, null, r).catch(() => (r(), null)))?.();
 		})() : r();
-	} else q(null);
-	if (V()) {
-		addEventListener("load", () => G(() => W()), { once: !0 }), document.readyState === "complete" && G(() => W());
+	} else J(null);
+	if (H()) {
+		addEventListener("load", () => K(() => G()), { once: !0 }), document.readyState === "complete" && K(() => G());
 		let e = 0;
-		addEventListener("scroll", () => (clearTimeout(e), e = window.setTimeout(() => G(() => W()), 250)), { passive: !0 }), document.addEventListener("pointerover", (e) => e.target?.closest?.("a[href]") && W(), { passive: !0 });
+		addEventListener("scroll", () => (clearTimeout(e), e = window.setTimeout(() => K(() => G()), 250)), { passive: !0 }), document.addEventListener("pointerover", (e) => e.target?.closest?.("a[href]") && G(), { passive: !0 });
 	}
 	document.addEventListener("click", (e) => {
-		if (J || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !V()) return;
+		if (Y || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !H()) return;
 		let t = e.target?.closest?.("a[href]");
 		if (!t || t.target && t.target !== "_self" || t.hasAttribute("download") || t.origin !== location.origin || t.dataset.transition === "none" || t.closest("[data-transition=none]") || D(t)) return;
 		let n = new URL(t.href);
 		if (n.pathname === location.pathname || !/(\/|\.html)$/.test(n.pathname)) return;
-		e.preventDefault(), J = !0;
+		e.preventDefault(), Y = !0;
 		for (let e of document.querySelectorAll(":popover-open")) e.hidePopover();
 		let r = document.createElement("link");
 		r.rel = "prefetch", r.href = n.href, document.head.append(r);
-		let i = qe(), a = () => {
-			q({
+		let i = Xe(), a = () => {
+			J({
 				t: Date.now(),
 				to: n.href,
 				paper: i
@@ -793,17 +830,17 @@ function rt() {
 			} catch {}
 			location.href = n.href;
 		};
-		Qe(1, Ve, i, $e()).then(() => a()).catch(() => a());
+		tt(1, We, i, nt()).then(() => a()).catch(() => a());
 	}), addEventListener("pageshow", (e) => {
 		if (e.persisted) {
-			J = !1;
+			Y = !1;
 			for (let e of document.querySelectorAll("canvas.presse-sweep, .presse-sweep-cover")) e.remove();
 		}
 	});
 }
 // src/presse/script.ts
-var it = "[data-presse-component], [data-gl-text], [data-gl-img], [data-gl-filter], [data-anim], [data-presse-match], a[href], button, input, select, textarea, h1, h2, h3, [role]";
-function at(e) {
+var st = "[data-presse-component], [data-gl-text], [data-gl-img], [data-gl-filter], [data-anim], [data-presse-match], a[href], button, input, select, textarea, h1, h2, h3, [role]";
+function ct(e) {
 	if (e.id) return `#${e.id}`;
 	let t = e.getAttribute("data-presse-match") ?? e.getAttribute("data-id") ?? e.getAttribute("name"), n = [], r = e;
 	for (; r && r !== document.body;) {
@@ -816,7 +853,7 @@ function at(e) {
 	}
 	return t ? `${n.join(">")}[${t}]` : n.join(">");
 }
-var ot = (e) => e.getAttribute("role") ?? {
+var lt = (e) => e.getAttribute("role") ?? {
 	A: "lien",
 	BUTTON: "bouton",
 	INPUT: "champ",
@@ -826,30 +863,30 @@ var ot = (e) => e.getAttribute("role") ?? {
 	H2: "titre",
 	H3: "titre",
 	IMG: "image"
-}[e.tagName] ?? (e.hasAttribute("data-presse-component") ? `composant:${e.getAttribute("data-presse-component")}` : "bloc"), st = (e) => (e.getAttribute("aria-label") ?? e.getAttribute("alt") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-function ct(e) {
+}[e.tagName] ?? (e.hasAttribute("data-presse-component") ? `composant:${e.getAttribute("data-presse-component")}` : "bloc"), ut = (e) => (e.getAttribute("aria-label") ?? e.getAttribute("alt") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+function dt(e) {
 	let t = 1;
 	for (let n = e; n; n = n.parentElement) t *= Number(getComputedStyle(n).opacity) || 0;
 	return +t.toFixed(3);
 }
-function lt() {
-	return [...document.querySelectorAll(it)].filter((e) => !e.closest("[hidden], .pk")).map((e) => {
+function ft() {
+	return [...document.querySelectorAll(st)].filter((e) => !e.closest("[hidden], .pk")).map((e) => {
 		let t = e.getBoundingClientRect();
 		return {
-			id: at(e),
-			role: ot(e),
-			name: st(e),
+			id: ct(e),
+			role: lt(e),
+			name: ut(e),
 			rect: [
 				Math.round(t.x),
 				Math.round(t.y + scrollY),
 				Math.round(t.width),
 				Math.round(t.height)
 			],
-			opacity: ct(e)
+			opacity: dt(e)
 		};
 	}).filter((e) => e.rect[2] > 0 && e.rect[3] > 0);
 }
-var ut = (e) => {
+var pt = (e) => {
 	if (e.target) {
 		let t = document.querySelector(e.target);
 		if (!t) throw Error(`[presse:script] introuvable : ${e.target}`);
@@ -866,7 +903,7 @@ var ut = (e) => {
 		x: t,
 		y: n
 	};
-}, Y = (e, t, n, r, i) => e.dispatchEvent(new PointerEvent(t, {
+}, X = (e, t, n, r, i) => e.dispatchEvent(new PointerEvent(t, {
 	bubbles: !0,
 	cancelable: !0,
 	composed: !0,
@@ -877,13 +914,13 @@ var ut = (e) => {
 	isPrimary: !0,
 	button: 0,
 	buttons: i
-})), dt = () => new Promise((e) => requestAnimationFrame(e));
-async function ft(e, t) {
-	for (; v() - e < t * 1e3;) await dt();
+})), mt = () => new Promise((e) => requestAnimationFrame(e));
+async function ht(e, t) {
+	for (; v() - e < t * 1e3;) await mt();
 }
-async function pt(e) {
+async function gt(e) {
 	let t = v(), n = [];
-	for (let r of [...e].sort((e, t) => e.at - t.at)) if (await ft(t, r.at), r.type !== "wait") {
+	for (let r of [...e].sort((e, t) => e.at - t.at)) if (await ht(t, r.at), r.type !== "wait") {
 		if (r.type === "scroll") scrollBy({
 			top: r.dy,
 			behavior: "instant"
@@ -899,47 +936,47 @@ async function pt(e) {
 			let e = (r.target ? document.querySelector(r.target) : document.activeElement) ?? null;
 			e && "value" in e && (e.value += r.text, e.dispatchEvent(new Event("input", { bubbles: !0 })));
 		} else {
-			let e = ut(r);
-			if (Y(e.el, "pointerover", e.x, e.y, 0), Y(e.el, "pointerdown", e.x, e.y, 1), r.type === "drag") {
+			let e = pt(r);
+			if (X(e.el, "pointerover", e.x, e.y, 0), X(e.el, "pointerdown", e.x, e.y, 1), r.type === "drag") {
 				let t = (r.dur ?? .4) * 1e3, n = v(), i = 0;
 				for (; i < 1;) {
-					await dt(), i = Math.min(1, (v() - n) / t);
+					await mt(), i = Math.min(1, (v() - n) / t);
 					let a = i * i * (3 - 2 * i);
-					Y(e.el, "pointermove", e.x + r.dx * a, e.y + r.dy * a, 1);
+					X(e.el, "pointermove", e.x + r.dx * a, e.y + r.dy * a, 1);
 				}
-				Y(e.el, "pointerup", e.x + r.dx, e.y + r.dy, 0);
-			} else Y(e.el, "pointerup", e.x, e.y, 0), e.el.click?.();
+				X(e.el, "pointerup", e.x + r.dx, e.y + r.dy, 0);
+			} else X(e.el, "pointerup", e.x, e.y, 0), e.el.click?.();
 		}
 		n.push(`${r.at}s ${r.type}`);
 	}
 	return n;
 }
-function mt() {
+function _t() {
 	let e = window;
 	e.__presse = Object.assign(e.__presse ?? {}, {
-		tree: lt,
-		play: pt
+		tree: ft,
+		play: gt
 	});
 	let t = new URLSearchParams(location.search).get("presse-script");
 	t && (async () => {
 		let e = t.trim().startsWith("[") ? JSON.parse(t) : await (await fetch(t)).json();
 		await new Promise((e) => setTimeout(e, 300));
-		let n = await pt(e);
+		let n = await gt(e);
 		document.documentElement.dataset.presseScript = "fini", console.info(`[presse:script] ${n.length} gestes rejoués`);
 	})();
 }
 // src/nav/menu.ts
-var X = (e, t = 18) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${e}</svg>`, Z = {
+var Z = (e, t = 18) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${e}</svg>`, Q = {
 	chercher: "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l4.5 4.5\"/>",
 	fermer: "<path d=\"M6 6l12 12M18 6L6 18\"/>",
 	studio: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1\"/>"
-}, ht = "\n.pages-pop {\n  --pn-fond: #f6f1e4; --pn-encre: #16110d; --pn-doux: #5a5047; --pn-filet: rgba(22, 17, 13, 0.16);\n  --pn-survol: rgba(127, 127, 127, 0.14); --pn-choisi: rgba(200, 50, 28, 0.1); --pn-accent: #c8321c; --pn-focus: #a12614;\n  --pn-ombre: 6px 6px 0 rgba(0, 0, 0, 0.18);\n  inset: auto; margin: 0; padding: 0;\n  width: min(920px, calc(100vw - 16px));\n  border: 1px solid currentColor; border-radius: 8px;\n  /* Ses propres couleurs, pas celles de la page : sur une page sombre (Lave), --ink est clair. */\n  background: var(--pn-fond); color: var(--pn-encre); box-shadow: var(--pn-ombre);\n  font: 15px/1.35 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif;\n  overflow: hidden; overscroll-behavior: contain;\n}\n.pages-pop:popover-open { display: flex; flex-direction: column; }\n@media (prefers-color-scheme: dark) {\n  :root:not([data-presse-theme=\"clair\"]) .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n}\n:root[data-presse-theme=\"sombre\"] .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n@media (prefers-reduced-motion: no-preference) {\n  .pages-pop:popover-open { animation: pn-entre 0.16s cubic-bezier(0.2, 0, 0, 1); }\n  @keyframes pn-entre { from { opacity: 0; translate: 0 -6px; } }\n}\nhtml.presse-anim-reduite .pages-pop:popover-open { animation: none; }\n.pages-pop :focus-visible { outline: 2px solid var(--pn-focus); outline-offset: 2px; }\n.pages-pop ul { list-style: none; margin: 0; padding: 0; }\n.pn-tete { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--pn-filet); }\n.pn-titre { margin: 0 auto 0 0; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }\n.pn-chercher, .pn-fermer {\n  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--pn-filet);\n  border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer;\n}\n.pn-chercher { min-width: min(260px, 52vw); justify-content: flex-start; color: var(--pn-doux); }\n.pn-chercher kbd { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; padding: 4px 6px; border: 1px solid var(--pn-filet); border-radius: 4px; color: var(--pn-encre); }\n.pn-fermer { width: 40px; padding: 0; justify-content: center; }\n.pn-chercher:hover, .pn-fermer:hover { background: var(--pn-survol); }\n.pn-corps { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }\n.pn-groupes { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-right: 1px solid var(--pn-filet); overflow: auto; }\n.pn-groupe {\n  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 6px;\n  background: transparent; color: inherit; font: 600 15px/1.2 inherit; text-align: left; cursor: pointer;\n}\n.pn-groupe:hover { background: var(--pn-survol); }\n.pn-groupe[aria-selected=\"true\"] { background: var(--pn-choisi); box-shadow: inset 3px 0 0 var(--pn-accent); }\n.pn-groupe-n { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; color: var(--pn-doux); }\n.pn-panneau { padding: 12px 16px 16px; overflow: auto; overscroll-behavior: contain; min-height: 0; }\n.pn-panneau[hidden] { display: none; }\n.pn-resume { margin: 0 0 10px; color: var(--pn-doux); font-size: 13px; }\n.pn-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; align-items: start; }\n/* Un groupe d'une seule section (Studio, Outils…) : ses entrées en colonnes. */\n.pn-sections-seul { grid-template-columns: minmax(0, 1fr); }\n.pn-sections-seul ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 20px; }\n.pn-section h3 { margin: 4px 0 4px 10px; font: 700 11px/1.2 \"IBM Plex Mono\", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pn-doux); }\n.pn-entree { display: flex; align-items: stretch; gap: 2px; }\n.pages-pop a.pn-lien { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; padding: 7px 10px; border-radius: 6px; color: inherit; text-decoration: none; }\n.pages-pop a.pn-lien:hover { background: var(--pn-survol); }\n.pages-pop a.pn-lien[aria-current=\"page\"] { box-shadow: inset 3px 0 0 var(--pn-accent); background: var(--pn-choisi); }\n.pages-pop .pages-name { font-weight: 700; font-size: 15px; }\n.pages-pop .pages-text { font-size: 13px; color: var(--pn-doux); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.pages-pop a.pn-studio { display: inline-grid; place-items: center; flex: 0 0 36px; border-radius: 6px; color: var(--pn-doux); }\n.pages-pop a.pn-studio:hover { background: var(--pn-survol); color: var(--pn-encre); }\n.pn-pied { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px 8px; padding: 6px 8px; border-top: 1px solid var(--pn-filet); }\n.pages-pop .pages-debug {\n  display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit;\n  font: inherit; text-align: left; cursor: pointer; flex: 0 1 220px; min-height: 44px;\n}\n.pages-pop .pages-debug:hover { background: var(--pn-survol); }\n.pages-pop .pn-pied .pages-settings { margin: 0; padding: 0; border: 0; flex: 1 1 360px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }\n.pages-pop .pages-switch .pages-text { -webkit-line-clamp: 2; }\n@media (max-width: 719px) {\n  .pages-pop { width: calc(100vw - 16px); }\n  .pn-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }\n  .pn-groupes { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--pn-filet); scrollbar-width: thin; }\n  .pn-groupe { flex: 0 0 auto; white-space: nowrap; }\n  .pn-groupe[aria-selected=\"true\"] { box-shadow: inset 0 -3px 0 var(--pn-accent); }\n  .pn-groupe-n { display: none; }\n  .pn-chercher { min-width: 0; flex: 1 1 auto; }\n  .pn-titre { display: none; }\n  .pn-sections, .pn-sections-seul ul { grid-template-columns: minmax(0, 1fr); }\n  /* Sur téléphone, tout le panneau défile (en-tête et groupes collés en haut) : la liste garde la hauteur. */\n  .pages-pop:popover-open { display: block; overflow: auto; }\n  .pn-tete { position: sticky; top: 0; z-index: 2; background: var(--pn-fond); }\n  .pn-corps { display: block; }\n  .pn-groupes { position: sticky; top: 57px; z-index: 1; background: var(--pn-fond); }\n  .pn-panneau { overflow: visible; }\n}\n", Q = (e) => e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-function gt(e) {
+}, vt = "\n.pages-pop {\n  --pn-fond: #f6f1e4; --pn-encre: #16110d; --pn-doux: #5a5047; --pn-filet: rgba(22, 17, 13, 0.16);\n  --pn-survol: rgba(127, 127, 127, 0.14); --pn-choisi: rgba(200, 50, 28, 0.1); --pn-accent: #c8321c; --pn-focus: #a12614;\n  --pn-ombre: 6px 6px 0 rgba(0, 0, 0, 0.18);\n  inset: auto; margin: 0; padding: 0;\n  width: min(920px, calc(100vw - 16px));\n  border: 1px solid currentColor; border-radius: 8px;\n  /* Ses propres couleurs, pas celles de la page : sur une page sombre (Lave), --ink est clair. */\n  background: var(--pn-fond); color: var(--pn-encre); box-shadow: var(--pn-ombre);\n  font: 15px/1.35 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif;\n  overflow: hidden; overscroll-behavior: contain;\n}\n.pages-pop:popover-open { display: flex; flex-direction: column; }\n@media (prefers-color-scheme: dark) {\n  :root:not([data-presse-theme=\"clair\"]) .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n}\n:root[data-presse-theme=\"sombre\"] .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n@media (prefers-reduced-motion: no-preference) {\n  .pages-pop:popover-open { animation: pn-entre 0.16s cubic-bezier(0.2, 0, 0, 1); }\n  @keyframes pn-entre { from { opacity: 0; translate: 0 -6px; } }\n}\nhtml.presse-anim-reduite .pages-pop:popover-open { animation: none; }\n.pages-pop :focus-visible { outline: 2px solid var(--pn-focus); outline-offset: 2px; }\n.pages-pop ul { list-style: none; margin: 0; padding: 0; }\n.pn-tete { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--pn-filet); }\n.pn-titre { margin: 0 auto 0 0; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }\n.pn-chercher, .pn-fermer {\n  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--pn-filet);\n  border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer;\n}\n.pn-chercher { min-width: min(260px, 52vw); justify-content: flex-start; color: var(--pn-doux); }\n.pn-chercher kbd { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; padding: 4px 6px; border: 1px solid var(--pn-filet); border-radius: 4px; color: var(--pn-encre); }\n.pn-fermer { width: 40px; padding: 0; justify-content: center; }\n.pn-chercher:hover, .pn-fermer:hover { background: var(--pn-survol); }\n.pn-corps { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }\n.pn-groupes { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-right: 1px solid var(--pn-filet); overflow: auto; }\n.pn-groupe {\n  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 6px;\n  background: transparent; color: inherit; font: 600 15px/1.2 inherit; text-align: left; cursor: pointer;\n}\n.pn-groupe:hover { background: var(--pn-survol); }\n.pn-groupe[aria-selected=\"true\"] { background: var(--pn-choisi); box-shadow: inset 3px 0 0 var(--pn-accent); }\n.pn-groupe-n { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; color: var(--pn-doux); }\n.pn-panneau { padding: 12px 16px 16px; overflow: auto; overscroll-behavior: contain; min-height: 0; }\n.pn-panneau[hidden] { display: none; }\n.pn-resume { margin: 0 0 10px; color: var(--pn-doux); font-size: 13px; }\n.pn-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; align-items: start; }\n/* Un groupe d'une seule section (Studio, Outils…) : ses entrées en colonnes. */\n.pn-sections-seul { grid-template-columns: minmax(0, 1fr); }\n.pn-sections-seul ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 20px; }\n.pn-section h3 { margin: 4px 0 4px 10px; font: 700 11px/1.2 \"IBM Plex Mono\", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pn-doux); }\n.pn-entree { display: flex; align-items: stretch; gap: 2px; }\n.pages-pop a.pn-lien { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; padding: 7px 10px; border-radius: 6px; color: inherit; text-decoration: none; }\n.pages-pop a.pn-lien:hover { background: var(--pn-survol); }\n.pages-pop a.pn-lien[aria-current=\"page\"] { box-shadow: inset 3px 0 0 var(--pn-accent); background: var(--pn-choisi); }\n.pages-pop .pages-name { font-weight: 700; font-size: 15px; }\n.pages-pop .pages-text { font-size: 13px; color: var(--pn-doux); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.pages-pop a.pn-studio { display: inline-grid; place-items: center; flex: 0 0 36px; border-radius: 6px; color: var(--pn-doux); }\n.pages-pop a.pn-studio:hover { background: var(--pn-survol); color: var(--pn-encre); }\n.pn-pied { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px 8px; padding: 6px 8px; border-top: 1px solid var(--pn-filet); }\n.pages-pop .pages-debug {\n  display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit;\n  font: inherit; text-align: left; cursor: pointer; flex: 0 1 220px; min-height: 44px;\n}\n.pages-pop .pages-debug:hover { background: var(--pn-survol); }\n.pages-pop .pn-pied .pages-settings { margin: 0; padding: 0; border: 0; flex: 1 1 360px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }\n.pages-pop .pages-switch .pages-text { -webkit-line-clamp: 2; }\n@media (max-width: 719px) {\n  .pages-pop { width: calc(100vw - 16px); }\n  .pn-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }\n  .pn-groupes { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--pn-filet); scrollbar-width: thin; }\n  .pn-groupe { flex: 0 0 auto; white-space: nowrap; }\n  .pn-groupe[aria-selected=\"true\"] { box-shadow: inset 0 -3px 0 var(--pn-accent); }\n  .pn-groupe-n { display: none; }\n  .pn-chercher { min-width: 0; flex: 1 1 auto; }\n  .pn-titre { display: none; }\n  .pn-sections, .pn-sections-seul ul { grid-template-columns: minmax(0, 1fr); }\n  /* Sur téléphone, tout le panneau défile (en-tête et groupes collés en haut) : la liste garde la hauteur. */\n  .pages-pop:popover-open { display: block; overflow: auto; }\n  .pn-tete { position: sticky; top: 0; z-index: 2; background: var(--pn-fond); }\n  .pn-corps { display: block; }\n  .pn-groupes { position: sticky; top: 57px; z-index: 1; background: var(--pn-fond); }\n  .pn-panneau { overflow: visible; }\n}\n", $ = (e) => e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function yt(e) {
 	let { pop: t, trigger: n, base: r } = e;
 	t.innerHTML = `<div class="pn-tete">
   <p class="pn-titre" id="pn-titre">Pages</p>
-  <button type="button" class="pn-chercher" aria-keyshortcuts="${e.raccourci.startsWith("⌘") ? "Meta+K" : "Control+K"}">${X(Z.chercher)}<span>Rechercher</span><kbd>${Q(e.raccourci)}</kbd></button>
-  <button type="button" class="pn-fermer" aria-label="Fermer le menu" title="Fermer (Échap)">${X(Z.fermer)}</button>
+  <button type="button" class="pn-chercher" aria-keyshortcuts="${e.raccourci.startsWith("⌘") ? "Meta+K" : "Control+K"}">${Z(Q.chercher)}<span>Rechercher</span><kbd>${$(e.raccourci)}</kbd></button>
+  <button type="button" class="pn-fermer" aria-label="Fermer le menu" title="Fermer (Échap)">${Z(Q.fermer)}</button>
 </div>
 <div class="pn-corps"></div>
 <div class="pn-pied"></div>`;
@@ -949,7 +986,7 @@ function gt(e) {
 	});
 	let o = matchMedia("(max-width: 719px)"), s = !1, c = [], u = new URL(location.pathname.endsWith("/") ? "index.html" : "", location.href).href.split("#")[0].split("?")[0], d = !1, f = "", p = (e) => {
 		let t = document.createElement("a");
-		return t.className = "pn-lien", t.href = r + e.href, d || t.href !== u || f && e.id !== f || (t.setAttribute("aria-current", "page"), d = !0), t.innerHTML = `<span class="pages-name">${Q(e.nom)}</span><span class="pages-text">${Q(e.texte)}</span>`, t;
+		return t.className = "pn-lien", t.href = r + e.href, d || t.href !== u || f && e.id !== f || (t.setAttribute("aria-current", "page"), d = !0), t.innerHTML = `<span class="pages-name">${$(e.nom)}</span><span class="pages-text">${$(e.texte)}</span>`, t;
 	};
 	function m() {
 		s = !0;
@@ -960,24 +997,24 @@ function gt(e) {
 			let e = document.createElement("button");
 			e.type = "button", e.className = "pn-groupe", e.id = `pn-o-${t.id}`, e.setAttribute("role", "tab"), e.setAttribute("aria-controls", `pn-p-${t.id}`);
 			let n = t.sections.reduce((e, t) => e + t.entrees.length, 0);
-			e.innerHTML = `<span>${Q(t.nom)}</span><span class="pn-groupe-n" aria-hidden="true">${n}</span>`, e.dataset.groupe = t.id, a.append(e);
+			e.innerHTML = `<span>${$(t.nom)}</span><span class="pn-groupe-n" aria-hidden="true">${n}</span>`, e.dataset.groupe = t.id, a.append(e);
 			let o = document.createElement("div");
 			o.className = "pn-panneau", o.id = `pn-p-${t.id}`, o.setAttribute("role", "tabpanel"), o.setAttribute("aria-labelledby", e.id);
 			let s = t.sections.filter((e) => e.entrees.length).length === 1;
-			o.innerHTML = `<p class="pn-resume">${Q(t.resume)}</p><div class="pn-sections${s ? " pn-sections-seul" : ""}"></div>`;
+			o.innerHTML = `<p class="pn-resume">${$(t.resume)}</p><div class="pn-sections${s ? " pn-sections-seul" : ""}"></div>`;
 			let c = o.querySelector(".pn-sections");
 			for (let e of t.sections) {
 				if (!e.entrees.length) continue;
 				let n = document.createElement("section");
 				n.className = "pn-section";
 				let i = `pn-s-${e.id.replace(/[^a-z0-9-]/gi, "-")}`;
-				n.innerHTML = t.sections.length > 1 ? `<h3 id="${i}">${Q(e.nom)}</h3><ul aria-labelledby="${i}"></ul>` : `<ul aria-label="${Q(t.nom)}"></ul>`;
+				n.innerHTML = t.sections.length > 1 ? `<h3 id="${i}">${$(e.nom)}</h3><ul aria-labelledby="${i}"></ul>` : `<ul aria-label="${$(t.nom)}"></ul>`;
 				let a = n.querySelector("ul");
 				for (let t of e.entrees) {
 					let e = document.createElement("li");
 					if (e.className = "pn-entree", e.append(p(t)), t.studio) {
 						let n = document.createElement("a");
-						n.className = "pn-studio", n.href = r + t.studio, n.setAttribute("aria-label", `Ouvrir ${t.nom} dans le Studio`), n.title = `Ouvrir ${t.nom} dans le Studio`, n.tabIndex = -1, n.innerHTML = X(Z.studio), e.append(n);
+						n.className = "pn-studio", n.href = r + t.studio, n.setAttribute("aria-label", `Ouvrir ${t.nom} dans le Studio`), n.title = `Ouvrir ${t.nom} dans le Studio`, n.tabIndex = -1, n.innerHTML = Z(Q.studio), e.append(n);
 					}
 					a.append(e);
 				}
@@ -1047,18 +1084,18 @@ function gt(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var _t = null, vt = () => _t ??= import("./palette-mA-Ah4A1.js"), yt = { base: "./" }, $ = !1;
-function bt(e) {
+var bt = null, xt = () => bt ??= import("./palette-mA-Ah4A1.js"), St = { base: "./" }, Ct = !1;
+function wt(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-	vt().then((e) => e.basculerPalette(yt, t));
+	xt().then((e) => e.basculerPalette(St, t));
 }
-var xt = () => void vt(), St = (e = Ct()) => o("Mod+K", e).join(" ");
-function Ct() {
+var Tt = () => void xt(), Et = (e = Dt()) => o("Mod+K", e).join(" ");
+function Dt() {
 	return typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
-function wt(e) {
-	if (yt = e, $) return;
-	$ = !0;
+function Ot(e) {
+	if (St = e, Ct) return;
+	Ct = !0;
 	let t = s({ proprietaire: a });
 	t.ajouter({
 		id: "palette",
@@ -1066,37 +1103,37 @@ function wt(e) {
 		libelle: "Palette de commandes",
 		groupe: "Général",
 		dansChamp: !0,
-		action: () => bt()
+		action: () => wt()
 	}), t.ecouter(document);
 }
 // src/pages-nav.ts
-var Tt = i, Et = "\n/* Base commune (presse check : mise en page à 320 px, texte agrandi, mots longs) — en couche basse : les feuilles\n   des pages gardent la main. Un titre peut couper un mot trop long ; le code en ligne aussi ; un bloc de code ne\n   déborde pas de sa colonne ; un curseur offre une cible de 24 px de haut (WCAG 2.2). */\n@layer presse-base {\n  h1, h2, h3, h4 { overflow-wrap: break-word; }\n  code, kbd, samp, .code-inline { overflow-wrap: break-word; }\n  pre { max-width: 100%; min-width: 0; }\n  input[type=\"range\"] { min-height: 24px; }\n  table { max-width: 100%; }\n}\n.pages-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  left: max(10px, env(safe-area-inset-left));\n  min-height: 36px;\n  padding: 0 14px;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: rgba(22, 17, 13, 0.9);\n  color: #efe6d2;\n  font: 500 15px/1 inherit;\n  backdrop-filter: blur(6px);\n  cursor: pointer;\n}\n/* « Ouvrir dans le Studio » (src/studio/) : un lien dans l'en-tête d'une page d'effet, ou une pastille flottante\n   (.presse-studio-flottant, à côté de « Pages ») sur une page plein écran. */\n.presse-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }\n.presse-studio::before { content: \"\"; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; }\n.presse-studio-flottant { position: fixed; top: max(10px, env(safe-area-inset-top)); left: calc(max(10px, env(safe-area-inset-left)) + 92px); z-index: 50; min-height: 36px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: #f6f1e4; color: #16110d; font: 600 13px/1 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif; text-decoration: none; }\n.presse-studio:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n", Dt = "[data-pages-trigger]";
-function Ot(e, t) {
+var kt = i, At = "\n/* Base commune (presse check : mise en page à 320 px, texte agrandi, mots longs) — en couche basse : les feuilles\n   des pages gardent la main. Un titre peut couper un mot trop long ; le code en ligne aussi ; un bloc de code ne\n   déborde pas de sa colonne ; un curseur offre une cible de 24 px de haut (WCAG 2.2). */\n@layer presse-base {\n  h1, h2, h3, h4 { overflow-wrap: break-word; }\n  code, kbd, samp, .code-inline { overflow-wrap: break-word; }\n  pre { max-width: 100%; min-width: 0; }\n  input[type=\"range\"] { min-height: 24px; }\n  table { max-width: 100%; }\n}\n.pages-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  left: max(10px, env(safe-area-inset-left));\n  min-height: 36px;\n  padding: 0 14px;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: rgba(22, 17, 13, 0.9);\n  color: #efe6d2;\n  font: 500 15px/1 inherit;\n  backdrop-filter: blur(6px);\n  cursor: pointer;\n}\n/* « Ouvrir dans le Studio » (src/studio/) : un lien dans l'en-tête d'une page d'effet, ou une pastille flottante\n   (.presse-studio-flottant, à côté de « Pages ») sur une page plein écran. */\n.presse-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }\n.presse-studio::before { content: \"\"; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; }\n.presse-studio-flottant { position: fixed; top: max(10px, env(safe-area-inset-top)); left: calc(max(10px, env(safe-area-inset-left)) + 92px); z-index: 50; min-height: 36px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: #f6f1e4; color: #16110d; font: 600 13px/1 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif; text-decoration: none; }\n.presse-studio:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n", jt = "[data-pages-trigger]";
+function Mt(e, t) {
 	let n = e.documentElement.hasAttribute("data-presse-manuel");
 	for (let r of u) !!r.tot !== t || r.manuel && n || (r.parametre && RegExp(`[?&]${r.parametre}=`).test(location.search) || e.querySelector(r.selecteur)) && r.charger().then((t) => r.armer(t, e));
 }
-function kt(n = "./") {
-	mt(), p(), g(), Ot(document, !0), c(), Ne(), we(), rt(), ze(), _(), Ae(), Ot(document, !1);
+function Nt(n = "./") {
+	_t(), p(), g(), Mt(document, !0), c(), Me(), we(), ot(), He(), _(), ke(), Mt(document, !1);
 	let i = document.createElement("style");
-	i.textContent = Et + ht + r, document.head.append(i);
-	let a = document.querySelector(Dt);
+	i.textContent = At + vt + r, document.head.append(i);
+	let a = document.querySelector(jt);
 	a || (a = document.createElement("button"), a.type = "button", a.className = "pages-pill", a.innerHTML = "Pages <span aria-hidden=\"true\">▾</span>", document.body.prepend(a));
 	let o = document.createElement("nav");
 	o.id = "pages-pop", o.className = "pages-pop", o.setAttribute("popover", ""), o.setAttribute("aria-label", "Pages");
-	let { pied: s } = gt({
+	let { pied: s } = yt({
 		pop: o,
 		trigger: a,
 		base: n,
-		raccourci: St(),
-		ouvrirPalette: (e) => bt(e)
+		raccourci: Et(),
+		ouvrirPalette: (e) => wt(e)
 	});
-	o.querySelector(".pn-chercher").addEventListener("pointerenter", xt, { once: !0 });
+	o.querySelector(".pn-chercher").addEventListener("pointerenter", Tt, { once: !0 });
 	let l = document.createElement("button");
 	l.type = "button", l.className = "pages-debug", l.innerHTML = "<span class=\"pages-name\">Débogage</span><span class=\"pages-text\">Fil de fer, grille, capture vidéo</span>", l.addEventListener("click", () => {
 		o.hidePopover(), t(a);
-	}), s.append(l), e(s, Tt, n), o.addEventListener("toggle", () => s.dispatchEvent(new Event("toggle"))), document.body.append(o), a.setAttribute("popovertarget", "pages-pop"), a.setAttribute("aria-haspopup", "true"), a.setAttribute("aria-controls", "pages-pop"), a.setAttribute("aria-expanded", "false"), wt({
+	}), s.append(l), e(s, kt, n), o.addEventListener("toggle", () => s.dispatchEvent(new Event("toggle"))), document.body.append(o), a.setAttribute("popovertarget", "pages-pop"), a.setAttribute("aria-haspopup", "true"), a.setAttribute("aria-controls", "pages-pop"), a.setAttribute("aria-expanded", "false"), Ot({
 		base: n,
 		ouvrirMenu: () => o.showPopover()
 	});
 }
-kt("../"), n();
+Nt("../"), n();

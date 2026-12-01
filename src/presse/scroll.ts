@@ -28,19 +28,71 @@
  *
  * Un plan GPU (data-gl-img) suit son rectangle à chaque image : transformer
  * l'élément en CSS avec --p transforme aussi ce que peint le GPU.
+ *
+ * --p et --in suivent la position et rien d'autre : là où le navigateur sait
+ * le faire (`@supports` de VUE_SUPPORTS), le CSS les tient seul, par
+ * `animation-timeline: view()` (feuille de route, lot 4c) ; le script ne les
+ * calcule plus, ni ne relit le rectangle à chaque image. Mêmes valeurs, même
+ * sémantique : --p = la plage `cover` (ou `contain` pour `pin`), --in = les
+ * 66 premiers vh de `cover`. Repli, élément par élément (`data-scroll-repli`,
+ * posé par ce module) : navigateur sans ces propriétés, animation de la page
+ * sur l'élément (elle l'emporte sur la nôtre), ou ancêtre qui défile lui-même
+ * (view() le suivrait, et non la fenêtre), ou section épinglée trop courte.
+ * Le calcul par image d'avant reprend. La classe .is-in de `reveal` (une entrée, une fois) reste au script.
  */
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Constante de temps de l'inertie (1/s) : plus grand, plus vif. */
 const EASE = 9;
 
-const CSS = `
+/** La condition commune au CSS (`@supports`) et au script (`CSS.supports`) : les propriétés effectivement écrites. */
+export const VUE_SUPPORTS = "(animation-timeline: view()) and (animation-range: cover 0% cover 66vh)";
+
+export const CSS = `
 html.presse-scroll-doux { scroll-behavior: auto !important; }
 [data-scroll="pin"] { position: relative; }
 [data-scroll="pin"] > :first-child { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
+@property --presse-vue-p { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --presse-vue-in { syntax: "<number>"; inherits: false; initial-value: 0; }
+@keyframes presse-vue-p { from { --presse-vue-p: 0; } to { --presse-vue-p: 1; } }
+@keyframes presse-vue-in { from { --presse-vue-in: 0; } to { --presse-vue-in: 1; } }
+@supports ${VUE_SUPPORTS} {
+  :where([data-scroll]:not([data-scroll-repli])) {
+    --p: var(--presse-vue-p);
+    --in: var(--presse-vue-in);
+    animation: presse-vue-p linear both, presse-vue-in linear both;
+    animation-duration: 1ms, 1ms;
+    animation-duration: auto, auto;
+    animation-timeline: view(), view();
+    animation-range: cover 0% cover 100%, cover 0% cover 66vh;
+  }
+  :where([data-scroll="pin"]:not([data-scroll-repli])) {
+    animation-range: contain 0% contain 100%, cover 0% cover 66vh;
+  }
+}
 `;
 
-type Tracked = { el: HTMLElement; kind: string; on: boolean; last: string };
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+/**
+ * Les valeurs que le CSS tient par view(), calculées comme avant pour le repli (et pour les tests) : `haut` = haut du
+ * rectangle dans l'écran, `h` = sa hauteur, `H` = hauteur de l'écran.
+ *   --p   cover   : 0 quand le haut entre en bas, 1 quand le bas sort en haut ;
+ *         pin     : contain d'une section plus haute que l'écran, 0 quand son haut touche le haut, 1 quand son bas
+ *                   touche le bas ;
+ *   --in  cover 0% → cover 66vh : 0 quand le haut entre en bas, 1 quand il atteint le tiers haut.
+ */
+export function progression(kind: string, haut: number, h: number, H: number) {
+  const p = kind === "pin" ? clamp01(-haut / Math.max(1, h - H)) : clamp01((H - haut) / Math.max(1, H + h));
+  return { p, in: clamp01((H - haut) / (H * 0.66)) };
+}
+
+/** Le navigateur tient-il --p et --in en CSS ? (Hors navigateur : non.) */
+export const vueSupportee = () => typeof globalThis.CSS?.supports === "function" && globalThis.CSS.supports(VUE_SUPPORTS);
+
+/** Un débordement qui fait de l'élément un conteneur de défilement (`clip` et `visible` n'en font pas). */
+export const defile = (ox: string, oy: string) => !/^(visible|clip)$/.test(ox) || !/^(visible|clip)$/.test(oy);
+
+type Tracked = { el: HTMLElement; kind: string; on: boolean; last: string; css: boolean };
 export type ScrollInfo = { y: number; v: number };
 const subs = new Set<(s: ScrollInfo) => void>();
 /** S'abonner au défilement (position, vitesse en px/s), à chaque image où il bouge. */
@@ -55,6 +107,7 @@ export function initScroll() {
   if (started || typeof window === "undefined") return;
   started = true;
   const root = document.documentElement;
+  const vue = vueSupportee();
   const style = document.createElement("style");
   style.dataset.presseScroll = "";
   style.textContent = CSS;
@@ -164,29 +217,72 @@ export function initScroll() {
     },
     { rootMargin: "25% 0px" },
   );
+  /** La plage contain ne correspond au calcul historique que pour une section plus haute que la fenêtre. */
+  function verifierHauteur(t: Tracked) {
+    if (!t.css || t.kind !== "pin" || t.el.offsetHeight > innerHeight + 1) return;
+    t.el.setAttribute("data-scroll-repli", "hauteur");
+    t.css = false;
+    tailles?.unobserve(t.el);
+    io.observe(t.el);
+  }
+  const tailles = vue && typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const t = tracked.find((x) => x.el === target);
+      if (t) verifierHauteur(t);
+    }
+  }) : null;
   const collect = () => {
     // Retirés de la page (le Créateur remplace un bloc) : on les oublie.
     for (let i = tracked.length; i--; ) {
       if (tracked[i]!.el.isConnected) continue;
       io.unobserve(tracked[i]!.el);
+      tailles?.unobserve(tracked[i]!.el);
       tracked.splice(i, 1);
     }
     for (const el of document.querySelectorAll<HTMLElement>("[data-scroll]")) {
       if (tracked.some((t) => t.el === el)) continue;
-      tracked.push({ el, kind: el.dataset.scroll ?? "", on: false, last: "" });
-      io.observe(el);
+      const kind = el.dataset.scroll ?? "";
+      const css = parCss(el);
+      const t = { el, kind, on: false, last: "", css };
+      tracked.push(t);
+      if (css && kind === "pin") {
+        verifierHauteur(t);
+        if (t.css) tailles?.observe(el, { box: "border-box" });
+      }
+      // Tenu par le CSS : le script ne le regarde plus, sauf `reveal` (sa classe, une fois).
+      if (!t.css || kind === "reveal") io.observe(el);
     }
   };
-  const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+  /** Le CSS tient-il cet élément ? Décidé une fois, à son arrivée ; sinon `data-scroll-repli` et le calcul d'avant. */
+  function parCss(el: HTMLElement) {
+    if (!vue) return false;
+    let pourquoi = /\bpresse-vue-p\b/.test(getComputedStyle(el).animationName) ? "" : "animation";
+    const body = document.body;
+    const racine = getComputedStyle(root);
+    const corpsPropage = !defile(racine.overflowX, racine.overflowY);
+    for (let e = el.parentElement; !pourquoi && e && e !== root; e = e.parentElement) {
+      if (e === body && corpsPropage) continue; // son débordement passe à la fenêtre
+      const cs = getComputedStyle(e);
+      if (defile(cs.overflowX, cs.overflowY)) pourquoi = "conteneur";
+    }
+    if (pourquoi) el.setAttribute("data-scroll-repli", pourquoi);
+    return !pourquoi;
+  }
   function update() {
     const H = innerHeight;
     for (const t of tracked) {
       if (!t.on) continue;
+      if (t.css) {
+        if (t.kind !== "reveal" || t.el.classList.contains("is-in")) continue;
+        if (t.el.getBoundingClientRect().top < H * 0.85) {
+          t.el.classList.add("is-in");
+          io.unobserve(t.el);
+          t.on = false;
+        }
+        continue;
+      }
       const r = t.el.getBoundingClientRect();
-      let p: number;
-      if (t.kind === "pin") p = clamp01(-r.top / Math.max(1, r.height - H));
-      else p = clamp01((H - r.top) / Math.max(1, H + r.height));
-      const pin = clamp01((H - r.top) / (H * 0.66));
+      const { p, in: pin } = progression(t.kind, r.top, r.height, H);
       const key = `${p.toFixed(4)}|${pin.toFixed(4)}`;
       if (key === t.last) continue;
       t.last = key;
@@ -208,5 +304,8 @@ export function initScroll() {
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
-  addEventListener("resize", () => kick(200));
+  addEventListener("resize", () => {
+    for (const t of tracked) verifierHauteur(t);
+    kick(200);
+  });
 }
