@@ -11,6 +11,7 @@ import { createServer } from "vite";
 import { relay } from "./server.mjs";
 import { checkWebSnapshots } from "./check-web-snapshots.mjs";
 import { checkRotation } from "./check-rotation.mjs";
+import { checkPairing } from "./check-pairing.mjs";
 
 const dir = await mkdtemp(join(tmpdir(), "carnet-p13-")),
   secret = randomBytes(32).toString("hex");
@@ -42,6 +43,7 @@ try {
     headless: true,
     args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
   });
+  await checkPairing(browser, origin, backend, secret, join(dir, "relay.sqlite3"));
   async function device() {
     const page = await browser.newPage();
     await page.goto(origin + "/p13");

@@ -165,18 +165,72 @@ export async function joinDevice(id: string, secret: string, recover: boolean, s
     if (current()) throw Error("Cet appareil est déjà relié.");
     const v = await loadVault(), rotation = await rotationStatus(id);
     const chain = await openKeyring(v, id, rotation, secret, recover);
-    const link: Link = {
-      id,
-      root: hex(chain.slice(-32)),
-      stream: hex(random(16)),
-      seen: {},
-      fingerprint: "",
-    };
-    if (rotation.version === 1) save(link);
-    else {
-      if (!store) throw Error(appareils.journalReponse);
-      await installKeyring(store, link, rotation, v, chain, true);
-    }
+    await joinWithKeyring(id, rotation, v, chain, store);
+  });
+}
+
+async function joinWithKeyring(id: string, rotation: Rotation, vault: Vault, chain: Uint8Array, store?: Store) {
+  const link: Link = {
+    id,
+    root: hex(chain.slice(-32)),
+    stream: hex(random(16)),
+    seen: {},
+    fingerprint: "",
+  };
+  if (rotation.version === 1) save(link);
+  else {
+    if (!store) throw Error(appareils.journalReponse);
+    await installKeyring(store, link, rotation, vault, chain, true);
+  }
+}
+
+type PairingVersion = Pick<Rotation, "generation" | "version">;
+
+export async function pairingRequest(id: string, path: string, token: string, method = "GET", body?: object): Promise<Record<string, unknown> | null> {
+  const reply = await request(id, `pair/${path}`, token, method, body && JSON.stringify(body), [400, 403, 404, 409, 429]);
+  if (reply.status === 404) throw Error(appareils.appairageExpire);
+  if (reply.status === 409) throw Error(appareils.appairageIndisponible);
+  if (reply.status === 429) throw Error(appareils.appairageLimite);
+  if (!reply.ok) throw Error(appareils.appairageRefuse);
+  if (reply.status === 204) return null;
+  const parsed: unknown = await reply.json();
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw Error(appareils.journalReponse);
+  return parsed as Record<string, unknown>;
+}
+
+export async function pairingOwner(store: Store) {
+  const link = current();
+  if (!link) throw Error(appareils.relierDabord);
+  const status = await rotationStatus(link.id);
+  const { chain, token, version } = await session(link, store);
+  chain.fill(0);
+  if (status.phase !== "ready" || status.version > version) throw new JournalUnlockRequired(status.phase === "pending");
+  if (status.version !== version) throw Error(appareils.journalReponse);
+  return {
+    id: link.id, generation: status.generation, version, token,
+    withKeyring: (seal: (chain: Uint8Array) => Promise<string>) => lock(async () => {
+      const active = current();
+      if (active?.id !== link.id || active.stream !== link.stream) throw Error(appareils.rotationLienModifie);
+      const fresh = await store.rotationKeys(link.id) ?? bytes(link.root);
+      try {
+        if (fresh.length !== version * 32) throw Error(appareils.appairageIndisponible);
+        return await seal(fresh);
+      } finally { fresh.fill(0); }
+    }),
+  };
+}
+
+export async function joinPairedDevice(id: string, offered: PairingVersion, chain: Uint8Array, store: Store) {
+  return lock(async () => {
+    if (current()) throw Error(appareils.appairageDejaRelie);
+    const rotation = await rotationStatus(id);
+    if (rotation.phase !== "ready" || rotation.generation !== offered.generation || rotation.version !== offered.version
+      || chain.length !== rotation.version * 32) throw Error(appareils.appairageIndisponible);
+    const vault = await loadVault();
+    // Vérifie aussi le jeton du trousseau avant de marquer le carnet lié, y compris en v1.
+    const token = vault.dataToken(bytes(id), chain);
+    await request(id, "?prefix=log%2F", token);
+    await joinWithKeyring(id, rotation, vault, chain, store);
   });
 }
 

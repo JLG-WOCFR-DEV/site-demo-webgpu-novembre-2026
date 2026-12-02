@@ -1818,6 +1818,17 @@ async function exchangeDevices(manual = false) {
     if (reopen) reopen.hidden = !vaultLocked;
   }
 }
+async function openDevicePairing(anchor: HTMLElement, mode: "offer" | "claim", link?: string) {
+  if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
+  const { pairingDialog } = await import("./pairing-ui.ts");
+  if (document.querySelector(".cn-pair-dialog[open]")) return;
+  if (!(await pairingDialog(anchor, store, mode, link))) return;
+  if (mode === "offer") toast(appareils.appairageEnvoye);
+  else {
+    toast(appareils.appairageRelie);
+    await exchangeDevices(true);
+  }
+}
 async function openBackupPanel(anchor: HTMLElement) {
   document.querySelector(".cn-bkpanel")?.remove();
   const panel = document.createElement("div");
@@ -1873,6 +1884,7 @@ async function openBackupPanel(anchor: HTMLElement) {
       return;
     }
     if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
+    if (action === "offer" || action === "claim") return openDevicePairing(anchor, action);
     if (action === "reopen") {
       const book = d.linkedId();
       if (!book) throw Error(appareils.relierDabord);
@@ -1953,12 +1965,14 @@ async function openBackupPanel(anchor: HTMLElement) {
   const linked = Boolean(localStorage.getItem("carnet.sync.v1"));
   const actions = linked
     ? [
+        ["offer", appareils.appairageInviter],
         ["now", appareils.maintenant],
         ["reopen", appareils.rotationRouvrir],
         ["quit", appareils.deconnecter],
       ]
     : [
         ["create", appareils.synchroniser],
+        ["claim", appareils.appairageRejoindre],
         ["join", appareils.rejoindre],
         ["recover", appareils.recuperer],
       ];
@@ -2263,6 +2277,8 @@ async function startCloud() {
 /* ───── Démarrage ───── */
 const V0 = "carnet.v0";
 async function boot() {
+  const pairingLink = location.hash.startsWith("#appairage-")
+    ? (await import("./pairing.ts")).takePairingLink() : undefined;
   core = await createCore();
   $("#cn-reload").addEventListener("click", () => location.reload());
   const opened = await Store.open(core, {
@@ -2308,6 +2324,7 @@ async function boot() {
     let report: { imported: number; merged_copies: number } | null = null;
     const filled = await store.initOnce(() => {
       if (v0) report = core.importV0(v0);
+      else if (pairingLink) setSample(false);
       else {
         setSample(true);
         seed(core);
@@ -2359,6 +2376,17 @@ async function boot() {
   }
   if (seeded) decorateSample();
   mobileTools();
+  const openIncomingPairing = (link: string) => {
+    const main = $("#cn-main");
+    main.tabIndex = -1;
+    void openDevicePairing(main, "claim", link).catch(e => toast(e instanceof Error ? e.message : String(e)));
+  };
+  if (pairingLink) openIncomingPairing(pairingLink);
+  window.addEventListener("hashchange", async () => {
+    if (!location.hash.startsWith("#appairage-")) return;
+    const link = (await import("./pairing.ts")).takePairingLink();
+    if (link) openIncomingPairing(link);
+  });
   if (incomingShare) void takeMobileShare(incomingShare).catch(e => toast(String(e)));
   void import("./mobile-tools.ts").then(m => m.reminders(() => core, () => !readOnly, toast));
   void startCloud();

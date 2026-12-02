@@ -446,7 +446,16 @@ coffre courant vérifie l’instantané, puis enregistre ensemble les nouvelles 
 différence à envoyer dans un nouveau flux. Ce recalage est transactionnel sur le bureau et dans le navigateur.
 Les médias gardent leur identifiant et restent lisibles avec le trousseau.
 
+Dans Sauvegardes, le navigateur déjà relié crée une invitation valable cinq minutes. Le QR et le lien
+transmettent l’identifiant du carnet, celui de la boîte aux lettres, un jeton d’invitation et la clé publique
+X25519 de l’émetteur. Le nouvel appareil ouvre le lien sur la même origine et réserve la boîte avec sa propre
+clé publique. L’échange X25519 et HKDF lient le code court et la clé d’envoi au carnet, à la boîte, à la
+génération et aux deux clés publiques. L’émetteur confirme le code avant de déposer le trousseau chiffré
+en AES-GCM. Le destinataire confirme à son tour, vérifie le trousseau, puis rejoint le journal avec son
+propre flux. Le relais conserve des vérificateurs distincts pour réclamer l’invitation et lire la réponse.
+Le lien est retiré de la barre d’adresse à l’ouverture. Une rotation invalide immédiatement la boîte aux lettres.
+
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
-| Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |
+| Appairage et mesures | Porter l’appairage X25519 dans l’application de bureau, ajouter les noms des appareils, contrôler le schéma des pages et lancer le banc Argon2id sur le téléphone de référence. |

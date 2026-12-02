@@ -30,10 +30,63 @@ async function body(req, limit) {
 }
 
 const initialRotation = { generation: "0000000000000001", version: 1, phase: "ready", snapshot: null };
+const pairingPath = /^pair\/([0-9a-f]{32})(?:\/(claim|answer))?$/;
+const pairingLifetime = 5 * 60 * 1000;
 
 function parseJson(bytes) {
   try { return JSON.parse(bytes); }
   catch { fail(400); }
+}
+
+/** Boîte aux lettres courte, distincte du journal et réservée à un seul demandeur. */
+function pairDevice(db, id, mailbox, action, method, writer, same, rotation, payload) {
+  if (rotation.phase !== "ready") fail(409);
+  const now = Date.now();
+  if (method === "POST" && !action) {
+    if (!writer) fail(403);
+    const offer = parseJson(payload);
+    if (offer?.generation !== rotation.generation) fail(409);
+    if (typeof offer.invite !== "string" || !hex.test(offer.invite)) fail(400);
+    db.prepare("DELETE FROM pairings WHERE expires<=?").run(now);
+    if (db.prepare("SELECT count(*) AS total FROM pairings WHERE book=?").get(id).total >= 8) fail(429);
+    const expires = now + pairingLifetime;
+    if (!db.prepare("INSERT OR IGNORE INTO pairings(book,mailbox,generation,expires,invite) VALUES(?,?,?,?,?)")
+      .run(id, mailbox, rotation.generation, expires, Buffer.from(offer.invite, "hex")).changes) fail(409);
+    return { remaining: pairingLifetime };
+  }
+
+  const record = db.prepare("SELECT * FROM pairings WHERE book=? AND mailbox=? AND generation=? AND expires>?")
+    .get(id, mailbox, rotation.generation, now);
+  if (!record) fail(404);
+  if (method === "POST" && action === "claim") {
+    if (!same(record.invite)) fail(403);
+    const claim = parseJson(payload);
+    if (![claim?.peer, claim?.pickup].every(v => typeof v === "string" && hex.test(v))) fail(400);
+    const pickup = Buffer.from(claim.pickup, "hex");
+    if (record.peer && (record.peer !== claim.peer || !timingSafeEqual(record.pickup, pickup))) fail(409);
+    if (!record.peer) db.prepare("UPDATE pairings SET peer=?,pickup=? WHERE book=? AND mailbox=?").run(claim.peer, pickup, id, mailbox);
+    return { generation: rotation.generation, version: rotation.version, remaining: record.expires - now };
+  }
+  if (method === "GET" && !action) {
+    if (writer) return { peer: record.peer };
+    if (same(record.pickup)) return { sealed: record.sealed };
+    fail(403);
+  }
+  if (method === "DELETE" && !action) {
+    if (!writer && !same(record.pickup)) fail(403);
+    db.prepare("DELETE FROM pairings WHERE book=? AND mailbox=?").run(id, mailbox);
+    return null;
+  }
+  if (!writer) fail(403);
+  if (method === "POST" && action === "answer") {
+    const answer = parseJson(payload);
+    if (!record.peer || record.peer !== answer?.peer) fail(409);
+    const size = 2 * (12 + 16 + 32 * rotation.version);
+    if (typeof answer.sealed !== "string" || answer.sealed.length !== size || !/^[0-9a-f]+$/.test(answer.sealed)) fail(400);
+    if (!record.sealed) db.prepare("UPDATE pairings SET sealed=? WHERE book=? AND mailbox=?").run(answer.sealed, id, mailbox);
+    return null;
+  }
+  fail(405);
 }
 
 function hexBytes(raw) {
@@ -140,7 +193,10 @@ export function relay(filename, provision) {
     CREATE TABLE IF NOT EXISTS objects(book TEXT, path TEXT, bytes BLOB NOT NULL, deleted INTEGER, PRIMARY KEY(book,path));
     CREATE TABLE IF NOT EXISTS journal_migrations(book TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS journal_rotations(book TEXT PRIMARY KEY, generation TEXT NOT NULL, version INTEGER NOT NULL,
-      phase TEXT NOT NULL, snapshot TEXT);`);
+      phase TEXT NOT NULL, snapshot TEXT);
+    CREATE TABLE IF NOT EXISTS pairings(book TEXT, mailbox TEXT, generation TEXT NOT NULL, expires INTEGER NOT NULL,
+      invite BLOB NOT NULL, peer TEXT, pickup BLOB, sealed TEXT, PRIMARY KEY(book,mailbox));
+    CREATE INDEX IF NOT EXISTS pairings_expiration ON pairings(expires);`);
   const migrated = db.prepare("SELECT 1 FROM journal_migrations WHERE book=?");
   const rotationFor = db.prepare("SELECT generation,version,phase,snapshot FROM journal_rotations WHERE book=?");
   const server = createServer(async (req, res) => {
@@ -160,6 +216,7 @@ export function relay(filename, provision) {
       const migration = key === "transport";
       const maintenance = key === "maintenance";
       const rotationControl = key === "rotation";
+      const pairing = pairingPath.exec(key);
       if (rotationControl && (req.method === "POST" || req.method === "PUT")) {
         const owner = db.prepare("SELECT admin FROM books WHERE id=?").get(id);
         if (!same(owner?.admin)) fail(403);
@@ -176,6 +233,7 @@ export function relay(filename, provision) {
       else if (rotationControl && req.method === "POST") payload = await body(req, 256 * 1024);
       else if (rotationControl && req.method === "PUT") payload = await body(req, maxBytes + 1024 * 1024 + 128);
       else if (maintenance && req.method === "POST") payload = await body(req, 128 * 1024);
+      else if (pairing && req.method === "POST") payload = await body(req, pairing[2] === "answer" ? 256 * 1024 : 512);
       else if (control || req.method === "PUT") payload = await body(req, control ? 8192 : maxBytes);
       // Aucun await entre la vérification des jetons et la fin de la transaction.
       db.exec("BEGIN IMMEDIATE");
@@ -193,6 +251,7 @@ export function relay(filename, provision) {
           } else {
             if (!admin) fail(403);
             if (migrated.get(id)) fail(409);
+            db.prepare("DELETE FROM pairings WHERE book=?").run(id);
           }
           let v;
           try {
@@ -247,10 +306,22 @@ export function relay(filename, provision) {
           } else {
             if (!admin) fail(403);
             if (!migrated.get(id)) fail(409);
-            if (req.method === "POST") openRotation(db, id, book, rotation, payload);
+            if (req.method === "POST") {
+              openRotation(db, id, book, rotation, payload);
+              db.prepare("DELETE FROM pairings WHERE book=?").run(id);
+            }
             else if (req.method === "PUT") finishRotation(db, id, rotation, payload);
             else fail(405);
             status = 204;
+          }
+        } else if (pairing) {
+          if (!book) fail(404);
+          if (!digest) fail(403);
+          const value = pairDevice(db, id, pairing[1], pairing[2], req.method, writer, same, rotation, payload);
+          if (value === null) status = 204;
+          else {
+            res.setHeader("Content-Type", "application/json");
+            result = JSON.stringify(value);
           }
         } else if (maintenance) {
           if (!book) fail(404);
@@ -376,7 +447,8 @@ export function relay(filename, provision) {
     () => db.exec(`DELETE FROM objects WHERE deleted<=unixepoch()-2592000
         AND path NOT GLOB 'log/*' AND path NOT GLOB 'snap/*' AND path NOT GLOB 'meta/*';
       UPDATE objects SET bytes=X'' WHERE deleted<=unixepoch()-2592000 AND length(bytes)>0
-        AND (path GLOB 'log/*' OR path GLOB 'snap/*' OR path GLOB 'meta/*');`),
+        AND (path GLOB 'log/*' OR path GLOB 'snap/*' OR path GLOB 'meta/*');
+      DELETE FROM pairings WHERE expires<=unixepoch()*1000;`),
     3600000,
   );
   clean.unref();

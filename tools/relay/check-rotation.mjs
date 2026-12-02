@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { join, resolve } from "node:path";
+import { acceptInvitation, finishPairing, invitationFields, openInvitation } from "./check-pairing.mjs";
 
 async function personal(browser, origin) {
   const page = await browser.newPage();
@@ -25,7 +26,7 @@ async function openBackups(page) {
 
 export async function checkRotation(browser, origin, backend, provision, dir, native) {
   const page = await browser.newPage();
-  let web, freshWeb;
+  let web, freshWeb, pairedWeb;
   let fault = "";
   let beforeBarrier;
   const proxy = createServer((incoming, outgoing) => {
@@ -275,6 +276,15 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
       return (await loadVault()).dataToken(bytes, chain);
     }, id);
     const webPhrase = "corail figuier rossignol poudre averse bruyère";
+    const obsoleteLink = await freshWeb.evaluate(async () => {
+      const { offerPairing } = await import("/src/carnet/pairing.ts");
+      return (await offerPairing(window.__carnet.store)).link;
+    });
+    const obsolete = invitationFields(obsoleteLink);
+    const obsoleteClaim = () => fetch(`${backend}${obsolete.path}/claim`, {
+      method: "POST", headers: { Authorization: `Bearer ${obsolete.capability}` },
+      body: JSON.stringify({ peer: randomBytes(32).toString("hex"), pickup: randomBytes(32).toString("hex") }),
+    });
     await openBackups(freshWeb);
     await freshWeb.getByRole("button", { name: "Renouveler la clé", exact: true }).click();
     const rotate = freshWeb.getByRole("dialog", { name: "Renouveler la clé", exact: true });
@@ -298,6 +308,7 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     await revoke.click();
     await rotate.getByRole("status").getByText(/Rouvre Sauvegardes/).waitFor();
     assert.deepEqual(await status(), { version: 4, generation: "0000000000000004", phase: "pending", snapshot: null });
+    assert.equal((await obsoleteClaim()).status, 409);
     assert.equal((await fetch(`${publicBase}?prefix=log%2F`, { headers: { Authorization: `Bearer ${retiredWebToken}` } })).status, 403);
     await freshWeb.unroute(action);
 
@@ -314,6 +325,16 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.equal(fourth.phase, "ready");
     assert.ok(fourth.snapshot);
     await syncWeb(freshWeb);
+    assert.equal((await obsoleteClaim()).status, 404);
+    const freshOffer = await openInvitation(freshWeb);
+    pairedWeb = await personal(browser, origin);
+    await pairedWeb.waitForFunction(() => !localStorage.getItem("carnet.sample"));
+    const samePage = new URL(pairedWeb.url());
+    samePage.hash = new URL(freshOffer.url).hash;
+    await finishPairing(freshOffer.dialog, await acceptInvitation(pairedWeb, samePage.href));
+    assert.equal(await pairedWeb.evaluate(async id => (await window.__carnet.store.rotationKeys(id)).length, id), 128);
+    await pairedWeb.waitForFunction(() => window.__carnet.core.all().some(e => e.text === "Note web restée dans la file"));
+    console.log("OK · invitation invalidée par la rotation, nouvel appareil appairé avec le trousseau v4 et son instantané.");
     // Le bureau installe et vérifie le corps de rotation produit par le navigateur.
     await fresh(["--sync-unlock"], `${webPhrase}\n`);
     await fresh(["--sync"]);
@@ -332,6 +353,7 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
   } finally {
     await web?.close();
     await freshWeb?.close();
+    await pairedWeb?.close();
     await page.close();
     proxy.closeAllConnections();
     await new Promise(resolve => proxy.close(resolve));
