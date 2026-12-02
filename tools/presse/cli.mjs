@@ -4,13 +4,15 @@
 // en est l'autre face). `presse --aide` pour l'aide.
 //
 // Codes de sortie : 0 succès ; 1 constat (erreurs de validation, budget dépassé avec --strict, ajout qui introduit
-// une erreur) ; 2 demande refusée (commande, option, effet ou réglage inconnu, chemin hors du dépôt) ; 3 introuvable
-// (page, build) ; 4 erreur interne.
+// une erreur, doctor : erreur ou alerte avec --strict) ; 2 demande refusée (commande, option, effet ou réglage
+// inconnu, chemin hors du dépôt) ; 3 introuvable (page, build ; doctor --navigateur : Playwright, navigateur) ;
+// 4 erreur interne.
 import fs from "node:fs";
 import path from "node:path";
 import * as coeur from "./coeur.ts";
 import { rapport } from "../valider/valider.ts";
 import { tableauBudgets } from "../valider/budget.ts";
+import { codeDoctor, diagnostiquerPage, integrerObservation, texteDoctor } from "./doctor.ts";
 
 const AIDE = `presse — le framework Presse en ligne de commande (registre : src/registre/effets.ts)
 
@@ -29,6 +31,19 @@ Lecture
   budget [page] [--strict]          le budget JS gzip par page (lu sur le dernier build : npm run build)
   audit [page]                      le lint statique du mouvement (une page, ou tout le dépôt)
 
+Diagnostic
+  doctor <page> [--strict]          une page : effets sollicités, constats, budget JS (build), ressources déclarées
+      --navigateur                  et ce qu'un navigateur local observe (dist/ servi en local, réseau externe
+                                    bloqué) : requêtes par genre, octets transférés, FCP, démarrage WebGPU, repli
+                                    sans WebGPU — demande npm run build et Playwright ; sinon rien n'est lancé
+      --visites gpu,repli           les visites (défaut : les deux ; repli = navigator.gpu retiré)
+      --canal <c>                   chrome (défaut ; le Chromium fourni n'a pas WebGPU sous Windows), msedge, chromium
+      --delai <ms>                  attente maximale du chargement et de la première image GPU (défaut 15000)
+      --defiler                     défiler jusqu'en bas (effets armés à la visibilité)
+      --fenetre                     navigateur avec fenêtre
+                                    code 1 : une erreur, ou une alerte avec --strict ; code 3 : page, build,
+                                    Playwright ou navigateur introuvable (avec --navigateur)
+
 Écriture
   ajouter <page> <effet>            ajoute un effet à une page — APERÇU (diff) par défaut, rien n'est écrit
       --option <cle>=<valeur>       un réglage de la fiche (clé ou attribut data-*), répétable
@@ -46,8 +61,8 @@ Serveur MCP (stdio) : node tools/presse/mcp.mjs  —  dans Claude Code : claude 
 Codes de sortie : 0 succès · 1 constat (erreurs, dépassement avec --strict, ajout fautif) · 2 refus (inconnu, chemin)
 · 3 introuvable (page, build) · 4 erreur interne`;
 
-const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie"]);
-const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--forcer", "--aide", "-h"]);
+const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie", "--visites", "--canal", "--delai"]);
+const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--forcer", "--aide", "-h", "--navigateur", "--defiler", "--fenetre"]);
 
 /** Les arguments : positionnels, drapeaux, options à valeur (`--x v` ou `--x=v`), `--option` répétable. */
 function lireArgs(argv) {
@@ -176,6 +191,26 @@ async function main() {
       });
       return 0;
     }
+    case "doctor": {
+      const statique = diagnostiquerPage(racine, un("page"));
+      const avecNavigateur = drap.has("--navigateur");
+      for (const o of ["--visites", "--canal", "--delai"]) if (!avecNavigateur && val.has(o)) throw new coeur.ErreurPresse("usage", `${o} demande --navigateur`);
+      for (const o of ["--defiler", "--fenetre"]) if (!avecNavigateur && drap.has(o)) throw new coeur.ErreurPresse("usage", `${o} demande --navigateur`);
+      let r = statique;
+      if (avecNavigateur) {
+        const visites = String(val.get("--visites") ?? "gpu,repli").split(",").map((x) => x.trim()).filter(Boolean);
+        if (!visites.length || visites.some((x) => x !== "gpu" && x !== "repli") || new Set(visites).size !== visites.length) throw new coeur.ErreurPresse("usage", "--visites : gpu, repli ou gpu,repli");
+        const delai = Number(val.get("--delai") ?? 15000);
+        if (!Number.isInteger(delai) || delai < 1000 || delai > 120000) throw new coeur.ErreurPresse("usage", "--delai : un entier de 1000 à 120000 (ms)");
+        const canal = val.get("--canal") ?? "chrome";
+        if (!["chrome", "chrome-beta", "chrome-canary", "msedge", "chromium"].includes(canal)) throw new coeur.ErreurPresse("usage", "--canal : chrome, chrome-beta, chrome-canary, msedge ou chromium");
+        const { observer } = await import("./doctor-navigateur.mjs");
+        const obs = await observer({ racine, page: statique.page, canal, visites, delaiMs: delai, defiler: drap.has("--defiler"), fenetre: drap.has("--fenetre") });
+        r = integrerObservation(statique, obs, racine);
+      }
+      afficher(r, () => texteDoctor(r));
+      return codeDoctor(r, drap.has("--strict"));
+    }
     case "ajouter": {
       const [page, effet] = reste;
       if (!page || !effet) throw new coeur.ErreurPresse("usage", "ajouter <page> <effet> [--option cle=valeur …] (presse --aide)");
@@ -238,7 +273,7 @@ async function main() {
       return 0;
     }
     default:
-      throw new coeur.ErreurPresse("usage", `commande inconnue : ${cmd} (presse --aide)`, ["effets", "effet", "chercher", "parametres", "valider", "courbes", "budget", "audit", "ajouter", "installer-skill"].find((c) => c.startsWith(cmd.slice(0, 3))) ?? null);
+      throw new coeur.ErreurPresse("usage", `commande inconnue : ${cmd} (presse --aide)`, ["effets", "effet", "chercher", "parametres", "valider", "courbes", "budget", "audit", "doctor", "ajouter", "installer-skill"].find((c) => c.startsWith(cmd.slice(0, 3))) ?? null);
   }
 }
 

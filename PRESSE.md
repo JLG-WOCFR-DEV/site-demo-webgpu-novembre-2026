@@ -244,6 +244,7 @@ l'en-tête de npm) — `--json` sur toutes les commandes, `--aide` pour l'aide :
 | `courbes [<courbe> [t…]]` | les préréglages ; une courbe (nom, `cubic-bezier()`, `steps()`, `linear()`) évaluée en t |
 | `budget [page]` | le budget JS gzip (dernier build) ; `--strict` |
 | `audit [page]` | le lint statique du mouvement (une page, ou tout le dépôt comme `npm run mouvement:audit`) |
+| `doctor <page>` | le diagnostic d'une page : effets sollicités (registre), constats du validateur, budget JS (build), ressources déclarées ; **`--navigateur`** : ce qu'un navigateur local observe ; `--strict` |
 | `ajouter <page> <effet>` | **aperçu** (diff unifié) de l'ajout ; `--option cle=valeur` (clé de la fiche ou attribut), `--sur <sélecteur>` (poser sur un élément existant ; sinon la démo de la fiche est insérée à la fin de `--dans`, défaut `main`), `--css` (la feuille de la démo dans `<head>`), **`--ecrire`** pour écrire |
 | `installer-skill [--cible d]` | copie `.claude/skills/presse-page/` dans `d` et y écrit (ou complète) `.mcp.json` |
 
@@ -251,8 +252,24 @@ l'en-tête de npm) — `--json` sur toutes les commandes, `--aide` pour l'aide :
 et après, et liste les constats que l'ajout fait naître ; il **refuse d'écrire** si l'ajout introduit une erreur
 (typiquement : effet `manuel` sur une page `data-presse-manuel` qui ne l'importe pas) — `--forcer` pour passer outre,
 en terminal seulement. Juste avant d'écrire, la page doit être identique à celle de l'aperçu (empreinte SHA-256).
-Codes de sortie : 0 succès · 1 constat (erreur de validation, dépassement avec `--strict`, ajout fautif) · 2 refus
-(commande, option, effet ou réglage inconnu, chemin) · 3 introuvable (page, build) · 4 erreur interne.
+Codes de sortie : 0 succès · 1 constat (erreur de validation, dépassement avec `--strict`, ajout fautif, `doctor`) ·
+2 refus (commande, option, effet ou réglage inconnu, chemin) · 3 introuvable (page, build ; `doctor --navigateur` :
+Playwright, navigateur) · 4 erreur interne.
+
+**`doctor`** sépare deux natures de chiffres. *Déclaratif*, sans navigateur : les effets dont le sélecteur du registre
+répond au HTML source (coût GPU estimé, JS de `couts.json`), les constats du validateur, le budget JS gzip mesuré sur
+le manifeste du dernier build (`tools/valider/budget.ts` ; « non mesuré » sans build) et les ressources que le HTML
+construit et ses feuilles référencent (octets sur disque). *Observé*, avec `--navigateur` seulement (Playwright n'est
+pas requis sans lui) : `dist/` servi en local sans compression, réseau externe bloqué et rapporté, Chrome installé
+(`--canal chromium|msedge…`), deux visites (`--visites gpu,repli` ; `repli` retire `navigator.gpu`) — requêtes par
+genre (JS, CSS, fontes, images, vidéo…), octets transférés, JS recompressé gzip pour le comparer au budget, effets
+réellement chargés, FCP, adaptateur (logiciel signalé), premier rendu WebGPU estimé, `gl-on` et rendu du moteur de page,
+texte visible sans WebGPU. Une mesure que l'environnement ne donne pas est listée « non mesuré », avec sa raison.
+Gravités : *erreur* (constat d'erreur, exception, ressource manquante, `gl-on` ou page vide sans WebGPU), *alerte*
+(avertissement, budget dépassé ou non mesuré, build plus ancien que les sources, adaptateur logiciel, console, requête
+externe), *info*. Code 1 sur une erreur, ou une alerte avec `--strict` ; code 3 si le build, Playwright ou le
+navigateur manquent en `--navigateur`.
+Le délai GPU est estimé au rappel `requestAnimationFrame` après acquisition de la texture. Il ne vérifie pas les pixels à l’écran.
 
 **Chemins** (les deux faces) : relatifs à la racine sans segment `..`, ou absolus dans le dépôt ; une page HTML (ou une
 feuille CSS) à la racine ou sous `src/` ; ni dossier caché, ni `node_modules`, `dist`, `public`, ni lien symbolique qui

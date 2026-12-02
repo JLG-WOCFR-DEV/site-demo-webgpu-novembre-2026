@@ -255,8 +255,8 @@ Décisions :
   un processus à part, sauté sans adaptateur). **Pas fait** : rendu d'une image par effet avec textures synthétiques ;
   WebGPU à l'écran dans Chromium (canvas vide avec SwiftShader) ; primitives de comportement partagées (roving focus,
   listbox + typeahead, reorder, viewport) extraites de l'existant ; contrat ARIA / actions du Studio avec tests par
-  rôles ; `presse doctor` ; comparaison avec `@vgpu/wgsl-std`. UI SDK (bêta) : à lire comme spécification, pas comme
-  dépendance.
+  rôles ; comparaison avec `@vgpu/wgsl-std` (`presse doctor` : lot 10, plus bas). UI SDK (bêta) : à lire comme
+  spécification, pas comme dépendance.
 - **E7b CLI `presse` et serveur MCP.** **Fait (2026-11-25).**
   - Cœur commun `tools/presse/coeur.ts` (pur : lecture du dépôt seulement) : `listerEffets`, `decrireEffet`,
     `chercher` (la recherche floue de la palette), `parametresEffet`, `valider` (tools/valider), `courbes` /
@@ -282,6 +282,38 @@ Décisions :
     les attributs principaux ; il n'ajoute pas l'`import` d'un effet `manuel` sur une page `data-presse-manuel` (il le
     signale et refuse d'écrire) ; pas de retrait d'effet ; budget lu sur le dernier build (pas de build à la demande) ;
     le serveur ne gère ni annulation ni notifications de progression ; un lot JSON-RPC reçoit des réponses séparées.
+- **Lot 10 — `presse doctor <page>`.** **Fait (2026-12-02).** Le diagnostic d'une page, dans la CLI.
+  - Cœur pur `tools/presse/doctor.ts`. *Déclaratif*, sans navigateur : effets du registre dont le sélecteur répond au
+    HTML source (éléments, coût GPU estimé, JS de `couts.json`, effet `manuel` sur page `data-presse-manuel`), constats
+    du validateur, budget JS gzip mesuré sur le manifeste du build (`budgetPage` de `tools/valider/budget.ts`, avec la
+    liste des fichiers), ressources référencées par le HTML construit et par ses feuilles (`url()` : fontes), poids sur
+    disque ; alertes : pas de build, page hors `vite.config.ts`, build plus ancien que les sources, ressource externe ;
+    erreur : ressource déclarée absente de `dist/`.
+  - *Observé*, seulement avec `--navigateur` (`tools/presse/doctor-navigateur.mjs`, Playwright importé à la demande) :
+    recette de `mesurer-demarrage.mjs` raccourcie — `dist/` servi sur 127.0.0.1 sans compression ni cache, toute
+    requête hors de ce serveur bloquée et rapportée, Chrome installé (`--canal`), contexte neuf par visite, sonde
+    `addInitScript` sans toucher aux pages. Visites `gpu` et `repli` (`navigator.gpu` retiré) : requêtes par genre et
+    octets transférés (`Request.sizes()`), JS servi recompressé gzip -9 (comparable au budget), effets réellement
+    chargés (fichiers du manifeste), FCP, DCL, load, adaptateur (logiciel signalé), premier rendu WebGPU estimé (tout canvas),
+    `gl-on` et image du moteur de page, texte visible, exceptions, console, erreurs WebGPU non capturées ; `--defiler`
+    pour les effets armés à la visibilité. Une mesure absente est « non mesuré » avec sa raison, jamais estimée.
+  - Sorties : texte français ou `--json` (le même rapport) ; code 1 sur une erreur, ou une alerte avec `--strict` ;
+    2 refus (option sans `--navigateur`, `--visites`, `--delai`, `--canal` invalides) ; 3 page, build, Playwright ou
+    navigateur introuvable. Tests `tools/presse/doctor.test.ts` (7, sans navigateur : copie temporaire du dépôt, build
+    factice, observations données en dur pour le succès, l'échec et l'absence de GPU, CLI lancée).
+  - Mesuré (Chrome 158, NVIDIA, sans fenêtre ; ~20 s par page) : goo.html — budget 64,7 ko, 29 requêtes, 330 ko
+    transférés, première image WebGPU 905 ms (composant, pas de moteur de page) ; index.html — image du moteur 1 726 ms,
+    3,0 Mo avec GPU contre 1,2 Mo sans ; presse.html — 231,7 ko de JS réellement chargé pour 173,5 ko au budget
+    (`menu-organique` posé par script) ; vitrine.html — **275,8 ko de JS chargé pour un budget de 250 ko** (161,1 ko
+    au budget statique : `verre` posé par script), alerte ; repli : aucune page n'y pose `gl-on`. Échec provoqué (copie
+    dont le `goo.html` construit lève, demande une image absente et une feuille externe, pose `gl-on`) : 6 erreurs,
+    code 1. Chromium fourni (`--canal chromium`, 151) : adaptateur obtenu, aucune image présentée → alerte.
+  - **Limites** : pas d'outil MCP `doctor` ; une page à la fois ; le serveur local ne compresse pas (octets bruts ;
+    seul le JS est recompressé) ; l'absence réelle de GPU n'a pas été vue (machine avec GPU) : la visite `repli` la
+    simule, les états « WebGPU absent » et « adaptateur nul » sont couverts par les tests ; sans `--defiler` les effets
+    hors du premier écran peuvent ne pas être chargés (signalé en info). Le délai GPU utilise le rappel de rendu
+    après acquisition de la texture, sans vérification des pixels ; pas de LCP, de temps GPU ni de mémoire ;
+    les ressources déclarées ne suivent pas les `import()` CSS ni les `url()` des styles en ligne.
 - **M1 Mouvement : jetons et lint.** **Fait (2026-11-25).** Trois courbes `ui-sortie`, `ui-ecran`, `tiroir` (famille
   « interface » de `courbes.ts`, éditeur de courbe, validateur) et `src/presse/jetons-mouvement.css`
   (`--presse-ease-sortie|ecran|tiroir`) ; lint statique `tools/valider/mouvement-statique.ts` branché à `npm run valider`

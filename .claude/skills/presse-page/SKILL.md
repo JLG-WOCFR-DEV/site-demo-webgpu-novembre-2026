@@ -23,7 +23,7 @@ erreur.
 | Coût d'un effet, budget d'une page | `src/registre/couts.json` (`npm run mesurer:effets` après build), `tools/valider/budgets.json` | `npm run budgets` ; avertissement `budget` de `npm run valider` (250 ko gzip par défaut) |
 | Compilation des shaders du build | `tools/gpu-verifier.mjs`, `tools/gpu-verifier/` (PRESSE.md, « Vérificateur GPU ») | `npm run build && npm run gpu:verifier` : compile dans Dawn le WGSL créé par chaque page (saute sans adaptateur) |
 | HTML-in-Canvas | `src/html-in-canvas.ts` (seul module qui touche à l'API) | `detecter()` : oui / repli / non ; jamais de test à la main |
-| Tout cela, sans lire la doc | CLI `presse` et serveur MCP (`tools/presse/`, cœur `coeur.ts` sur le registre ; PRESSE.md, « CLI et MCP ») | `npm run -s presse -- effet <id>` / `parametres <id>` / `chercher <texte>` / `valider <page>` (`--json`) ; ajouter un effet : `presse ajouter <page> <effet> --option cle=valeur` montre le diff, `--ecrire` écrit (refusé si l'ajout introduit une erreur) ; en MCP : `ajouter_preparer` → montrer le diff → `ajouter_confirmer(jeton)` |
+| Tout cela, sans lire la doc | CLI `presse` et serveur MCP (`tools/presse/`, cœur `coeur.ts` sur le registre ; PRESSE.md, « CLI et MCP ») | `npm run -s presse -- effet <id>` / `parametres <id>` / `chercher <texte>` / `valider <page>` (`--json`) ; diagnostiquer une page : `doctor <page>` (déclaratif) puis `doctor <page> --navigateur` (requêtes, octets, FCP, démarrage WebGPU, repli sans WebGPU, observés en local) ; ajouter un effet : `presse ajouter <page> <effet> --option cle=valeur` montre le diff, `--ecrire` écrit (refusé si l'ajout introduit une erreur) ; en MCP : `ajouter_preparer` → montrer le diff → `ajouter_confirmer(jeton)` |
 
 ## Procédure
 

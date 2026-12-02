@@ -260,7 +260,7 @@ export function pagesDuDepot(racine = RACINE_DEPOT): string[] {
   return [...new Set(lirePagesVite(fs.readFileSync(config, "utf8")))];
 }
 
-const lirePage = (racine: string, chemin: string): Confine & { html: string } => {
+export const lirePage = (racine: string, chemin: string): Confine & { html: string } => {
   const c = confiner(racine, chemin, [".html"]);
   if (!fs.existsSync(c.abs)) throw new ErreurPresse("absent", `page introuvable : ${c.rel}`, proche(c.rel, pagesDuDepot(racine)));
   return { ...c, html: fs.readFileSync(c.abs, "utf8") };
