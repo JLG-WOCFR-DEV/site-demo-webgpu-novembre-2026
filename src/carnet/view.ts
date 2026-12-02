@@ -33,6 +33,7 @@ import { rhythmLabel } from "./repeat.ts";
 import { collectionStarters, templateOf, templates } from "./templates.ts";
 import { headerSvg, THEMES, type Theme } from "./themes.ts";
 import { paintYearPixels, paintYearTheme, yearControls, yearPixels, type YearMode } from "./year-pixels.ts";
+import { stopTaskInk, taskCross } from "./task-ink.ts";
 
 export type View = "week" | "day" | "month" | "year" | "collections";
 export type RenderCtx = {
@@ -261,10 +262,15 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       return li;
     },
     update: (li) => {
-      li.className = `cn-row kind-${e.kind} state-${stateClass(e)}${li.classList.contains("is-block-selected") ? " is-block-selected" : ""}`;
+      const state = `state-${stateClass(e)}`;
+      if (!li.classList.contains(state)) stopTaskInk(li);
+      li.className = `cn-row kind-${e.kind} ${state}${li.classList.contains("is-block-selected") ? " is-block-selected" : ""}`;
       const [mark, b, time, body, ops] = [...li.children] as HTMLElement[];
       const text = marginText(mark!, e.text, ctx.signs, e.priority ? "★" : e.idea ? "!" : "");
-      b!.textContent = glyphOf(e);
+      const glyph = glyphOf(e);
+      if (glyph === "×" && e.block !== "numberedList" && e.block !== "bulletList") {
+        if (!b!.firstElementChild) b!.replaceChildren(taskCross());
+      } else if (b!.textContent !== glyph || b!.firstElementChild) b!.textContent = glyph;
       (b as HTMLButtonElement).disabled = e.kind !== "task" && !e.departedTo;
       b!.setAttribute(
         "aria-label",
@@ -289,7 +295,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
         t.setAttribute("aria-label", color ? blocs.highlightedLine(label, blocs[color]) : label);
       }
       const struck = !e.departedTo && e.kind === "task" && (e.state === "done" || e.state === "cancelled");
-      const has = t.querySelector(".cn-strike");
+      const has = t.querySelector(".cn-strike:not(.is-erasing)");
       if (struck && !has) t.append(strike(e.id));
       if (!struck && has) has.remove();
       (ops!.firstElementChild as HTMLElement).hidden = !(e.kind === "task" && e.state === "open");

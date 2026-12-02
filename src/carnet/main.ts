@@ -42,6 +42,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS } from "./mood.ts";
+import { playTaskInk } from "./task-ink.ts";
 import { askPhrase, isSealed, openBackup, reopenVault, rotateVault, sealBackup } from "./vault-ui.ts";
 import type { RotationControl } from "./device-sync.ts";
 import { createTemplatedCollection } from "./templates.ts";
@@ -850,7 +851,13 @@ spread.addEventListener("click", (ev) => {
   const e = core.get(id);
   if (!e || row?.dataset.key?.startsWith("d:")) return;
   if (a.dataset.act === "cycle" && e.kind === "task") {
-    if (act(() => core.cycleState(id)) === "done") sounds.play("check");
+    const previousStrike = row?.querySelector<SVGSVGElement>(".cn-strike:not(.is-erasing)") ?? null;
+    const next = act(() => core.cycleState(id));
+    if (next && row && ev.detail > 0) playTaskInk(row, next, previousStrike);
+    if (next === "done") {
+      sounds.play("check");
+      if (ev instanceof PointerEvent && ev.pointerType === "touch") navigator.vibrate?.(6);
+    }
   } else if (a.dataset.act === "migrate") {
     // Déplacer vers… : un menu plutôt qu'un glisser-déposer (clavier, TalkBack, doigt).
     openMoveMenu(a, moveChoices(e.place, ctx.now, core.collections()), (to) => moveEntry(id, to));

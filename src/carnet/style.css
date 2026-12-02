@@ -307,6 +307,20 @@ kbd {
 .cn-bullet:disabled {
   cursor: default;
 }
+.cn-check {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  pointer-events: none;
+}
+.cn-check path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
 .cn-time {
   font: 400 12px / var(--g) var(--mono);
   color: var(--ink-soft);
@@ -359,12 +373,6 @@ kbd {
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   stroke-dasharray: 1;
-  animation: cn-draw 0.2s ease-out;
-}
-@keyframes cn-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
 }
 .cn-ops {
   display: flex;
@@ -555,9 +563,6 @@ kbd {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cn-strike path {
-    animation: none;
-  }
   .cn-ops {
     transition: none;
   }

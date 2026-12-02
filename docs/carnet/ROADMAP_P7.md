@@ -303,11 +303,11 @@ Toutes les durées viennent de `tokens.ts`. Chaque animation a son test « mouve
       l'ancienne page ne restent pas visibles à travers la feuille (capture à mi-course).
 
 **L4.2 Cocher : la croix se trace** (`view.ts`, `style.css`)
-- [ ] La puce « • » devient « × » par deux traits SVG tracés l'un après l'autre (2 × 90 ms), puis la
-      rature (`strike()`, `pathLength="1"` déjà en place) se trace en 260 ms. À vérifier : ce que fait
-      déjà la rature aujourd'hui ; ne pas doubler une animation existante.
-- [ ] Décocher : la rature se retire de droite à gauche (160 ms).
-- [ ] Vibration `navigator.vibrate?.(6)` au cochage (téléphone).
+- [x] À la souris ou au toucher, la croix se trace en deux traits de 90 ms. La rature suit en 260 ms.
+      Au clavier et avec le mouvement réduit, le nouvel état s’affiche immédiatement.
+- [x] Quand la tâche redevient ouverte, la rature se retire de droite à gauche en 160 ms.
+      Une nouvelle action interrompt le tracé en cours. Les tâches relues s’affichent déjà tracées.
+- [x] Le toucher demande une vibration de 6 ms au cochage si le navigateur expose cette commande.
 
 **L4.3 Migrer : la flèche et le départ**
 - [ ] La puce se transforme en « > » tracé (140 ms) ; la ligne glisse de 12 px vers la droite en
