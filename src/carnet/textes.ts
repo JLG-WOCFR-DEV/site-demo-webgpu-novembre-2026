@@ -808,6 +808,7 @@ export const autocollants = {
 } as const;
 
 export const stockage = {
+  etatRotationModifie: "Le coffre a changé dans un autre onglet. Relance la synchronisation.",
   autreOnglet: "Carnet a été mis à jour dans un autre onglet : recharge cette page",
   stockageBloque: "base Carnet bloquée par un autre onglet",
   transactionAnnulee: "transaction annulée",
@@ -1186,6 +1187,20 @@ export const bases = {
 };
 
 export const appareils = {
+  relaisRefuse: "Accès au relais refusé.",
+  relierDabord: "Relie d’abord ce carnet.",
+  rotationEnCours: "La clé de ce carnet change. Attends la fin de la rotation.",
+  rotationRouvrirInfo: "La clé de ce carnet a changé. Rouvre le coffre pour reprendre la synchronisation.",
+  rotationRouvrir: "Rouvrir le coffre",
+  rotationRouvrirIntro: "Rouvre le coffre pour reprendre la synchronisation et envoyer tes écritures hors ligne.",
+  rotationNouvellePhrase: "Nouvelle phrase du carnet",
+  rotationCle: "Clé de récupération",
+  rotationUtiliserCle: "Utiliser la clé de récupération",
+  rotationUtiliserPhrase: "Utiliser la nouvelle phrase",
+  rotationOuverture: "Ouverture du coffre…",
+  rotationAutorisation: "Le coffre refuse ce secret. Vérifie la nouvelle phrase ou utilise la clé de récupération.",
+  rotationAutreCoffre: "Ce coffre ne prolonge pas les clés de ce carnet.",
+  rotationLienModifie: "Le carnet relié a changé. Rouvre le panneau Sauvegardes.",
   journalArchiveInvalide: "Une archive du carnet est incomplète ou d’une version plus récente.",
   journalMigrationAbsente: "La bascule vers le journal a disparu du relais.",
   journalCarnetIncomplet: "Le carnet local attend des mises à jour.",

@@ -1,10 +1,10 @@
-use crate::{array, err, Given};
+use crate::{array, err, packed_version, Given};
 use carnet_sync::{
     codec::{Covers, Docs},
     device::{
-        dominates, hex, journal_tips, plan_truncation, snapshot_ranges, snapshot_rank, unhex,
-        unseq, verify_snapshot_documents, Ack, Device, JournalRead, Meta, SNAPSHOT_BYTES,
-        SNAPSHOT_DELAY_MS, SNAPSHOT_ENTRIES, SNAPSHOT_MIN_AGE_MS,
+        dominates, hex, journal_tips, plan_truncation, rotation_delta, snapshot_ranges,
+        snapshot_rank, unhex, unseq, verify_snapshot_documents, Ack, Device, JournalRead, Meta,
+        SNAPSHOT_BYTES, SNAPSHOT_DELAY_MS, SNAPSHOT_ENTRIES, SNAPSHOT_MIN_AGE_MS,
     },
     envelope::{self, Kind},
     keys::{media_id, Id, RootKey},
@@ -69,6 +69,24 @@ fn docs_array(docs: Docs) -> Array {
     result
 }
 
+fn parse_docs(states: Array) -> Result<Docs, JsError> {
+    states
+        .iter()
+        .map(|value| {
+            let pair: Array = value.dyn_into().map_err(|_| err("document invalide"))?;
+            let doc = pair
+                .get(0)
+                .as_string()
+                .ok_or_else(|| err("document invalide"))?;
+            let bytes: Uint8Array = pair
+                .get(1)
+                .dyn_into()
+                .map_err(|_| err("état de document invalide"))?;
+            Ok((doc, bytes.to_vec()))
+        })
+        .collect()
+}
+
 #[wasm_bindgen]
 pub struct Journal {
     device: Device,
@@ -83,7 +101,12 @@ impl Journal {
     #[wasm_bindgen(constructor)]
     pub fn new(nb: &[u8], root: &[u8], saved: &[u8], random: &[u8]) -> Result<Journal, JsError> {
         let id = array(nb)?;
-        let keys = vec![RootKey::from_bytes(&id, 1, array(root)?)];
+        let version = packed_version(root)?;
+        let keys = root
+            .chunks_exact(32)
+            .zip((1..=version).rev())
+            .map(|(key, n)| Ok(RootKey::from_bytes(&id, n, array(key)?)))
+            .collect::<Result<Vec<_>, JsError>>()?;
         let device = if saved.is_empty() {
             Device::new(id, keys, &mut entropy(random)?)
         } else {
@@ -242,6 +265,32 @@ impl Journal {
         Some(docs_array(docs))
     }
 
+    #[wasm_bindgen(js_name = rotationBase)]
+    pub fn rotation_base(
+        &mut self,
+        path: &str,
+        meta: &[u8],
+        body: &[u8],
+    ) -> Result<Array, JsError> {
+        let (stream, n) = address(path, "")?;
+        let meta = self.device.open_meta(&stream, n, meta).map_err(err)?;
+        if meta.key_version != self.device.keys[0].version || meta.bound.is_none() {
+            return Err(err("borne de rotation invalide"));
+        }
+        let docs = self.device.open_body(&meta, body).map_err(err)?;
+        verify_snapshot_documents(&docs).map_err(err)?;
+        self.device.adopt(&meta.covers);
+        Ok(docs_array(docs))
+    }
+
+    #[wasm_bindgen(js_name = queueRotationDelta)]
+    pub fn queue_rotation_delta(&mut self, base: Array, merged: Array) -> Result<(), JsError> {
+        for (doc, diff) in rotation_delta(&parse_docs(base)?, &parse_docs(merged)?).map_err(err)? {
+            self.device.queue(&doc, diff);
+        }
+        Ok(())
+    }
+
     #[wasm_bindgen(js_name = snapshotPolicy)]
     pub fn snapshot_policy(&self) -> String {
         json!({"entries": SNAPSHOT_ENTRIES, "bytes": SNAPSHOT_BYTES, "delay": SNAPSHOT_DELAY_MS})
@@ -337,19 +386,7 @@ impl Journal {
         if random.len() < 48 || self.device.has_outgoing() {
             return Err(err("instantané du journal indisponible"));
         }
-        let mut docs = Docs::new();
-        for value in states.iter() {
-            let pair: Array = value.dyn_into().map_err(|_| err("document invalide"))?;
-            let doc = pair
-                .get(0)
-                .as_string()
-                .ok_or_else(|| err("document invalide"))?;
-            let bytes: Uint8Array = pair
-                .get(1)
-                .dyn_into()
-                .map_err(|_| err("état de document invalide"))?;
-            docs.push((doc, bytes.to_vec()));
-        }
+        let docs = parse_docs(states)?;
         let mut rng = entropy(random)?;
         let root = self.device.paths().root();
         let pair = self

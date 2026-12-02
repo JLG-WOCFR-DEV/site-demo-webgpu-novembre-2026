@@ -4,8 +4,28 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { join, resolve } from "node:path";
 
+async function personal(browser, origin) {
+  const page = await browser.newPage();
+  await page.goto(`${origin}/carnet.html`);
+  await page.waitForFunction(() => window.__carnet?.store);
+  await page.click("#cn-reset");
+  await page.waitForFunction(() => window.__carnet.core.all().length === 0);
+  return page;
+}
+
+const syncWeb = page => page.evaluate(async () => {
+  const { exchangeJournal } = await import("/src/carnet/device-sync.ts");
+  return exchangeJournal(window.__carnet.store);
+});
+
+async function openBackups(page) {
+  if (await page.locator("#cn-settings").isHidden()) await page.click("#cn-settings-open");
+  await page.click("#cn-versions");
+}
+
 export async function checkRotation(browser, origin, backend, provision, dir, native) {
   const page = await browser.newPage();
+  let web, freshWeb;
   let fault = "";
   let beforeBarrier;
   const proxy = createServer((incoming, outgoing) => {
@@ -72,6 +92,35 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     await admin(["--sync"]);
     await admin(["--sync-migrate"], `${recovery}\n`);
     await admin(["--sync"]);
+    web = await personal(browser, origin);
+    await web.evaluate(async ({ id, phrase }) => {
+      const { joinDevice } = await import("/src/carnet/device-sync.ts");
+      await joinDevice(id, phrase, false, window.__carnet.store);
+    }, { id, phrase });
+    await syncWeb(web);
+    await web.route("**/sync/*/log/*/*", route => route.request().method() === "PUT" ? route.fulfill({ status: 503 }) : route.continue());
+    await web.evaluate(async () => {
+      const { core, ctx, store } = window.__carnet;
+      core.add({ scope: "day", day: ctx.now }, { text: "Note web restée dans le lot figé" });
+      store.commit();
+      await store.flush();
+    });
+    await assert.rejects(syncWeb(web), /503/);
+    const webPhoto = await web.evaluate(async () => {
+      const { core, ctx, store } = window.__carnet;
+      const { createPage } = await import("/src/carnet/core.ts");
+      const { putMedia } = await import("/src/carnet/media.ts");
+      core.add({ scope: "day", day: ctx.now }, { text: "Note web restée dans la file" });
+      store.commit();
+      await store.flush();
+      const sha = await putMedia(await (await fetch("/carnet/icon-maskable-512.png")).blob());
+      const doc = createPage();
+      try {
+        doc.addPhoto(sha, 1, true, 10, 10, 400, 0, 1);
+        await store.appendPage(`day:${ctx.now}`, doc.takeUpdates());
+      } finally { doc.free(); }
+      return sha;
+    });
     await late(["--sync"]);
     await late(["--import", frozen]);
     fault = "lot";
@@ -151,7 +200,76 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     }, { bytes: [...await readFile(file)], sha });
     assert.deepEqual(recovered, { notes: ["Lot local figé pendant la rotation", "Note arrivée pendant la préparation", "Note locale ajoutée après la coupure", "Note publiée avant la rotation"], photo: true });
     console.log("OK · deux rotations P6 au bureau, ancien accès refusé, accusés perdus repris et écritures hors ligne conservées.");
+
+    await web.unrouteAll({ behavior: "wait" });
+    await openBackups(web);
+    await web.getByRole("button", { name: "Synchroniser maintenant", exact: true }).click();
+    await openBackups(web);
+    await web.locator("#cn-reopen-vault").click();
+    let dialog = web.getByRole("dialog", { name: "Rouvrir le coffre", exact: true });
+    let field = dialog.getByLabel("Nouvelle phrase du carnet");
+    await field.waitFor();
+    assert.ok(await field.evaluate(node => document.activeElement === node));
+    await field.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await web.waitForFunction(() => document.activeElement?.id === "cn-versions" && !document.querySelector("#cn-settings").hidden);
+
+    await openBackups(web);
+    await web.locator("#cn-reopen-vault").click();
+    dialog = web.getByRole("dialog", { name: "Rouvrir le coffre", exact: true });
+    field = dialog.getByLabel("Nouvelle phrase du carnet");
+    await field.fill(phrase);
+    await field.press("Enter");
+    await dialog.getByRole("status").getByText(/Le coffre refuse ce secret/).waitFor();
+    assert.equal(await field.getAttribute("aria-invalid"), "true");
+    assert.ok(await field.evaluate(node => document.activeElement === node));
+    const original = await web.evaluate(async () => (await window.__carnet.store.readSync()).state.revision);
+    const broken = `**/sync/${id}/snap/${third.snapshot}`;
+    await web.route(broken, route => route.fulfill({ status: 200, body: "enveloppe inutilisable" }));
+    await field.fill(lastPhrase);
+    await field.press("Enter");
+    await dialog.getByRole("status").getByText(/échoue|déchiffre|mal formées/).waitFor();
+    assert.deepEqual(await web.evaluate(async id => {
+      const { store, core } = window.__carnet;
+      return { revision: (await store.readSync()).state.revision, keys: (await store.rotationKeys(id))?.length ?? 0,
+        pending: core.all().filter(e => e.text.startsWith("Note web restée")).length };
+    }, id), { revision: original, keys: 0, pending: 2 });
+    await web.unroute(broken);
+    const desktopSize = web.viewportSize();
+    await web.setViewportSize({ width: 320, height: 640 });
+    assert.ok(await dialog.evaluate(node => node.getBoundingClientRect().width <= innerWidth && node.scrollWidth <= node.clientWidth));
+    await web.setViewportSize(desktopSize);
+    await dialog.getByRole("button", { name: "Utiliser la clé de récupération" }).click();
+    await dialog.getByLabel("Clé de récupération", { exact: true }).fill(recovery);
+    await dialog.getByRole("button", { name: "Rouvrir le coffre", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await syncWeb(web);
+    assert.equal(await web.evaluate(async id => (await window.__carnet.store.rotationKeys(id)).length, id), 96);
+    // Le trousseau et la différence restent disponibles après un redémarrage du navigateur.
+    await web.reload();
+    await web.waitForFunction(() => window.__carnet?.store);
+    await syncWeb(web);
+
+    freshWeb = await personal(browser, origin);
+    await openBackups(freshWeb);
+    freshWeb.once("dialog", question => question.accept(id));
+    await freshWeb.getByRole("button", { name: "Rejoindre un carnet", exact: true }).click();
+    const joining = freshWeb.getByRole("dialog", { name: "Relier cet appareil" });
+    await joining.getByLabel("Phrase secrète", { exact: true }).fill(lastPhrase);
+    await joining.getByRole("button", { name: "Relier", exact: true }).click();
+    await joining.waitFor({ state: "hidden" });
+    await syncWeb(freshWeb);
+    const verifiedWeb = await freshWeb.evaluate(async ({ sha, webPhoto }) => {
+      const { core } = window.__carnet;
+      const { getMedia } = await import("/src/carnet/media.ts");
+      return { titles: core.all().filter(e => e.text.startsWith("Note web restée")).map(e => e.text).sort(),
+        photos: !!await getMedia(sha) && !!await getMedia(webPhoto) };
+    }, { sha, webPhoto });
+    assert.deepEqual(verifiedWeb, { titles: ["Note web restée dans la file", "Note web restée dans le lot figé"], photos: true });
+    console.log("OK · coffre P6 rouvert dans le navigateur, rejet d’un corps altéré, notes et photos conservées après deux rotations.");
   } finally {
+    await web?.close();
+    await freshWeb?.close();
     await page.close();
     proxy.closeAllConnections();
     await new Promise(resolve => proxy.close(resolve));

@@ -238,6 +238,37 @@ describe("store", () => {
     } finally { one.close(); two.close(); }
   });
 
+  test("P6 valide la nouvelle clé et la base dans la même transaction", async () => {
+    const name = fresh(), original = await core(), remote = await core(), reset = await core();
+    const { store } = await Store.open(original, { name, broadcast: false });
+    try {
+      await store.commitSync({ expected: null, bytes: Uint8Array.of(1) });
+      original.add(dayPlace("2026-11-07"), { text: "Saisie hors ligne" });
+      store.commit();
+      await store.flush();
+      const before = await store.readSync();
+      remote.add(dayPlace("2026-11-07"), { text: "Note de l’instantané" });
+      const base = [{ doc: "notebook", bytes: remote.encodeState() }];
+      const keys = { book: "carnet-rotation", chain: new Uint8Array(64).fill(11) };
+      await assert.rejects(store.installRotation(keys, base, () => { throw Error("base invalide"); }), /base invalide/);
+      assert.deepEqual(await store.readSync(), before);
+      assert.equal(await store.rotationKeys(keys.book), undefined);
+      assert.deepEqual(texts(original), ["Saisie hors ligne"]);
+      await store.installRotation(keys, base, docs => {
+        assert.ok(docs.length > base.length);
+        return Uint8Array.of(2);
+      });
+      assert.deepEqual(await store.rotationKeys(keys.book), keys.chain);
+      assert.deepEqual(texts(original), ["Note de l’instantané", "Saisie hors ligne"]);
+      assert.deepEqual((await store.readSync()).outgoing, []);
+      await store.clear(reset, true);
+      assert.deepEqual(await store.rotationKeys(keys.book), keys.chain);
+      assert.ok((await store.migrationReceipts()).has("transport"));
+      await store.clearSync();
+      assert.equal(await store.rotationKeys(keys.book), undefined);
+    } finally { store.close(); original.free(); remote.free(); reset.free(); }
+  });
+
   test("l’ouverture P6 reprend le carnet d’une base IndexedDB v2", async () => {
     const name = fresh();
     const original = await core();

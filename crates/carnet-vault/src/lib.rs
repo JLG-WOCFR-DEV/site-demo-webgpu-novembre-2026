@@ -51,7 +51,7 @@ pub fn phrase_bits(p: &str) -> f64 {
 }
 
 use carnet_sync::{
-    device::hex,
+    device::{hex, unseq},
     envelope,
     keys::{self, Keybox, RootKey, KDF_P1},
 };
@@ -97,8 +97,24 @@ pub fn unlock_link(
     secret: &str,
     recover: bool,
 ) -> Result<Vec<u8>, JsError> {
+    unlock_keyring(nb, bytes, secret, recover, "0000000000000001", 1)
+}
+
+#[wasm_bindgen(js_name = unlockKeyring)]
+pub fn unlock_keyring(
+    nb: &[u8],
+    bytes: &[u8],
+    secret: &str,
+    recover: bool,
+    generation: &str,
+    version: u32,
+) -> Result<Vec<u8>, JsError> {
     let b = Keybox::decode(bytes).map_err(err)?;
-    if b.nb != array(nb)? || b.kdf != KDF_P1.id || b.gen != 1 {
+    if b.nb != array(nb)?
+        || b.kdf != KDF_P1.id
+        || Some(b.gen) != unseq(generation)
+        || !b.versions.iter().map(|v| v.version).eq(1..=version)
+    {
         return Err(err("coffre incompatible"));
     }
     let opened = if recover {
@@ -107,18 +123,25 @@ pub fn unlock_link(
         b.open_with_phrase(secret)
     }
     .map_err(err)?;
-    Ok(opened
-        .keys
-        .first()
-        .ok_or_else(|| err("coffre vide"))?
-        .bytes()
-        .to_vec())
+    Ok(opened.keys.iter().flat_map(|key| *key.bytes()).collect())
 }
+
+fn packed_version(roots: &[u8]) -> Result<u32, JsError> {
+    if roots.is_empty() || roots.len() % 32 != 0 {
+        return Err(err("trousseau invalide"));
+    }
+    u32::try_from(roots.len() / 32).map_err(err)
+}
+
 #[wasm_bindgen(js_name = dataToken)]
 pub fn data_token(nb: &[u8], root: &[u8]) -> Result<String, JsError> {
-    Ok(hex(
-        &RootKey::from_bytes(&array(nb)?, 1, array(root)?).relay_token()
-    ))
+    let version = packed_version(root)?;
+    Ok(hex(&RootKey::from_bytes(
+        &array(nb)?,
+        version,
+        array(&root[..32])?,
+    )
+    .relay_token()))
 }
 #[wasm_bindgen(js_name = syncArchive)]
 pub fn sync_archive(

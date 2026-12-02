@@ -83,6 +83,18 @@ class StagedBook {
   }
 }
 
+export async function installJournalRotation(store: Store, book: string, chain: Uint8Array, journal: Journal, base: [string, Uint8Array][]) {
+  const stage = new StagedBook(await createCore());
+  try {
+    await store.installRotation({ book, chain }, updates(base), docs => {
+      stage.apply(docs);
+      if (!stage.core.writable() || stage.pending().length) throw Error(appareils.journalCarnetIncomplet);
+      journal.queueRotationDelta(base, stage.states());
+      return journal.encode();
+    });
+  } finally { stage.free(); }
+}
+
 async function media(relay: JournalRelay, journal: Journal, hashes: string[], upload: boolean, onMedia?: (sha: string) => void) {
   if (!hashes.length || !mediaAvailable()) return;
   const available = new Set(await relay.list("media/"));

@@ -25,6 +25,7 @@ export const REMOTE_UPDATE: UpdateOrigin = "remote";
 export type JournalUpdate = { doc: string; bytes: Uint8Array };
 type Update = JournalUpdate;
 type SyncState = { revision: string; bytes: Uint8Array };
+type RotationKeys = { book: string; chain: Uint8Array };
 export type SnapshotPacket = [[string, Uint8Array], [string, Uint8Array]];
 export type SnapshotMaintenance = { deadline?: number; baseline?: string; draft?: SnapshotPacket };
 type SyncCommit = {
@@ -400,6 +401,48 @@ export class Store {
     return new Set<string>(await req(store.getAllKeys()) as string[]);
   }
 
+  async rotationKeys(book: string): Promise<Uint8Array | undefined> {
+    const tx = this.db.transaction("sync_state");
+    const saved = await req<RotationKeys | undefined>(tx.objectStore("sync_state").get("keys"));
+    return saved?.book === book ? saved.chain : undefined;
+  }
+
+  /** Le nouveau coffre, la base et la différence à envoyer changent dans la même transaction. */
+  async installRotation(keys: RotationKeys, base: Update[], rebase: (merged: Update[]) => Uint8Array) {
+    await this.flush();
+    await this.flushPages();
+    const target = this.core, generation = this.generation;
+    const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    try {
+      const state = tx.objectStore("sync_state");
+      const previous = await req<RotationKeys | undefined>(state.get("keys"));
+      if (previous && (previous.book !== keys.book || previous.chain.length >= keys.chain.length)) {
+        throw Error(stockage.etatRotationModifie);
+      }
+      const bytes = rebase([...await this.syncDocuments(tx), ...base]);
+      for (const { doc, bytes } of base) {
+        if (doc === BOOK) tx.objectStore("journal").add(bytes);
+        else tx.objectStore("pjournal").add({ doc, u: bytes });
+      }
+      state.put({ revision: syncRevision(), bytes }, "main");
+      state.put(keys, "keys");
+      state.delete("snapshot");
+      tx.objectStore("sync_outbox").clear();
+      const receipts = tx.objectStore("sync_received");
+      receipts.clear();
+      receipts.add(true, "transport");
+      tx.commit?.();
+      await finished;
+    } catch (e) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await finished.catch(() => undefined);
+      throw e;
+    }
+    if (generation === this.generation) this.applyRemote(target, base);
+  }
+
   /** Une tête P13 est importée et mise en file une seule fois, même après un rechargement. */
   async importSyncArchive(id: string, updates: readonly Update[]): Promise<void> {
     const target = this.core, generation = this.generation;
@@ -530,13 +573,20 @@ export class Store {
   }
 
   /** Efface le carnet stocké (« Vider le carnet »). Le core doit être remplacé par un neuf. */
-  async clear(core: Core): Promise<void> {
+  async clear(core: Core, keepLink = false): Promise<void> {
     this.generation++;
     this.pending = [];
     const tables = [...DOC_TABLES, ...SYNC_TABLES];
     const tx = this.db.transaction(tables, "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    const keys = keepLink ? await req<RotationKeys | undefined>(tx.objectStore("sync_state").get("keys")) : undefined;
     for (const n of tables) tx.objectStore(n).clear();
-    await done(tx);
+    if (keys) {
+      tx.objectStore("sync_state").put(keys, "keys");
+      tx.objectStore("sync_received").add(true, "transport");
+    }
+    await finished;
     this.core = core;
     this.journalSize = 0;
     this.setState("idle");

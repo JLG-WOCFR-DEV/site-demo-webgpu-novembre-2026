@@ -59,7 +59,9 @@ Le navigateur et le bureau publient des instantanés chiffrés quand le journal 
 
 Sur un carnet déjà basculé vers P6, lancer `carnet-desktop --sync-rotate` depuis un bureau relié. Fournir sur l’entrée standard la clé de récupération, puis la nouvelle phrase sur une deuxième ligne. Le relais compare les dernières écritures avant de couper les anciens accès. Une fois la coupure effective, il attend la publication du nouvel instantané.
 
-Après une interruption, lancer `carnet-desktop --sync-resume-rotation` avec la clé de récupération sur l’entrée standard. Les autres bureaux rouvrent le coffre avec `carnet-desktop --sync-unlock` et la nouvelle phrase, puis synchronisent normalement. `--sync-unlock-recover` accepte la clé de récupération. Les écritures locales sont reprises dans un nouveau flux. Le parcours de rotation couvre actuellement les clients de bureau. Un navigateur déjà relié garde sa copie locale en attendant la prise en charge du nouveau coffre.
+Après une interruption, lancer `carnet-desktop --sync-resume-rotation` avec la clé de récupération sur l’entrée standard. Les autres bureaux rouvrent le coffre avec `carnet-desktop --sync-unlock` et la nouvelle phrase, puis synchronisent normalement. `--sync-unlock-recover` accepte la clé de récupération.
+
+Dans le navigateur, ouvrir **Sauvegardes → Rouvrir le coffre** après l’annonce d’un changement de clé. Saisir la nouvelle phrase ou choisir **Utiliser la clé de récupération**. Carnet vérifie l’instantané, fusionne les écritures hors ligne et reprend la synchronisation dans un nouveau flux. Un navigateur neuf peut rejoindre directement le carnet avec le code et la nouvelle phrase.
 
 ## CI locale
 

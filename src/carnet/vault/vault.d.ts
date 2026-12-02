@@ -16,10 +16,12 @@ export class Journal {
     openMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[]): Uint8Array;
     plan(listing: string): string;
     prepare(random: Uint8Array | number[]): Array<any>;
+    queueRotationDelta(base: Array<any>, merged: Array<any>): void;
     queue(doc: string, bytes: Uint8Array | number[]): void;
     read(path: string, bytes: Uint8Array | number[]): Array<any>;
     reconcile(own: string, random: Uint8Array | number[]): void;
     reserveSnapshotAfter(last?: string | null): void;
+    rotationBase(path: string, meta: Uint8Array | number[], body: Uint8Array | number[]): Array<any>;
     sealMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[], random: Uint8Array | number[]): Uint8Array;
     snapshotPacket(states: Array<any>, schema: number, now: bigint, random: Uint8Array | number[]): Array<any>;
     snapshotPolicy(): string;
@@ -60,6 +62,8 @@ export function sealBackup(zip: Uint8Array | number[], phrase: string, random: U
 
 export function syncArchive(nb: Uint8Array | number[], root: Uint8Array | number[], path: string, bytes: Uint8Array | number[], nonce: Uint8Array | number[], encrypt: boolean): Uint8Array;
 
+export function unlockKeyring(nb: Uint8Array | number[], bytes: Uint8Array | number[], secret: string, recover: boolean, generation: string, version: number): Uint8Array;
+
 export function unlockLink(nb: Uint8Array | number[], bytes: Uint8Array | number[], secret: string, recover: boolean): Uint8Array;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -84,9 +88,11 @@ export interface InitOutput {
     readonly journal_plan: (a: number, b: number, c: number) => [number, number, number, number];
     readonly journal_prepare: (a: number, b: number, c: number) => [number, number, number];
     readonly journal_queue: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly journal_queueRotationDelta: (a: number, b: any, c: any) => [number, number];
     readonly journal_read: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly journal_reconcile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly journal_reserveSnapshotAfter: (a: number, b: number, c: number) => [number, number];
+    readonly journal_rotationBase: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly journal_sealMedia: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly journal_snapshot: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly journal_snapshotPacket: (a: number, b: any, c: number, d: bigint, e: number, f: number) => [number, number, number];
@@ -103,6 +109,7 @@ export interface InitOutput {
     readonly recoveryToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly sealBackup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly syncArchive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
+    readonly unlockKeyring: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly unlockLink: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

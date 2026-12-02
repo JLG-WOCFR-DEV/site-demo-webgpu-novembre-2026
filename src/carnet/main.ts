@@ -42,7 +42,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
-import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
+import { askPhrase, isSealed, openBackup, reopenVault, sealBackup } from "./vault-ui.ts";
 import { createTemplatedCollection } from "./templates.ts";
 import { setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
@@ -1740,7 +1740,7 @@ async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
   }
   core.free();
   core = next;
-  await store.clear(core);
+  await store.clear(core, true);
   pages.reset(store);
   setSample(false);
   if (mediaAvailable()) for (const [sha, b] of r.media) await restoreMedia(sha, b);
@@ -1764,6 +1764,7 @@ const fHour = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-dig
 const sizeLabel = (n: number) => (n < 1024 * 1024 ? sauvegardes.kiloOctets(Math.max(1, Math.round(n / 1024))) : sauvegardes.megaOctets(n / 1024 / 1024));
 let exchanging = false;
 let syncStatus = "";
+let vaultLocked = false;
 const useJournalSync = new URLSearchParams(location.search).get("sync") === "journal";
 async function exchangeDevices(manual = false) {
   if (
@@ -1801,15 +1802,19 @@ async function exchangeDevices(manual = false) {
     );
     syncStatus =
       appareils.synchroniseA + new Date().toLocaleTimeString("fr-FR");
+    vaultLocked = false;
     if (count) syncStatus += appareils.recu;
     if (manual || count) toast(syncStatus);
   } catch (e) {
-    syncStatus = navigator.onLine ? String(e) : appareils.horsLigne;
+    if (e instanceof Error && e.name === "JournalUnlockRequired") vaultLocked = true;
+    syncStatus = navigator.onLine ? (e instanceof Error ? e.message : String(e)) : appareils.horsLigne;
     if (manual) toast(syncStatus);
   } finally {
     exchanging = false;
     const label=document.getElementById("cn-devices-status");
     if(label) label.textContent=syncStatus;
+    const reopen = document.getElementById("cn-reopen-vault");
+    if (reopen) reopen.hidden = !vaultLocked;
   }
 }
 async function openBackupPanel(anchor: HTMLElement) {
@@ -1859,10 +1864,20 @@ async function openBackupPanel(anchor: HTMLElement) {
     close();
     const d = await import("./device-sync.ts");
     if (action === "quit") {
-      if (confirm(appareils.deconnecterQuestion)) await d.disconnect(store);
+      if (confirm(appareils.deconnecterQuestion)) {
+        await d.disconnect(store);
+        vaultLocked = false;
+        syncStatus = "";
+      }
       return;
     }
     if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
+    if (action === "reopen") {
+      const book = d.linkedId();
+      if (!book) throw Error(appareils.relierDabord);
+      if (!(await reopenVault(anchor, (secret, recovery) => d.reopenDevice(store, book, secret, recovery)))) return;
+      vaultLocked = false;
+    }
     if (action === "share") {
       const collection = ctx.view === "collections" ? ctx.col : null;
       const title = collection
@@ -1884,7 +1899,7 @@ async function openBackupPanel(anchor: HTMLElement) {
       const art = page
         ? await (await import("./shared-art.ts")).sharedArt(page.items())
         : "";
-      const url = await d.sharePage(title, lines, art);
+      const url = await d.sharePage(title, lines, art, store);
       prompt(appareils.lienLecture, url);
       return;
     }
@@ -1923,7 +1938,7 @@ async function openBackupPanel(anchor: HTMLElement) {
         action: "Relier",
       });
       if (!secret) return;
-      await d.joinDevice(id, secret, action === "recover");
+      await d.joinDevice(id, secret, action === "recover", store);
     }
     await exchangeDevices(true);
   };
@@ -1931,6 +1946,7 @@ async function openBackupPanel(anchor: HTMLElement) {
   const actions = linked
     ? [
         ["now", appareils.maintenant],
+        ["reopen", appareils.rotationRouvrir],
         ["quit", appareils.deconnecter],
       ]
     : [
@@ -1940,10 +1956,14 @@ async function openBackupPanel(anchor: HTMLElement) {
       ];
   if (linked && (ctx.view === "day" || (ctx.view === "collections" && ctx.col)))
     actions.push(["share", appareils.partager]);
-  for (const [action, label] of actions)
-    panel.append(
-      btn(label!, () => void devices(action!).catch((e) => toast(String(e)))),
-    );
+  for (const [action, label] of actions) {
+    const button = btn(label!, () => void devices(action!).catch((e) => toast(String(e))));
+    if (action === "reopen") {
+      button.id = "cn-reopen-vault";
+      button.hidden = !vaultLocked;
+    }
+    panel.append(button);
+  }
   if (linked) {
     const status=p("cn-wx-intro",navigator.onLine ? syncStatus || appareils.appareilRelie : appareils.horsLigne);
     status.id="cn-devices-status";

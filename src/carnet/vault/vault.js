@@ -234,6 +234,16 @@ export class Journal {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * @param {Array<any>} base
+     * @param {Array<any>} merged
+     */
+    queueRotationDelta(base, merged) {
+        const ret = wasm.journal_queueRotationDelta(this.__wbg_ptr, base, merged);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
      * @param {string} doc
      * @param {Uint8Array | number[]} bytes
      */
@@ -308,6 +318,33 @@ export class Journal {
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
+    }
+    /**
+     * @param {string} path
+     * @param {Uint8Array | number[]} meta
+     * @param {Uint8Array | number[]} body
+     * @returns {Array<any>}
+     */
+    rotationBase(path, meta, body) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(meta, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray8ToWasm0(body, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.journal_rotationBase(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
     }
     /**
      * @param {Uint8Array | number[]} sha
@@ -791,6 +828,44 @@ export function syncArchive(nb, root, path, bytes, nonce, encrypt) {
         throw e;
     }
     const ret = wasm.syncArchive(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, val6);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v7 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v7;
+}
+
+/**
+ * @param {Uint8Array | number[]} nb
+ * @param {Uint8Array | number[]} bytes
+ * @param {string} secret
+ * @param {boolean} recover
+ * @param {string} generation
+ * @param {number} version
+ * @returns {Uint8Array}
+ */
+export function unlockKeyring(nb, bytes, secret, recover, generation, version) {
+    const val5 = +recover;
+    const val6 = +version;
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArray8ToWasm0(nb, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(secret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passStringToWasm0(generation, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.unlockKeyring(ptr0, len0, ptr1, len1, ptr2, len2, val5, ptr3, len3, val6);
     if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
     }

@@ -4,7 +4,7 @@ import type { Store } from "./store.ts";
 import { appareils } from "./textes.ts";
 
 const storageKey = "carnet.sync.v1";
-const generation = "0000000000000001";
+const firstGeneration = "0000000000000001";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (n) => n.toString(16).padStart(2, "0")).join("");
 const bytes = (s: string) => {
@@ -22,6 +22,15 @@ type Link = {
   fingerprint: string;
   journal?: true;
 };
+type Rotation = { generation: string; version: number; phase: "pending" | "ready"; snapshot: string | null };
+type Vault = Awaited<ReturnType<typeof loadVault>>;
+
+export class JournalUnlockRequired extends Error {
+  constructor(readonly pending: boolean) {
+    super(pending ? appareils.rotationEnCours : appareils.rotationRouvrirInfo);
+    this.name = "JournalUnlockRequired";
+  }
+}
 function current(): Link | null {
   return JSON.parse(localStorage.getItem(storageKey) || "null");
 }
@@ -58,7 +67,7 @@ async function request(
   if (!r.ok && !allowedStatuses.includes(r.status))
     throw Error(
       r.status === 403
-        ? "Accès au relais refusé."
+        ? appareils.relaisRefuse
         : "Relais indisponible (" + r.status + ").",
     );
   return r;
@@ -99,30 +108,84 @@ export async function createDevice(
     return true;
   });
 }
-export async function joinDevice(id: string, secret: string, recover: boolean) {
+async function rotationStatus(id: string): Promise<Rotation> {
+  const reply = await request(id, "rotation", undefined, "GET", undefined, [400, 404]);
+  if (reply.status === 400 || reply.status === 404) return { generation: firstGeneration, version: 1, phase: "ready", snapshot: null };
+  const state = await reply.json() as Partial<Rotation> | null;
+  if (!state || typeof state.generation !== "string" || !/^[a-f0-9]{16}$/.test(state.generation)
+    || typeof state.version !== "number" || !Number.isInteger(state.version) || state.version < 1 || state.version > 0xffffffff
+    || BigInt("0x" + state.generation) < BigInt(state.version)) throw Error(appareils.journalReponse);
+  if (state.version === 1 && state.phase === "ready" && state.snapshot === null) return state as Rotation;
+  if (state.version > 1 && state.phase === "pending" && state.snapshot === null) return state as Rotation;
+  if (state.version > 1 && state.phase === "ready" && typeof state.snapshot === "string"
+    && /^[a-f0-9]{32}\/[a-f0-9]{16}$/.test(state.snapshot)) return state as Rotation;
+  throw Error(appareils.journalReponse);
+}
+
+async function openKeyring(v: Vault, id: string, rotation: Rotation, secret: string, recover: boolean) {
+  if (rotation.phase === "pending") throw new JournalUnlockRequired(true);
+  const nb = bytes(id);
+  const token = recover ? v.recoveryToken(nb, secret)
+    : v.joinToken(new Uint8Array(await (await request(id, `keyparams/${rotation.generation}`)).arrayBuffer()), secret);
+  const raw = await request(id, `keybox/${rotation.generation}`, token, "GET", undefined, [403]);
+  if (raw.status === 403) throw Error(rotation.version > 1 ? appareils.rotationAutorisation : appareils.relaisRefuse);
+  return v.unlockKeyring(nb, new Uint8Array(await raw.arrayBuffer()), secret, recover, rotation.generation, rotation.version);
+}
+
+async function installKeyring(store: Store, link: Link, rotation: Rotation, vault: Vault, chain: Uint8Array, joining = false) {
+  const previous = await store.rotationKeys(link.id) ?? bytes(link.root);
+  const start = chain.length - previous.length;
+  if (start < 0 || !previous.every((value, i) => value === chain[start + i])) throw Error(appareils.rotationAutreCoffre);
+  if (!start) {
+    if (joining) save({ ...link, journal: true });
+    return;
+  }
+  const { installJournalRotation } = await import("./journal-sync.ts");
+  const nb = bytes(link.id), token = vault.dataToken(nb, chain);
+  const journal = new vault.Journal(nb, chain, new Uint8Array(), random(32));
+  try {
+    const path = rotation.snapshot;
+    if (!path) throw Error(appareils.journalReponse);
+    const read = async (prefix: "meta" | "snap") =>
+      new Uint8Array(await (await request(link.id, `${prefix}/${path}`, token)).arrayBuffer());
+    const [meta, body] = await Promise.all([read("meta"), read("snap")]);
+    const docs = journal.rotationBase(path, meta, body) as [string, Uint8Array][];
+    if (joining) save({ ...link, journal: true });
+    try { await installJournalRotation(store, link.id, chain, journal, docs); }
+    catch (e) {
+      if (joining && !(await store.rotationKeys(link.id))) localStorage.removeItem(storageKey);
+      throw e;
+    }
+  } finally { journal.free(); }
+}
+
+export async function joinDevice(id: string, secret: string, recover: boolean, store?: Store) {
   return lock(async () => {
     if (current()) throw Error("Cet appareil est déjà relié.");
-    const v = await loadVault(),
-      nb = bytes(id);
-    const token = recover
-      ? v.recoveryToken(nb, secret)
-      : v.joinToken(
-          new Uint8Array(
-            await (await request(id, "keyparams/" + generation)).arrayBuffer(),
-          ),
-          secret,
-        );
-    const box = new Uint8Array(
-      await (await request(id, "keybox/" + generation, token)).arrayBuffer(),
-    );
-    const root = v.unlockLink(nb, box, secret, recover);
-    save({
+    const v = await loadVault(), rotation = await rotationStatus(id);
+    const chain = await openKeyring(v, id, rotation, secret, recover);
+    const link: Link = {
       id,
-      root: hex(root),
+      root: hex(chain.slice(-32)),
       stream: hex(random(16)),
       seen: {},
       fingerprint: "",
-    });
+    };
+    if (rotation.version === 1) save(link);
+    else {
+      if (!store) throw Error(appareils.journalReponse);
+      await installKeyring(store, link, rotation, v, chain, true);
+    }
+  });
+}
+
+export async function reopenDevice(store: Store, book: string, secret: string, recover: boolean) {
+  return lock(async () => {
+    const link = current();
+    if (link?.id !== book) throw Error(appareils.rotationLienModifie);
+    const v = await loadVault(), rotation = await rotationStatus(link.id);
+    const chain = await openKeyring(v, link.id, rotation, secret, recover);
+    await installKeyring(store, link, rotation, v, chain);
   });
 }
 export const disconnect = (store: Store) => lock(async () => {
@@ -150,21 +213,27 @@ async function list(id: string, prefix: string, token: string) {
     if (page.length < 256) return names;
   }
 }
-async function session(link: Link) {
+async function session(link: Link, store?: Store) {
   const vault = await loadVault();
   const nb = bytes(link.id), root = bytes(link.root);
-  return { link, vault, nb, root, token: vault.dataToken(nb, root) };
+  const chain = await store?.rotationKeys(link.id) ?? root;
+  return { link, vault, nb, root, chain, version: chain.length / 32, token: vault.dataToken(nb, chain) };
 }
 type Session = Awaited<ReturnType<typeof session>>;
 type JournalOptions = { store: Store; preview?: boolean; onMedia?: (sha: string) => void };
 
 /** Donne la main à P6 après avoir importé toutes les archives figées. */
 async function prepareJournal(ctx: Session, options: JournalOptions): Promise<number | null> {
-  const { link, token } = ctx;
-  const status = (await request(link.id, "transport", token, "GET", undefined, [400, 404])).status;
+  const { link, token, version } = ctx;
+  const status = (await request(link.id, "transport", token, "GET", undefined, [400, 403, 404])).status;
+  if (status === 403) {
+    const rotation = await rotationStatus(link.id);
+    if (rotation.version > version) throw new JournalUnlockRequired(rotation.phase === "pending");
+    throw Error(appareils.relaisRefuse);
+  }
   if (status !== 204) {
     if (status !== 400 && status !== 404) throw Error(appareils.journalReponse);
-    if (link.journal) throw Error(appareils.journalMigrationAbsente);
+    if (link.journal || version > 1) throw Error(appareils.journalMigrationAbsente);
     return null;
   }
   if (!link.journal) {
@@ -179,7 +248,7 @@ async function prepareJournal(ctx: Session, options: JournalOptions): Promise<nu
   return count;
 }
 
-async function exchangeJournalLocked({ link, vault, nb, root, token }: Session, { store, onMedia }: JournalOptions) {
+async function exchangeJournalLocked({ link, vault, nb, chain, token }: Session, { store, onMedia }: JournalOptions) {
   const { runJournal } = await import("./journal-sync.ts");
   return runJournal(store, {
     list: prefix => list(link.id, prefix, token),
@@ -194,14 +263,14 @@ async function exchangeJournalLocked({ link, vault, nb, root, token }: Session, 
       return new Uint8Array(await reply.arrayBuffer());
     },
     maintain: operation => request(link.id, "maintenance", token, "POST", JSON.stringify(operation), [400, 404, 409]),
-  }, state => new vault.Journal(nb, root, state, random(32)), onMedia);
+  }, state => new vault.Journal(nb, chain, state, random(32)), onMedia);
 }
 
 export async function exchangeJournal(store: Store, onMedia?: (sha: string) => void) {
   return lock(async () => {
     const config = current();
     if (!config) return 0;
-    const ctx = await session(config), options = { store, onMedia };
+    const ctx = await session(config, store), options = { store, onMedia };
     const archives = await prepareJournal(ctx, options);
     return (archives ?? 0) + await exchangeJournalLocked(ctx, options);
   });
@@ -255,7 +324,7 @@ export async function exchange(
   return lock(async () => {
     const s = current();
     if (!s) return 0;
-    const ctx = await session(s);
+    const ctx = await session(s, journal?.store);
     const { vault: v, nb, root, token } = ctx;
     if (journal) {
       const archives = await prepareJournal(ctx, journal);
@@ -284,9 +353,9 @@ export async function exchange(
     return received;
   });
 }
-export async function sharePage(title: string, lines: string[], art = "") {
+export async function sharePage(title: string, lines: string[], art = "", store?: Store) {
   const s = current();
-  if (!s) throw Error("Relie d’abord ce carnet.");
+  if (!s) throw Error(appareils.relierDabord);
   const key = await crypto.subtle.generateKey(
     { name: "AES-GCM", length: 256 },
     true,
@@ -307,7 +376,7 @@ export async function sharePage(title: string, lines: string[], art = "") {
   await request(
     s.id,
     path,
-    (await loadVault()).dataToken(bytes(s.id), bytes(s.root)),
+    (await session(s, store)).token,
     "PUT",
     content,
   );

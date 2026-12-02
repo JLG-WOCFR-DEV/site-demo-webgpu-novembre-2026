@@ -1,4 +1,4 @@
-import { chiffrement } from "./textes.ts";
+import { appareils, chiffrement, commun } from "./textes.ts";
 /**
  * Carnet — sauvegarde chiffrée par phrase (crates/carnet-vault, chargé seulement ici).
  *
@@ -148,5 +148,101 @@ export function askPhrase(anchor: HTMLElement, o: { title: string; intro: string
     }
     addEventListener("pointerdown", onDown, true);
     addEventListener("keydown", onKey, true);
+  });
+}
+
+/** La vérification se fait dans le dialogue pour permettre de corriger un secret refusé. */
+export function reopenVault(anchor: HTMLElement, verify: (secret: string, recovery: boolean) => Promise<void>): Promise<boolean> {
+  return new Promise(resolve => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "cn-move-dialog";
+    dialog.dataset.glIgnore = "";
+    dialog.setAttribute("aria-labelledby", "cn-unlock-title");
+    const title = document.createElement("h2");
+    title.id = "cn-unlock-title";
+    title.textContent = appareils.rotationRouvrir;
+    const intro = document.createElement("p");
+    intro.id = "cn-unlock-intro";
+    intro.textContent = appareils.rotationRouvrirIntro;
+    const form = document.createElement("form");
+    form.noValidate = true;
+    const label = document.createElement("label"), name = document.createElement("span");
+    const field = document.createElement("input");
+    field.type = "password";
+    field.required = true;
+    field.spellcheck = false;
+    field.setAttribute("aria-describedby", "cn-unlock-intro cn-unlock-status");
+    label.append(name, field);
+    const status = document.createElement("p");
+    status.id = "cn-unlock-status";
+    status.setAttribute("role", "status");
+    const footer = document.createElement("footer");
+    const switchMethod = document.createElement("button");
+    switchMethod.type = "button";
+    switchMethod.className = "cn-btn";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "cn-btn";
+    cancel.textContent = commun.annuler;
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "cn-btn";
+    submit.textContent = appareils.rotationRouvrir;
+    footer.append(switchMethod, cancel, submit);
+    form.append(label, status, footer);
+    dialog.append(title, intro, form);
+    let recover = false, busy = false, opened = false;
+    const applyMethod = () => {
+      name.textContent = recover ? appareils.rotationCle : appareils.rotationNouvellePhrase;
+      switchMethod.textContent = recover ? appareils.rotationUtiliserPhrase : appareils.rotationUtiliserCle;
+      field.autocomplete = recover ? "off" : "current-password";
+    };
+    const clearError = () => {
+      status.textContent = "";
+      field.removeAttribute("aria-invalid");
+    };
+    const invalid = (message: string) => {
+      field.setAttribute("aria-invalid", "true");
+      status.textContent = message;
+      field.focus({ preventScroll: true });
+    };
+    applyMethod();
+    cancel.addEventListener("click", () => dialog.close());
+    field.addEventListener("input", clearError);
+    switchMethod.addEventListener("click", () => {
+      recover = !recover;
+      field.value = "";
+      clearError();
+      applyMethod();
+      field.focus({ preventScroll: true });
+    });
+    dialog.addEventListener("cancel", ev => { if (busy) ev.preventDefault(); });
+    dialog.addEventListener("close", () => {
+      field.value = "";
+      dialog.remove();
+      anchor.focus({ preventScroll: true });
+      resolve(opened);
+    }, { once: true });
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      if (busy) return;
+      const secret = field.value;
+      if (!secret.trim()) return invalid(recover ? appareils.saisirCle : chiffrement.phraseRequise);
+      field.removeAttribute("aria-invalid");
+      status.textContent = appareils.rotationOuverture;
+      busy = field.readOnly = submit.disabled = switchMethod.disabled = cancel.disabled = true;
+      try {
+        await verify(secret, recover);
+        opened = true;
+        dialog.close();
+      } catch (e) {
+        invalid(e instanceof Error ? e.message : String(e));
+      } finally {
+        busy = field.readOnly = submit.disabled = switchMethod.disabled = cancel.disabled = false;
+      }
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    field.focus({ preventScroll: true });
   });
 }
