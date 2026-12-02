@@ -41,12 +41,12 @@ import { setMotionLevel } from "../motion-scale.ts";
 import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./light.ts";
 import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
-import { MOODS } from "./mood.ts";
+import { MOODS, spreadMoodColor } from "./mood.ts";
 import { playDeparture, playTaskInk } from "./line-ink.ts";
 import { askPhrase, isSealed, openBackup, reopenVault, rotateVault, sealBackup } from "./vault-ui.ts";
 import type { RotationControl } from "./device-sync.ts";
 import { createTemplatedCollection } from "./templates.ts";
-import { setTrackerStyle } from "./trackers.ts";
+import { playTrackerCheck, setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
 import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type MarkType, type Place, type Suggestion } from "./core.ts";
@@ -779,12 +779,12 @@ spread.addEventListener("click", (ev) => {
   }
   const cell = t.closest<HTMLElement>("[data-tracker]");
   if (cell) {
-    let ok = false;
-    act(() => {
-      core.toggleTracker(cell.dataset.tracker!, cell.dataset.day!);
-      ok = true;
-    });
-    if (ok) spread.querySelector<HTMLElement>(`[data-tracker="${cell.dataset.tracker}"][data-day="${cell.dataset.day}"]`)?.focus({ preventScroll: true });
+    const { tracker, day } = cell.dataset;
+    const checked = act(() => core.toggleTracker(tracker!, day!));
+    if (checked === undefined) return;
+    const replacement = spread.querySelector<HTMLElement>(`[data-tracker="${tracker}"][data-day="${day}"]`);
+    replacement?.focus({ preventScroll: true });
+    if (replacement && checked && ev.detail > 0) playTrackerCheck(core, replacement, ev);
     return;
   }
   const tdel = t.closest<HTMLElement>("[data-trackerdel]");
@@ -1471,9 +1471,12 @@ function openMoodPicker(anchor: HTMLElement, day: Day) {
   panel.dataset.glIgnore = "";
   const cur = core.mood(day);
   const items: HTMLButtonElement[] = [];
-  const set = (level: number) => {
+  const set = (level: number, ev: MouseEvent) => {
     close();
-    if (act(() => core.setMood(day, level)) !== undefined) anchor.focus({ preventScroll: true });
+    const changed = act(() => core.setMood(day, level));
+    if (changed === undefined) return;
+    anchor.focus({ preventScroll: true });
+    if (changed) spreadMoodColor(anchor, level > 0 && ev.detail > 0);
   };
   for (const m of MOODS) {
     const b = document.createElement("button");
@@ -1482,7 +1485,7 @@ function openMoodPicker(anchor: HTMLElement, day: Day) {
     b.dataset.level = String(m.level);
     b.setAttribute("aria-pressed", String(cur === m.level));
     b.textContent = m.name;
-    b.addEventListener("click", () => set(m.level));
+    b.addEventListener("click", ev => set(m.level, ev));
     items.push(b);
   }
   panel.append(...items);
@@ -1491,7 +1494,7 @@ function openMoodPicker(anchor: HTMLElement, day: Day) {
     off.type = "button";
     off.className = "cn-move-item";
     off.textContent = invitations.effacer;
-    off.addEventListener("click", () => set(0));
+    off.addEventListener("click", ev => set(0, ev));
     items.push(off);
     panel.append(off);
   }

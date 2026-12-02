@@ -1,6 +1,9 @@
 import { commun, suivis } from "./textes.ts";
 import type { Core, TrackerRow } from "./core.ts";
 import { el } from "./dom.ts";
+import { addDays, weekStart } from "./model.ts";
+import { EASE } from "../presse/tokens.ts";
+import { tokens } from "./tokens.generated.ts";
 
 const shapes = [
   ["grille", suivis.grille], ["cercle", suivis.cercle], ["chaine", suivis.chaine],
@@ -32,6 +35,70 @@ export function chainCell(index: number) {
     col: row % 2 ? 7 - offset : offset + 1,
     next: offset === 6 ? "down" : row % 2 ? "left" : "right",
   };
+}
+
+const wavedWeeks = new Set<string>();
+
+function firstWave(id: string, monday: string) {
+  const key = `carnet.tracker-wave/${id}/${monday}`;
+  if (wavedWeeks.has(key)) return false;
+  wavedWeeks.add(key);
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, "1");
+  } catch { /* La mémoire de la page suffit si le stockage est bloqué. */ }
+  return true;
+}
+
+function fillFrom(target: HTMLElement | SVGEllipseElement, x: number, y: number) {
+  const clamp = (n: number) => Math.min(100, Math.max(0, n));
+  const center = `at ${clamp(x)}% ${clamp(y)}%`;
+  const box = target instanceof SVGElement ? " fill-box" : "";
+  target.animate([
+    { clipPath: `circle(0% ${center})${box}` },
+    { clipPath: `circle(142% ${center})${box}` },
+  ], { duration: tokens["dur-tracker-mark"], easing: EASE.out });
+}
+
+/** Appelé après la coche locale et le rafraîchissement de la carte. */
+export function playTrackerCheck(core: Core, button: HTMLElement, { clientX, clientY }: MouseEvent) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const { tracker: id, day } = button.dataset;
+  const card = button.closest<HTMLElement>(".cn-trk-card");
+  if (!id || !day || !card) return;
+
+  const compact = card.dataset.shape === "cercle" && !card.querySelector<HTMLInputElement>(".cn-trk-enlarge input")?.checked;
+  const petals = card.querySelectorAll<SVGEllipseElement>(".cn-trk-wrap svg ellipse");
+  const petalAt = (date: string) => petals[Number(date.slice(-2)) - 1];
+  const leaf = petalAt(day);
+  if (leaf) {
+    const matrix = leaf.getScreenCTM();
+    if (compact && matrix) {
+      const { x, y, width, height } = leaf.getBBox();
+      const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+      fillFrom(leaf, (point.x - x) / width * 100, (point.y - y) / height * 100);
+    } else fillFrom(leaf, 50, 50);
+  }
+  if (!compact) {
+    const mark = button.querySelector<HTMLElement>(".cn-trk-mark")!;
+    const { left, top, width, height } = mark.getBoundingClientRect();
+    fillFrom(mark, (clientX - left) / width * 100, (clientY - top) / height * 100);
+  }
+
+  const monday = weekStart(day);
+  const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const month = (date: string) => date.slice(0, 7);
+  const checks = new Map([...new Set(days.map(month))].map(period => [period, core.trackers(period).find(row => row.id === id)?.days]));
+  if (!days.every(date => checks.get(month(date))?.[Number(date.slice(-2)) - 1]) || !firstWave(id, monday)) return;
+
+  for (const [index, date] of days.entries()) {
+    const cell = card.querySelector<HTMLElement>(`.cn-trk-cell[data-day="${date}"]`);
+    if (!cell) continue;
+    const frames = [{ translate: "0 0" }, { translate: "0 -3px" }, { translate: "0 0" }];
+    const timing = { duration: tokens["dur-tracker-wave"], delay: index * tokens["dur-tracker-wave-step"], easing: EASE.inOut };
+    cell.animate(frames, timing);
+    if (compact) petalAt(date)?.animate(frames, timing);
+  }
 }
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -126,7 +193,10 @@ function updateTracker(card: HTMLElement, core: Core, row: TrackerRow, month: st
   for (const [i, on] of row.days.entries()) {
     const cell = el("li");
     const day = `${month}-${String(i + 1).padStart(2, "0")}`;
-    const button = el("button", "cn-trk-cell", String(i + 1));
+    const button = el("button", "cn-trk-cell");
+    const mark = el("span", "cn-trk-mark");
+    mark.setAttribute("aria-hidden", "true");
+    button.append(mark, el("span", "cn-trk-number", String(i + 1)));
     button.type = "button";
     button.dataset.tracker = row.id;
     button.dataset.day = day;

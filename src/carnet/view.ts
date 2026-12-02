@@ -471,6 +471,9 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
     const mood = el("button", "cn-mood");
     mood.type = "button";
     mood.dataset.mood = k;
+    const spot = el("span", "cn-mood-spot");
+    spot.setAttribute("aria-hidden", "true");
+    mood.append(spot);
     const wx = el("span", "cn-wx");
     wx.dataset.glIgnore = "";
     const moon = el("span", "cn-moon");

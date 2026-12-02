@@ -330,10 +330,14 @@ Recette locale dans `tools/carnet-e2e-sticker-motion.mjs`. Elle couvre l'annulat
 page pendant le retrait, la réouverture hors ligne et le mouvement réduit sur mobile émulé.
 
 **L4.5 Suivis et humeur**
-- [ ] Case de suivi cochée : coup de feutre (remplissage par `clip-path` circulaire depuis le point de
+- [x] Case de suivi cochée : coup de feutre (remplissage par `clip-path` circulaire depuis le point de
       contact, 220 ms). Semaine complète (7 sur 7) : la rangée ondule une fois (décalage de 25 ms par
-      case), une seule fois par semaine et par suivi (mémoire de session).
-- [ ] Humeur choisie : la pastille de l'en-tête se colore par diffusion (rayon 0 → plein, 300 ms).
+      case). La mémoire de session distingue les suivis et les semaines du lundi au dimanche, y
+      compris celles qui chevauchent deux mois.
+- [x] Humeur choisie : la pastille de l'en-tête se colore par diffusion (rayon 0 → plein, 300 ms).
+
+Recette locale dans `tools/carnet-e2e-tracker-motion.mjs`. Elle couvre le clavier, le mouvement
+réduit, les semaines à cheval sur deux mois et la réouverture hors ligne.
 
 **L4.6 (optionnel, après mesure au banc) Pli GPU**
 - [ ] Si le téléphone tient 60 i/s sur la page semaine : remplacer l'ombre CSS de la feuille par un
