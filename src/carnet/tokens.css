@@ -101,6 +101,9 @@
   --cn-dur-tracker-wave: 180ms;
   --cn-dur-tracker-wave-step: 25ms;
   --cn-dur-mood-spread: 300ms;
+  --cn-dur-opening-block: 240ms;
+  --cn-dur-opening-step: 30ms;
+  --cn-dur-opening-max: 420ms;
   --cn-dur-season: 2400ms;
   --cn-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --cn-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);

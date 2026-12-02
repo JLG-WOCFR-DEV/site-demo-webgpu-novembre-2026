@@ -90,6 +90,7 @@ document.addEventListener("pointerdown", ev => {
 });
 const title = $("#cn-title");
 const opening = dailyOpening();
+let firstSpread = Promise.resolve();
 const sounds = paperSounds();
 const fLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
 
@@ -2573,6 +2574,7 @@ async function boot() {
   addEventListener("focus", () => void refreshFromDisk());
   if (route.col && route.col !== KEY_PAGE && !systemBase(route.col) && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
   draw();
+  firstSpread = opening.firstSpread(spread);
   watchQuestionClock();
   const cursor = lsGet(reviewCursor)?.match(/^(\d{4}-(?:0[1-9]|1[0-2])):([\s\S]*)$/);
   if (cursor) void openReview(cursor[1]!, cursor[2]);
@@ -2663,11 +2665,11 @@ try {
 }
 const fonts = ["16px 'Newsreader Variable'", "12px 'IBM Plex Mono'"];
 setMotionLevel("normal");
-const started: Promise<Renderer> = (
-  rendu === "ts"
-    ? import("../presse/lib.ts").then((m) => m.presse({ onDemand: true, effects: ["grain"], motion: "normal", fonts }))
-    : import("../presse/rs-host.ts").then((m) => m.presseRs({ onDemand: true, fonts }))
-).catch((e): Renderer => {
+const startRenderer = rendu === "ts"
+  ? import("../presse/lib.ts").then(m => () => m.presse({ onDemand: true, effects: ["grain"], motion: "normal", fonts }))
+  : import("../presse/rs-host.ts").then(m => () => m.presseRs({ onDemand: true, fonts }));
+// Précharge le module pendant l'ouverture. Presse mesure et repeint les blocs une fois à leur place.
+const started = Promise.all([startRenderer, firstSpread]).then<Renderer>(([start]) => start()).catch((e): Renderer => {
   // Module introuvable (hors ligne avant la première mise en cache, par exemple) : la page reste son HTML.
   console.warn("[carnet] rendu", e);
   return { engine: null, wake: () => {} };

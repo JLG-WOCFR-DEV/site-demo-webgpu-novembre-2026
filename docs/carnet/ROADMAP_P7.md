@@ -346,9 +346,14 @@ réduit, les semaines à cheval sur deux mois et la réouverture hors ligne.
       tenue). Sinon, ne pas faire.
 
 **L4.7 Ouverture de l'application**
-- [ ] Premier rendu : les blocs de la page montent de 8 px en opacité, décalés de 30 ms, 240 ms au
-      total plafonné à 420 ms ; jamais rejoué lors d'un `draw()` ordinaire.
-- [ ] Pas d'écran de couverture bloquant : le contenu d'abord (la couverture viendra en L9).
+- [x] Au premier rendu, les blocs montent de 8 px et passent de 35 à 100 % d'opacité en 240 ms.
+      Le décalage de 30 ms est plafonné à 180 ms pour terminer en 420 ms. Le focus ou un geste
+      affiche immédiatement l'état final. Presse prend le relais quand les blocs sont en place.
+- [x] Le journal s'ouvre directement sur le contenu par défaut. La couverture quotidienne de L9
+      reste disponible dans **Réglages → Apparence** et les préférences enregistrées sont conservées.
+
+Recette locale dans `tools/carnet-e2e-first-spread.mjs`. Elle couvre le relais graphique, la saisie,
+le feuilletage et le mouvement réduit sur mobile émulé.
 
 **Tests** : e2e — « suivant » change bien de semaine après l'animation ; double clic rapide = deux
 semaines ; balayage au doigt (événements tactiles CDP, comme l'étape « téléphone sans stylet ») ;
@@ -518,7 +523,7 @@ en clair et en sombre. Le parcours navigateur vérifie aussi la couleur des trai
       activée (titre en DOM) plutôt que d'insister.
 - [x] **Couverture** : à l'ouverture à froid, 600 ms : une couverture (couleur de l'encre choisie, titre
       « Carnet », année, élastique) qui s'ouvre comme L4.1 sur la page du jour. Une fois par jour au
-      plus ; jamais au retour d'arrière-plan ; pas en mouvement réduit ; désactivable.
+      plus ; jamais au retour d'arrière-plan ; pas en mouvement réduit ; sur activation dans les réglages.
 - [x] **Saison vivante** : à la première ouverture du jour, 5 à 8 éléments du thème (feuilles, flocons,
       pétales) traversent la marge en 2,4 s puis disparaissent. DOM, `will-change: transform`, pas de
       boucle, pas pendant la saisie.

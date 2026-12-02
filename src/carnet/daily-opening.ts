@@ -2,6 +2,8 @@ import { commun } from "./textes.ts";
 import { el } from "./dom.ts";
 import { paletteStyle, stickerSvg } from "./stickers.ts";
 import type { Theme } from "./themes.ts";
+import { EASE } from "../presse/tokens.ts";
+import { tokens } from "./tokens.generated.ts";
 
 const motifs = {
   hiver: "saison/flocon",
@@ -13,17 +15,24 @@ const motifs = {
 export function dailyOpening() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const active = new Set<HTMLElement>();
+  let reveal: { root: HTMLElement; animations: Animation[] } | null = null;
   let interaction = 0;
+  const stopReveal = () => {
+    for (const animation of reveal?.animations ?? []) animation.cancel();
+    reveal = null;
+  };
   const stop = () => {
     interaction++;
+    stopReveal();
     for (const node of active) node.remove();
     active.clear();
   };
-  for (const event of ["pointerdown", "keydown", "wheel", "pagehide"]) {
+  for (const event of ["pointerdown", "keydown", "wheel", "pagehide", "beforeprint"]) {
     window.addEventListener(event, stop, { capture: true, passive: true });
   }
   document.addEventListener("focusin", ev => {
     if (ev.target instanceof Element && ev.target.matches("input, textarea, [contenteditable='true']")) stop();
+    else if (reveal?.root.contains(ev.target as Node)) stopReveal();
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   reduced.addEventListener("change", stop);
@@ -63,6 +72,20 @@ export function dailyOpening() {
 
   return {
     stop,
+    async firstSpread(root: HTMLElement) {
+      if (interaction || reduced.matches || document.hidden || root.contains(document.activeElement) || typeof root.animate !== "function") return;
+      const duration = tokens["dur-opening-block"];
+      const step = tokens["dur-opening-step"];
+      const maxDelay = tokens["dur-opening-max"] - duration;
+      const blocks = root.querySelectorAll<HTMLElement>(":scope > .cn-page > :not([hidden])");
+      const animations = Array.from(blocks, (block, index) => block.animate([
+        { translate: "0 8px", opacity: 0.35 },
+        { translate: "none", opacity: 1 },
+      ], { duration, delay: Math.min(maxDelay, index * step), easing: EASE.out, fill: "backwards" }));
+      const current = reveal = { root, animations };
+      await Promise.allSettled(animations.map(animation => animation.finished));
+      if (reveal === current) reveal = null;
+    },
     cover(day: string) {
       once("couverture", day, () => {
         const page = el("div", "cn-opening-cover");

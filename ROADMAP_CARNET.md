@@ -442,6 +442,8 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       Réglages ; exemple décoré ; jours vides allégés ; douze thèmes du mois (accent lisible vérifié, page de garde
       dessinée à la plume, intention du mois, bordure de marge). e2e 25 étapes ; JS gzip 57,3 Ko.
 
+- [x] **Ouverture L4.7**. Au premier rendu, les blocs remontent de 8 px en 420 ms au plus. On peut
+      écrire immédiatement. Le contenu s'affiche par défaut et la couverture s'active dans Apparence.
 - [x] **Revue mensuelle L6.1, 29 novembre**. Les tâches des jours, semaines et pages du mois se traitent
       depuis « Faire le point du mois ». Les décisions et leur annulation survivent à la réouverture.
 - [x] **Bilan du mois L6.2, 30 novembre**. La page Mois rassemble les compteurs, l’humeur, les séries

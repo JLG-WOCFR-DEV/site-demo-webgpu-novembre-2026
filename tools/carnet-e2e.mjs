@@ -17,6 +17,7 @@ import { testTaskInk } from "./carnet-e2e-task-ink.mjs";
 import { testDeparture } from "./carnet-e2e-departure.mjs";
 import { testStickerMotion } from "./carnet-e2e-sticker-motion.mjs";
 import { testTrackerMotion } from "./carnet-e2e-tracker-motion.mjs";
+import { testFirstSpread } from "./carnet-e2e-first-spread.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
 import { testDaylight } from "./carnet-e2e-daylight.mjs";
 import { testQuietDesk } from "./carnet-e2e-desk.mjs";
@@ -1552,13 +1553,12 @@ await step("écriture et couverture : ouverture quotidienne, saisie, mouvement r
     const q = await c.newPage();
     const effects = () => q.evaluate(() => window.openingEffects.sort((a,b) => a.type.localeCompare(b.type)));
     const opening = url + "?vue=jour";
+    const cover = q.getByRole("button", {name:"Couverture à l’ouverture",exact:true});
     await q.goto(opening);
-    await q.waitForFunction(() => window.openingEffects.length === 2);
+    await q.waitForFunction(() => window.openingEffects.length === 1);
     eq(await effects(), [
-      {type:"cn-opening-cover", count:1, duration:"0.6s", hidden:"true"},
       {type:"cn-season-opening", count:6, duration:"2.4s", hidden:"true"},
-    ], "effets de la première ouverture");
-    await q.locator(".cn-opening-cover").waitFor({state:"detached"});
+    ], "ouverture sur le contenu par défaut");
     await q.locator("form[data-day] input").focus();
     await q.locator(".cn-season-opening").waitFor({state:"detached"});
     await q.locator("form[data-day] input").blur();
@@ -1568,12 +1568,21 @@ await step("écriture et couverture : ouverture quotidienne, saisie, mouvement r
       delete document.hidden;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    eq((await effects()).length, 2, "aucun effet au retour au premier plan");
+    eq((await effects()).length, 1, "aucun effet au retour au premier plan");
+    await openSettings(q);
+    eq(await cover.getAttribute("aria-pressed"), "false", "couverture sur activation");
+    await cover.click();
+    await q.evaluate(() => window.__carnet.store.flush());
+    await q.reload();
+    await q.waitForFunction(() => window.openingEffects.length === 1);
+    eq(await effects(), [
+      {type:"cn-opening-cover", count:1, duration:"0.6s", hidden:"true"},
+    ], "couverture activée");
+    await q.locator(".cn-opening-cover").waitFor({state:"detached"});
     await q.reload();
     await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
     await openSettings(q);
     const handwriting = q.getByRole("button", {name:"Titres manuscrits",exact:true});
-    const cover = q.getByRole("button", {name:"Couverture à l’ouverture",exact:true});
     eq(await effects(), [], "aucun doublon le même jour");
     await handwriting.click();
     eq(await handwriting.getAttribute("aria-pressed"), "true", "préférence manuscrite");
@@ -1666,6 +1675,7 @@ await step("cocher une tâche : tracé, interruption, clavier, hors ligne et mou
 await step("migration : flèche de départ, glisser, blocs, clavier et reprise hors ligne", () => testDeparture(b, url));
 await step("autocollants : soulèvement, coin relevé, retrait, annulation et hors ligne", () => testStickerMotion(b, url));
 await step("suivis et humeur : feutre, semaine complète, mouvement réduit et hors ligne", () => testTrackerMotion(b, url));
+await step("ouverture : arrivée des blocs, relais graphique, saisie et mouvement réduit", () => testFirstSpread(b, url));
 await step("agenda chargé : ouvrir le compteur, déplier la journée, garder et écarter hors ligne", () => testDenseAgenda(b, url));
 await step("répétitions : régler, retrouver au crayon, garder, écarter, arrêter, Réglages", () => testRepeats(b, url));
 await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));
