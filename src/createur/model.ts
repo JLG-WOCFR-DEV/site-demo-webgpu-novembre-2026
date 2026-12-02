@@ -1290,6 +1290,17 @@ function normalizeBlocks(raw: unknown): Block[] {
     });
 }
 
+/** Reconnaît la structure d'un projet exporté avant de compléter les données anciennes. */
+export function lireProjet(texte: string): Site {
+  const brut = JSON.parse(texte) as { pages?: unknown; blocks?: unknown } | null;
+  const pages = brut?.pages;
+  const projetValide = pages === undefined
+    ? Array.isArray(brut?.blocks)
+    : Array.isArray(pages) && pages.length > 0 && pages.every((p) => Array.isArray(p?.blocks));
+  if (!projetValide) throw new Error("Ce fichier n'est pas un projet du Créateur");
+  return normalize(brut);
+}
+
 /**
  * Un site réparé : champs manquants remis à leur valeur par défaut, blocs inconnus écartés, identifiants et adresses
  * uniques, accueil en tête (import d'un JSON). Un site d'une version précédente (une seule liste de blocs) devient un

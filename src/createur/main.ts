@@ -4,7 +4,7 @@
  * historique (annuler, rétablir), enregistrement dans le navigateur, aperçu, interface.
  */
 import "./style.css";
-import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, contrast, makeBlock, newId, normalize, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
+import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, contrast, lireProjet, makeBlock, newId, normalize, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
 import { TEMPLATES, projectPage } from "./templates.ts";
 import { exportZip } from "./export.ts";
 import { zip } from "./zip.ts";
@@ -1032,11 +1032,11 @@ $<HTMLInputElement>("[data-cr-import]").addEventListener("change", async (e) => 
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
   try {
-    const next = normalize(JSON.parse(await f.text()));
-    change((s) => Object.assign(s, next));
-    ui.page = site.pages[0]!.id;
+    const next = lireProjet(await f.text());
+    ui.page = next.pages[0]!.id;
     selected = "";
-    renderInspector();
+    saveUi();
+    change((s) => Object.assign(s, next));
     dialogs.export?.close();
     toast(`« ${next.name} » importé — ${next.pages.length} page(s)`);
   } catch {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, contrast, href, makeBlock, normalize, PALETTES, renderBlock, uniqueSlug } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, contrast, href, lireProjet, makeBlock, normalize, PALETTES, renderBlock, uniqueSlug } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -182,8 +182,16 @@ test("couloir : valeurs hors bornes ou abîmées (JSON fait à la main) ramenée
   assert.equal(r.mur, "un");
 });
 
+test("l'import refuse un JSON sans structure de projet et accepte les pages sans bloc", () => {
+  for (const texte of ["{}", "null", "[]", '{"pages":[]}', '{"pages":[null]}', '{"pages":[{"title":"Article"}]}', '{"blocks":{}}']) {
+    assert.throws(() => lireProjet(texte), /Ce fichier n'est pas un projet du Créateur/);
+  }
+  assert.deepEqual(lireProjet('{"pages":[{"blocks":[]}]}').pages[0]!.blocks, []);
+  assert.deepEqual(lireProjet('{"blocks":[]}').pages[0]!.blocks, []);
+});
+
 test("projet JSON ancien (sans couloir, une seule liste de blocs) : importé tel quel ; couloir partiel : complété", () => {
-  const ancien = normalize({ name: "Ancien", page: { title: "Ancien" }, blocks: [{ type: "hero", id: "h", props: { title: "Bonjour" } }, { type: "galerie", id: "g" }] });
+  const ancien = lireProjet(JSON.stringify({ name: "Ancien", page: { title: "Ancien" }, blocks: [{ type: "hero", id: "h", props: { title: "Bonjour" } }, { type: "galerie", id: "g" }] }));
   assert.deepEqual(ancien.pages[0]!.blocks.map((b) => b.type), ["hero", "galerie"]);
   assert.equal(ancien.pages[0]!.blocks[0]!.props.title, "Bonjour");
   const partiel = normalize({ v: 2, name: "P", page: {}, pages: [{ slug: "index", title: "P", blocks: [{ type: "couloir", id: "c", props: { preset: "rapide", vitesse: 3 }, items: [{ src: "./plates/fig.jpg", alt: "Une figue" }, { src: "./plates/lac.jpg", alt: "Un lac" }] }] }] });
@@ -195,7 +203,7 @@ test("projet JSON ancien (sans couloir, une seule liste de blocs) : importé tel
   assert.match(html, /data-couloir-presets="rapide"/);
   assert.match(html, /data-couloir-vitesse="3"/);
   // Aller-retour JSON : rien ne se perd.
-  assert.deepEqual(normalize(JSON.parse(JSON.stringify(partiel))), partiel);
+  assert.deepEqual(lireProjet(JSON.stringify(partiel)), partiel);
 });
 
 test("modèle Exposition : deux couloirs, et la page compilée passe le validateur Presse sans erreur", () => {
