@@ -74,9 +74,10 @@ export async function testSounds(browser, url) {
     await sweep(30);
     await page.waitForFunction(() => window.__carnet.presse.engine.stats().fold === 0);
     assert.equal((await probe()).opened, 0, "un glissé annulé ne déclenche aucun son");
-    await sweep(150);
+    await sweep(310);
     await day("2026-03-19");
     await cue(1, 0.19);
+    await page.locator(".cn-turn").waitFor({ state: "detached" });
 
     const input = page.locator("#spread .cn-day.is-big .cn-form input");
     await input.fill(". Entendre le trait de crayon");

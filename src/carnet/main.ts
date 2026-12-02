@@ -4,6 +4,7 @@ import { rhythmLabel } from "./repeat.ts";
 import { bindQuietDesk } from "./quiet-desk.ts";
 import { bindBook } from "./book.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
+import { pageTurns } from "./turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
 import { palette, rememberResult, type SearchResume } from "./palette.ts";
@@ -107,6 +108,7 @@ let sugIndex = new Map<string, Suggestion>();
 /** Ce que la coquille demande au rendu, quel qu'il soit. */
 type Renderer = { fold?(progress:number,anchor:number):void; engine: { readonly asleep: boolean } | null; wake(ms?: number): void; relayout?(): void; settings?: { paperLight: PaperLight } };
 let engine: Renderer | null = null;
+const turns = pageTurns(spread, () => engine?.wake());
 
 const updateBook = bindBook(
   $("#cn-month-tabs"),
@@ -1034,6 +1036,7 @@ const refreshTree = pageTree(() => core, fn => act(fn), visitPage, createPage);
 const syncRoute = pageHistory(url => {
   const route = readRoute(url, today());
   if (!ctx) return;
+  stopTurn();
   Object.assign(ctx, route);
   draw();
 });
@@ -1081,8 +1084,14 @@ function applyPeriod(next: boolean) {
 $("#cn-apply-period").onclick = () => applyPeriod(false);
 $("#cn-next-week").onclick = () => applyPeriod(true);
 async function openView(view: View, cur: Day) {
-  if (view === ctx.view && cur === ctx.cur) return;
   stopTurn();
+  if (view === ctx.view && cur === ctx.cur) return;
+  const views = ["week", "month", "year"];
+  if (view !== ctx.view && views.includes(view) && views.includes(ctx.view)) return turns.fade(() => showView(view, cur));
+  showView(view, cur);
+}
+
+function showView(view: View, cur: Day) {
   opening.stop();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Le bloc du jour (semaine → jour) ou la page du jour (jour → semaine) : d'où l'on part.
@@ -1108,6 +1117,7 @@ async function openView(view: View, cur: Day) {
   const toBlock = spread.querySelector<HTMLElement>(`.cn-day[data-day="${flyDay}"]`);
   if (first && toBlock && !reduced) flyBetween(first, toBlock);
   showSeason();
+  engine?.relayout?.();
   engine?.wake();
 }
 
@@ -1117,8 +1127,13 @@ function showSeason() {
   if (theme) opening.season(ctx.now, theme);
 }
 
-function step(n: number) {
-  if (ctx.view === "collections") return;
+function step(n: number, animate = false, swipe = false) {
+  if (!swipe) {
+    turns.finish();
+    stopGesture();
+  }
+  if (!ctx || ctx.view === "collections") return;
+  const view = ctx.view;
   const cur =
     ctx.view === "week"
       ? addDays(ctx.cur, 7 * n)
@@ -1128,18 +1143,36 @@ function step(n: number) {
           ? `${Number(ctx.cur.slice(0, 4)) + n}-${ctx.cur.slice(5, 7)}-01`
           : addDays(ctx.cur, n);
   sounds.play("page");
-  void openView(ctx.view, cur);
+  opening.stop();
+  resetGpuFold();
+  if (animate) turns.turn(n, swipe, () => showView(view, cur));
+  else showView(view, cur);
 }
-$("#prev").addEventListener("click", () => step(-1));
-$("#next").addEventListener("click", () => step(1));
-const stopTurn = bindPaperTurn(
+$("#prev").addEventListener("click", ev => step(-1, ev.detail > 0));
+$("#next").addEventListener("click", ev => step(1, ev.detail > 0));
+const reduceTurn = matchMedia("(prefers-reduced-motion: reduce)");
+let gpuFolding = false;
+function resetGpuFold() {
+  if (gpuFolding) engine?.fold?.(0, 0.5);
+  gpuFolding = false;
+}
+const stopGesture = bindPaperTurn(
   spread,
-  () => Boolean(ctx && ctx.view !== "collections"),
-  (progress, y) => engine?.fold?.(progress, y),
+  () => Boolean(ctx && ctx.view !== "collections" && !turns.busy),
+  (side, progress, y) => {
+    turns.preview(side, progress);
+    if (!reduceTurn.matches && engine?.fold) {
+      gpuFolding = true;
+      engine.fold(side * progress, y);
+    }
+  },
+  () => { resetGpuFold(); turns.release(); },
   step,
-  () => Boolean(engine?.fold),
-  sounds.prepare,
 );
+function stopTurn() {
+  stopGesture();
+  turns.cancel();
+}
 bindQuietDesk(pageMenu, $("#cn-desk-enter"), $("#cn-desk-exit"), spread, active => {
   stopTurn();
   if (active) {

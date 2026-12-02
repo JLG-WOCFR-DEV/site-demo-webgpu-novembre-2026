@@ -281,26 +281,18 @@ Livré dans [P15 A2](ROADMAP_PAPETERIE.md#lot-a--scrapbooking-25-sessions).
 
 Toutes les durées viennent de `tokens.ts`. Chaque animation a son test « mouvement réduit ».
 
-**L4.1 Tourner la page** (nouveau `src/carnet/turn.ts`, appelé par `step()` et `openView()` dans `main.ts`)
-- [ ] Principe (contrainte 1.3) : une **feuille** `div.cn-turn` opaque couleur papier (dégradé d'ombre
-      côté reliure, grain en `background-image` SVG `feTurbulence` léger) couvre la page qui part,
-      pivote autour de la reliure (`transform-origin` au centre de la double page, `rotateY(0 → -180deg)`
-      pour « suivant », l'inverse pour « précédent », `perspective: 1800px` sur `#spread`), et découvre
-      la nouvelle page. Le contenu est échangé (`draw()`) quand la feuille est à 90° (elle masque alors
-      les deux moitiés par son épaisseur visuelle : ajouter une ombre portée large à ce moment).
-- [ ] Durée 520 ms (`DUR[2]`), `EASE.inOut`. Ombre qui grandit puis retombe sur la page d'en face.
-- [ ] Téléphone (une colonne, pas de reliure) : la feuille glisse et se soulève par le bord
-      (`translateX` + `rotateY` ≤ 25°), 360 ms.
-- [ ] **Geste** : balayage horizontal au doigt sur `#spread` (seuil 48 px, angle < 30°, pas en mode
-      Dessin, pas depuis un champ, pas quand un autocollant est saisi) : la feuille suit le doigt
-      (progression = déplacement / largeur), se termine ou revient selon la vitesse (> 0,4 px/ms) ou la
-      moitié franchie. Ne pas gêner le défilement vertical (`touch-action: pan-y`).
-- [ ] Changements de vue (Semaine ↔ Mois ↔ Année) : pas de page qui tourne ; fondu croisé de 240 ms de
-      la feuille (opacité), le vol Semaine ↔ Jour existant (`flight.ts`) est conservé.
-- [ ] Pendant l'animation, les entrées restent interactives à la fin seulement (`inert` sur `#spread`
-      le temps du tour) ; un second « suivant » pendant le tour termine le premier immédiatement.
-- [ ] `engine.wake()` à l'échange et à la fin. Vérifier sur le rendu GPU logiciel que les lettres de
-      l'ancienne page ne restent pas visibles à travers la feuille (capture à mi-course).
+**L4.1 Tourner la page** (`turn.ts`, `paper-turn.ts`)
+- [x] La feuille grainée pivote de 180° autour de la reliure en 520 ms avec `EASE.inOut`.
+      À 90°, un fond opaque et une ombre masquent le texte pendant le changement de date.
+- [x] En une colonne, la feuille glisse et se soulève jusqu'à 25° en 360 ms.
+- [x] Le balayage au doigt préserve le défilement vertical, les champs et les outils de dessin.
+      Le tour se valide à partir de 48 px, sous 30°, si la moitié est franchie ou à plus de 0,4 px/ms.
+- [x] Semaine, Mois et Année se succèdent par un fondu de 240 ms quand le navigateur le permet.
+      Le cadre et les lettres conservent leur vol entre Semaine et Jour.
+- [x] La saisie se réactive à la fin du tour. Deux clics avancent de deux périodes et le premier
+      tour se termine immédiatement au deuxième clic. Le clavier et le mouvement réduit sont immédiats.
+- [x] Presse se réveille au changement de date puis à la fin. La capture desktop avec WebGPU
+      logiciel montre que l'ancienne encre est masquée au changement de page.
 
 **L4.2 Cocher : la croix se trace** (`view.ts`, `style.css`)
 - [x] À la souris ou au toucher, la croix se trace en deux traits de 90 ms. La rature suit en 260 ms.
@@ -355,14 +347,11 @@ réduit, les semaines à cheval sur deux mois et la réouverture hors ligne.
 Recette locale dans `tools/carnet-e2e-first-spread.mjs`. Elle couvre le relais graphique, la saisie,
 le feuilletage et le mouvement réduit sur mobile émulé.
 
-**Tests** : e2e — « suivant » change bien de semaine après l'animation ; double clic rapide = deux
-semaines ; balayage au doigt (événements tactiles CDP, comme l'étape « téléphone sans stylet ») ;
-`reducedMotion: "reduce"` : aucune `Animation` en cours après l'action (`document.getAnimations()`
-vide) ; capture à mi-course du tour de page avec WebGPU logiciel.
-
-**Sortie** : une vidéo ou une planche de 6 images du tour de page (ordinateur et téléphone) dans
-`docs/carnet/`, et la mesure d'images perdues pendant le tour (`tools/carnet-interruptions.mjs` ou un
-compteur `requestAnimationFrame`) : ≤ 2 images perdues sur ordinateur.
+La recette `tools/carnet-e2e-page-turn.mjs` vérifie le changement à mi-course, le double clic, le
+fondu, le balayage, l'annulation, la saisie et le mouvement réduit. Le banc
+`tools/carnet-page-turn-proof.mjs` relève **0 image perdue sur chacun de trois tours** avec WebGPU
+actif et un intervalle médian de 16,7 ms. La [planche de six images](feuilletage-l41.webp) montre le
+tour avec WebGPU logiciel sur ordinateur et sans WebGPU sur Pixel 7 émulé.
 
 ### L5 — Mois en grille, Année en couleur (1,5 session)
 

@@ -216,6 +216,40 @@ kbd {
   display: none;
 }
 
+/* Feuille et voile opaques au point de passage du texte entre les deux pages. */
+body > .cn-turn.cn-turn.cn-turn {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  overflow: clip;
+  perspective: 1800px;
+}
+.cn-turn-mask, .cn-turn-shade, .cn-turn-paper { position: absolute; inset-block: 0; }
+.cn-turn-mask {
+  inset-inline: 0;
+  background: var(--paper) radial-gradient(circle at center, var(--dot) 0 1.05px, transparent 1.5px) 0 0 / var(--g) var(--g);
+}
+.cn-turn-shade {
+  inset-inline: 0;
+  background: linear-gradient(90deg, transparent 4%, var(--shadow) 50%, transparent 96%);
+}
+.cn-turn-paper {
+  width: 50%;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='grain'%3E%3CfeTurbulence baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.07'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E"),
+    linear-gradient(var(--turn-shadow-side), var(--shadow), transparent 16%);
+  border: 1px solid var(--line);
+}
+.cn-turn[data-side="after"] .cn-turn-paper { --turn-shadow-side: 90deg; left: 50%; transform-origin: left center; }
+.cn-turn[data-side="before"] .cn-turn-paper { --turn-shadow-side: 270deg; right: 50%; transform-origin: right center; }
+.cn-turn.is-mobile .cn-turn-paper { inset-inline: 0; width: 100%; }
+.cn-turn.is-mobile .cn-turn-shade { background: linear-gradient(90deg, var(--shadow), transparent); }
+html.cn-view-fade::view-transition { pointer-events: none; }
+html.cn-view-fade::view-transition-group(root) {
+  animation-duration: var(--cn-dur-1);
+  animation-timing-function: var(--cn-ease-in-out);
+}
+
 /* Bloc d'un jour */
 .cn-day {
   min-height: calc(var(--g) * 6);

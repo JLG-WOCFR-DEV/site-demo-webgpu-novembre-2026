@@ -112,6 +112,7 @@ pub const DUR_MOOD_SPREAD_MS: u32 = 300;
 pub const DUR_OPENING_BLOCK_MS: u32 = 240;
 pub const DUR_OPENING_STEP_MS: u32 = 30;
 pub const DUR_OPENING_MAX_MS: u32 = 420;
+pub const DUR_TURN_MOBILE_MS: u32 = 360;
 pub const DUR_SEASON_MS: u32 = 2400;
 pub const EASE_OUT: [f32; 4] = [0.16, 1.0, 0.3, 1.0];
 pub const EASE_IN_OUT: [f32; 4] = [0.65, 0.0, 0.35, 1.0];

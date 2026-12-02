@@ -18,6 +18,7 @@ import { testDeparture } from "./carnet-e2e-departure.mjs";
 import { testStickerMotion } from "./carnet-e2e-sticker-motion.mjs";
 import { testTrackerMotion } from "./carnet-e2e-tracker-motion.mjs";
 import { testFirstSpread } from "./carnet-e2e-first-spread.mjs";
+import { testPageTurn } from "./carnet-e2e-page-turn.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
 import { testDaylight } from "./carnet-e2e-daylight.mjs";
 import { testQuietDesk } from "./carnet-e2e-desk.mjs";
@@ -606,7 +607,7 @@ await step("téléphone : la page d'abord ; barre basse, feuille « Plus », « 
   ok(first.head < first.h * 0.22, `l'en-tête prend ${Math.round(first.head)} px sur ${first.h} (> 22 %)`);
   for (const [v, want] of [["week", "week"], ["month", "month"], ["year", "year"], ["day", "day"]]) {
     await q.tap(`#cn-tab [data-view="${v}"]`);
-    eq(await q.evaluate(() => document.querySelector("#spread").dataset.view), want, `barre basse : ${v}`);
+    await q.waitForFunction(view => document.querySelector("#spread").dataset.view === view, want);
   }
   // « Plus » au clavier : focus dans la feuille, Tab y tourne, Échap la referme.
   await q.focus("#cn-more-open");
@@ -1676,6 +1677,7 @@ await step("migration : flèche de départ, glisser, blocs, clavier et reprise h
 await step("autocollants : soulèvement, coin relevé, retrait, annulation et hors ligne", () => testStickerMotion(b, url));
 await step("suivis et humeur : feutre, semaine complète, mouvement réduit et hors ligne", () => testTrackerMotion(b, url));
 await step("ouverture : arrivée des blocs, relais graphique, saisie et mouvement réduit", () => testFirstSpread(b, url));
+await step("feuilletage : tour, double clic, fondu, balayage et mouvement réduit", () => testPageTurn(b, url));
 await step("agenda chargé : ouvrir le compteur, déplier la journée, garder et écarter hors ligne", () => testDenseAgenda(b, url));
 await step("répétitions : régler, retrouver au crayon, garder, écarter, arrêter, Réglages", () => testRepeats(b, url));
 await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));

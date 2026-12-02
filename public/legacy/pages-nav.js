@@ -365,6 +365,7 @@ var P = {
 	"dur-opening-block": 240,
 	"dur-opening-step": 30,
 	"dur-opening-max": 420,
+	"dur-turn-mobile": 360,
 	"dur-season": 2400,
 	"ease-out": "cubic-bezier(0.16, 1, 0.3, 1)",
 	"ease-in-out": "cubic-bezier(0.65, 0, 0.35, 1)",

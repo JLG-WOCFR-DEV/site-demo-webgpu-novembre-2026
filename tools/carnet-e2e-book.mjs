@@ -53,12 +53,12 @@ export async function testBook(browser, url) {
       await page.mouse.move(x + dx, y, { steps: 6 });
       await page.mouse.up();
     };
-    await sweep(after, -145);
+    await sweep(after, -310);
     await page.waitForFunction(() => window.__carnet.ctx.cur === "2026-03-01");
     const folds = await page.evaluate(() => window.bookFolds);
     assert.ok(folds.some(v => v > 0) && folds.at(-1) === 0);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await sweep(before, 145);
+    await sweep(before, 310);
     await page.waitForFunction(() => window.__carnet.ctx.cur === "2026-02-01");
     assert.equal(await page.evaluate(() => window.bookFolds.length), folds.length);
     await sweep(after, -30);
@@ -99,7 +99,7 @@ export async function testBook(browser, url) {
     const cdp = await mobile.newCDPSession(page);
     const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     await touch("touchStart", [{ x, y }]);
-    for (const dx of [20, 45, 80, 120]) await touch("touchMove", [{ x: x - dx, y }]);
+    for (const dx of [20, 60, 120, 220]) await touch("touchMove", [{ x: x - dx, y }]);
     await touch("touchEnd", []);
     await page.waitForFunction(() => window.__carnet.ctx.cur === "2026-10-01");
   } finally { await mobile.close(); }
