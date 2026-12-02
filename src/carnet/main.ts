@@ -1170,6 +1170,7 @@ document.addEventListener("keydown", (ev) => {
 async function freshCore(sample: boolean) {
   if (readOnly === sauvegardes.retablissementEnCours) throw Error(readOnly);
   const target = core;
+  decor?.finishStickerRemovals();
   if(localStorage.getItem("carnet.sync.v1")) await (await import("./device-sync.ts")).disconnect(store);
   editing?.close();
   await store.flush().catch(() => undefined);
@@ -1598,6 +1599,7 @@ function referencedMedia(entries: Entry[], refs: Set<string>) {
 /** Le carnet complet au format `.carnet` ; avec les photos pour un export, sans pour une version (elles restent dans l'OPFS). */
 async function makeBackup(withMedia: boolean, { requireMedia = false, manual = false } = {}) {
   const target = core;
+  decor?.finishStickerRemovals();
   await store.flush().catch(() => undefined);
   let recoverPending = false;
   try { await store.flushPages(); }
@@ -1864,6 +1866,7 @@ async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
     await restoreArchiveMedia(archive.media);
     if (target !== core || readOnly) throw Error(readOnly ?? stockage.pageChangee);
     editing?.close();
+    decor?.finishStickerRemovals();
     const pause = sauvegardes.retablissementEnCours;
     readOnly = pause;
     try {
@@ -2540,7 +2543,10 @@ async function boot() {
   // Protection contre l'éviction (§ 3.3). Chrome l'accorde sans demander à une application installée
   // ou souvent utilisée ; ce n'est pas une sauvegarde.
   void navigator.storage?.persist?.().catch(() => false);
-  const flushInBackground = () => void store.flushAll().catch(() => undefined);
+  const flushInBackground = () => {
+    decor?.finishStickerRemovals();
+    void store.flushAll().catch(() => undefined);
+  };
   let refreshing = false;
   const refreshFromDisk = async () => {
     if (refreshing || document.hidden) return;

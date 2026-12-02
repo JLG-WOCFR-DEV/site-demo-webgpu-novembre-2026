@@ -318,13 +318,16 @@ Toutes les durées viennent de `tokens.ts`. Chaque animation a son test « mouve
       de retrouver l’entrée après réouverture hors ligne.
 
 **L4.4 Autocollants : décoller, poser** (`decor.ts`, `style.css`)
-- [ ] Depuis la planche : l'autocollant choisi se soulève (échelle 1,08, ombre plus large, rotation
+- [x] Depuis la planche : l'autocollant choisi se soulève (échelle 1,08, ombre plus large, rotation
       −4°, 160 ms).
-- [ ] Pose : chute de 6 px, échelle 1,06 → 1 avec `--ease-spring` (360 ms), ombre qui se resserre.
-- [ ] Survol / focus d'un autocollant posé : un coin se soulève (pseudo-élément en dégradé conique
+- [x] Pose : chute de 6 px, échelle 1,06 → 1 avec `--ease-spring` (360 ms), ombre qui se resserre.
+- [x] Survol / focus d'un autocollant posé : un coin se soulève (pseudo-élément en dégradé conique
       figurant le dos blanc, 18 % du côté), 200 ms.
-- [ ] Retrait : il se décolle par un coin et part (220 ms) avant la suppression réelle (le toast
+- [x] Retrait : il se décolle par un coin et part (220 ms) avant la suppression réelle (le toast
       « Annuler » le repose avec l'animation de pose).
+
+Recette locale dans `tools/carnet-e2e-sticker-motion.mjs`. Elle couvre l'annulation, le changement de
+page pendant le retrait, la réouverture hors ligne et le mouvement réduit sur mobile émulé.
 
 **L4.5 Suivis et humeur**
 - [ ] Case de suivi cochée : coup de feutre (remplissage par `clip-path` circulaire depuis le point de

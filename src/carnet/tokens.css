@@ -93,6 +93,10 @@
   --cn-dur-check-strike: 260ms;
   --cn-dur-check-erase: 160ms;
   --cn-dur-move-trace: 140ms;
+  --cn-dur-sticker-lift: 160ms;
+  --cn-dur-sticker-place: 360ms;
+  --cn-dur-sticker-corner: 200ms;
+  --cn-dur-sticker-peel: 220ms;
   --cn-dur-season: 2400ms;
   --cn-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --cn-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);

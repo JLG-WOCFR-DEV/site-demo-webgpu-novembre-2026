@@ -1020,6 +1020,37 @@ body.is-drawing .cn-ink path {
   height: 100%;
   overflow: visible;
 }
+.cn-sticker-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cn-sticker-face::after {
+  content: "";
+  position: absolute;
+  inset: 5% 4% auto auto;
+  width: 18%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 220deg at 18% 82%, #fffdf6, #ddd3bd 55deg, #fffdf6 114deg);
+  clip-path: polygon(0 100%, 100% 0, 80% 80%);
+  transform: scale(.6);
+  transform-origin: 0 100%;
+  opacity: 0;
+}
+.cn-sticker:focus-visible > .cn-sticker-face::after { transform: none; opacity: 1; }
+@media (hover: hover) {
+  .cn-sticker:not(.is-dragging, .is-sticker-settling, .is-sticker-peeling):hover > .cn-sticker-face::after {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cn-sticker-face::after {
+    transition: transform var(--cn-dur-sticker-corner) var(--cn-ease-out), opacity var(--cn-dur-sticker-corner) var(--cn-ease-out);
+  }
+}
 .cn-sticker.is-dragging {
   cursor: grabbing;
   filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.18));
@@ -2400,8 +2431,7 @@ body.is-placing #spread [data-block].is-drop-target {
   width: 64px;
   height: 64px;
   pointer-events: none;
-  transform: translate(-50%, -50%) rotate(-6deg) scale(1.08);
-  filter: drop-shadow(0 10px 14px var(--shadow));
+  transform: translate(-50%, -50%);
 }
 body > .cn-drag-ghost.cn-drag-ghost.cn-drag-ghost {
   position: fixed;
@@ -2410,6 +2440,18 @@ body > .cn-drag-ghost.cn-drag-ghost.cn-drag-ghost {
 .cn-drag-ghost svg {
   width: 100%;
   height: 100%;
+}
+.cn-drag-ghost[data-kind="sticker"] > svg {
+  transform: rotate(-4deg) scale(1.08);
+  filter: drop-shadow(0 10px 14px var(--shadow));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cn-drag-ghost[data-kind="sticker"] > svg {
+    animation: cn-sticker-lift var(--cn-dur-sticker-lift) var(--cn-ease-out);
+  }
+}
+@keyframes cn-sticker-lift {
+  from { transform: none; filter: drop-shadow(0 2px 3px var(--shadow)); }
 }
 .cn-tray.is-faded {
   opacity: 0.25;
@@ -2923,10 +2965,10 @@ html.gl-on [data-gl-cell]:not([data-gl-dom]) { background:transparent; color:tra
 
 /* Le GPU remplace la peinture. Les outils gardent les cibles de la page et la sélection native. */
 .cn-paper-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-html.gl-on body:not(.is-drawing,.is-erasing) .cn-decor[data-gpu-ink]:not(:has(.is-dragging,.is-selected,.is-picked,.is-erased)) .cn-ink path[data-id],
-html.gl-on body:not(.is-drawing,.is-erasing) .cn-decor[data-gpu-stickers]:not(:has(.is-dragging,.is-selected,.is-picked,.is-erased)) .cn-sticker:not(.cn-photo, .cn-washi, .cn-stamp) svg { visibility:hidden; }
+html.gl-on body:not(.is-drawing,.is-erasing) .cn-decor[data-gpu-ink]:not(:has(.is-dragging,.is-selected,.is-picked,.is-erased,.is-sticker-settling,.is-sticker-peeling)) .cn-ink path[data-id],
+html.gl-on body:not(.is-drawing,.is-erasing) .cn-decor[data-gpu-stickers]:not(:has(.is-dragging,.is-selected,.is-picked,.is-erased,.is-sticker-settling,.is-sticker-peeling)) .cn-sticker:not(.cn-photo, .cn-washi, .cn-stamp) svg { visibility:hidden; }
 body:is(.is-drawing,.is-erasing) .cn-paper-art,
-.cn-decor:has(.is-dragging,.is-selected,.is-picked,.is-erased) .cn-paper-art { visibility:hidden; }
+.cn-decor:has(.is-dragging,.is-selected,.is-picked,.is-erased,.is-sticker-settling,.is-sticker-peeling) .cn-paper-art { visibility:hidden; }
 html.gl-on body.cn-banc > .bn-paper { position:fixed; inset:auto 0 0; width:min(420px,100vw); height:240px; background:var(--paper); }
 html.gl-on .cn-season-opening[data-gpu-season] svg { visibility:hidden; }
 body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan-y pinch-zoom; }

@@ -197,6 +197,7 @@ export class Pages {
   }
 
   get cacheSize() { return this.docs.size; }
+  get generation() { return this.epoch; }
 
   private requireCurrent(epoch: number) {
     if (this.epoch !== epoch) throw Error(stockage.pageChangee);

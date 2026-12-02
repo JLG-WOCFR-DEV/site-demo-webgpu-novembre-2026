@@ -34,6 +34,7 @@ import { bindMediaImage, type Prepared } from "./media.ts";
 import { photoMountSvg, photoPrintCaption, photoPrintSize } from "./photo-print.ts";
 import type { Pages } from "./pages.ts";
 import { ensureDieFilter, GROUPS, paletteStyle, SEASONS, seasonOf, stickerById, STICKERS, stickerSvg, type Season, type StickerGroup } from "./stickers.ts";
+import { peelSticker, settleSticker } from "./sticker-motion.ts";
 import { STAMP_WIDTH, STAMP_HEIGHT, STAMP_MODELS, stampCaption, stampName, stampSvg, type StampModel } from "./stamp.ts";
 import { WASHI_LENGTH, WASHI_PATTERNS, washiName, washiSegment, washiSize, washiSvg } from "./washi.ts";
 
@@ -141,6 +142,7 @@ export class Decor {
   private armedWashi: { pattern: string; tint: Season } | null = null;
   private cancelWashiDrag: (() => void) | null = null;
   private freshWashi: string | null = null;
+  private peeling = new Map<string, { el: HTMLElement; finish: () => void }>();
   private drawing = false;
   private tool: Tool = "encre";
   private color = "var(--ink)";
@@ -201,6 +203,9 @@ export class Decor {
   });
 
   sync() {
+    for (const { el, finish } of this.peeling.values()) {
+      if (!el.isConnected || el.closest<HTMLElement>("[data-block]")?.dataset.block !== el.dataset.key) finish();
+    }
     const current = new Set(this.root.querySelectorAll<HTMLElement>("[data-block]"));
     this.h.pages.setVisible([...current].map(block => block.dataset.block!));
     for (const block of this.observed) if (!current.has(block)) this.sizes.unobserve(block);
@@ -282,9 +287,13 @@ export class Decor {
       el = document.createElement("div");
       el.className = "cn-sticker";
       el.dataset.id = it.id;
+      el.dataset.sticker = it.sticker;
       el.tabIndex = 0;
       el.setAttribute("role", "button");
-      el.innerHTML = stickerSvg(it.sticker);
+      const face = document.createElement("span");
+      face.className = "cn-sticker-face";
+      face.innerHTML = stickerSvg(it.sticker);
+      el.append(face);
       layer.append(el);
     }
     el.dataset.key = key;
@@ -508,7 +517,11 @@ export class Decor {
         if (b.dataset.dragged) return void delete b.dataset.dragged;
         // Clavier (Entrée, Espace) : pose directe ; pointeur : on arme, puis on touche la page.
         if ((ev as PointerEvent).pointerType === "" || ev.detail === 0) this.placeDefault(st.id);
-        else this.arm({ type: "sticker", id: st.id, tint: this.season });
+        else {
+          const item: Armed = { type: "sticker", id: st.id, tint: this.season };
+          this.arm(item);
+          if (this.armed === item && (ev as PointerEvent).pointerType !== "touch") this.showGhost(item, ev.clientX, ev.clientY);
+        }
       });
       b.addEventListener("pointerdown", (ev) => this.trayDrag(ev, st.id, b));
       grid.append(b);
@@ -907,14 +920,15 @@ export class Decor {
     addEventListener("blur", clear, options);
   }
 
-  private async place(block: HTMLElement, sticker: string, tint: Season, x: number, y: number, jitter = true): Promise<string | null> {
+  private async place(block: HTMLElement, sticker: string, tint: Season, x: number, y: number, pointer = true): Promise<string | null> {
     const key = block.dataset.block!;
-    const rot = jitter ? Math.round((Math.random() - 0.5) * 16) : -4;
+    const rot = pointer ? Math.round((Math.random() - 0.5) * 16) : -4;
     try {
       await this.h.pages.ready(key);
       const id = this.h.pages.mutate(key, (p) => p.addSticker(sticker, tint, x, y, block.clientWidth, rot, 1));
       this.selected = { key, id };
       this.refresh(key);
+      if (pointer) settleSticker(this.stickerElement(id));
       return id;
     } catch (e) {
       this.h.toast(e instanceof Error ? e.message : String(e));
@@ -924,6 +938,10 @@ export class Decor {
 
   private focusSticker(key: string, id: string) {
     requestAnimationFrame(() => this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(key)}"] .cn-sticker[data-id="${id}"]`)?.focus({ preventScroll: true }));
+  }
+
+  private stickerElement(id: string) {
+    return this.root.querySelector<HTMLElement>(`.cn-sticker[data-id="${CSS.escape(id)}"]`);
   }
 
   /**
@@ -957,7 +975,7 @@ export class Decor {
 
   private placeTools() {
     const sel = this.selected;
-    const el = sel && this.root.querySelector<HTMLElement>(`.cn-sticker[data-id="${sel.id}"]`);
+    const el = sel && this.stickerElement(sel.id);
     if (!sel || !el) {
       this.tools.hidden = true;
       return;
@@ -965,7 +983,7 @@ export class Decor {
     if (this.tools.dataset.id !== sel.id) {
       this.tools.dataset.id = sel.id;
       this.tools.replaceChildren();
-      const btn = (label: string, aria: string, run: () => void) => {
+      const btn = (label: string, aria: string, run: (event: MouseEvent) => void) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "cn-tool";
@@ -982,7 +1000,7 @@ export class Decor {
       const stamp = el.classList.contains("cn-stamp");
       const photo = el.classList.contains("cn-photo");
       this.tools.setAttribute("aria-label", photo ? photos.photoSelectionnee : stamp ? dessin.tamponSelectionne : washi ? dessin.washiSelectionne : dessin.autocollantSelectionne);
-      btn(commun.retirer, photo ? photos.retirerLaPhoto : stamp ? dessin.retirerTampon : washi ? dessin.retirerWashi : dessin.retirerLAutocollant, () => this.remove());
+      btn(commun.retirer, photo ? photos.retirerLaPhoto : stamp ? dessin.retirerTampon : washi ? dessin.retirerWashi : dessin.retirerLAutocollant, ev => this.remove(ev.detail > 0));
       if (photo) this.addPhotoMountControls();
     }
     for (const button of this.tools.querySelectorAll<HTMLButtonElement>("[data-mount-choice]")) {
@@ -1053,25 +1071,58 @@ export class Decor {
     this.refresh(sel.key);
   }
 
-  private remove() {
+  /** Avant de fermer ou sauvegarder le carnet, termine les retraits déjà demandés. */
+  finishStickerRemovals() {
+    for (const { finish } of this.peeling.values()) finish();
+  }
+
+  private remove(pointer = false) {
     const sel = this.selected;
-    if (!sel || !this.guard()) return;
+    if (!sel || this.peeling.has(sel.id) || !this.guard()) return;
     const item = this.stickerItem(sel.key, sel.id);
+    if (!item) return;
+    const element = this.stickerElement(sel.id);
+    const generation = this.h.pages.generation;
     const hadFocus = document.activeElement?.closest(`.cn-sticker[data-id="${sel.id}"], .cn-sticker-tools`);
-    this.h.pages.mutate(sel.key, (p) => p.deleteItem(sel.id));
     this.select(null, null);
-    this.refresh(sel.key);
-    if ((item?.type === "washi" || item?.type === "stamp") && hadFocus) this.focusTrayTrigger();
-    const message = item?.type === "stamp" ? dessin.tamponRetire : item?.type === "washi" ? dessin.washiRetire : item?.type === "photo" ? dessin.photoRetiree : dessin.autocollantRetire;
-    this.h.toast(message, {
-      label: commun.annuler,
-      run: () => this.withPage(sel.key, () => {
-        if (!this.guard()) return;
-        this.h.pages.mutate(sel.key, (p) => p.restoreItem(sel.id));
-        this.refresh(sel.key);
-        if (item?.type === "washi" || item?.type === "stamp") this.focusSticker(sel.key, sel.id);
-      }),
-    });
+    if (item.type !== "photo" && hadFocus) this.focusTrayTrigger();
+
+    const currentBook = () => generation === this.h.pages.generation;
+    const removeItem = () => {
+      if (!currentBook() || !this.guard() || !this.stickerItem(sel.key, sel.id)) return;
+      this.h.pages.mutate(sel.key, p => p.deleteItem(sel.id));
+      this.refresh(sel.key);
+      const message = item.type === "stamp" ? dessin.tamponRetire : item.type === "washi" ? dessin.washiRetire : item.type === "photo" ? dessin.photoRetiree : dessin.autocollantRetire;
+      this.h.toast(message, {
+        label: commun.annuler,
+        run: () => {
+          if (!currentBook()) return;
+          this.withPage(sel.key, () => {
+            if (!currentBook() || !this.guard()) return;
+            this.h.pages.mutate(sel.key, p => p.restoreItem(sel.id));
+            this.refresh(sel.key);
+            if (item.type === "sticker") settleSticker(this.stickerElement(sel.id));
+            if (item.type !== "photo") this.focusSticker(sel.key, sel.id);
+          });
+        },
+      });
+    };
+    const peel = pointer && item.type === "sticker" ? peelSticker(element) : null;
+    if (!peel || !element) {
+      this.withPage(sel.key, removeItem);
+      return;
+    }
+    element.inert = true;
+    element.classList.add("is-sticker-peeling");
+    const finish = () => {
+      if (!this.peeling.delete(sel.id)) return;
+      peel.cancel();
+      element.inert = false;
+      element.classList.remove("is-sticker-peeling");
+      if (currentBook()) this.withPage(sel.key, removeItem);
+    };
+    this.peeling.set(sel.id, { el: element, finish });
+    peel.onfinish = peel.oncancel = finish;
   }
 
   /* ───── Dessin ───── */
@@ -1919,6 +1970,7 @@ export class Decor {
         this.refresh(from);
         this.refresh(to);
         this.select(to, nid);
+        if (it.type === "sticker") settleSticker(this.stickerElement(nid));
       }
       this.focusSticker(this.selected!.key, this.selected!.id);
     };
