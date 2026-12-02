@@ -151,21 +151,34 @@ fn main() -> Result<()> {
         std::io::stdin().read_line(&mut line)?;
         let phrase = line.trim_end_matches(['\r', '\n']);
         if op == "--export" {
-            let bytes = passphrase::encrypt(&store.archive_bytes()?, phrase)?;
-            return archive::save_bytes(path.as_ref(), &bytes);
+            let (archive, missing) = store.archive_bytes()?;
+            let bytes = passphrase::encrypt(&archive, phrase)?;
+            archive::save_bytes(path.as_ref(), &bytes)?;
+            if missing > 0 {
+                eprintln!("{}", archive::missing_photos(missing));
+            }
+            return Ok(());
         }
         let bytes =
             archive::sealed_payload(path.as_ref())?.context("Sauvegarde chiffrée attendue")?;
         let plain = carnet_sync::vault::open(&bytes, phrase)?;
-        return store.merge_zip(std::io::Cursor::new(plain));
+        let missing = store.merge_zip(std::io::Cursor::new(plain))?;
+        if missing > 0 {
+            eprintln!("{}", archive::missing_photos(missing));
+        }
+        return Ok(());
     }
     if let [op, path] = args.as_slice() {
         if op == "--import" {
-            files::import(&mut store, path.as_ref(), ui::today())?;
+            println!("{}", files::import(&mut store, path.as_ref(), ui::today())?);
             return Ok(());
         }
         if op == "--export" {
-            return store.export_archive(path.as_ref());
+            let missing = store.export_archive(path.as_ref())?;
+            if missing > 0 {
+                eprintln!("{}", archive::missing_photos(missing));
+            }
+            return Ok(());
         }
     }
     anyhow::ensure!(

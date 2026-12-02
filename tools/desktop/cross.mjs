@@ -9,8 +9,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { createCore, createPage, dayPlace } from "../../src/carnet/core.ts";
-import { backup, restore, unzip, zip } from "../../src/carnet/backup.ts";
+import { backup, backupFromState, restore, unzip, zip } from "../../src/carnet/backup.ts";
 
 const binary = resolve(process.argv[2] ?? "target/debug/carnet-desktop");
 const dir = mkdtempSync(join(tmpdir(), "carnet-bureau-"));
@@ -95,6 +96,32 @@ try {
   const phrase = "carnet étang plume érable fenêtre coton lune";
   const encrypted = join(dir, "secret.chiffree.carnet");
   const wrapped = join(dir, "secret.zip");
+  const partial = join(dir, "partiel.carnet");
+  const partialDb = "partiel.sqlite3";
+  writeFileSync(partial, (await backupFromState(
+    web.encodeState(), 1, new Map([[key, page.encodeState()]]), new Map(), { missingMedia: 1 },
+  )).bytes);
+  assert.match(command(partialDb, ["--import", partial]).toString(), /1 photo manquante dans cette copie/);
+  command(partialDb, ["--export", partial]);
+  const readManifest = async path =>
+    JSON.parse(new TextDecoder().decode((await unzip(readFileSync(path))).get("manifest.json")));
+  assert.equal((await readManifest(partial)).missingMedia, 1);
+  command(partialDb, ["--import", dest]);
+  const local = new DatabaseSync(join(dir, partialDb));
+  local.prepare("UPDATE media SET bytes=? WHERE sha=?").run(Buffer.alloc(photo.length), sha);
+  local.close();
+  command(partialDb, ["--export", encrypted, "--phrase-stdin"], phrase);
+  const partialBook = await createCore(wasm);
+  const partialCopy = await restore(partialBook, openBackup(readFileSync(encrypted), phrase));
+  try {
+    assert.equal(partialBook.get(id).text, web.get(id).text);
+    assert.equal(partialCopy.manifest.missingMedia, 1);
+    assert.equal(partialCopy.media.has(sha), false);
+  } finally { partialBook.free(); }
+  command(partialDb, ["--import", dest]);
+  command(partialDb, ["--export", partial]);
+  assert.equal((await readManifest(partial)).missingMedia, undefined);
+  assert.deepEqual(Buffer.from((await unzip(readFileSync(partial))).get(`media/${sha}`)), photo);
   const checkDb = "autre.sqlite3";
   const sealed = sealBackup(bytes, phrase, randomBytes(40));
   writeFileSync(
@@ -115,7 +142,7 @@ try {
   assert.deepEqual(Buffer.from(decrypted.media.get(sha)), photo);
   reopened.free();
   console.log(
-    "OK  Web → bureau → Web, doublons, archive altérée, note, agenda, pression, média et sauvegardes chiffrées",
+    "OK · Web → bureau → Web, doublons, agenda, pression, sauvegardes chiffrées, copie partielle et réparation d’une photo.",
   );
 } finally {
   rmSync(dir, { recursive: true, force: true });

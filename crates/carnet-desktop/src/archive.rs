@@ -1,13 +1,15 @@
 use crate::store::{
-    BOOK, Store, append, checkpoint, fresh_book, fresh_page, load_book, load_page, queue_local, remember_schema,
+    BOOK, Store, append, checkpoint, fresh_book, fresh_page, load_book, load_page, put_media,
+    queue_local, remember_schema,
 };
 use anyhow::{Context, Result, ensure};
+use carnet_core::Entry;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
-use rusqlite::{TransactionBehavior, params};
+use rusqlite::TransactionBehavior;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::File,
     io::{Cursor, Read, Seek, Write},
     path::Path,
@@ -32,6 +34,44 @@ pub fn page_name(key: &str) -> String {
 pub fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
+
+pub(crate) fn book_media(entries: &[Entry]) -> BTreeSet<String> {
+    let mut hashes = BTreeSet::new();
+    for entry in entries {
+        if let Some(sha) = entry.options.get("image") {
+            hashes.insert(sha.clone());
+        }
+        if let Some(sha) = entry
+            .options
+            .get("cover")
+            .and_then(|cover| cover.strip_prefix("photo:"))
+        {
+            hashes.insert(sha.to_owned());
+        }
+    }
+    hashes
+}
+
+pub(crate) fn missing_photos(count: usize) -> String {
+    if count == 1 {
+        "1 photo manquante dans cette copie.".into()
+    } else {
+        format!("{count} photos manquantes dans cette copie.")
+    }
+}
+
+pub(crate) fn report(message: &str, missing: usize) -> String {
+    if missing == 0 {
+        message.into()
+    } else {
+        format!("{message}. {}", missing_photos(missing))
+    }
+}
+
+fn zero(value: &usize) -> bool {
+    *value == 0
+}
+
 #[derive(Deserialize, Serialize)]
 struct Record {
     size: u64,
@@ -45,6 +85,8 @@ struct Manifest {
     created_at: String,
     app: String,
     entries: usize,
+    #[serde(default, skip_serializing_if = "zero")]
+    missing_media: usize,
     files: BTreeMap<String, Record>,
 }
 const FILE_LIMIT: u64 = 512 * 1024 * 1024;
@@ -57,28 +99,28 @@ fn read_file<R: Read + Seek>(zip: &mut ZipArchive<R>, key: &str, size: u64) -> R
     Ok(bytes)
 }
 impl Store {
-    pub fn import_archive(&mut self, path: &Path) -> Result<()> {
+    pub fn import_archive(&mut self, path: &Path) -> Result<usize> {
         self.merge_zip(File::open(path)?)
     }
-    pub fn merge_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
+    pub fn merge_zip(&mut self, reader: impl Read + Seek) -> Result<usize> {
         self.merge_zip_origin(reader, true, None)
     }
     pub fn merge_remote_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
-        self.merge_zip_origin(reader, false, None)
+        self.merge_zip_origin(reader, false, None).map(drop)
     }
     pub(crate) fn merge_migration_zip(
         &mut self,
         reader: impl Read + Seek,
         receipt: &str,
     ) -> Result<()> {
-        self.merge_zip_origin(reader, true, Some(receipt))
+        self.merge_zip_origin(reader, true, Some(receipt)).map(drop)
     }
     fn merge_zip_origin(
         &mut self,
         reader: impl Read + Seek,
         local: bool,
         receipt: Option<&str>,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         let mut zip = ZipArchive::new(reader)?;
         let m: Manifest =
             serde_json::from_slice(&read_file(&mut zip, "manifest.json", 8 * 1024 * 1024)?)?;
@@ -93,7 +135,7 @@ impl Store {
         if let Some(id) = receipt
             && tx.execute("INSERT OR IGNORE INTO sync_received VALUES(?)", [id])? == 0
         {
-            return Ok(());
+            return Ok(0);
         }
         let mut book = load_book(&tx)?;
         ensure!(book.writable() || !local || receipt.is_some(), "Carnet local de version plus récente");
@@ -139,10 +181,7 @@ impl Store {
                 }
             } else if let Some(sha) = name.strip_prefix("media/") {
                 ensure!(sha == meta.sha256, "Nom de média incohérent");
-                tx.execute(
-                    "INSERT OR IGNORE INTO media VALUES(?,?)",
-                    params![sha, bytes],
-                )?;
+                put_media(&tx, sha, &bytes)?;
             } else {
                 anyhow::bail!("Fichier inattendu : {name}");
             }
@@ -166,29 +205,35 @@ impl Store {
         }
         tx.commit()?;
         self.book = book;
-        Ok(())
+        Ok(m.missing_media)
     }
-    pub fn export_archive(&mut self, path: &Path) -> Result<()> {
-        let temp = self.write_zip(temp_at(path)?)?;
-        finish(temp, path)
+    pub fn export_archive(&mut self, path: &Path) -> Result<usize> {
+        let (temp, missing) = self.write_zip(temp_at(path)?)?;
+        finish(temp, path)?;
+        Ok(missing)
     }
-    pub fn archive_bytes(&mut self) -> Result<Vec<u8>> {
-        Ok(self.write_zip(Cursor::new(Vec::new()))?.into_inner())
+    pub fn archive_bytes(&mut self) -> Result<(Vec<u8>, usize)> {
+        let (cursor, missing) = self.write_zip(Cursor::new(Vec::new()))?;
+        Ok((cursor.into_inner(), missing))
     }
-    fn write_zip<W: Write + Seek>(&mut self, out: W) -> Result<W> {
+    fn write_zip<W: Write + Seek>(&mut self, out: W) -> Result<(W, usize)> {
         let mut zip = ZipWriter::new(out);
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         let tx = self.db.transaction()?;
         let book = load_book(&tx)?;
+        let entries = book.all();
+        let mut missing = book_media(&entries);
         let mut m = Manifest {
             format: "carnet".into(),
             version: 3,
             created_at: chrono::Utc::now().to_rfc3339(),
             app: "carnet-desktop".into(),
-            entries: book.all().len(),
+            entries: entries.len(),
+            missing_media: 0,
             files: BTreeMap::new(),
         };
+        drop(entries);
         let mut put = |key: String, bytes: Vec<u8>| -> Result<()> {
             zip.start_file(&key, options)?;
             zip.write_all(&bytes)?;
@@ -207,7 +252,9 @@ impl Store {
             .query_map([BOOK], |r| r.get::<_, String>(0))?
         {
             let key = key?;
-            put(key.clone(), load_page(&tx, &key)?.encode_state())?;
+            let page = load_page(&tx, &key)?;
+            missing.extend(page.media());
+            put(key, page.encode_state())?;
         }
         for row in tx
             .prepare("SELECT sha,bytes FROM media ORDER BY sha")?
@@ -216,12 +263,17 @@ impl Store {
             })?
         {
             let (sha, bytes) = row?;
+            if digest(&bytes) != sha {
+                continue;
+            }
+            missing.remove(&sha);
             put(format!("media/{sha}"), bytes)?;
         }
+        m.missing_media = missing.len();
         tx.commit()?;
         zip.start_file("manifest.json", options)?;
         serde_json::to_writer(&mut zip, &m)?;
-        Ok(zip.finish()?)
+        Ok((zip.finish()?, m.missing_media))
     }
 }
 fn temp_at(path: &Path) -> Result<NamedTempFile> {

@@ -9,6 +9,14 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::path::Path;
 
 pub const BOOK: &str = "notebook.yrs";
+pub(crate) fn put_media(db: &Connection, sha: &str, bytes: &[u8]) -> Result<()> {
+    db.execute(
+        "INSERT INTO media(sha,bytes) VALUES(?,?) ON CONFLICT(sha) DO UPDATE SET bytes=excluded.bytes
+         WHERE media.bytes<>excluded.bytes",
+        params![sha, bytes],
+    )?;
+    Ok(())
+}
 pub(crate) type SnapshotPacket = [(String, Vec<u8>); 2];
 
 pub struct SyncState {

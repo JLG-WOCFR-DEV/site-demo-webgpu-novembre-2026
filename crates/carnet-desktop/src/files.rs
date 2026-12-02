@@ -1,11 +1,10 @@
 use crate::{
-    archive::{digest, page_name},
-    store::Store,
+    archive::{digest, page_name, report},
+    store::{Store, put_media},
 };
 use anyhow::{Result, bail, ensure};
 use carnet_core::{Anchor, Day, Kind, NewEntry, Place};
 use chrono::Local;
-use rusqlite::params;
 use std::{fs, path::Path};
 
 pub fn photo_format(bytes: &[u8]) -> Option<gpui_kit::ImageFormat> {
@@ -26,8 +25,7 @@ pub fn import(store: &mut Store, path: &Path, day: Day) -> Result<String> {
         .to_ascii_lowercase();
     match ext.as_str() {
         "carnet" | "zip" => {
-            store.import_archive(path)?;
-            Ok("Sauvegarde fusionnée".into())
+            Ok(report("Sauvegarde fusionnée", store.import_archive(path)?))
         }
         "md" | "markdown" => {
             let text = fs::read_to_string(path)?;
@@ -64,10 +62,7 @@ pub fn import(store: &mut Store, path: &Path, day: Day) -> Result<String> {
             ensure!(size.width > 0 && size.height > 0, "Dimensions invalides");
             let sha = digest(&bytes);
             store.edit_page(&page_name(&format!("day:{day}")), |p, db| {
-                db.execute(
-                    "INSERT OR IGNORE INTO media VALUES(?,?)",
-                    params![sha, bytes],
-                )?;
+                put_media(db, &sha, &bytes)?;
                 p.add_photo(
                     &sha,
                     size.width as f64 / size.height as f64,

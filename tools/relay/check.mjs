@@ -302,6 +302,12 @@ try {
   rejectMedia = false;
   assert.match(await sender(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 0 lot\(s\) reçu\(s\)/);
   assert.match(await receiver(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 0 lot\(s\) reçu\(s\)/);
+  const receivingDb = new DatabaseSync(join(dir, "journal-b.sqlite3"));
+  const photoBytes = await readFile(photo);
+  assert.equal(receivingDb.prepare("UPDATE media SET bytes=? WHERE sha=?")
+    .run(Buffer.alloc(photoBytes.length), photoSha).changes, 1);
+  receivingDb.close();
+  assert.match(await receiver(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 0 lot\(s\) reçu\(s\)/);
   const recoveredFile = join(dir, "journal-retabli.carnet");
   await receiver(["--export", recoveredFile]);
   const verified = await app.evaluate(async ({ bytes, photoSha }) => {

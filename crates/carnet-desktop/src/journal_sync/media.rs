@@ -1,8 +1,8 @@
 use super::Relay;
 use crate::{
-    archive::digest,
+    archive::{book_media, digest},
     passphrase::Random,
-    store::{BOOK, load_book, load_page},
+    store::{BOOK, load_book, load_page, put_media},
     sync::names,
 };
 use anyhow::{Context, Result, ensure};
@@ -12,17 +12,13 @@ use carnet_sync::{
     keys::{Id, media_id},
     store::Put,
 };
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
 
 const LIMIT: usize = 16 * 1024 * 1024;
 
 fn references(db: &Connection, dev: &Device) -> Result<BTreeMap<String, Id>> {
-    let mut hashes: BTreeSet<_> = load_book(db)?
-        .all()
-        .into_iter()
-        .filter_map(|mut entry| entry.options.remove("image"))
-        .collect();
+    let mut hashes = book_media(&load_book(db)?.all());
     let mut pages = db.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=?")?;
     for key in pages.query_map([BOOK], |r| r.get::<_, String>(0))? {
         hashes.extend(load_page(db, &key?)?.media());
@@ -101,10 +97,14 @@ pub(super) fn pull(relay: &Relay, dev: &Device, db: &Connection) -> Result<()> {
         return Ok(());
     }
     let available = remote(relay)?;
-    let mut has = db.prepare("SELECT EXISTS(SELECT 1 FROM media WHERE sha=?)")?;
+    let mut read = db.prepare("SELECT bytes FROM media WHERE sha=?")?;
     let mut failure = None;
     for (sha, id) in refs {
-        if !available.contains(&hex(&id)) || has.query_row([&sha], |r| r.get::<_, bool>(0))? {
+        if !available.contains(&hex(&id)) {
+            continue;
+        }
+        let local: Option<Vec<u8>> = read.query_row([&sha], |r| r.get(0)).optional()?;
+        if local.is_some_and(|bytes| verify(&sha, &bytes).is_ok()) {
             continue;
         }
         let download = (|| {
@@ -113,10 +113,7 @@ pub(super) fn pull(relay: &Relay, dev: &Device, db: &Connection) -> Result<()> {
                 .context("Média distant introuvable")?;
             let bytes = envelope::open(&dev.keys, Kind::Media, &dev.nb, &id, &envelope)?;
             verify(&sha, &bytes)?;
-            db.execute(
-                "INSERT OR IGNORE INTO media VALUES(?,?)",
-                params![sha, bytes],
-            )?;
+            put_media(db, &sha, &bytes)?;
             Ok(())
         })();
         if let Err(error) = download {

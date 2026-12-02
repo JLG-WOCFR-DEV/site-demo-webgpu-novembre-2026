@@ -1,4 +1,7 @@
-use crate::{archive::save_bytes, store::Store};
+use crate::{
+    archive::{report, save_bytes},
+    store::Store,
+};
 use anyhow::{Result, ensure};
 use gpui::{
     component::{
@@ -17,6 +20,7 @@ struct Prompt {
     store: Entity<Store>,
     job: Arc<Job>,
     field: Entity<InputState>,
+    report: Option<Box<dyn FnOnce(String, &mut App)>>,
     message: String,
     busy: bool,
 }
@@ -33,7 +37,12 @@ pub fn encrypt(bytes: &[u8], phrase: &str) -> Result<Vec<u8>> {
     );
     Ok(carnet_sync::vault::seal_p1(bytes, phrase, &mut Random)?)
 }
-pub fn open(store: Entity<Store>, job: Job, cx: &mut App) -> Result<()> {
+pub fn open(
+    store: Entity<Store>,
+    job: Job,
+    report: impl FnOnce(String, &mut App) + 'static,
+    cx: &mut App,
+) -> Result<()> {
     gpui::open_window(WindowOptions::default(), cx, move |w, cx| {
         cx.new(|cx| {
             let field = cx.new(|cx| InputState::new(w, cx).masked(true));
@@ -48,6 +57,7 @@ pub fn open(store: Entity<Store>, job: Job, cx: &mut App) -> Result<()> {
                 store,
                 job: Arc::new(job),
                 field,
+                report: Some(Box::new(report)),
                 message: String::new(),
                 busy: false,
             }
@@ -61,8 +71,8 @@ impl Prompt {
             return;
         }
         let phrase = self.field.read(cx).value().to_string();
-        let data = match &*self.job {
-            Job::Import(_) => Vec::new(),
+        let (data, missing) = match &*self.job {
+            Job::Import(_) => (Vec::new(), 0),
             Job::Export(_) => {
                 if carnet_sync::keys::phrase_bits(&phrase) < 60. {
                     self.message = "Choisis une phrase secrète plus longue.".into();
@@ -102,16 +112,22 @@ impl Prompt {
                             v.store.read(cx).book.writable(),
                             "Carnet de version plus récente"
                         );
-                        v.store.update(cx, |s, cx| {
-                            s.merge_zip(Cursor::new(bytes))?;
+                        let missing = v.store.update(cx, |s, cx| {
+                            let missing = s.merge_zip(Cursor::new(bytes))?;
                             cx.notify();
-                            Ok::<_, anyhow::Error>(())
+                            Ok::<_, anyhow::Error>(missing)
                         })?;
+                        return Ok(report("Sauvegarde fusionnée", missing));
                     }
-                    Ok(())
+                    Ok(report("Carnet exporté", missing))
                 });
                 match result {
-                    Ok(()) => w.remove_window(),
+                    Ok(message) => {
+                        if let Some(report) = v.report.take() {
+                            report(message, cx);
+                        }
+                        w.remove_window()
+                    }
                     Err(e) => {
                         v.busy = false;
                         v.message = e.to_string();

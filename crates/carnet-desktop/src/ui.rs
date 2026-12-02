@@ -244,6 +244,18 @@ impl Desk {
         self.refresh_art(cx);
         cx.notify()
     }
+    fn open_passphrase(&self, job: crate::passphrase::Job, cx: &mut Context<Self>) -> Result<()> {
+        let host = cx.weak_entity();
+        crate::passphrase::open(
+            self.store.clone(),
+            job,
+            move |message, cx| {
+                let _ = host.update(cx, |v, cx| v.report(Ok(Some(message)), cx));
+            },
+            cx,
+        )
+    }
+
     fn read_file(&mut self, path: &Path, cx: &mut Context<Self>) -> Result<String> {
         if matches!(
             path.extension()
@@ -253,11 +265,7 @@ impl Desk {
             Some("carnet" | "zip")
         ) && let Some(bytes) = crate::archive::sealed_payload(path)?
         {
-            crate::passphrase::open(
-                self.store.clone(),
-                crate::passphrase::Job::Import(bytes),
-                cx,
-            )?;
+            self.open_passphrase(crate::passphrase::Job::Import(bytes), cx)?;
             return Ok(String::new());
         }
         self.store.update(cx, |s, cx| {
@@ -284,18 +292,17 @@ impl Desk {
                         }
                         if sealed {
                             this.update(cx, |v, cx| {
-                                crate::passphrase::open(
-                                    v.store.clone(),
-                                    crate::passphrase::Job::Export(path),
-                                    cx,
-                                )
+                                v.open_passphrase(crate::passphrase::Job::Export(path), cx)
                             })??;
                             return Ok(None);
                         }
-                        this.update(cx, |v, cx| {
+                        let missing = this.update(cx, |v, cx| {
                             v.store.update(cx, |s, _| s.export_archive(&path))
                         })??;
-                        Ok::<_, anyhow::Error>(Some("Carnet exporté".into()))
+                        Ok::<_, anyhow::Error>(Some(crate::archive::report(
+                            "Carnet exporté",
+                            missing,
+                        )))
                     } else {
                         Ok(None)
                     }

@@ -25,6 +25,8 @@ Déposer une photo PNG, JPEG, GIF ou WebP sur la fenêtre pour l’attacher au j
 
 Pour passer d’un appareil à l’autre, exporter un fichier `.carnet` puis l’importer dans Carnet sur l’autre appareil. Les documents fusionnent par identifiant. Le navigateur et le bureau savent aussi échanger une sauvegarde chiffrée avec la même phrase secrète. Sur le bureau, choisir **Exporter chiffré…**. Le chiffrement porte sur le fichier exporté. Les versions, les pages et les décors que le bureau ne propose pas d’éditer restent présents dans la sauvegarde. Pour recevoir les changements automatiquement, choisir **Relier cet appareil…**. [Synchronisation entre appareils](appareils.md)
 
+Le bureau signale les photos manquantes à l’export et à l’ouverture d’une sauvegarde partielle, chiffrée ou non. Les notes et les pages restent importables. Une sauvegarde qui contient la photo d’origine, ou la synchronisation avec un appareil qui l’a envoyée, peut réparer un fichier local abîmé.
+
 ## Appairer un appareil
 
 Sur un bureau déjà relié, **Relier un autre appareil…** affiche un QR et un lien à copier valables cinq minutes.
