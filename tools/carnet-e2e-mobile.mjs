@@ -194,6 +194,17 @@ try {
 }
 
 async function checkEncryptedBackup(page) {
+  const [confirmed, pending] = await page.locator("#cn-save-label").evaluate(async label => {
+    await window.__carnet.store.flush();
+    const footer = label.closest("footer"), previous = label.textContent;
+    label.textContent = "Enregistré sur cet appareil";
+    const confirmed = footer.getBoundingClientRect().height;
+    label.textContent = "";
+    const pending = footer.getBoundingClientRect().height;
+    label.textContent = previous;
+    return [confirmed, pending];
+  });
+  assert.equal(pending, confirmed, "le pied de page garde sa hauteur pendant une écriture courte");
   const day = await page.evaluate(() => {
     Object.defineProperty(navigator, "canShare", { value: () => false });
     const add = IDBObjectStore.prototype.add;
@@ -225,6 +236,7 @@ async function checkEncryptedBackup(page) {
   });
   await photo.waitFor();
   await page.locator("#cn-save").getByRole("button", { name: "Réessayer" }).waitFor();
+  assert.ok(await page.locator("#cn-save-actions").evaluate(actions => actions.getBoundingClientRect().right <= innerWidth));
   await page.tap("#cn-more-open");
   await page.tap('#cn-more [data-proxy="cn-settings-open"]');
   await page.click("#cn-versions");

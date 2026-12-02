@@ -421,7 +421,7 @@ export const glisser = {
 
 export const edition = {
   collectionRetiree: (nom: string) => `Collection « ${nom} » mise à la corbeille`,
-  echecEnregistrement: "Ton carnet n’a pas été enregistré. ",
+  echecEnregistrement: "Des modifications restent à enregistrer.",
   enregistre: "Enregistré",
   enregistrement: "Enregistrement…",
   entreeMiseALaCorbeille: "Entrée mise à la corbeille",
@@ -543,6 +543,7 @@ export const sauvegardes = {
   explicationPhrase: "Choisis une phrase secrète pour protéger cette copie, même si tu la ranges sur Drive ou iCloud. Garde ta phrase en lieu sûr pour pouvoir rouvrir la sauvegarde.",
   explicationVersions: "Quand ton carnet change, une version est conservée sur cet appareil au bout de deux heures. Pour retrouver ton carnet si tu perds l’appareil, exporte une copie.",
   exporterCetteVersion: "Exporter cette version",
+  exporterUneCopie: "Exporter une copie",
   exporterUneSauvegardeChiffree: "Exporter une sauvegarde chiffrée…",
   exporterUneSauvegardeComplete: "Exporter une sauvegarde complète",
   exporterVersion: (date: string) => `Exporter la version du ${date} (sans les photos)`,

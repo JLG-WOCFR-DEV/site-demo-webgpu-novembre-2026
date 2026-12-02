@@ -348,27 +348,62 @@ function setReadOnly(msg: string) {
 }
 
 /* ───── Enregistrement : le contrat de § 3.3 ───── */
+const saveLabel = $("#cn-save-label");
+const saveAnnouncement = $("#cn-save-announcement");
+const saveActions = $("#cn-save-actions");
+const saveRetry = $("#cn-save-retry");
 let saveT = 0;
+let retryingSave = false;
+
+function announceSave(text: string) {
+  if (saveAnnouncement.textContent !== text) saveAnnouncement.textContent = text;
+}
+
+function showSaveProgress() {
+  saveLabel.textContent = edition.enregistrement;
+  announceSave(edition.enregistrement);
+}
+
 function showSave(s: SaveState) {
-  const n = $("#cn-save");
   clearTimeout(saveT);
   if (s === "saving") {
-    // Rien sous 300 ms : une écriture rapide ne doit pas faire clignoter l'interface.
-    saveT = window.setTimeout(() => (n.textContent = edition.enregistrement), 300);
-  } else if (s === "saved") {
-    n.textContent = portage.local;
-    scheduleCloud();
+    if (retryingSave) return;
+    // Retirer la confirmation précédente dès le premier geste. Le message attend 300 ms.
+    saveLabel.textContent = "";
+    announceSave("");
+    saveT = window.setTimeout(showSaveProgress, 300);
+    return;
   }
-  else if (s === "error") {
-    n.replaceChildren(document.createTextNode(edition.echecEnregistrement));
-    const retry = document.createElement("button");
-    retry.className = "cn-link";
-    retry.type = "button";
-    retry.textContent = edition.reessayer;
-    retry.addEventListener("click", () => void store.flushAll().catch(() => undefined));
-    n.append(retry);
-  } else n.textContent = "";
+  if (s === "error") {
+    saveLabel.textContent = edition.echecEnregistrement;
+    saveActions.hidden = false;
+    announceSave(edition.echecEnregistrement);
+    return;
+  }
+  const recovering = !saveActions.hidden;
+  const announcedProgress = saveAnnouncement.textContent === edition.enregistrement;
+  const returnFocus = s === "saved" && saveActions.contains(document.activeElement);
+  saveLabel.textContent = s === "saved" ? portage.local : "";
+  if (returnFocus) saveLabel.focus({ preventScroll: true });
+  saveActions.hidden = true;
+  announceSave(s === "saved" && !returnFocus && (recovering || announcedProgress) ? portage.local : "");
+  if (s === "saved") scheduleCloud();
 }
+
+saveRetry.addEventListener("click", async () => {
+  if (retryingSave) return;
+  retryingSave = true;
+  saveRetry.setAttribute("aria-disabled", "true");
+  clearTimeout(saveT);
+  showSaveProgress();
+  try { await store.flushAll(); }
+  catch { if (store.state === "error") showSave("error"); }
+  finally {
+    retryingSave = false;
+    saveRetry.removeAttribute("aria-disabled");
+  }
+});
+$("#cn-save-export").addEventListener("click", () => void exportNow());
 
 let toastT = 0;
 function toast(msg: string, action?: { label: string; run: () => void }) {

@@ -1,4 +1,6 @@
 // Un jour vide dans deux onglets partageant IndexedDB et BroadcastChannel.
+import { readFile } from "node:fs/promises";
+
 export async function testBlocks(browser, url) {
   const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 900, height: 760 } });
   const day = "2034-03-18";
@@ -170,6 +172,31 @@ export async function testBlocks(browser, url) {
     check(!issues.length, "accessibilité de l’éditeur : " + issues.join(", "));
     await field.press("Escape");
     await a.evaluate(() => window.__carnet.store.flush());
+    const label = a.locator("#cn-save-label");
+    const announcement = a.locator("#cn-save-announcement");
+    const beforeConfirmation = await a.evaluate(day => {
+      const { core, store } = window.__carnet;
+      const descriptor = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, "oncomplete");
+      Object.defineProperty(IDBTransaction.prototype, "oncomplete", {
+        ...descriptor,
+        set(handler) {
+          if (this.mode !== "readwrite" || !this.objectStoreNames.contains("journal"))
+            return descriptor.set.call(this, handler);
+          Object.defineProperty(IDBTransaction.prototype, "oncomplete", descriptor);
+          descriptor.set.call(this, event => {
+            window.confirmWrite = () => handler.call(this, event);
+          });
+        },
+      });
+      core.add({ scope: "day", day }, { text: "Écriture au ralenti" });
+      store.commit();
+      return document.querySelector("#cn-save-label").textContent;
+    }, day);
+    check(beforeConfirmation === "", "l’ancienne confirmation doit disparaître à la première écriture");
+    await a.waitForFunction(() => window.confirmWrite && document.querySelector("#cn-save-label").textContent === "Enregistrement…");
+    check(await announcement.textContent() === "Enregistrement…", "l’écriture longue doit être annoncée");
+    await a.evaluate(() => window.confirmWrite());
+    await a.waitForFunction(() => document.querySelector("#cn-save-announcement").textContent === "Enregistré sur cet appareil");
     await a.evaluate(() => {
       const add = IDBObjectStore.prototype.add;
       const send = BroadcastChannel.prototype.postMessage;
@@ -189,14 +216,30 @@ export async function testBlocks(browser, url) {
     await quick.press("Enter");
     const retry = a.locator("#cn-save").getByRole("button", { name: "Réessayer" });
     await retry.waitFor();
+    check(await announcement.textContent() === "Des modifications restent à enregistrer.", "l’échec doit être annoncé");
+    const footerIssues = await a.evaluate(async () =>
+      (await window.axe.run(document.querySelector("#cn-save"), {
+        runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"],
+      })).violations.map(v => v.id),
+    );
+    check(!footerIssues.length, "accessibilité du pied de page : " + footerIssues.join(", "));
     const pending = page => page.locator(".cn-text", { hasText: "Note visible après confirmation" });
     check(await pending(a).isVisible(), "la saisie reste dans l’onglet d’origine");
     check(await a.evaluate(() => window.noteBroadcasts === 0), "une écriture refusée a été diffusée");
     check(await pending(b).count() === 0, "la note en attente est apparue dans l’autre onglet");
+    await retry.press("Enter");
+    await a.waitForFunction(() => !document.querySelector("#cn-save-retry").hasAttribute("aria-disabled"));
+    check(await retry.evaluate(button => button === document.activeElement), "un nouvel échec conserve le focus");
+    check(await label.textContent() === "Des modifications restent à enregistrer.", "l’échec est à nouveau visible");
+    const exportCopy = a.getByRole("button", { name: "Exporter une copie", exact: true });
+    const [backup] = await Promise.all([a.waitForEvent("download"), exportCopy.click()]);
+    check((await readFile(await backup.path())).includes(Buffer.from("Note visible après confirmation")), "la copie inclut la note encore en attente");
+    check(await retry.isVisible(), "l’export garde l’action de reprise");
     await a.evaluate(() => window.releaseNotebook());
-    await retry.click();
+    await retry.press("Enter");
     await pending(b).waitFor();
     check(await pending(b).count() === 1, "la reprise a dupliqué la note");
+    check(await label.evaluate(node => node === document.activeElement), "la confirmation reçoit le focus après la reprise");
     const missed = "Note confirmée sans notification";
     const photo = page => page.locator(`[data-block="day:${day}"] .cn-photo img[src]`);
     await a.evaluate(async ({ missed, day }) => {

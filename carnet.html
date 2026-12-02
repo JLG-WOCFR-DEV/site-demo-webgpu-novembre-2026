@@ -79,7 +79,14 @@
     </main>
 
     <footer class="cn-foot">
-      <span id="cn-save" class="cn-save" data-gl-ignore></span>
+      <span id="cn-save" class="cn-save" data-gl-ignore>
+        <span id="cn-save-label" tabindex="-1"></span>
+        <span id="cn-save-actions" class="cn-save-actions" hidden>
+          <button type="button" class="cn-link" id="cn-save-retry">{{edition.reessayer}}</button>
+          <button type="button" class="cn-link" id="cn-save-export">{{sauvegardes.exporterUneCopie}}</button>
+        </span>
+        <span id="cn-save-announcement" class="sr-only" role="status"></span>
+      </span>
       <span class="cn-wide">{{interfaceCarnet.saisie}} <kbd>.</kbd> {{interfaceCarnet.tache}} <kbd>o</kbd> {{interfaceCarnet.evenement}} <kbd>-</kbd> {{interfaceCarnet.note}} <kbd>*</kbd> {{interfaceCarnet.priorite}} <kbd>14:00</kbd> {{interfaceCarnet.heure}} · <kbd>[</kbd> <kbd>]</kbd> {{interfaceCarnet.page}} · <kbd>/</kbd> {{interfaceCarnet.rechercher}}</span>
     </footer>
 

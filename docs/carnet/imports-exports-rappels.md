@@ -13,7 +13,7 @@ Le rapport indique le résultat par fichier. Les documents identiques sont recon
 
 **Exporter les pages en Markdown et CSV** produit un ZIP lisible dans un éditeur ou un tableur. Pour retrouver aussi les dessins, les photos et les réglages du carnet, utilise la sauvegarde complète **Exporter**. Pour un PDF, choisis le mois, touche **Imprimer le mois ou enregistrer un PDF**, puis sélectionne l’enregistrement en PDF dans le dialogue d’impression.
 
-Si **Réessayer** ne suffit pas à enregistrer tes modifications, garde l’onglet ouvert et lance un export complet, avec ou sans chiffrement. Tant que le carnet enregistré reste lisible, le fichier reprend aussi les notes et les gestes encore en mémoire. Tu peux ensuite l’importer dans Carnet.
+Si **Réessayer** ne suffit pas à enregistrer tes modifications, garde l’onglet ouvert et choisis **Exporter une copie** près du message d’échec. La sauvegarde chiffrée est aussi accessible depuis **Sauvegardes**. Tant que le carnet enregistré reste lisible, le fichier reprend les notes et les gestes encore en mémoire. Tu peux ensuite l’importer dans Carnet.
 
 L’import d’une sauvegarde fusionne tes notes et tes pages. Le retour à une version remplace le carnet après avoir créé une copie de sécurité. Si l’enregistrement échoue dans les deux cas, le carnet reste dans son état initial et tu peux relancer l’opération.
 

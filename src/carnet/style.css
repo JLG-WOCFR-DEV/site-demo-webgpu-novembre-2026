@@ -592,6 +592,18 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
 .cn-save {
   color: var(--ink-soft);
   min-width: 9em;
+  min-block-size: 1lh;
+}
+.cn-save-actions:not([hidden]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.cn-save-actions button {
+  min-height: 44px;
+}
+.cn-save-actions [aria-disabled="true"] {
+  cursor: wait;
 }
 
 /* Éditeur d'une ligne : un champ natif à la place du texte imprimé, même typographie. */
