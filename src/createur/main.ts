@@ -4,7 +4,7 @@
  * historique (annuler, rétablir), enregistrement dans le navigateur, aperçu, interface.
  */
 import "./style.css";
-import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, contrast, lireProjet, makeBlock, newId, normalize, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
+import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, contrast, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
 import { TEMPLATES, projectPage } from "./templates.ts";
 import { exportZip } from "./export.ts";
 import { zip } from "./zip.ts";
@@ -775,20 +775,10 @@ insp.addEventListener("input", (e) => {
 insp.addEventListener("change", (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset.pg === "slug") {
-    // Changer l'adresse d'une page : les liens qui y menaient suivent.
     const d = doc();
-    const old = `./${fileOf(d)}`;
     const slug = uniqueSlug(site, el.value || d.title, d.id);
     if (slug === "index" || slug === d.slug) return renderInspector();
-    change((s) => {
-      d.slug = slug;
-      const now = `./${fileOf(d)}`;
-      for (const p of s.pages)
-        for (const b of p.blocks) {
-          for (const [k, v] of Object.entries(b.props)) if (typeof v === "string" && v.startsWith(old)) b.props[k] = now + v.slice(old.length);
-          for (const it of b.items ?? []) for (const [k, v] of Object.entries(it)) if (typeof v === "string" && v.startsWith(old)) it[k] = now + v.slice(old.length);
-        }
-    });
+    change((s) => renommerAdressePage(s, d, slug));
     return;
   }
   if (!el.matches("[data-f], [data-if], [data-fx]")) return;

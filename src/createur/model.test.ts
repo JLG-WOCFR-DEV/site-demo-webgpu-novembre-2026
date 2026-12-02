@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, contrast, href, lireProjet, makeBlock, normalize, PALETTES, renderBlock, uniqueSlug } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, contrast, href, lireProjet, makeBlock, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -80,6 +80,37 @@ test("liens vers les pages : tels quels à l'export, ?page= dans l'aperçu", () 
   assert.equal(href("./yosemite.html", { preview: true, site, doc }), "?page=yosemite");
   assert.equal(href("./inconnue.html", { preview: true, site, doc }), "./inconnue.html");
   assert.equal(href("#a", { preview: true, site, doc }), "#a");
+});
+
+test("renommer une page ne réécrit que les liens vers sa destination", () => {
+  const site = TEMPLATES.find((t) => t.id === "portfolio")!.make();
+  const accueil = site.pages[0]!;
+  const yosemite = site.pages.find((p) => p.slug === "yosemite")!;
+  const nav = makeBlock("nav", { ctaHref: "./yosemite.html?vue=jour&plan=1#lac" }, [
+    { label: "./yosemite.html est une adresse", href: "yosemite.html#lac" },
+    { label: "Archive", href: "./yosemite.html.bak" },
+    { label: "Externe", href: "https://exemple.fr/yosemite.html" },
+    { label: "Ancre locale", href: "#lac" },
+  ]);
+  const sommaire = makeBlock("sommaire", { auto: false }, [{ label: "Le lac", href: "./yosemite.html?vue=jour#lac" }]);
+  accueil.blocks.push(nav);
+  yosemite.blocks.push(sommaire);
+
+  renommerAdressePage(site, yosemite, "nouvelle-vallee");
+
+  assert.equal(yosemite.slug, "nouvelle-vallee");
+  assert.equal(nav.props.ctaHref, "./nouvelle-vallee.html?vue=jour&plan=1#lac");
+  assert.deepEqual(nav.items, [
+    { label: "./yosemite.html est une adresse", href: "nouvelle-vallee.html#lac" },
+    { label: "Archive", href: "./yosemite.html.bak" },
+    { label: "Externe", href: "https://exemple.fr/yosemite.html" },
+    { label: "Ancre locale", href: "#lac" },
+  ]);
+  assert.match(compileSite(site, accueil), /href="nouvelle-vallee\.html#lac"/);
+  assert.match(renderBlock(nav, site, accueil, true), /href="\?page=nouvelle-vallee#lac"/);
+  assert.match(compileSite(site, yosemite), /href="\.\/nouvelle-vallee\.html\?vue=jour#lac"/);
+  assert.match(renderBlock(sommaire, site, yosemite, true), /href="\?page=nouvelle-vallee&amp;vue=jour#lac"/);
+  assert.equal(href("./nouvelle-vallee.html?page=autre&seul&vue=jour#lac", { preview: true, site, doc: accueil }), "?page=nouvelle-vallee&vue=jour#lac");
 });
 
 test("le texte est échappé", () => {

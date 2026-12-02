@@ -213,16 +213,20 @@ function figure(src: Value | undefined, alt: Value | undefined, o: { material?: 
   const ratio = str(o.ratio);
   return `<figure class="ps-fig${o.cls ? ` ${o.cls}` : ""}"${attr("data-flight-id", flightId(src))}${attr("data-gl-material", o.material)}${ratio ? ` data-ratio style="--ratio: ${esc(ratio)}"` : ""}><img data-gl-img${attr("data-gl-reveal", o.reveal)}${attr("data-gl-hover", o.hover)}${attr("data-gl-filter", o.filter)} src="${esc(src)}"${ph ? ` width="${ph.w}" height="${ph.h}"` : ""} alt="${esc(alt)}" />${str(o.caption) ? `<figcaption class="ps-cap"${ed(o.ctx, o.capKey ?? "caption")}>${esc(o.caption)}</figcaption>` : ""}</figure>`;
 }
-/**
- * Une adresse de lien. Vers une page du site (`./projet.html`) : telle quelle à l'export ; dans l'aperçu, la même iframe
- * avec `?page=projet` (le passage d'images fonctionne alors aussi en mode Essayer : c'est une vraie navigation).
- */
+const adressePage = /^(\.\/)?([a-z0-9-]+)\.html(\?[^#]*)?(#[\s\S]*)?$/;
+
+/** Un lien vers une page du site garde sa forme à l'export et cible le cadre d'aperçu en mode Essayer. */
 export function href(v: Value | undefined, ctx: RenderCtx) {
   const s = str(v) || "#";
   if (!ctx.preview) return s;
-  const m = /^\.\/([a-z0-9-]+)\.html(#.*)?$/.exec(s);
-  if (m && ctx.site.pages.some((p) => p.slug === m[1])) return `?page=${m[1]}${m[2] ?? ""}`;
-  return s;
+  const m = adressePage.exec(s);
+  if (!m || !ctx.site.pages.some((p) => p.slug === m[2])) return s;
+  const requete = new URLSearchParams(m[3]);
+  // Ces deux paramètres pilotent le cadre lui-même.
+  requete.delete("page");
+  requete.delete("seul");
+  const suite = requete.toString();
+  return `?page=${m[2]}${suite ? "&" + suite : ""}${m[4] ?? ""}`;
 }
 /** L'identifiant de passage d'une photo : son nom (./plates/pont.jpg → pont). La même photo, d'une page à l'autre, vole. */
 export const flightId = (src: Value | undefined) => /([\w-]+)\.(?:jpe?g|png|webp|avif)$/i.exec(str(src))?.[1] ?? "";
@@ -1156,7 +1160,7 @@ def({
   <div class="ps-in">
     ${kicker(b, ctx)}
     <x-lettres label="${esc(str(p.kicker) || "Sommaire")}">
-      ${links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("\n      ")}
+      ${links.map((l) => `<a href="${esc(href(l.href, ctx))}">${esc(l.label)}</a>`).join("\n      ")}
     </x-lettres>
   </div>
 </section>`;
@@ -1277,6 +1281,26 @@ export function uniqueSlug(site: Site, want: string, except?: string) {
   return s;
 }
 export const makePage = (title: string, slug: string, blocks: Block[] = []): SitePage => ({ id: newId("page"), slug, title, blocks });
+
+/** Met à jour les champs de lien qui ciblent l'ancien fichier de la page. */
+export function renommerAdressePage(site: Site, page: SitePage, slug: string) {
+  const ancienne = page.slug;
+  const actualiser = (valeurs: Props, champs: Field[]) => {
+    for (const { key, type } of champs) {
+      if (type !== "link") continue;
+      const m = adressePage.exec(str(valeurs[key]));
+      if (m?.[2] === ancienne) valeurs[key] = `${m[1] ?? ""}${slug}.html${m[3] ?? ""}${m[4] ?? ""}`;
+    }
+  };
+  page.slug = slug;
+  for (const p of site.pages)
+    for (const b of p.blocks) {
+      const d = BLOCKS[b.type];
+      if (!d) continue;
+      actualiser(b.props, d.fields);
+      if (d.items) for (const it of b.items ?? []) actualiser(it, d.items.fields);
+    }
+}
 
 function normalizeBlocks(raw: unknown): Block[] {
   return (Array.isArray(raw) ? raw : [])
