@@ -11,6 +11,7 @@ type Open = {
   page: PageCore;
   status: "loading" | "ready" | "failed";
   loading: Promise<void>;
+  last: number;
   inUse: number;
   items?: PageItem[];
 };
@@ -33,13 +34,20 @@ export class Pages {
     let o = this.docs.get(key);
     if (!o) {
       const page = createPage();
-      const loading = this.store.loadPage(key, page).then(() => {
+      const store = this.store;
+      const loading = store.readPageChanges([[key]]).then(async ([saved]) => {
+        if (this.docs.get(key) !== fresh) return;
+        if (saved) {
+          if (saved.updates.length) page.apply(saved.updates);
+          fresh.last = saved.last;
+          await store.observeSchema(page.schema());
+        }
         if (this.docs.get(key) !== fresh) return;
         fresh.items = undefined;
         fresh.status = "ready";
         if (!page.isEmpty()) this.onChange(key);
       });
-      const fresh: Open = { page, status: "loading", loading, inUse: 0 };
+      const fresh: Open = { page, status: "loading", loading, last: 0, inUse: 0 };
       o = fresh;
       void loading.then(() => this.schedulePrune(), e => {
         fresh.status = "failed";
@@ -160,6 +168,26 @@ export class Pages {
     o.page.apply(updates);
     o.items = undefined;
     if (o.status === "ready") this.onChange(key);
+  }
+
+  /** Rattrape les notifications perdues pour les pages en cache, sans en ouvrir d'autres. */
+  async refreshOpened() {
+    const epoch = this.epoch, store = this.store;
+    const opened = new Map([...this.docs].filter(([, doc]) => doc.status === "ready"));
+    const changed = await store.readPageChanges([...opened].map(([key, doc]) => [key, doc.last]));
+    this.requireCurrent(epoch);
+    let schema = 0;
+    for (const { key, last, updates } of changed) {
+      const doc = opened.get(key);
+      if (!doc || this.docs.get(key) !== doc || last <= doc.last) continue;
+      if (!updates.length) continue;
+      doc.page.apply(updates);
+      doc.last = last;
+      doc.items = undefined;
+      schema = Math.max(schema, doc.page.schema());
+      this.onChange(key);
+    }
+    await store.observeSchema(schema);
   }
 
   get cacheSize() { return this.docs.size; }

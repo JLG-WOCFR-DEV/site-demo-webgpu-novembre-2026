@@ -2424,11 +2424,27 @@ async function boot() {
   // ou souvent utilisée ; ce n'est pas une sauvegarde.
   void navigator.storage?.persist?.().catch(() => false);
   const flushInBackground = () => void store.flushAll().catch(() => undefined);
+  let refreshing = false;
+  const refreshFromDisk = async () => {
+    if (refreshing || document.hidden) return;
+    refreshing = true;
+    const target = core;
+    try {
+      await store.refreshNotebook();
+      if (target === core) await pages.refreshOpened();
+    } catch (e) {
+      if (store.writable()) console.warn("[carnet] reprise du journal", e);
+    } finally { refreshing = false; }
+  };
   addEventListener("pagehide", flushInBackground);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flushInBackground();
-    else void store.checkCurrentBook().catch(() => undefined);
+    else void refreshFromDisk();
   });
+  addEventListener("pageshow", (event) => {
+    if (event.persisted) void refreshFromDisk();
+  });
+  addEventListener("focus", () => void refreshFromDisk());
   if (route.col && route.col !== KEY_PAGE && !systemBase(route.col) && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
   draw();
   watchQuestionClock();

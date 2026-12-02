@@ -14,6 +14,7 @@ export async function testRepeats(browser, url) {
   };
   // Des mardis à venir : une occurrence passée ne se propose pas.
   const open = async (day) => {
+    await p.evaluate(() => window.__carnet?.store.flush());
     await p.goto(url + "?vue=jour&date=" + day);
     await p.waitForFunction(() => window.__carnet?.core);
     await p.waitForSelector(".cn-form input");

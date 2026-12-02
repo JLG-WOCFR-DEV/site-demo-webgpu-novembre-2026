@@ -197,6 +197,30 @@ export async function testBlocks(browser, url) {
     await retry.click();
     await pending(b).waitFor();
     check(await pending(b).count() === 1, "la reprise a dupliqué la note");
+    const missed = "Note confirmée sans notification";
+    const photo = page => page.locator(`[data-block="day:${day}"] .cn-photo img[src]`);
+    await a.evaluate(async ({ missed, day }) => {
+      const { core, store, decor } = window.__carnet;
+      const send = BroadcastChannel.prototype.postMessage;
+      BroadcastChannel.prototype.postMessage = function (data) {
+        if (!["carnet:updates", "carnet:pages"].includes(this.name)) send.call(this, data);
+      };
+      try {
+        core.add({ scope: "day", day }, { text: missed });
+        store.commit();
+        await store.flush();
+        await store.compact();
+        const sha = core.all().find(entry => entry.text === "Plans de semis").options.image;
+        await decor.pastePhoto(`day:${day}`, sha, { ratio: 1, approx: false, day });
+        await store.flushPages();
+      } finally { BroadcastChannel.prototype.postMessage = send; }
+    }, { missed, day });
+    check(await b.locator(".cn-text", { hasText: missed }).count() === 0, "la notification aurait dû être perdue");
+    check(await photo(b).count() === 0, "le tirage aurait dû rester invisible");
+    await b.bringToFront();
+    await b.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await b.locator(".cn-text", { hasText: missed }).waitFor();
+    await photo(b).waitFor();
     await a.evaluate(async () => {
       if ("serviceWorker" in navigator) await navigator.serviceWorker.ready;
     });

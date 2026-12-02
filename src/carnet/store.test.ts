@@ -480,6 +480,58 @@ describe("store", () => {
     sc.close();
   });
 
+  test("la reprise relit le journal, le checkpoint et les pages déjà en cache", async () => {
+    const name = fresh(), original = await core(), peer = await core();
+    const opts = { name, broadcast: false };
+    const { store } = await Store.open(original, opts);
+    const day = "2031-02-01", key = "day:" + day, anotherKey = "day:2031-02-02";
+    const page = createPage();
+    let remote = 0;
+    const changed: string[] = [];
+    const { store: other } = await Store.open(peer, { ...opts, onRemote: () => remote++ });
+    const views = new Pages(other, key => changed.push(key));
+    try {
+      await views.ready(key);
+      const local = peer.add(dayPlace(day), { text: "Brouillon de cet onglet" });
+      const note = original.add(dayPlace(day), { text: "Nouvelle note dans le journal" });
+      store.commit();
+      await store.flush();
+      await other.refreshNotebook();
+      assert.equal(peer.get(note)?.text, "Nouvelle note dans le journal");
+      assert.equal(remote, 1);
+      await other.refreshNotebook();
+      assert.equal(remote, 1);
+
+      original.delete(note);
+      store.commit();
+      await store.flush();
+      await store.compact();
+      const after = original.add(dayPlace(day), { text: "Après la compaction" });
+      store.commit();
+      await store.flush();
+      await other.refreshNotebook();
+      assert.ok(peer.get(note)?.deletedAt);
+      assert.equal(peer.get(after)?.text, "Après la compaction");
+      assert.equal(peer.get(local)?.text, "Brouillon de cet onglet");
+      assert.equal(remote, 2);
+
+      const sticker = page.addSticker("pomme", "", 1, 1, 200, 0, 1);
+      await store.commitPage(key, page);
+      await store.appendPage(anotherKey, [page.encodeState()]);
+      assert.deepEqual(views.items(key), []);
+      await views.refreshOpened();
+      assert.equal(views.items(key)[0]?.id, sticker);
+      assert.deepEqual(changed, [key]);
+      assert.equal(views.cacheSize, 1);
+      await views.refreshOpened();
+      assert.deepEqual(changed, [key]);
+      page.deleteItem(sticker);
+      await store.commitPage(key, page);
+      await views.refreshOpened();
+      assert.deepEqual(views.items(key), []);
+    } finally { views.reset(other); other.close(); store.close(); page.free(); peer.free(); original.free(); }
+  });
+
   test("vider le carnet efface le stockage", async () => {
     const name = fresh();
     const a = await core();

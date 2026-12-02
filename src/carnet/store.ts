@@ -51,10 +51,12 @@ const DB = "carnet";
 // 2 : pages graphiques (autocollants, traits), un document par bloc — P4b.
 // 3 : état, file locale et reçus non confirmés du protocole incrémental — P6.
 // 4 : identité locale renouvelée au remplacement. Une connexion v3 ne peut plus écrire.
-const VERSION = 4;
+// 5 : borne du checkpoint lisible sans décoder le carnet.
+const VERSION = 5;
 const BOOK = "notebook";
 const SCHEMA = "observed-schema";
 const BOOK_ID = "book-id";
+const COMPACTED_UP_TO = "compacted-up-to";
 const PAGE_TABLES = ["checkpoint", "pcheckpoint", "pjournal"];
 const DOC_TABLES = ["journal", "checkpoint", "pjournal", "pcheckpoint"];
 const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
@@ -103,7 +105,7 @@ export class UnsupportedSchemaError extends Error {
 export function openDb(name = DB, onVersionChange?: () => void): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
     const r = indexedDB.open(name, VERSION);
-    r.onupgradeneeded = () => {
+    r.onupgradeneeded = event => {
       const db = r.result;
       if (!db.objectStoreNames.contains("journal")) db.createObjectStore("journal", { autoIncrement: true });
       if (!db.objectStoreNames.contains("checkpoint")) db.createObjectStore("checkpoint");
@@ -114,7 +116,15 @@ export function openDb(name = DB, onVersionChange?: () => void): Promise<IDBData
         db.createObjectStore("sync_outbox", { keyPath: "id", autoIncrement: true });
         db.createObjectStore("sync_received");
       }
-      r.transaction!.objectStore("checkpoint").put(crypto.randomUUID(), BOOK_ID);
+      const checkpoints = r.transaction!.objectStore("checkpoint");
+      if (event.oldVersion < 4) checkpoints.put(crypto.randomUUID(), BOOK_ID);
+      if (event.oldVersion < 5) {
+        const previous = checkpoints.get("main");
+        previous.onsuccess = () => {
+          const checkpoint = previous.result as Checkpoint | undefined;
+          if (checkpoint) checkpoints.put(checkpoint.upTo, COMPACTED_UP_TO);
+        };
+      }
     };
     r.onsuccess = () => {
       // Une version plus récente demande la base (mise à jour dans un autre onglet) : on la lui
@@ -166,6 +176,7 @@ export class Store {
   private bookError?: { cause: unknown };
   private pageError?: { cause: unknown };
   private journalSize = 0;
+  private readThrough = 0;
   private outboxWrites = 0;
   private generation = 0;
   private bookId?: string;
@@ -218,21 +229,41 @@ export class Store {
 
   /** Relit checkpoint et journal et les applique (idempotent). Rend vrai si le stockage est vide. */
   async load(): Promise<boolean> {
+    return (await this.readNotebook()).empty;
+  }
+
+  async refreshNotebook() {
+    if ((await this.readNotebook(this.readThrough)).changed) this.o.onRemote?.();
+  }
+
+  private async readNotebook(after?: number) {
     this.requireCurrent();
     const target = this.core;
     const tx = this.db.transaction(["checkpoint", "journal"], "readonly");
-    const [cp, lines, schema] = await Promise.all([
-      req<Checkpoint | undefined>(tx.objectStore("checkpoint").get("main")),
-      req<Uint8Array[]>(tx.objectStore("journal").getAll()),
-      req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)),
+    const checkpoints = tx.objectStore("checkpoint");
+    const [compactedUpTo, schema] = await Promise.all([
+      req<number | undefined>(checkpoints.get(COMPACTED_UP_TO)),
+      req<number | undefined>(checkpoints.get(SCHEMA)),
       this.requireBook(tx),
     ]);
+    const checkpoint = after === undefined || (compactedUpTo ?? 0) > after
+      ? await req<Checkpoint | undefined>(checkpoints.get("main"))
+      : undefined;
+    const through = Math.max(after ?? 0, checkpoint?.upTo ?? 0);
+    const range = IDBKeyRange.lowerBound(through, true);
+    const journal = tx.objectStore("journal");
+    const [lines, last] = await Promise.all([
+      req<Uint8Array[]>(journal.getAll(range)),
+      req(journal.openKeyCursor(range, "prev")),
+    ]);
     this.requireCurrent(target);
-    if (cp) target.apply([cp.state]);
+    const newerSchema = (schema ?? 0) > target.schema();
+    if (checkpoint) target.apply([checkpoint.state]);
     if (lines.length) target.apply(lines);
     if (schema) target.observeSchema(schema);
-    this.journalSize = lines.length;
-    return !cp && lines.length === 0;
+    this.readThrough = Math.max(this.readThrough, Number(last?.primaryKey ?? through));
+    if (after === undefined) this.journalSize = lines.length;
+    return { empty: !checkpoint && !lines.length, changed: !!checkpoint || !!lines.length || newerSchema };
   }
 
   schema() { return this.core.schema(); }
@@ -423,7 +454,9 @@ export class Store {
         persisted.apply(saved);
         this.core.apply(saved);
         if (persisted.hasPending()) return; // Garder les mises à jour brutes et leurs dépendances.
-        tx.objectStore("checkpoint").put({ state: persisted.encodeState(), upTo: last, at: Date.now() }, "main");
+        const checkpoints = tx.objectStore("checkpoint");
+        checkpoints.put({ state: persisted.encodeState(), upTo: last, at: Date.now() }, "main");
+        checkpoints.put(last, COMPACTED_UP_TO);
         journal.delete(IDBKeyRange.upperBound(last));
         await done(tx);
         this.journalSize = 0;
@@ -458,6 +491,24 @@ export class Store {
     const updates = lines.map(line => line.u);
     if (checkpoint) updates.unshift(checkpoint);
     return updates;
+  }
+
+  /** Les pages graphiques ne sont pas compactées. La dernière clé suffit à repérer un changement. */
+  async readPageChanges(keys: readonly [key: string, last?: number][]) {
+    this.requireCurrent();
+    if (!keys.length) return [];
+    const target = this.core;
+    const tx = this.db.transaction(PAGE_TABLES);
+    await this.requireBook(tx);
+    const index = tx.objectStore("pjournal").index("doc");
+    const pages = await Promise.all(keys.map(async ([key, previous]) => {
+      const cursor = await req(index.openKeyCursor(IDBKeyRange.only(key), "prev"));
+      const last = Number(cursor?.primaryKey ?? 0);
+      const updates = last === previous ? [] : await this.readPageUpdates(tx, key);
+      return { key, last, updates };
+    }));
+    this.requireCurrent(target);
+    return pages;
   }
 
   /** Enregistre les mises à jour d'une page (tout de suite, une transaction à la fois) et les diffuse. */
@@ -958,6 +1009,7 @@ export class Store {
       this.core = core;
       this.bookId = bookId;
       this.journalSize = 1;
+      this.readThrough = 0;
       this.outboxWrites = 0;
       this.setState("idle");
     } finally { this.replacing = false; }
@@ -1001,6 +1053,7 @@ export class Store {
       this.core = core;
       this.bookId = bookId;
       this.journalSize = 0;
+      this.readThrough = 0;
       this.setState("idle");
     } finally { this.replacing = false; }
   }
