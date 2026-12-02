@@ -6,10 +6,21 @@ import { createPage, type PageCore, type PageItem } from "./core.ts";
 import { UnsupportedSchemaError, type Store, type UpdateOrigin } from "./store.ts";
 import { stockage } from "./textes.ts";
 
-type Open = { page: PageCore; loaded: boolean; loading: Promise<void>; items?: PageItem[]; unsaved?: Uint8Array[] };
+const CACHE_LIMIT = 16;
+type Open = {
+  page: PageCore;
+  status: "loading" | "ready" | "failed";
+  loading: Promise<void>;
+  inUse: number;
+  failedWrite?: boolean;
+  items?: PageItem[];
+  unsaved?: Uint8Array[];
+};
 
 export class Pages {
   private docs = new Map<string, Open>();
+  private visible = new Set<string>();
+  private pruneTimer: ReturnType<typeof setTimeout> | undefined;
   private epoch = 0;
   private store: Store;
   private onChange: (key: string) => void;
@@ -27,27 +38,71 @@ export class Pages {
       const loading = this.store.loadPage(key, page).then(() => {
         if (this.docs.get(key) !== fresh) return;
         fresh.items = undefined;
-        fresh.loaded = true;
+        fresh.status = "ready";
         if (!page.isEmpty()) this.onChange(key);
       });
-      const fresh: Open = { page, loaded: false, loading };
+      const fresh: Open = { page, status: "loading", loading, inUse: 0 };
       o = fresh;
-      this.docs.set(key, fresh);
-      void loading.catch(e => console.warn("[carnet] page illisible", key, e));
+      void loading.then(() => this.schedulePrune(), e => {
+        fresh.status = "failed";
+        this.schedulePrune();
+        console.warn("[carnet] page illisible", key, e);
+      });
     }
+    this.docs.delete(key);
+    this.docs.set(key, o);
+    this.schedulePrune();
     return o;
   }
 
   items(key: string): PageItem[] {
     const o = this.open(key);
-    return o.loaded ? (o.items ??= o.page.items()) : [];
+    return o.status === "ready" ? (o.items ??= o.page.items()) : [];
+  }
+
+  isReady(key: string): boolean {
+    return this.docs.get(key)?.status === "ready";
+  }
+
+  setVisible(keys: Iterable<string>) {
+    this.visible = new Set(keys);
+    this.schedulePrune();
+  }
+
+  private schedulePrune() {
+    if (this.docs.size <= CACHE_LIMIT || this.pruneTimer !== undefined) return;
+    // Laisser les continuations de lecture et les gestes déjà engagés démarrer avant d'évincer.
+    this.pruneTimer = setTimeout(() => {
+      this.pruneTimer = undefined;
+      for (const [key, item] of this.docs) {
+        if (this.docs.size <= CACHE_LIMIT) break;
+        if (this.visible.has(key) || item.status === "loading" || item.inUse || item.failedWrite || item.unsaved) continue;
+        this.docs.delete(key);
+        item.page.free();
+      }
+    }, 0);
+  }
+
+  private async whileInUse<T>(items: readonly Open[], work: () => Promise<T>): Promise<T> {
+    for (const item of items) item.inUse++;
+    try { return await work(); }
+    finally {
+      for (const item of items) item.inUse--;
+      this.schedulePrune();
+    }
   }
 
   async ready(key: string) {
     const o = this.open(key);
-    if (!o.loaded) await o.loading;
+    if (o.status !== "ready") await o.loading;
     if (this.docs.get(key) !== o) throw Error(stockage.pageChangee);
     this.store.requireWritable(o.page.schema());
+  }
+
+  async readyTogether(keys: readonly string[]) {
+    const opened = keys.map(key => this.open(key));
+    await this.whileInUse(opened, () => Promise.all(keys.map(key => this.ready(key))));
+    if (keys.some((key, index) => this.docs.get(key) !== opened[index])) throw Error(stockage.pageChangee);
   }
 
   /** Un geste sur une page : appliqué, enregistré, diffusé. */
@@ -58,14 +113,17 @@ export class Pages {
   mutateTogether<T>(keys: readonly string[], fn: (...pages: PageCore[]) => T): T {
     const opened = keys.map(key => {
       const o = this.open(key);
-      if (!o.loaded) throw Error(stockage.pageEnChargement);
+      if (o.status !== "ready") throw Error(stockage.pageEnChargement);
       this.store.requireWritable(o.page.schema());
       return o;
     });
     const r = fn(...opened.map(o => o.page));
     for (const o of opened) o.items = undefined;
-    void this.store.commitPages(opened.map((o, i) => [keys[i]!, o.page])).catch(e => {
-      for (const [i, o] of opened.entries()) this.reloadRefused(keys[i]!, o, e);
+    void this.whileInUse(opened, () => this.store.commitPages(opened.map((o, i) => [keys[i]!, o.page]))).catch(e => {
+      for (const [i, o] of opened.entries()) {
+        o.failedWrite = true;
+        this.reloadRefused(keys[i]!, o, e);
+      }
     });
     return r;
   }
@@ -83,14 +141,14 @@ export class Pages {
   /** Une commande qui doit confirmer l'écriture avant de passer à l'étape suivante. */
   async mutateSaved(key: string, fn: (page: PageCore) => boolean) {
     const o = this.open(key);
-    if (!o.loaded) await o.loading;
+    if (o.status !== "ready") await o.loading;
     if (this.docs.get(key) !== o) return false;
     this.store.requireWritable(o.page.schema());
     if (!fn(o.page)) return false;
     o.items = undefined;
     const updates = [...(o.unsaved ?? []), ...o.page.takeUpdates()];
     o.unsaved = updates;
-    try { await this.store.appendPage(key, updates); }
+    try { await this.whileInUse([o], () => this.store.appendPage(key, updates)); }
     catch (e) { this.reloadRefused(key, o, e); throw e; }
     o.unsaved = undefined;
     this.onChange(key);
@@ -103,7 +161,7 @@ export class Pages {
     if (!o) return;
     o.page.apply(updates);
     o.items = undefined;
-    if (o.loaded) this.onChange(key);
+    if (o.status === "ready") this.onChange(key);
   }
 
   get cacheSize() { return this.docs.size; }
@@ -117,7 +175,7 @@ export class Pages {
     this.requireCurrent(epoch);
     const opened = this.docs.get(key);
     if (opened) {
-      if (!opened.loaded) await opened.loading;
+      if (opened.status !== "ready") await opened.loading;
       this.requireCurrent(epoch);
       if (this.docs.get(key) === opened) return select(opened.page);
     }
@@ -126,7 +184,7 @@ export class Pages {
       await this.store.loadPage(key, temp);
       this.requireCurrent(epoch);
       const current = this.docs.get(key);
-      return select(current?.loaded ? current.page : temp);
+      return select(current?.status === "ready" ? current.page : temp);
     } finally { temp.free(); }
   }
 
@@ -166,21 +224,27 @@ export class Pages {
     o.page.apply([update]);
     o.items = undefined;
     const schema = o.page.schema();
-    return (async () => {
+    return this.whileInUse([o], async () => {
       await this.store.observeSchema(schema);
       if (this.docs.get(key) !== o) return;
       await this.store.appendPage(key, [update], origin);
-      if (o.loaded) this.onChange(key);
-    })();
+      if (this.docs.get(key) === o && o.status === "ready") this.onChange(key);
+    }).catch(e => {
+      o.failedWrite = true;
+      throw e;
+    });
   }
 
   /** Carnet vidé : on oublie les pages ouvertes. */
   reset(store: Store) {
     ++this.epoch;
+    clearTimeout(this.pruneTimer);
+    this.pruneTimer = undefined;
+    this.visible.clear();
     for (const o of this.docs.values()) {
       const free = () => o.page.free();
-      if (o.loaded) free();
-      else void o.loading.then(free, free);
+      if (o.status === "loading") void o.loading.then(free, free);
+      else free();
     }
     this.docs.clear();
     this.store = store;

@@ -1,6 +1,6 @@
 {
-  "format": "carnet-photos/2",
-  "at": "2026-12-02T10:37:54.500Z",
+  "format": "carnet-photos/3",
+  "at": "2026-12-02T10:47:28.711Z",
   "environment": {
     "browser": "158.0.8127.89",
     "host": "darwin",
@@ -23,9 +23,10 @@
   "navigation": {
     "active": 0,
     "peak": 2,
-    "created": 52,
-    "released": 52,
-    "peakFileBytes": 23818
+    "created": 54,
+    "released": 54,
+    "peakFileBytes": 23818,
+    "peakOpenedPages": 16
   },
   "pageCache": {
     "savedPages": 25,
@@ -36,10 +37,10 @@
     "afterPrint": 2
   },
   "openMonthMs": [
-    102.2,
-    139.8,
-    178.9,
-    177.1,
-    208.5
+    87.4,
+    81.1,
+    80.7,
+    94.1,
+    81.6
   ]
 }

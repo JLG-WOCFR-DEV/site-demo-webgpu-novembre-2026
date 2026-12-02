@@ -29,6 +29,39 @@ async function countRows(name: string, table: string) {
 }
 
 describe("store", () => {
+  test("l’éviction protège les pages affichées et les écritures jusqu’à leur confirmation", async () => {
+    const book = await core();
+    const { store } = await Store.open(book, { name: fresh(), broadcast: false });
+    const pages = new Pages(store, () => undefined);
+    const key = (n: number) => `day:2031-03-${String(n).padStart(2, "0")}`;
+    const turn = () => new Promise(resolve => setTimeout(resolve, 0));
+    const original = store.commitPages.bind(store);
+    try {
+      pages.setVisible([key(1)]);
+      await pages.readyTogether([key(1), key(2), key(3)]);
+      let finish!: () => void;
+      const disk = new Promise<void>(resolve => { finish = resolve; });
+      let pending: Promise<void> | undefined;
+      store.commitPages = docs => pending = disk.then(() => original(docs));
+      pages.mutate(key(2), p => p.addSticker("pomme", "", 1, 1, 200, 0, 1));
+      store.commitPages = () => Promise.reject(new Error("quota"));
+      pages.mutate(key(3), p => p.addSticker("pomme", "", 1, 1, 200, 0, 1));
+      for (let i = 4; i <= 25; i++) await pages.ready(key(i));
+      await turn();
+      assert.equal(pages.cacheSize, 16);
+      assert.ok(pages.isReady(key(1)) && pages.isReady(key(2)) && pages.isReady(key(3)));
+      assert.equal(pages.isReady(key(4)), false);
+      finish();
+      await pending;
+      await pages.ready(key(26));
+      await turn();
+      assert.equal(pages.isReady(key(2)), false);
+      assert.equal(pages.items(key(3)).length, 1);
+      await pages.ready(key(2));
+      assert.equal(pages.items(key(2)).length, 1);
+    } finally { pages.reset(store); store.close(); book.free(); }
+  });
+
   test("les lectures de fond gardent seulement les pages ouvertes dans le cache", async () => {
     const book = await core();
     const { store } = await Store.open(book, { name: fresh(), broadcast: false });

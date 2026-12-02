@@ -547,6 +547,9 @@ Faite avant P3b (choix du 8 novembre : les enrichissements passent par les vues 
 - [x] Le balayage des médias, les versions automatiques, l’export et l’impression lisent les pages
       enregistrées une par une. Le partage lit seulement la page demandée. La recette vérifie que le
       cache des pages ouvertes reste stable et que l’export contient toutes les pages et les photos.
+- [x] Le cache garde au plus 16 pages en feuilletage courant. Les pages affichées et les modifications
+      qui attendent une confirmation d’écriture restent en mémoire. Annuler et Rétablir rechargent
+      leur page si elle a quitté le cache. [Relevé de contrôle](docs/carnet/bench-photos.json)
 - [ ] Mesures sur le téléphone : mémoire avec 50 photos, temps d'ouverture d'un mois chargé
 
 #### P5 — avancement
@@ -602,9 +605,10 @@ Pour la recette locale des photos, exécuter `npm run build` puis
 WebP répartis sur 25 jours dans un profil temporaire. Il feuillette les 25 jours et mesure cinq
 ouvertures hors ligne du mois. La durée va du début de la navigation à deux images après l’affichage
 des lignes du calendrier. Le relevé compte les URL de photos encore enregistrées et la taille encodée
-des fichiers correspondants. Il compte aussi les documents graphiques conservés après le balayage,
-une version automatique, un export complet et l’impression. La mémoire totale du navigateur se mesure
-sur l’appareil de référence.
+des fichiers correspondants. Il compte aussi les documents graphiques conservés pendant le
+feuilletage, puis après le balayage, une version automatique, un export complet et l’impression.
+Le parcours annule un trait sur une page évincée et vérifie le résultat après réouverture.
+La mémoire totale du navigateur se mesure sur l’appareil de référence.
 
 | Mesure | Définition | Cible provisoire (à calibrer en P1) |
 |---|---|---|

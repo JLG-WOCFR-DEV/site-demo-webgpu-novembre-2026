@@ -58,12 +58,19 @@ try {
   const blockUrl = await pictureBlock.getAttribute("src");
   assert.ok(await images.evaluateAll((nodes, source) => nodes.some(img => img.src === source), blockUrl));
   assert.equal(await page.evaluate(() => window.photoUrls().active), 2);
+  const ink = ".cn-ink path[data-id]";
+  await drawStroke(context, page);
+  await page.locator(ink).waitFor({ state: "attached" });
+  let peakOpenedPages = 0;
   for (let day = 2; day <= 25; day++) {
     await page.click("#next");
     await page.waitForFunction(date => window.__carnet.ctx.cur === date, where(day));
     await waitForPhotos(page, 2);
     assert.equal(await page.evaluate(() => window.photoUrls().active), 2);
+    await page.waitForFunction(() => window.__carnet.pageCacheSize <= 16);
+    peakOpenedPages = Math.max(peakOpenedPages, await page.evaluate(() => window.__carnet.pageCacheSize));
   }
+  assert.equal(await page.evaluate(() => window.__carnet.decor.undo()), true);
   await page.click("#prev");
   await waitForPhotos(page, 2);
   // Aller-retour dans la même tâche pendant que les fichiers du jour sont encore en lecture.
@@ -73,6 +80,12 @@ try {
     previous.click();
   });
   await waitForPhotos(page, 2);
+  await page.locator('button[data-view="month"]').filter({ visible: true }).first().click();
+  await page.waitForFunction(() => window.__carnet.ctx.view === "month" && window.photoUrls().active === 0);
+  await page.locator(`.cn-cal [data-open="${where(1)}"]`).click();
+  await waitForPhotos(page, 3);
+  assert.equal(await page.locator(ink).count(), 0, "Annuler a relu et modifié la page évincée");
+  await page.evaluate(() => window.__carnet.store.flushPages());
   await page.locator('button[data-view="month"]').filter({ visible: true }).first().click();
   await page.waitForFunction(() => window.__carnet.ctx.view === "month" && window.photoUrls().active === 0);
   const navigation = await page.evaluate(() => window.photoUrls());
@@ -131,16 +144,16 @@ try {
   await page.waitForFunction(() => !document.querySelector(".cn-print-month") && window.photoUrls().active === 0);
 
   const report = {
-    format: "carnet-photos/2",
+    format: "carnet-photos/3",
     at: new Date().toISOString(),
     environment: { browser: browser.version(), host: process.platform, arch: process.arch, profile: "Pixel 7 simulé", headless: true, offline: true },
     fixture: { month, entries, photos, prints: photos + 1, dimensions: [1600, 1067], encodedBytes: fixture.bytes },
-    navigation,
+    navigation: { ...navigation, peakOpenedPages },
     pageCache: { savedPages, atOpen, afterSweep, afterVersion, afterExport, afterPrint },
     openMonthMs,
   };
   if (process.argv[2]) await writeFile(process.argv[2], JSON.stringify(report, null, 2) + "\n");
-  console.log(`OK · ${photos} photos, ${navigation.peak} URL en navigation, aucune après sortie ou impression, ${atOpen}/${savedPages} pages en cache, mois hors ligne ${openMonthMs.join(" / ")} ms.`);
+  console.log(`OK · ${photos} photos, ${navigation.peak} URL en navigation, ${peakOpenedPages} pages au maximum, annulation après éviction, ${atOpen}/${savedPages} pages à l’ouverture du mois.`);
 } finally {
   await browser?.close();
   await site.close();
@@ -151,6 +164,30 @@ async function waitForPhotos(page, count) {
     const images = [...document.querySelectorAll(".cn-photo img")];
     return images.length === expected && images.every(img => img.complete && img.naturalWidth === 1600);
   }, count);
+}
+
+async function drawStroke(context, page) {
+  const start = await page.locator("#spread .cn-day[data-block]").first().evaluate(block => {
+    block.scrollIntoView({ block: "start" });
+    const r = block.getBoundingClientRect();
+    for (let y = Math.min(r.bottom - 20, innerHeight - 80); y > r.top + 35; y -= 12) {
+      const x = r.left + 18;
+      if ([0, 25, 50].every(dx => {
+        const el = document.elementFromPoint(x + dx, y);
+        return el && block.contains(el) && !el.closest("button, a, input, [role=button], [contenteditable]");
+      })) return { x, y };
+    }
+    return null;
+  });
+  assert.ok(start, "papier libre pour le stylet");
+  const cdp = await context.newCDPSession(page);
+  const base = { pointerType: "pen", button: "left", clickCount: 1 };
+  await cdp.send("Input.dispatchMouseEvent", { ...base, ...start, type: "mousePressed", buttons: 1, force: 0.6 });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send("Input.dispatchMouseEvent", { ...base, x: start.x + 5 * i, y: start.y, type: "mouseMoved", buttons: 1, force: 0.6 });
+  }
+  await cdp.send("Input.dispatchMouseEvent", { ...base, x: start.x + 50, y: start.y, type: "mouseReleased", buttons: 0 });
+  await cdp.detach();
 }
 
 function seed(page) {

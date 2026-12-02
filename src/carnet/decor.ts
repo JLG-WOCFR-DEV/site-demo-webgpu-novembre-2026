@@ -202,6 +202,7 @@ export class Decor {
 
   sync() {
     const current = new Set(this.root.querySelectorAll<HTMLElement>("[data-block]"));
+    this.h.pages.setVisible([...current].map(block => block.dataset.block!));
     for (const block of this.observed) if (!current.has(block)) this.sizes.unobserve(block);
     for (const block of current) {
       if (!this.observed.has(block)) this.sizes.observe(block);
@@ -797,14 +798,14 @@ export class Decor {
       this.refresh(key);
       this.focusSticker(key, id);
       this.h.stampPlaced();
-      this.h.toast(dessin.tamponPose, { label: commun.annuler, run: () => {
+      this.h.toast(dessin.tamponPose, { label: commun.annuler, run: () => this.withPage(key, () => {
         if (!this.guard()) return;
         this.h.pages.mutate(key, p => p.deleteItem(id));
         if (this.selected?.id === id) this.select(null, null);
         this.refresh(key);
         if (!this.tray.hidden) this.tray.querySelector<HTMLButtonElement>(`[data-stamp="${model}"]`)?.focus({ preventScroll: true });
         else this.focusTrayTrigger();
-      } });
+      }) });
     } catch (e) {
       this.h.toast(e instanceof Error ? e.message : String(e));
     }
@@ -846,14 +847,14 @@ export class Decor {
       this.select(key, id);
       this.refresh(key);
       this.focusSticker(key, id);
-      this.h.toast(dessin.washiPose, { label: commun.annuler, run: () => {
+      this.h.toast(dessin.washiPose, { label: commun.annuler, run: () => this.withPage(key, () => {
         if (!this.guard()) return;
         this.h.pages.mutate(key, p => p.deleteItem(id));
         if (this.selected?.id === id) this.select(null, null);
         this.refresh(key);
         if (!this.tray.hidden) this.tray.querySelector<HTMLButtonElement>(`[data-washi="${CSS.escape(tape.pattern)}"]`)?.focus({ preventScroll: true });
         else this.focusTrayTrigger();
-      } });
+      }) });
     } catch (e) {
       this.h.toast(e instanceof Error ? e.message : String(e));
     }
@@ -1064,12 +1065,12 @@ export class Decor {
     const message = item?.type === "stamp" ? dessin.tamponRetire : item?.type === "washi" ? dessin.washiRetire : item?.type === "photo" ? dessin.photoRetiree : dessin.autocollantRetire;
     this.h.toast(message, {
       label: commun.annuler,
-      run: () => {
+      run: () => this.withPage(sel.key, () => {
         if (!this.guard()) return;
         this.h.pages.mutate(sel.key, (p) => p.restoreItem(sel.id));
         this.refresh(sel.key);
         if (item?.type === "washi" || item?.type === "stamp") this.focusSticker(sel.key, sel.id);
-      },
+      }),
     });
   }
 
@@ -1600,17 +1601,26 @@ export class Decor {
 
   /* ───── Annuler, rétablir ───── */
 
+  /** Les commandes différées peuvent viser une page sortie du cache. */
+  private withPage(key: string, change: () => void) {
+    const report = (error: unknown) => this.h.toast(error instanceof Error ? error.message : String(error));
+    const run = () => {
+      try { change(); }
+      catch (error) { report(error); }
+    };
+    if (this.h.pages.isReady(key)) run();
+    else void this.h.pages.ready(key).then(run, report);
+  }
+
   /** Applique une opération de dessin à sa page (ajout = remettre, retrait = effacer, déplacement). */
   private apply(op: InkOp) {
-    try {
+    this.withPage(op.key, () => {
       this.h.pages.mutate(op.key, (p) => {
         if (op.kind === "move") for (const m of op.moves) p.moveItem(m.id, m.to[0], m.to[1], m.to[2]);
         else for (const id of op.ids) op.kind === "add" ? p.restoreItem(id) : p.deleteItem(id);
       });
-    } catch (err) {
-      this.h.toast(err instanceof Error ? err.message : String(err));
-    }
-    this.refresh(op.key);
+      this.refresh(op.key);
+    });
   }
 
   /** Le « Annuler » d'un toast : défait cette opération-là, même si d'autres ont suivi. */
@@ -1881,7 +1891,7 @@ export class Decor {
       const to = block.dataset.block!;
       if (to !== from && it.type === "stamp" && it.model === "mois-range") return this.refresh(from);
       try {
-        await Promise.all([this.h.pages.ready(from), this.h.pages.ready(to)]);
+        await this.h.pages.readyTogether(from === to ? [from] : [from, to]);
       } catch (e) {
         this.h.toast(e instanceof Error ? e.message : String(e));
         return this.refresh(from);
