@@ -144,13 +144,24 @@ function history(dir: -1 | 1) {
 
 let saveT = 0;
 const savedEl = $("[data-cr-saved]");
+const messageEchecSauvegarde = "Non enregistré — exportez le fichier « Projet » pour garder vos modifications";
+
+function sauvegarder() {
+  clearTimeout(saveT);
+  saveT = 0;
+  const ok = store.set(KEY, JSON.stringify(site));
+  savedEl.textContent = ok ? "Enregistré" : "Non enregistré (stockage indisponible)";
+  return ok;
+}
+
 function persist() {
   clearTimeout(saveT);
   savedEl.textContent = "…";
-  saveT = window.setTimeout(() => {
-    savedEl.textContent = store.set(KEY, JSON.stringify(site)) ? "Enregistré" : "Non enregistré (stockage indisponible)";
-  }, 300);
+  saveT = window.setTimeout(sauvegarder, 300);
 }
+addEventListener("pagehide", () => {
+  if (saveT) sauvegarder();
+});
 
 /* ───────────────────────── Aperçu ───────────────────────── */
 
@@ -927,7 +938,10 @@ nameEl.addEventListener("input", () => change((s) => void (s.name = nameEl.value
 $("[data-cr-undo]").addEventListener("click", () => history(-1));
 $("[data-cr-redo]").addEventListener("click", () => history(1));
 $("[data-cr-full]").addEventListener("click", () => {
-  store.set(KEY, JSON.stringify(site));
+  if (!sauvegarder()) {
+    toast(messageEchecSauvegarde);
+    return;
+  }
   open(`./createur-apercu.html?seul&page=${encodeURIComponent(doc().slug)}`, "_blank", "noopener");
 });
 
@@ -1052,8 +1066,7 @@ function key(e: KeyboardEvent) {
     dialogPops.export?.ouvrir(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   } else if (meta && e.key.toLowerCase() === "s") {
     e.preventDefault();
-    store.set(KEY, JSON.stringify(site));
-    toast("Enregistré dans ce navigateur — Exporter pour en faire un fichier");
+    toast(sauvegarder() ? "Enregistré dans ce navigateur — Exporter pour en faire un fichier" : messageEchecSauvegarde);
   } else if (inField) return;
   else if ((e.key === "Delete" || e.key === "Backspace") && selected) {
     e.preventDefault();
