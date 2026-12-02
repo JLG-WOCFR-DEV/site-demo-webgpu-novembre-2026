@@ -450,6 +450,9 @@ export const photos = {
 } as const;
 
 export const navigation = {
+  moisDeLAnnee: (annee: string) => `Mois de l’année ${annee}`,
+  feuilleterAvant: "Feuilleter vers la page précédente",
+  feuilleterApres: "Feuilleter vers la page suivante",
   anneePrecedente: "Année précédente",
   anneeSuivante: "Année suivante",
   aucun: "Aucun",

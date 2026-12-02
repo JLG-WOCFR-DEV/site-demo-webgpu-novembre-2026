@@ -1,6 +1,7 @@
 import { seasonOf } from "./stickers.ts";
 import { revue, appareils, portage, repetitions } from "./textes.ts";
 import { rhythmLabel } from "./repeat.ts";
+import { bindBook } from "./book.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
 import { systemBase } from "./database-types.ts";
@@ -97,12 +98,23 @@ let sugIndex = new Map<string, Suggestion>();
 type Renderer = { fold?(progress:number,anchor:number):void; engine: { readonly asleep: boolean } | null; wake(ms?: number): void; relayout?(): void; settings?: { paperLight: PaperLight } };
 let engine: Renderer | null = null;
 
+const updateBook = bindBook(
+  $("#cn-month-tabs"),
+  spread,
+  month => themeFor(month, monthTheme(core, month)),
+  day => {
+    void openView("month", day);
+    title.scrollIntoView({ block: "start" });
+  },
+);
+
 function draw() {
   ctx.core = core;
   ctx.now = today();
   ctx.theme = ctx.view === "year" ? null : themeFor(themeMonth(), monthTheme(core, themeMonth()));
   applyAppearance();
   applyTheme(ctx.theme, papers[choice(core, "fond")].color);
+  updateBook(ctx.view === "week" ? addDays(weekStart(ctx.cur), 3) : ctx.cur, ctx.view !== "collections");
   sugIndex = render(spread, ctx);
   applyBlockFolds(spread);
   if (editing && !editing.connected()) editing.close(false);
@@ -1008,7 +1020,13 @@ function step(n: number) {
 }
 $("#prev").addEventListener("click", () => step(-1));
 $("#next").addEventListener("click", () => step(1));
-const stopTurn=bindPaperTurn(spread,()=>ctx.view!=="collections",(progress,y)=>engine?.fold?.(progress,y),step);
+const stopTurn = bindPaperTurn(
+  spread,
+  () => Boolean(ctx && ctx.view !== "collections"),
+  (progress, y) => engine?.fold?.(progress, y),
+  step,
+  () => Boolean(engine?.fold),
+);
 $("#today").addEventListener("click", () => void openView(ctx.view, today()));
 for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]")) {
   b.addEventListener("click", () => void openView(b.dataset.view as View, ctx.cur));

@@ -13,7 +13,7 @@ export function arrowGroup(container: HTMLElement, selector: string, o: { activa
   const items = () => [...container.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.hidden && el.offsetParent !== null);
   const refresh = (focused?: HTMLElement) => {
     const all = [...container.querySelectorAll<HTMLElement>(selector)];
-    const stop = focused ?? all.find((el) => el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-selected") === "true") ?? all[0];
+    const stop = focused ?? all.find((el) => el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-current") === "date") ?? all[0];
     for (const el of all) el.tabIndex = el === stop ? 0 : -1;
   };
   container.addEventListener("keydown", (e) => {

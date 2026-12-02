@@ -61,11 +61,20 @@
       <button class="cn-btn cn-icon" id="cn-sample-close" type="button" aria-label="{{interfaceCarnet.masquerCeBandeau}}" title="{{interfaceCarnet.masquerCeBandeau}}">×</button>
     </div>
 
-    <div class="cn-book"><div class="cn-spread" id="spread" data-view="week">
-      <section class="cn-page cn-left" aria-label="{{interfaceCarnet.pageDeGauche}}"></section>
-      <section class="cn-page cn-right" aria-label="{{interfaceCarnet.pageDeDroite}}"></section>
+    <div class="cn-book">
+      <nav id="cn-month-tabs" data-gl-ignore hidden></nav>
+      <div class="cn-spread" id="spread" data-view="week">
+        <section class="cn-page cn-left" aria-label="{{interfaceCarnet.pageDeGauche}}"></section>
+        <section class="cn-page cn-right" aria-label="{{interfaceCarnet.pageDeDroite}}"></section>
+        <div class="cn-page-edge cn-edge-before" data-turn="-1" data-gl-ignore hidden>
+          <button type="button" aria-label="{{navigation.feuilleterAvant}}">‹</button>
+        </div>
+        <div class="cn-page-edge cn-edge-after" data-turn="1" data-gl-ignore hidden>
+          <button type="button" aria-label="{{navigation.feuilleterApres}}">›</button>
+        </div>
+      </div>
+      <nav id="cn-ribbons" aria-label="{{interfaceCarnet.rubansMarquePages}}" hidden data-gl-ignore></nav>
     </div>
-    <nav id="cn-ribbons" aria-label="{{interfaceCarnet.rubansMarquePages}}" hidden data-gl-ignore></nav></div>
     </main>
 
     <footer class="cn-foot">

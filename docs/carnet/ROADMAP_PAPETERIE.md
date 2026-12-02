@@ -84,6 +84,11 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
 - **B1 Tranche et onglets** : feuilles empilées sur les bords, épaisseur selon la date dans l'année, douze
   onglets aux couleurs des thèmes. Un appui sur un onglet ouvre le mois ; glisser le long de la tranche
   feuillette. DOM d'abord (boutons nommés), pli GPU existant pour la transition.
+  **Livré le 2 décembre.** La tranche de gauche s’épaissit à mesure qu’on avance dans l’année et
+  celle de droite s’affine. Les onglets suivent les thèmes du carnet et tiennent sur un rail défilant
+  sur téléphone. Les chevrons ou un glissé vers l’intérieur tournent la page dans la vue en cours.
+  Le pli GPU suit le geste si le moteur le permet et si le mouvement réduit est désactivé.
+  [Avant](p15/tranche-avant.png), [sur ordinateur](p15/tranche-onglets.png), [sur téléphone](p15/onglets-mobile.png).
 - **B2 « Ce jour-là »** : suggestion `yearAgo` étendue à 2 et 3 ans, regroupée et repliée sous une seule
   ligne au crayon ; humeur et météo de ces jours en marge.
 - **B3 Bureau dégagé** : raccourci et entrée de menu ; interface masquée, Échap pour revenir.
