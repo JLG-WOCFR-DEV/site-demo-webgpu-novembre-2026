@@ -1080,7 +1080,7 @@ document.addEventListener("keydown", (ev) => {
   else if (ev.key === "/") (ev.preventDefault(), openSearch($("#cn-search")));
 });
 async function freshCore(sample: boolean) {
-  if(localStorage.getItem("carnet.sync.v1")) await (await import("./device-sync.ts")).disconnect();
+  if(localStorage.getItem("carnet.sync.v1")) await (await import("./device-sync.ts")).disconnect(store);
   editing?.close();
   await store.flush().catch(() => undefined);
   core.free();
@@ -1775,8 +1775,8 @@ async function exchangeDevices(manual = false) {
     return;
   exchanging = true;
   try {
-    const { exchange, exchangeJournal } = await import("./device-sync.ts");
-    const count = useJournalSync ? await exchangeJournal(store, sha => decor?.mediaRestored(sha)) : await exchange(
+    const { exchange } = await import("./device-sync.ts");
+    const count = await exchange(
       async () => {
         await store.flush();
         return makeBackup(true, true);
@@ -1797,6 +1797,7 @@ async function exchangeDevices(manual = false) {
         await store.flush();
         await store.flushPages();
       },
+      { store, preview: useJournalSync, onMedia: sha => decor?.mediaRestored(sha) },
     );
     syncStatus =
       appareils.synchroniseA + new Date().toLocaleTimeString("fr-FR");
@@ -1858,7 +1859,7 @@ async function openBackupPanel(anchor: HTMLElement) {
     close();
     const d = await import("./device-sync.ts");
     if (action === "quit") {
-      if (confirm(appareils.deconnecterQuestion)) await d.disconnect();
+      if (confirm(appareils.deconnecterQuestion)) await d.disconnect(store);
       return;
     }
     if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);

@@ -20,6 +20,7 @@ type Link = {
   stream: string;
   seen: Record<string, string>;
   fingerprint: string;
+  journal?: true;
 };
 function current(): Link | null {
   return JSON.parse(localStorage.getItem(storageKey) || "null");
@@ -36,7 +37,7 @@ async function request(
   token?: string,
   method = "GET",
   body?: Uint8Array | string,
-  allowedStatus?: number,
+  allowedStatuses: readonly number[] = [],
 ) {
   if (!/^[a-f0-9]{32}$/.test(id)) throw Error("Code du carnet incorrect.");
   const headers: Record<string, string> = {};
@@ -54,7 +55,7 @@ async function request(
       signal: AbortSignal.timeout(30000),
     },
   );
-  if (!r.ok && r.status !== allowedStatus)
+  if (!r.ok && !allowedStatuses.includes(r.status))
     throw Error(
       r.status === 403
         ? "Accès au relais refusé."
@@ -124,8 +125,10 @@ export async function joinDevice(id: string, secret: string, recover: boolean) {
     });
   });
 }
-export const disconnect = () =>
-  lock(async () => localStorage.removeItem(storageKey));
+export const disconnect = (store: Store) => lock(async () => {
+  await store.clearSync();
+  localStorage.removeItem(storageKey);
+});
 async function list(id: string, prefix: string, token: string) {
   const names: string[] = [];
   for (;;) {
@@ -147,27 +150,59 @@ async function list(id: string, prefix: string, token: string) {
     if (page.length < 256) return names;
   }
 }
+async function session(link: Link) {
+  const vault = await loadVault();
+  const nb = bytes(link.id), root = bytes(link.root);
+  return { link, vault, nb, root, token: vault.dataToken(nb, root) };
+}
+type Session = Awaited<ReturnType<typeof session>>;
+type JournalOptions = { store: Store; preview?: boolean; onMedia?: (sha: string) => void };
+
+/** Donne la main à P6 après avoir importé toutes les archives figées. */
+async function prepareJournal(ctx: Session, options: JournalOptions): Promise<number | null> {
+  const { link, token } = ctx;
+  const status = (await request(link.id, "transport", token, "GET", undefined, [400, 404])).status;
+  if (status !== 204) {
+    if (status !== 400 && status !== 404) throw Error(appareils.journalReponse);
+    if (link.journal) throw Error(appareils.journalMigrationAbsente);
+    return null;
+  }
+  if (!link.journal) {
+    link.journal = true;
+    save(link);
+  }
+  const receipts = await options.store.migrationReceipts();
+  if (receipts.has("transport")) return 0;
+  const { importJournalArchive } = await import("./journal-sync.ts");
+  const count = await pullArchives(ctx, (raw, path) => importJournalArchive(options.store, path, raw, options.onMedia), receipts);
+  await options.store.importSyncArchive("transport", []);
+  return count;
+}
+
+async function exchangeJournalLocked({ link, vault, nb, root, token }: Session, { store, onMedia }: JournalOptions) {
+  const { runJournal } = await import("./journal-sync.ts");
+  return runJournal(store, {
+    list: prefix => list(link.id, prefix, token),
+    get: async path => {
+      const reply = await request(link.id, path, token, "GET", undefined, [404]);
+      return reply.status === 404 ? null : new Uint8Array(await reply.arrayBuffer());
+    },
+    put: async (path, body) => {
+      const reply = await request(link.id, path, token, "PUT", body, [412]);
+      if (reply.status === 201) return null;
+      if (reply.status !== 412) throw Error(appareils.journalReponse);
+      return new Uint8Array(await reply.arrayBuffer());
+    },
+  }, state => new vault.Journal(nb, root, state, random(32)), onMedia);
+}
+
 export async function exchangeJournal(store: Store, onMedia?: (sha: string) => void) {
   return lock(async () => {
     const config = current();
     if (!config) return 0;
-    const { runJournal } = await import("./journal-sync.ts");
-    const v = await loadVault();
-    const nb = bytes(config.id), root = bytes(config.root);
-    const token = v.dataToken(nb, root);
-    return runJournal(store, {
-      list: prefix => list(config.id, prefix, token),
-      get: async path => {
-        const reply = await request(config.id, path, token, "GET", undefined, 404);
-        return reply.status === 404 ? null : new Uint8Array(await reply.arrayBuffer());
-      },
-      put: async (path, body) => {
-        const reply = await request(config.id, path, token, "PUT", body, 412);
-        if (reply.status === 201) return null;
-        if (reply.status !== 412) throw Error(appareils.journalReponse);
-        return new Uint8Array(await reply.arrayBuffer());
-      },
-    }, state => new v.Journal(nb, root, state, random(32)), onMedia);
+    const ctx = await session(config), options = { store, onMedia };
+    const archives = await prepareJournal(ctx, options);
+    return (archives ?? 0) + await exchangeJournalLocked(ctx, options);
   });
 }
 type Capture = () => Promise<{ bytes: Uint8Array; manifest: Manifest }>;
@@ -179,41 +214,53 @@ const fingerprint = (m: Manifest) =>
   );
 // Chaque onglet doit avoir fusionné lui-même une tête avant de pouvoir la remplacer.
 const appliedHere = new Map<string, string>();
-export async function exchange(
-  capture: Capture,
-  merge: (b: Uint8Array) => Promise<void>,
+async function pullArchives(
+  { link: s, vault: v, nb, root, token }: Session,
+  merge: (raw: Uint8Array, path: string) => Promise<void>,
+  receipts?: ReadonlySet<string>,
 ) {
-  return lock(async () => {
-    const s = current();
-    if (!s) return 0;
-    const v = await loadVault(),
-      nb = bytes(s.id),
-      root = bytes(s.root),
-      token = v.dataToken(nb, root);
-    const streams = await list(s.id, "archive/", token);
-    let received = 0;
-    for (const stream of Object.keys(s.seen))
-      if (!streams.includes(stream))
-        throw Error("Un appareil manque sur le relais.");
-    for (const stream of streams) {
-      const prefix = "archive/" + stream + "/";
-      const head = (await list(s.id, prefix, token)).at(-1);
-      const known = s.seen[stream];
-      if (known && (!head || head < known))
-        throw Error("Version distante antérieure à celle déjà reçue.");
-      if (!head || (head === known && appliedHere.get(s.id + stream) === head))
-        continue;
-      const path = prefix + head;
-      const env = new Uint8Array(
-        await (await request(s.id, path, token)).arrayBuffer(),
-      );
-      await merge(v.syncArchive(nb, root, path, env, new Uint8Array(), false));
+  const streams = await list(s.id, "archive/", token);
+  let received = 0;
+  for (const stream of Object.keys(s.seen))
+    if (!streams.includes(stream)) throw Error("Un appareil manque sur le relais.");
+  for (const stream of streams) {
+    const prefix = "archive/" + stream + "/";
+    const head = (await list(s.id, prefix, token)).at(-1);
+    const known = s.seen[stream];
+    if (known && (!head || head < known))
+      throw Error("Version distante antérieure à celle déjà reçue.");
+    if (!head) throw Error(appareils.journalArchiveInvalide);
+    const path = prefix + head;
+    if (receipts ? receipts.has(path) : head === known && appliedHere.get(s.id + stream) === head) continue;
+    const env = new Uint8Array(await (await request(s.id, path, token)).arrayBuffer());
+    await merge(v.syncArchive(nb, root, path, env, new Uint8Array(), false), path);
+    if (receipts) received++;
+    else {
       s.seen[stream] = head;
       appliedHere.set(s.id + stream, head);
       if (stream === s.stream && head !== known) s.stream = hex(random(16));
       save(s);
       if (head !== known) received++;
     }
+  }
+  return received;
+}
+
+export async function exchange(
+  capture: Capture,
+  merge: (b: Uint8Array) => Promise<void>,
+  journal?: JournalOptions,
+) {
+  return lock(async () => {
+    const s = current();
+    if (!s) return 0;
+    const ctx = await session(s);
+    const { vault: v, nb, root, token } = ctx;
+    if (journal) {
+      const archives = await prepareJournal(ctx, journal);
+      if (archives !== null || journal.preview) return (archives ?? 0) + await exchangeJournalLocked(ctx, journal);
+    }
+    const received = await pullArchives(ctx, merge);
     const snap = await capture(),
       fp = fingerprint(snap.manifest);
     if (fp !== s.fingerprint) {

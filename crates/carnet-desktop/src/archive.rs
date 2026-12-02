@@ -61,12 +61,24 @@ impl Store {
         self.merge_zip(File::open(path)?)
     }
     pub fn merge_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
-        self.merge_zip_origin(reader, true)
+        self.merge_zip_origin(reader, true, None)
     }
     pub fn merge_remote_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
-        self.merge_zip_origin(reader, false)
+        self.merge_zip_origin(reader, false, None)
     }
-    fn merge_zip_origin(&mut self, reader: impl Read + Seek, local: bool) -> Result<()> {
+    pub(crate) fn merge_migration_zip(
+        &mut self,
+        reader: impl Read + Seek,
+        receipt: &str,
+    ) -> Result<()> {
+        self.merge_zip_origin(reader, true, Some(receipt))
+    }
+    fn merge_zip_origin(
+        &mut self,
+        reader: impl Read + Seek,
+        local: bool,
+        receipt: Option<&str>,
+    ) -> Result<()> {
         let mut zip = ZipArchive::new(reader)?;
         let m: Manifest =
             serde_json::from_slice(&read_file(&mut zip, "manifest.json", 8 * 1024 * 1024)?)?;
@@ -78,6 +90,11 @@ impl Store {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if let Some(id) = receipt
+            && tx.execute("INSERT OR IGNORE INTO sync_received VALUES(?)", [id])? == 0
+        {
+            return Ok(());
+        }
         let mut book = load_book(&tx)?;
         ensure!(book.writable(), "Carnet local de version plus récente");
         let mut book_update = None;

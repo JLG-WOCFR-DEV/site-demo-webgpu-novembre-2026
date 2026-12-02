@@ -502,7 +502,9 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       et l'affichage d'une photo arrivée après sa page.
 - [ ] **[produit]** Hébergement : relais Carnet (recommandé) ou stockage personnel à création conditionnelle ; quotas
       et modèle économique
-- [ ] Migration depuis P13, rotation de bout en bout, publication et troncature des instantanés
+- [x] Bascule d’un carnet P13 avec la clé de récupération. Le relais fige les archives. Le navigateur et le
+      bureau reprennent leur import après une interruption, puis utilisent le journal lors des échanges normaux.
+- [ ] Rotation de bout en bout, publication et troncature des instantanés
 - [ ] Appairage X25519, interface, mesures Argon2id au banc
 - [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
 

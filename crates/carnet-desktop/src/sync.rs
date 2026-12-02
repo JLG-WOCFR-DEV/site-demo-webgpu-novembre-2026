@@ -17,6 +17,8 @@ pub(crate) struct Link {
     stream: Id,
     seen: BTreeMap<String, String>,
     fingerprint: String,
+    #[serde(default)]
+    journal: bool,
 }
 fn http() -> ureq::Agent {
     http_with_status(true)
@@ -118,6 +120,7 @@ pub fn join(s: &Store, address: &str, id: &str, secret: &str, recover: bool) -> 
         stream: rand::random(),
         seen: BTreeMap::new(),
         fingerprint: String::new(),
+        journal: false,
     };
     s.db.execute(
         "INSERT INTO device_link VALUES(1,?)",
@@ -171,17 +174,76 @@ pub fn linked(store: &Store) -> bool {
 }
 pub fn disconnect(path: &Path, store: &Store) -> Result<()> {
     let _lock = sync_lock(path)?;
-    store.db.execute("DELETE FROM device_link", [])?;
+    let tx = store.db.unchecked_transaction()?;
+    tx.execute_batch("DELETE FROM device_link; DELETE FROM sync_state; DELETE FROM sync_outbox; DELETE FROM sync_received;")?;
+    tx.commit()?;
     Ok(())
 }
-pub fn run(path: &Path) -> Result<usize> {
+
+impl Link {
+    fn base(&self) -> String {
+        format!("{}/sync/{}", self.origin, hex(&self.nb))
+    }
+    fn data_key(&self) -> RootKey {
+        RootKey::from_bytes(&self.nb, 1, self.root)
+    }
+}
+
+pub fn migrate(path: &Path, recovery: &str) -> Result<()> {
     let _lock = sync_lock(path)?;
-    let mut s = Store::open(path)?;
-    let mut l = load(&s)?;
-    let base = format!("{}/sync/{}", l.origin, hex(&l.nb));
-    let root = RootKey::from_bytes(&l.nb, 1, l.root);
+    let store = Store::open(path)?;
+    let link = load(&store)?;
+    let token = hex(&keys::admin_token(
+        &link.nb,
+        &keys::recovery_parse(recovery)?,
+    ));
+    let reply = http()
+        .post(format!("{}/transport", link.base()))
+        .header("Authorization", format!("Bearer {token}"))
+        .send(b"".as_slice())?;
+    ensure!(
+        reply.status() == 204,
+        "Relais incompatible avec la migration vers le journal"
+    );
+    Ok(())
+}
+
+/// Rattrape chaque tête P13 stable avant d'utiliser le journal. Le verrou est déjà tenu.
+pub(crate) fn prepare_journal(s: &mut Store, l: &mut Link) -> Result<Option<usize>> {
+    let base = l.base();
+    let root = l.data_key();
     let token = hex(&root.relay_token());
-    let streams = names(&base, "archive/", &token)?;
+    let reply = http_with_status(false)
+        .get(format!("{base}/transport"))
+        .header("Authorization", format!("Bearer {token}"))
+        .call()?;
+    match reply.status().as_u16() {
+        204 => {}
+        400 | 404 if !l.journal => return Ok(None),
+        400 | 404 => anyhow::bail!("La migration vers le journal a disparu du relais"),
+        status => anyhow::bail!("État de migration illisible ({status})"),
+    }
+    if !l.journal {
+        l.journal = true;
+        save(s, l)?;
+    }
+    if s.migration_received("transport")? {
+        return Ok(Some(0));
+    }
+    let count = pull_archives(s, l, &base, &root, &token, true)?;
+    s.finish_migration()?;
+    Ok(Some(count))
+}
+
+fn pull_archives(
+    s: &mut Store,
+    l: &mut Link,
+    base: &str,
+    root: &RootKey,
+    token: &str,
+    migration: bool,
+) -> Result<usize> {
+    let streams = names(base, "archive/", token)?;
     ensure!(
         l.seen.keys().all(|id| streams.contains(id)),
         "Flux absent du relais"
@@ -189,31 +251,52 @@ pub fn run(path: &Path) -> Result<usize> {
     let mut count = 0;
     for stream in streams {
         let prefix = format!("archive/{stream}/");
-        let heads = names(&base, &prefix, &token)?;
+        let heads = names(base, &prefix, token)?;
         let head = heads.last().context("Flux incomplet")?;
         if let Some(old) = l.seen.get(&stream) {
             ensure!(head >= old, "Retour arrière du relais");
-            if head == old {
+            if !migration && head == old {
                 continue;
             }
         }
         let key = format!("{prefix}{head}");
-        let bytes = fetch(&format!("{base}/{key}"), Some(&token))?;
+        if migration && s.migration_received(&key)? {
+            continue;
+        }
+        let bytes = fetch(&format!("{base}/{key}"), Some(token))?;
         let plain = envelope::open(
-            std::slice::from_ref(&root),
+            std::slice::from_ref(root),
             Kind::Snapshot,
             &l.nb,
             format!("carnet/archive/v1/{key}").as_bytes(),
             &bytes,
         )?;
-        s.merge_remote_zip(Cursor::new(plain))?;
-        if stream == hex(&l.stream) {
-            l.stream = rand::random();
+        if migration {
+            s.merge_migration_zip(Cursor::new(plain), &key)?;
+        } else {
+            s.merge_remote_zip(Cursor::new(plain))?;
+            if stream == hex(&l.stream) {
+                l.stream = rand::random();
+            }
+            l.seen.insert(stream, head.clone());
+            save(s, l)?;
         }
-        l.seen.insert(stream, head.clone());
-        save(&s, &l)?;
         count += 1;
     }
+    Ok(count)
+}
+
+pub fn run(path: &Path) -> Result<usize> {
+    let _lock = sync_lock(path)?;
+    let mut s = Store::open(path)?;
+    let mut l = load(&s)?;
+    if let Some(archives) = prepare_journal(&mut s, &mut l)? {
+        return Ok(archives + crate::journal_sync::run_locked(s, l)?.1);
+    }
+    let base = l.base();
+    let root = l.data_key();
+    let token = hex(&root.relay_token());
+    let count = pull_archives(&mut s, &mut l, &base, &root, &token, false)?;
     let bytes = s.archive_bytes()?;
     let mut zip = zip::ZipArchive::new(Cursor::new(&bytes))?;
     let m: serde_json::Value = serde_json::from_reader(zip.by_name("manifest.json")?)?;

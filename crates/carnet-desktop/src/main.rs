@@ -42,6 +42,15 @@ fn request_accessibility_tree() {
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if let [op] = args.as_slice()
+        && op == "--sync-migrate"
+    {
+        let mut recovery = String::new();
+        std::io::stdin().read_line(&mut recovery)?;
+        sync::migrate(&database_path()?, recovery.trim_end_matches(['\r', '\n']))?;
+        println!("Archives figées. Les clients à jour utiliseront le journal au prochain échange.");
+        return Ok(());
+    }
+    if let [op] = args.as_slice()
         && op == "--sync-journal"
     {
         let (sent, received) = journal_sync::run(&database_path()?)?;

@@ -1186,6 +1186,8 @@ export const bases = {
 };
 
 export const appareils = {
+  journalArchiveInvalide: "Une archive du carnet est incomplète ou d’une version plus récente.",
+  journalMigrationAbsente: "La bascule vers le journal a disparu du relais.",
   journalCarnetIncomplet: "Le carnet local attend des mises à jour.",
   journalConflitLocal: "L’état du journal a changé. Relance la synchronisation.",
   journalEntreeAbsente: "Un lot du journal a disparu.",

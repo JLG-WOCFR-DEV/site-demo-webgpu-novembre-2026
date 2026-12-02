@@ -417,6 +417,109 @@ try {
   assert.equal(roundTrip.notes, 1);
   assert.ok(roundTrip.photo, JSON.stringify({ webPhoto, media: roundTrip.media, references: roundTrip.references }));
   console.log("OK · journal P6 web et bureau, notes et photos dans les deux sens, lot web réémis à l’identique après rechargement.");
+
+  const legacy = (args, input) => native(args, input, "avant-bascule.sqlite3");
+  await legacy(["--sync-recover", backend, id], recovery + "\n");
+  const lastArchive = join(dir, "derniere-archive.md");
+  const offlineNote = join(dir, "hors-ligne-bascule.md");
+  await writeFile(lastArchive, "Note publiée dans la dernière archive P13");
+  await writeFile(offlineNote, "Note locale pendant la bascule");
+  await legacy(["--import", lastArchive]);
+  // Le fichier brut diffère du tirage WebP déjà envoyé par le navigateur.
+  await legacy(["--import", photoFromWeb]);
+  await legacy(["--sync"]);
+  await legacy(["--import", offlineNote]);
+
+  const relayToken = await a.evaluate(async () => {
+    const { loadVault } = await import("/src/carnet/vault-ui.ts");
+    const link = JSON.parse(localStorage.getItem("carnet.sync.v1"));
+    const bytes = s => Uint8Array.from(s.match(/../g), b => parseInt(b, 16));
+    return (await loadVault()).dataToken(bytes(link.id), bytes(link.root));
+  });
+  const relayPath = `${backend}/sync/${id}`;
+  const auth = { Authorization: `Bearer ${relayToken}` };
+  assert.equal((await fetch(relayPath + "/transport", { headers: auth })).status, 404);
+  assert.equal((await fetch(relayPath + "/transport", { method: "POST", headers: auth, body: "" })).status, 403);
+  const racePath = `/archive/${randomBytes(16).toString("hex")}/0000000000000001`;
+  const cut = Promise.withResolvers();
+  const latePut = request(relayPath + racePath, { method: "PUT", headers: { ...auth, "If-None-Match": "*", "Content-Length": 2 } }, response => {
+    response.resume();
+    cut.resolve(response.statusCode);
+  });
+  latePut.on("error", cut.reject);
+  latePut.write("A");
+  try {
+    assert.match(await legacy(["--sync-migrate"], recovery + "\n"), /Archives figées/);
+  } finally { latePut.end("B"); }
+  assert.equal(await cut.promise, 409);
+  assert.match(await legacy(["--sync-migrate"], recovery + "\n"), /Archives figées/);
+  assert.equal((await fetch(relayPath + "/transport", { headers: auth })).status, 204);
+  assert.equal((await fetch(relayPath + racePath, { headers: auth })).status, 404);
+  await assert.rejects(a.evaluate(async () => {
+    test.add("Saisie d’un client P13 ancien");
+    await test.sync();
+  }), /409/);
+
+  const archivePattern = "**/sync/*/archive/*/*";
+  const archiveReads = [];
+  const interruptedArchive = Promise.withResolvers();
+  let failSecondArchive = true;
+  await app.unrouteAll({ behavior: "wait" });
+  await app.route(archivePattern, async route => {
+    assert.equal(route.request().method(), "GET");
+    const path = new URL(route.request().url()).pathname.split("/").slice(-3).join("/");
+    archiveReads.push(path);
+    if (failSecondArchive && archiveReads.length > 1) {
+      await route.fulfill({ status: 503 });
+      interruptedArchive.resolve();
+    } else await route.continue();
+  });
+  await app.goto(origin + "/carnet.html");
+  await Promise.race([
+    interruptedArchive.promise,
+    app.waitForFunction(() => window.__carnet?.store).then(settleWeb).then(() => {
+      if (archiveReads.length < 2) throw Error("Le rattrapage P13 n’a pas atteint la deuxième archive");
+    }),
+  ]);
+  await settleWeb();
+  const readReceipts = () => app.evaluate(async () => [...await window.__carnet.store.migrationReceipts()]);
+  const partial = await readReceipts();
+  assert.deepEqual(partial.filter(key => key.startsWith("archive/")), [archiveReads[0]]);
+  assert.ok(!partial.includes("transport"));
+  assert.equal((await fetch(`${relayPath}/${archiveReads[0]}`, { method: "DELETE", headers: auth })).status, 409);
+
+  assert.match(await legacy(["--sync"]), /version\(s\) distante\(s\) reçue\(s\)/);
+  failSecondArchive = false;
+  const first = archiveReads[0];
+  await app.reload();
+  const legacyPhoto = createHash("sha256").update(await readFile(photoFromWeb)).digest("hex");
+  await app.waitForFunction(async sha => {
+    const { getMedia } = await import("/src/carnet/media.ts");
+    const store = window.__carnet?.store;
+    if (!store || !(await store.migrationReceipts()).has("transport")) return false;
+    const entries = window.__carnet.core.all();
+    return entries.filter(e => e.text === "Note publiée dans la dernière archive P13").length === 1
+      && entries.filter(e => e.text === "Note locale pendant la bascule").length === 1
+      && !!await getMedia(sha);
+  }, legacyPhoto);
+  await settleWeb();
+  assert.equal(archiveReads.filter(path => path === first).length, 1);
+  assert.ok((await readReceipts()).includes("transport"));
+  await receiver(["--sync"]);
+  const migratedExport = join(dir, "apres-bascule.carnet");
+  await receiver(["--export", migratedExport]);
+  assert.equal(await app.evaluate(async bytes => {
+    const { createCore } = await import("/src/carnet/core.ts");
+    const { restore } = await import("/src/carnet/backup.ts");
+    const core = await createCore();
+    try {
+      await restore(core, Uint8Array.from(bytes));
+      return core.all().filter(e => e.text === "Note locale pendant la bascule").length;
+    } finally { core.free(); }
+  }, [...await readFile(migratedExport)]), 1);
+  await app.route("**/sync/*/transport", route => route.fulfill({ status: 404 }));
+  await assert.rejects(syncWeb(), /bascule vers le journal a disparu/);
+  console.log("OK · bascule P13 vers P6, écriture concurrente refusée, archives reprises après rechargement et saisie hors ligne conservée.");
   console.log(
     "OK · deux navigateurs, coupure, récupération sur le bureau, retour vers le web et partage isolé.",
   );

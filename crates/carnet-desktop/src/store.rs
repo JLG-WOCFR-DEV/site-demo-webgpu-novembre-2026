@@ -224,7 +224,7 @@ impl Store {
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let pending = tx
-            .prepare("SELECT id FROM sync_received ORDER BY id")?
+            .prepare("SELECT id FROM sync_received WHERE id NOT GLOB 'archive/*' AND id != 'transport' ORDER BY id")?
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         tx.commit()?;
@@ -233,6 +233,22 @@ impl Store {
             outgoing,
             pending,
         })
+    }
+
+    pub(crate) fn migration_received(&self, receipt: &str) -> Result<bool> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_received WHERE id=?)",
+            [receipt],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub(crate) fn finish_migration(&self) -> Result<()> {
+        self.db.execute(
+            "INSERT OR IGNORE INTO sync_received VALUES('transport')",
+            [],
+        )?;
+        Ok(())
     }
 
     /// L'amorce et l'activation partagent un verrou SQLite avec les écritures locales.

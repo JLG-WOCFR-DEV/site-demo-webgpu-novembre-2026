@@ -171,7 +171,13 @@ fn save(store: &mut Store, revision: &str, dev: &Device, sent: &[i64]) -> Result
 pub fn run(path: &Path) -> Result<(usize, usize)> {
     let _lock = sync_lock(path)?;
     let mut store = Store::open(path)?;
-    let link = load(&store)?;
+    let mut link = load(&store)?;
+    let archives = crate::sync::prepare_journal(&mut store, &mut link)?.unwrap_or(0);
+    let (sent, received) = run_locked(store, link)?;
+    Ok((sent, archives + received))
+}
+
+pub(crate) fn run_locked(mut store: Store, link: crate::sync::Link) -> Result<(usize, usize)> {
     let root = RootKey::from_bytes(&link.nb, 1, link.root);
     let relay = Relay {
         base: format!("{}/sync/{}", link.origin, hex(&link.nb)),

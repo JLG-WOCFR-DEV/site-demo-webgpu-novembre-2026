@@ -343,7 +343,46 @@ export class Store {
       req(tx.objectStore("sync_outbox").getAll()) as Promise<(Update & { id: number })[]>,
       req(tx.objectStore("sync_received").getAllKeys()) as Promise<string[]>,
     ]);
-    return { state: state ?? null, outgoing: state ? outgoing : [], pending };
+    return { state: state ?? null, outgoing: state ? outgoing : [], pending: pending.filter(id => id !== "transport" && !id.startsWith("archive/")) };
+  }
+
+  async migrationReceipts(): Promise<Set<string>> {
+    const store = this.db.transaction("sync_received").objectStore("sync_received");
+    return new Set<string>(await req(store.getAllKeys()) as string[]);
+  }
+
+  /** Une tête P13 est importée et mise en file une seule fois, même après un rechargement. */
+  async importSyncArchive(id: string, updates: readonly Update[]): Promise<void> {
+    const target = this.core, generation = this.generation;
+    const tx = this.db.transaction(["journal", "pjournal", "sync_outbox", "sync_received"], "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    try {
+      const receipts = tx.objectStore("sync_received");
+      if (await req(receipts.get(id))) {
+        await finished;
+        return;
+      }
+      for (const { doc, bytes } of updates) {
+        if (doc === BOOK) tx.objectStore("journal").add(bytes);
+        else tx.objectStore("pjournal").add({ doc, u: bytes });
+        this.queueLocal(tx, doc, [bytes]);
+      }
+      receipts.add(true, id);
+      tx.commit?.();
+      await finished;
+    } catch (e) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await finished.catch(() => undefined);
+      throw e;
+    }
+    if (generation === this.generation) this.applyRemote(target, updates);
+  }
+
+  async clearSync() {
+    const tx = this.db.transaction(SYNC_TABLES, "readwrite", { durability: "strict" });
+    for (const table of SYNC_TABLES) tx.objectStore(table).clear();
+    await done(tx);
   }
 
   /** État et mises à jour brutes, dans l'ordre de reprise du carnet. */
@@ -403,28 +442,30 @@ export class Store {
       await finished.catch(() => undefined);
       throw e;
     }
-    if (generation === this.generation) {
-      const notes = accepted.filter(u => u.doc === BOOK).map(u => u.bytes);
-      if (notes.length) {
-        target.apply(notes);
-        this.journalSize += notes.length;
-        this.channel?.postMessage(notes);
-        this.o.onRemote?.();
-      }
-      const pages = new Map<string, Uint8Array[]>();
-      for (const { doc, bytes } of accepted) {
-        if (doc !== BOOK) {
-          const group = pages.get(doc);
-          if (group) group.push(bytes);
-          else pages.set(doc, [bytes]);
-        }
-      }
-      for (const [key, updates] of pages) {
-        this.pageChannel?.postMessage({ key, updates });
-        this.o.onRemotePage?.(key, updates);
+    if (generation === this.generation) this.applyRemote(target, accepted);
+    return revision;
+  }
+
+  private applyRemote(target: Core, accepted: readonly Update[]) {
+    const notes = accepted.filter(u => u.doc === BOOK).map(u => u.bytes);
+    if (notes.length) {
+      target.apply(notes);
+      this.journalSize += notes.length;
+      this.channel?.postMessage(notes);
+      this.o.onRemote?.();
+    }
+    const pages = new Map<string, Uint8Array[]>();
+    for (const { doc, bytes } of accepted) {
+      if (doc !== BOOK) {
+        const group = pages.get(doc);
+        if (group) group.push(bytes);
+        else pages.set(doc, [bytes]);
       }
     }
-    return revision;
+    for (const [key, updates] of pages) {
+      this.pageChannel?.postMessage({ key, updates });
+      this.o.onRemotePage?.(key, updates);
+    }
   }
 
   /** Toutes les pages qui ont quelque chose d'enregistré. */

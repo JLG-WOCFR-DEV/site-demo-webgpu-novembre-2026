@@ -31,7 +31,9 @@ export function relay(filename, provision) {
   const db = new DatabaseSync(filename);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
     CREATE TABLE IF NOT EXISTS books(id TEXT PRIMARY KEY, data BLOB, box BLOB, admin BLOB);
-    CREATE TABLE IF NOT EXISTS objects(book TEXT, path TEXT, bytes BLOB NOT NULL, deleted INTEGER, PRIMARY KEY(book,path));`);
+    CREATE TABLE IF NOT EXISTS objects(book TEXT, path TEXT, bytes BLOB NOT NULL, deleted INTEGER, PRIMARY KEY(book,path));
+    CREATE TABLE IF NOT EXISTS journal_migrations(book TEXT PRIMARY KEY);`);
+  const migrated = db.prepare("SELECT 1 FROM journal_migrations WHERE book=?");
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -46,6 +48,7 @@ export function relay(filename, provision) {
       const digest = token && hash(Buffer.from(token, "hex"));
       const same = (v) => digest && v && timingSafeEqual(v, digest);
       const control = key === "" && ["POST", "PATCH"].includes(req.method);
+      const migration = key === "transport";
       if (req.method === "PUT") {
         if (!pathPattern.test(key)) fail(400);
         const owner = db
@@ -53,10 +56,9 @@ export function relay(filename, provision) {
           .get(id);
         if (!same(owner?.data) && !same(owner?.admin)) fail(403);
       }
-      const payload =
-        control || req.method === "PUT"
-          ? await body(req, control ? 8192 : maxBytes)
-          : null;
+      let payload = null;
+      if (migration && req.method === "POST") await body(req, 0);
+      else if (control || req.method === "PUT") payload = await body(req, control ? 8192 : maxBytes);
       // Aucun await entre la vérification des jetons et la fin de la transaction.
       db.exec("BEGIN IMMEDIATE");
       try {
@@ -105,6 +107,16 @@ export function relay(filename, provision) {
             }
           }
           status = 204;
+        } else if (migration) {
+          if (!book) fail(404);
+          if (req.method === "GET") {
+            if (!writer && !admin) fail(403);
+            if (!migrated.get(id)) fail(404);
+          } else if (req.method === "POST") {
+            if (!admin) fail(403);
+            db.prepare("INSERT OR IGNORE INTO journal_migrations VALUES(?)").run(id);
+          } else fail(405);
+          status = 204;
         } else {
           if (!book) fail(404);
           const prefix = url.searchParams.get("prefix");
@@ -123,6 +135,8 @@ export function relay(filename, provision) {
             )
           )
             fail(403);
+          // La barrière et les écritures concurrentes d'archives partagent cette transaction.
+          if (!read && key.startsWith("archive/") && migrated.get(id)) fail(409);
           if (list) {
             if (
               !/^(?:(?:keyparams|keybox|media)\/|(?:archive|log|meta|snap)\/(?:[a-f0-9]{32}\/)?$)$/.test(

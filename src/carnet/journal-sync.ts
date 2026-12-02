@@ -1,4 +1,5 @@
 import { createCore, createPage, type Core, type PageCore } from "./core.ts";
+import { restore } from "./backup.ts";
 import { getMedia, mediaAvailable, restoreMedia } from "./media.ts";
 import type { JournalUpdate, Store } from "./store.ts";
 import { appareils } from "./textes.ts";
@@ -15,6 +16,28 @@ type Batch = { id: string; updates: JournalUpdate[] };
 const BOOK = "notebook";
 const LIMIT = 16 * 1024 * 1024;
 const random = () => crypto.getRandomValues(new Uint8Array(32));
+
+export async function importJournalArchive(store: Store, path: string, bytes: Uint8Array, onMedia?: (sha: string) => void) {
+  const core = await createCore();
+  try {
+    const { manifest, update, pages, media } = await restore(core, bytes);
+    if (!Object.hasOwn(manifest.files, "notebook.yrs") || !core.writable() || core.hasPending()) {
+      throw Error(appareils.journalArchiveInvalide);
+    }
+    for (const raw of pages.values()) {
+      const page = createPage();
+      try {
+        page.apply([raw]);
+        if (page.hasPending()) throw Error(appareils.journalArchiveInvalide);
+      } finally { page.free(); }
+    }
+    for (const [sha, raw] of media) {
+      if (!(await restoreMedia(sha, raw))) throw Error(appareils.journalMediaInvalide);
+    }
+    await store.importSyncArchive(path, [{ doc: BOOK, bytes: update }, ...updates([...pages])]);
+    for (const sha of media.keys()) onMedia?.(sha);
+  } finally { core.free(); }
+}
 
 class StagedBook {
   private pages = new Map<string, PageCore>();

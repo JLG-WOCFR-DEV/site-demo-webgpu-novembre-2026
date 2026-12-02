@@ -343,6 +343,7 @@ peut supprimer, pas détruire.
 | 15 | Téléphone : Argon2id `p1` (temps, mémoire), coût d'un lot, réveils | à faire (banc) |
 | 16 | Transport bureau : échanges réels, verrou, réponse du PUT perdue, reprise du média | ✓ relais local, deux bases SQLite |
 | 17 | Transport web et bureau : notes, photos, accusé perdu et photo reçue après sa référence | ✓ relais local, Chromium et SQLite |
+| 18 | Migration P13 : autorisation, archive ancienne en vol, rechargement pendant l’import, note hors ligne, recul du relais | ✓ relais local, Chromium et SQLite |
 
 ## 12. Questions restantes
 
@@ -410,9 +411,17 @@ conditionnel. Une réponse perdue fait renvoyer les mêmes octets. La lecture co
 reçus et peut appliquer un instantané disponible pour franchir un trou. Un média temporairement indisponible est
 retenté au prochain tour. Le navigateur affiche la photo dès qu'elle arrive, même si la page était déjà ouverte.
 
+La commande `--sync-migrate` utilise la clé de récupération pour fixer l’état du transport du carnet sur le relais.
+Cette transaction rend les archives P13 accessibles en lecture seule. La barrière vaut aussi pour un envoi commencé
+avant la bascule si le relais reçoit la fin de son corps après celle-ci. Chaque client à jour importe les têtes
+figées, puis amorce le journal depuis sa copie locale. Si le carnet utilisait déjà le journal en mode d’essai,
+l’import ajoute les mises à jour P13 à sa file existante. Chaque reçu d’import est enregistré dans la même
+transaction que ses mises à jour et leur mise en file. Les photos sont vérifiées avant de valider le reçu.
+Un appareil qui a vu la barrière demande à la retrouver lors des échanges suivants.
+
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Rotation de bout en bout | Le relais doit couper l'ancien jeton avant le tirage final, puis la publication doit reprendre après une interruption. Un appareil légitime en retard doit se recaler sur l'instantané sous la nouvelle clé et renvoyer sa différence locale. Le pilote Rust ne fait pas cet échange. |
 | Publication et troncature | Recharger chaque document depuis le corps d'un instantané avant sa publication. Le pilote compare aujourd'hui les octets décodés à ceux du réplicat. Il reste à raccorder le seuil, le délai et la politique de suppression du relais. |
-| Migration depuis P13 | Définir la bascule de tous les appareils d'un carnet et le rattrapage des dernières archives P13 avant activation par défaut. |
+| Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
 | Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |

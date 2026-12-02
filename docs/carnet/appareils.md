@@ -47,6 +47,12 @@ Ce transport convient à un relais personnel. La publication retransmet tout le 
 
 Réserver un carnet de test déjà relié et effectuer une dernière synchronisation P13 sur chaque appareil. Dans le navigateur, ouvrir `carnet.html?sync=journal`. Sur le bureau, lancer `carnet-desktop --sync-journal` sur la base reliée. Effectuer les échanges suivants avec ces deux modes expérimentaux. P13 reste le transport par défaut. Les écritures dans les archives P13 et dans le journal P6 suivent des circuits indépendants pendant cet essai.
 
+## Basculer un carnet vers le journal
+
+Mettre à jour le relais et les appareils, puis exporter une sauvegarde indépendante. Depuis une base de bureau reliée au carnet, lancer `carnet-desktop --sync-migrate` et fournir la clé de récupération sur l’entrée standard. Cette commande fige les archives P13 pour tous les appareils du carnet. La répéter après une réponse perdue est sans effet supplémentaire.
+
+À la prochaine synchronisation, les clients à jour fusionnent les dernières archives P13 avec leurs écritures locales, puis commencent à échanger par le journal. Le navigateur reprend la lecture après un rechargement. Les archives restent consultables pendant la migration et leurs photos sont reprises avec les pages. Un client ancien reçoit un refus s’il tente de publier une archive. Ses écritures attendent dans sa copie locale jusqu’à sa mise à jour.
+
 ## CI locale
 
-Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et deux profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Il teste aussi les échanges P6 web et bureau, le renvoi du même lot après un accusé perdu et l'affichage d'une photo arrivée après sa page. Les bases temporaires sont supprimées à la fin.
+Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et des profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Il teste aussi le journal entre web et bureau, le renvoi du même lot après un accusé perdu, l’affichage d’une photo arrivée après sa page, et la reprise de la migration P13 après une coupure. Les bases temporaires sont supprimées à la fin.
