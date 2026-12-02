@@ -1,8 +1,9 @@
 import { appareils, chiffrement, commun } from "./textes.ts";
+import { computeVault } from "./vault-work.ts";
 /**
  * Carnet — sauvegarde chiffrée par phrase (crates/carnet-vault, chargé seulement ici).
  *
- * Argon2id (64 Mio, 3 passes) prend une à deux secondes sur un téléphone : la page le dit pendant ce temps.
+ * La dérivation Argon2id (64 Mio, 3 passes) s'effectue dans un worker.
  * La phrase ne quitte jamais l'appareil et n'est gardée nulle part : perdue, la sauvegarde est illisible.
  */
 
@@ -18,19 +19,18 @@ export async function loadVault(): Promise<Vault> {
   });
   return vault;
 }
-/** Laisse le navigateur peindre (le message « Chiffrement… ») avant le calcul qui bloque. */
-const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-export async function sealBackup(zip: Uint8Array, phrase: string): Promise<Uint8Array> {
-  const v = await loadVault();
-  await frame();
-  return v.sealBackup(zip, phrase, crypto.getRandomValues(new Uint8Array(40)));
+const transferArchive = ({ buffer, byteLength }: Uint8Array) =>
+  buffer instanceof ArrayBuffer && buffer.byteLength === byteLength ? [buffer] : [];
+
+/** Reçoit l’archive produite pour cet export et transfère son tampon au worker. */
+export function sealBackup(zip: Uint8Array, phrase: string): Promise<Uint8Array> {
+  return computeVault(["sealBackup", [zip, phrase, crypto.getRandomValues(new Uint8Array(40))]], transferArchive(zip));
 }
+/** Reçoit les octets lus pour cette restauration et transfère leur tampon au worker. */
 export async function openBackup(bytes: Uint8Array, phrase: string): Promise<Uint8Array> {
-  const v = await loadVault();
-  await frame();
   try {
-    return v.openBackup(bytes, phrase);
+    return await computeVault(["openBackup", [bytes, phrase]], transferArchive(bytes));
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     throw new Error(/incorrecte/.test(m) ? chiffrement.phraseIncorrecte : m);

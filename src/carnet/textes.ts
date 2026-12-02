@@ -901,6 +901,7 @@ export const suivis = {
 
 export const chiffrement = {
   afficher: "Afficher",
+  calculIndisponible: "Le calcul de chiffrement n’a pas abouti. Réessaie.",
   confirmation: "Confirme ta phrase secrète",
   confirmationInvalide: "Les deux phrases diffèrent. Saisis la même phrase dans les deux champs.",
   conserverPhrase: "Garde ta phrase dans un gestionnaire de mots de passe ou sur papier. Tu en auras besoin pour ouvrir ta sauvegarde.",

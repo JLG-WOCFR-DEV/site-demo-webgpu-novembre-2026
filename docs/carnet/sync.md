@@ -85,6 +85,9 @@ wrapped_prev = K_root_{v-1} chiffrée par K_root_v (trousseau)
   phrase estimée sous 60 bits. Le stockage peut tenter des phrases hors ligne contre le coffre : Argon2id le ralentit,
   seule une phrase forte l'arrête. On le dit.
 - Aucun appareil ne garde la phrase, `KEK_pass`, la clé de récupération ni `KEK_recovery`.
+- Sur le web, la création, l’ouverture par phrase, le renouvellement du coffre et les sauvegardes
+  chiffrées font le calcul Argon2id dans un worker temporaire. Chaque onglet effectue un calcul à la fois.
+  Le worker est arrêté après le résultat et le module est disponible hors ligne pour les sauvegardes locales.
 
 **Banc Argon2id.** Ouvre `carnet-banc.html?banc=argon2id` sur le Pixel 7, laisse l’onglet au premier plan sur
 secteur et lance **Mesurer Argon2id**. Le banc crée un coffre d’essai, puis répète cinq ouvertures par phrase

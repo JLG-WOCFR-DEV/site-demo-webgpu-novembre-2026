@@ -1,4 +1,5 @@
 import { loadVault } from "./vault-ui.ts";
+import { computeVault } from "./vault-work.ts";
 import type { Manifest } from "./backup.ts";
 import type { Store } from "./store.ts";
 import { appareils } from "./textes.ts";
@@ -95,11 +96,10 @@ export async function createDevice(
 ) {
   return lock(async () => {
     if (current()) throw Error("Cet appareil est déjà relié.");
-    const v = await loadVault(),
-      nb = random(16),
-      id = hex(nb);
-    const key = JSON.parse(v.createLink(nb, phrase, random(256)));
+    const nb = random(16), id = hex(nb);
+    const key = JSON.parse(await computeVault(["createLink", [nb, phrase, random(256)]]));
     if (!confirm(id + "\n" + key.recovery)) return false;
+    const v = await loadVault();
     const token = v.dataToken(nb, bytes(key.root));
     await request(
       id,
@@ -141,11 +141,18 @@ async function rotationStatus(id: string): Promise<Rotation> {
 async function openKeyring(v: Vault, id: string, rotation: Rotation, secret: string, recover: boolean) {
   if (rotation.phase === "pending") throw new JournalUnlockRequired(true);
   const nb = bytes(id);
-  const token = recover ? v.recoveryToken(nb, secret)
-    : v.joinToken(new Uint8Array(await (await request(id, `keyparams/${rotation.generation}`)).arrayBuffer()), secret);
+  let token: string;
+  if (recover) token = v.recoveryToken(nb, secret);
+  else {
+    const params = await request(id, `keyparams/${rotation.generation}`);
+    token = await computeVault(["joinToken", [new Uint8Array(await params.arrayBuffer()), secret]]);
+  }
   const raw = await request(id, `keybox/${rotation.generation}`, token, "GET", undefined, [403]);
   if (raw.status === 403) throw Error(rotation.version > 1 ? appareils.rotationAutorisation : appareils.relaisRefuse);
-  return v.unlockKeyring(nb, new Uint8Array(await raw.arrayBuffer()), secret, recover, rotation.generation, rotation.version);
+  const keybox = new Uint8Array(await raw.arrayBuffer());
+  return recover
+    ? v.unlockKeyring(nb, keybox, secret, true, rotation.generation, rotation.version)
+    : computeVault(["unlockKeyring", [nb, keybox, secret, false, rotation.generation, rotation.version]]);
 }
 
 async function installKeyring(store: Store, link: Link, rotation: Rotation, vault: Vault, chain: Uint8Array, joining = false) {
@@ -427,7 +434,8 @@ export async function manageRotation(store: Store, book: string, recovery: strin
     if (state.version !== version) throw new JournalUnlockRequired(false);
     const raw = await journalReader(book, admin).get(`keybox/${state.generation}`);
     if (!raw) throw Error(appareils.journalReponse);
-    const proposal = JSON.parse(vault.rotateKeybox(nb, raw, state.generation, version, recovery, phrase, random(128))) as RotationProposal;
+    const proposal = JSON.parse(await computeVault(["rotateKeybox",
+      [nb, raw, state.generation, version, recovery, phrase, random(128)]])) as RotationProposal;
     const chain = vault.unlockKeyring(nb, bytes(proposal.keybox), recovery, true, proposal.generation, proposal.version);
     if (!sameChain(ctx.chain, chain)) throw Error(appareils.rotationAutreCoffre);
     if (await prepareJournal(ctx, { store }) === null) throw Error(appareils.rotationJournalRequis);

@@ -186,7 +186,63 @@ try {
   console.log(
     "ok   mobile hors ligne · import, PDF, rappel, partage texte/lien/photo et rechargement",
   );
+  await checkEncryptedBackup(page);
+  console.log("ok   coffre hors ligne · export, refus de la mauvaise phrase, restauration et rendu pendant Argon2id");
 } finally {
   await browser?.close();
   await server.close();
+}
+
+async function checkEncryptedBackup(page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { value: () => false });
+    window.vaultJobs = [];
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...options) {
+      if (Array.isArray(message) && ["sealBackup", "openBackup"].includes(message[0])) {
+        const job = {
+          method: message[0], done: false, frameWhilePending: false,
+          transferred: options[0]?.[0] === message[1][0].buffer,
+        };
+        window.vaultJobs.push(job);
+        this.addEventListener("message", () => { job.done = true; }, { capture: true, once: true });
+        requestAnimationFrame(() => { job.frameWhilePending = !job.done; });
+      }
+      return send.call(this, message, ...options);
+    };
+  });
+  await page.tap("#cn-more-open");
+  await page.tap('#cn-more [data-proxy="cn-settings-open"]');
+  await page.click("#cn-versions");
+  await page.getByRole("button", { name: "Exporter une sauvegarde chiffrée…" }).click();
+  await page.getByRole("button", { name: "Générer une phrase" }).click();
+  const phrase = await page.getByRole("textbox", { name: "Phrase secrète", exact: true }).inputValue();
+  const [backup] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Chiffrer et exporter", exact: true }).click(),
+  ]);
+  const buffer = await readFile(await backup.path());
+  assert.equal(buffer.subarray(0, 3).toString(), "CNS");
+  assert.ok(!buffer.includes(Buffer.from("Mon mois imprimé")));
+
+  // Nouveau carnet local pour vérifier que l’entrée est réellement récupérée du fichier.
+  await page.locator("#cn-reset").dispatchEvent("click");
+  await page.waitForFunction(() => window.__carnet.core.all().length === 0);
+  async function restoreWith(secret) {
+    await page.locator("#cn-restore-file").setInputFiles({
+      name: backup.suggestedFilename(), mimeType: "application/zip", buffer,
+    });
+    const panel = page.locator(".cn-phrasepanel");
+    await panel.getByLabel("Phrase secrète", { exact: true }).fill(secret);
+    await panel.getByRole("button", { name: "Ouvrir", exact: true }).click();
+  }
+  await restoreWith("Phrase incorrecte");
+  await page.locator("#cn-toast", { hasText: "Impossible d’ouvrir cette sauvegarde." }).waitFor();
+  assert.equal(await page.evaluate(() => window.__carnet.core.all().length), 0);
+  await restoreWith(phrase);
+  await page.waitForFunction(() => window.__carnet.core.all().some(e => e.text === "Mon mois imprimé"));
+  const jobs = await page.evaluate(() => window.vaultJobs);
+  assert.deepEqual(jobs.map(job => job.method), ["sealBackup", "openBackup", "openBackup"]);
+  assert.ok(jobs.every(job => job.done && job.transferred));
+  assert.ok(jobs.some(job => job.frameWhilePending), "aucune frame rendue pendant un calcul");
 }
