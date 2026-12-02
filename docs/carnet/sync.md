@@ -175,10 +175,11 @@ coffre ne sont pas remplies (taille fixe).
 ### 5.2 Lire
 
 - Curseur par flux : le dernier numéro **compté**. On lit dans l'ordre de chaque flux, à partir du curseur.
-- Une entrée lue est déchiffrée, appliquée au core, écrite au journal local ; le curseur n'avance que si elle n'a
-  rien laissé **en attente de dépendances** (le compteur `pending_count` du core n'a pas augmenté). Sinon elle est
-  « mise de côté », son flux s'arrête pour ce tour, et elle sera relue (sans effet si elle est déjà intégrée). Quand
-  plus rien n'attend, les entrées mises de côté sont comptées.
+- Une entrée lue est déchiffrée, appliquée au core et écrite au journal local. Le curseur confirme seulement le
+  préfixe contigu dont tous les documents ont intégré leurs mises à jour. Une entrée peut rester en attente pendant
+  la lecture des lots suivants, qui peuvent fournir ses dépendances. Les documents prêts d'un autre flux peuvent être
+  confirmés indépendamment. Au redémarrage, la lecture reprend au curseur confirmé et le core garde un seul
+  exemplaire d'une même mise à jour en attente.
 - Les mises à jour en attente sont gardées dans IndexedDB avec le curseur et ne sont jamais compactées (`Store.compact`
   les conserve) ; ligne de journal, attente et curseur s'écrivent dans **une** transaction, durabilité `strict`.
 - **Trou** (`seq` k absent, k + 1 présent) : on attend ; un instantané le couvre peut-être (troncature, § 6.3) ; sinon,
@@ -328,7 +329,7 @@ peut supprimer, pas détruire.
 | 8 | Coffre : phrase, récupération, changement de phrase, rotation (trousseau, protections effacées) | ✓ |
 | 9 | Rotation : borne, appareil retiré refusé, pas d'écriture sous une clé dépassée | ✓ |
 | 10 | Pas d'écho | ✓ |
-| 11 | Dépendance en attente : curseur retenu, pas d'instantané | ✓ |
+| 11 | Curseurs contigus, dépendance plus loin dans le flux, lot mixte, relecture après redémarrage, pas d'instantané pendant l'attente | ✓ |
 | 12 | Instantanés incomparables, corps absent ou altéré, âge minimal, journal en avance, schéma récent | ✓ |
 | 13 | Médias : identifiant stable à la rotation | ✓ ; envoi, préchargement : avec l'hôte |
 | 14 | Hôte web : transactions, verrou d'envoyeur, coupures réelles (outil d'interruptions de P2) | à faire |
@@ -387,9 +388,12 @@ fiche authentifiée annonce un schéma plus récent. La reprise sur rotation uti
 courante et conserve le lot local figé si sa clé a changé. Ces règles sont testées avec de vrais carnets et un
 stockage simulé dans `crates/carnet-sync/tests/sync.rs`.
 
+Le pilote suit les dépendances par document et confirme chaque flux dans l'ordre. La relecture des lots non
+confirmés est testée en recréant le réplicat depuis un checkpoint et les curseurs encodés.
+
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
-| Curseurs et dépendances | Le nombre total de mises à jour en attente peut rester stable quand une dépendance se résout et qu'une autre apparaît. Le curseur doit attendre l'intégration de la mise à jour concernée. Le journal reçu, les données en attente, l'état de synchro et la file locale doivent survivre ensemble aux interruptions et à la compaction. |
+| Durabilité du journal et des curseurs | Le journal reçu, les données en attente, l'état de synchro et la file locale doivent survivre ensemble aux interruptions et à la compaction dans le navigateur et au bureau. |
 | Rotation de bout en bout | Le relais doit couper l'ancien jeton avant le tirage final, puis la publication doit reprendre après une interruption. Un appareil légitime en retard doit se recaler sur l'instantané sous la nouvelle clé et renvoyer sa différence locale. Le pilote Rust ne fait pas cet échange. |
 | Publication et troncature | Recharger chaque document depuis le corps d'un instantané avant sa publication. Le pilote compare aujourd'hui les octets décodés à ceux du réplicat. Il reste à raccorder le seuil, le délai et la politique de suppression du relais. |
 | Transport incrémental | Relier la crate au navigateur et au bureau. Vérifier la file durable, le verrou d'envoyeur, la création conditionnelle du relais et la reprise avec le transport par instantanés P13 déjà installé. |

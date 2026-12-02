@@ -486,11 +486,13 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [x] `crates/carnet-sync`, sans entrées-sorties, indépendant du stockage : XChaCha20-Poly1305 (nonces aléatoires,
       AAD reconstruite à la lecture), HKDF, Argon2id `p1`, coffre versionné, rotation à borne, clé de récupération,
       journaux par appareil en création seule, vecteur `seen`, mise de côté des dépendances, fourches, instantanés
-      (corps + fiche) et troncature à deux instantanés vérifiés. 22 tests sur de vrais carnets, dont une convergence
+      (corps + fiche) et troncature à deux instantanés vérifiés. 24 tests sur de vrais carnets, dont une convergence
       chiffrée (proptest, 3 000 cas) ; compile pour wasm
 - [x] Contre-revue du protocole v2 et du pilote Rust. Reprise depuis un instantané vérifié, garde de
       la file locale, conditions de troncature et reprise à la rotation précisées. Les conditions
       d'intégration restent dans [l'annexe C](docs/carnet/sync.md#annexe-c--contre-revue-du-moteur-incrémental-2-décembre-2026).
+- [x] Curseurs du pilote Rust confirmés par flux après intégration des documents concernés. Relecture des lots
+      non confirmés testée après redémarrage simulé.
 - [ ] **[produit]** Hébergement : relais Carnet (recommandé) ou stockage personnel à création conditionnelle ; quotas
       et modèle économique
 - [ ] Liaison wasm, hôte TypeScript (origine des mises à jour dans `Store`, verrou d'envoyeur, transactions `strict`,

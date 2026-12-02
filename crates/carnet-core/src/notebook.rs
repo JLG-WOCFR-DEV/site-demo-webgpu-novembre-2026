@@ -523,7 +523,7 @@ impl Notebook {
             r.map_err(|e| Error::Update(e.to_string()))?;
             missing
         };
-        if missing {
+        if missing && !self.deferred.iter().any(|raw| raw.as_slice() == bytes) {
             self.deferred.push(bytes.to_vec());
         }
         self.retry_deferred()

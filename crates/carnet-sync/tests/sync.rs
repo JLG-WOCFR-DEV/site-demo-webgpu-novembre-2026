@@ -158,12 +158,17 @@ impl Replica for Phone {
         v
     }
     fn pending_count(&self) -> usize {
-        self.nb.pending_count()
-            + self
-                .pages
-                .values()
-                .map(|p| p.pending_count())
-                .sum::<usize>()
+        self.nb.pending_count() + self.pages.values().map(Page::pending_count).sum::<usize>()
+    }
+    fn has_pending(&self, doc: &str) -> bool {
+        if doc == "notebook" {
+            self.nb.has_pending()
+        } else {
+            self.pages.get(doc).is_some_and(Page::has_pending)
+        }
+    }
+    fn has_pending_updates(&self) -> bool {
+        self.nb.has_pending() || self.pages.values().any(Page::has_pending)
     }
 }
 
@@ -761,6 +766,113 @@ fn dependance_en_attente_curseur_retenu() {
     assert!(
         partial.list(&Paths(&nb).metas()).is_empty(),
         "pas d'instantané avec une mise à jour en attente"
+    );
+    sync(&mut dd, &mut partial, &mut d, &mut r).unwrap();
+    assert_eq!(
+        d.nb.pending_count(),
+        1,
+        "relire le même lot ne le duplique pas"
+    );
+}
+
+#[test]
+fn la_suite_du_flux_peut_fournir_la_dependance_du_premier_lot() {
+    let (nb, keys) = carnet(27);
+    let mut r = rng(27);
+    let mut store = MemStore::new();
+    let (mut author, mut writer) = (Phone::new(27), Device::new(nb, keys.clone(), &mut r));
+    author.add(&mut writer, "Initial", "2026-11-08");
+    let initial = std::mem::take(&mut writer.pending);
+    let id = author.nb.all()[0].id.clone();
+    author.nb.set_text(&id, "Revu").unwrap();
+    for update in author.nb.take_updates() {
+        writer.queue("notebook", update);
+    }
+    // L'ordre de publication peut différer de l'ordre des mises à jour importées.
+    sync(&mut writer, &mut store, &mut author, &mut r).unwrap();
+    writer.pending = initial;
+    sync(&mut writer, &mut store, &mut author, &mut r).unwrap();
+
+    let (mut copy, mut reader) = (Phone::new(28), Device::new(nb, keys.clone(), &mut r));
+    let report = sync(&mut reader, &mut store, &mut copy, &mut r).unwrap();
+    assert_eq!(report.received, 2);
+    assert_eq!(report.parked, 0);
+    assert_eq!(reader.cursors.get(&writer.stream), Some(&2));
+    assert_eq!(copy.texts(), ["Revu"]);
+
+    snapshot_and_truncate(&mut writer, &mut store, &author, 0, 0, &mut r).unwrap();
+    author.add(&mut writer, "Suite", "2026-11-09");
+    sync(&mut writer, &mut store, &mut author, &mut r).unwrap();
+    store.delete(&writer.paths().log(&writer.stream, 2));
+    let (mut copy, mut reader) = (Phone::new(34), Device::new(nb, keys, &mut r));
+    let report = sync(&mut reader, &mut store, &mut copy, &mut r).unwrap();
+    assert_eq!(
+        report.snapshots_applied, 1,
+        "l'instantané comble le trou après le premier lot"
+    );
+    assert!(report.gaps.is_empty());
+    assert_eq!(reader.cursors.get(&writer.stream), Some(&3));
+    assert_eq!(copy.texts(), author.texts());
+}
+
+#[test]
+fn un_lot_mixte_reste_en_attente_et_sa_suite_revient_apres_redemarrage() {
+    let (nb, keys) = carnet(28);
+    let mut r = rng(28);
+    let mut store = MemStore::new();
+    let (mut editor, mut edit) = (Phone::new(29), Device::new(nb, keys.clone(), &mut r));
+    let (mut author, mut mixed) = (Phone::new(30), Device::new(nb, keys.clone(), &mut r));
+    let (mut decorator, mut sticker) = (Phone::new(31), Device::new(nb, keys.clone(), &mut r));
+    edit.stream = [0x11; 16];
+    mixed.stream = [0x22; 16];
+    sticker.stream = [0x33; 16];
+    author.add(&mut mixed, "Initial", "2026-11-08");
+    editor.apply("notebook", &author.nb.encode_state()).unwrap();
+    let id = editor.nb.all()[0].id.clone();
+    editor.nb.set_text(&id, "Revu").unwrap();
+    for update in editor.nb.take_updates() {
+        edit.queue("notebook", update);
+    }
+    sync(&mut edit, &mut store, &mut editor, &mut r).unwrap();
+
+    const PAGE: &str = "day:2026-11-08";
+    const OTHER_PAGE: &str = "day:2026-11-09";
+    decorator.sticker(&mut sticker, PAGE, "feuille");
+    author
+        .apply(PAGE, &decorator.page(PAGE).encode_state())
+        .unwrap();
+    let page = author.page(PAGE);
+    let id = page.items()[0].id().to_string();
+    page.transform(&id, 15.0, 1.0).unwrap();
+    for update in page.take_updates() {
+        mixed.queue(PAGE, update);
+    }
+    // Le premier lot contient la dépendance de la note et une modification de page encore incomplète.
+    sync(&mut mixed, &mut store, &mut author, &mut r).unwrap();
+    author.sticker(&mut mixed, OTHER_PAGE, "lune");
+    sync(&mut mixed, &mut store, &mut author, &mut r).unwrap();
+
+    let (mut copy, mut reader) = (Phone::new(32), Device::new(nb, keys.clone(), &mut r));
+    let report = sync(&mut reader, &mut store, &mut copy, &mut r).unwrap();
+    assert_eq!(reader.cursors.get(&edit.stream), Some(&1));
+    assert_eq!(reader.cursors.get(&mixed.stream), None);
+    assert_eq!(report.parked, 2);
+    assert_eq!(copy.texts(), ["Revu"]);
+    assert_eq!(copy.page(OTHER_PAGE).items().len(), 1);
+    assert!(copy.page(PAGE).has_pending());
+
+    // Le réplicat redémarre avec la note confirmée. Les lots de page non confirmés seront relus.
+    let mut restored = Phone::new(33);
+    restored.apply("notebook", &copy.nb.encode_state()).unwrap();
+    let mut reader = Device::decode(&reader.encode(), keys).unwrap();
+    sync(&mut sticker, &mut store, &mut decorator, &mut r).unwrap();
+    let report = sync(&mut reader, &mut store, &mut restored, &mut r).unwrap();
+    assert_eq!(report.parked, 0);
+    assert_eq!(reader.cursors.get(&mixed.stream), Some(&2));
+    assert_eq!(restored.page(PAGE).items(), author.page(PAGE).items());
+    assert_eq!(
+        restored.page(OTHER_PAGE).items(),
+        author.page(OTHER_PAGE).items()
     );
 }
 

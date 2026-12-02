@@ -129,7 +129,7 @@ pub struct Plan {
     pub fetch: Vec<(Id, u64)>,
     /// Numéros absents alors qu'un suivant existe (stockage en retard, troncature, ou retenue).
     pub gaps: Vec<(Id, u64)>,
-    /// Le suivant d'un flux manque : peut-être tronqué, un instantané tranchera.
+    /// Un numéro manque dans un flux. Un instantané peut le couvrir.
     pub needs_snapshot: bool,
 }
 
@@ -330,6 +330,7 @@ impl Device {
             }
             for (want, s) in (cur + 1..).zip(ahead) {
                 if s != want {
+                    p.needs_snapshot = true;
                     p.gaps.push((*st, want));
                     break;
                 }
@@ -343,10 +344,20 @@ impl Device {
     /// l'hôte l'a appliquée sans qu'elle reste en attente de dépendances (§ 5.2).
     pub fn receive(&mut self, st: &Id, seq: u64, env: &[u8]) -> Result<Option<Batch>, Error> {
         let cur = self.cursors.get(st).copied().unwrap_or(0);
-        if seq <= cur {
-            return Ok(None); // rejeu : déjà appliqué
+        self.receive_after(st, seq, env, cur)
+    }
+
+    fn receive_after(
+        &mut self,
+        st: &Id,
+        seq: u64,
+        env: &[u8],
+        after: u64,
+    ) -> Result<Option<Batch>, Error> {
+        if seq <= after {
+            return Ok(None); // rejeu : déjà lu
         }
-        if seq != cur + 1 {
+        if seq != after + 1 {
             return Err(Error::Format("entrée hors d'ordre"));
         }
         let (_, v) = envelope::peek(env)?;
@@ -628,6 +639,15 @@ pub trait Replica {
     fn states(&self) -> Docs;
     /// Mises à jour reçues en attente de leurs dépendances (tous documents).
     fn pending_count(&self) -> usize;
+    /// Ce document attend-il des dépendances ? Sans suivi par document, retenir le curseur
+    /// tant qu'il reste une attente quelconque.
+    fn has_pending(&self, _doc: &str) -> bool {
+        self.has_pending_updates()
+    }
+    /// Au moins un document attend-il encore des dépendances ?
+    fn has_pending_updates(&self) -> bool {
+        self.pending_count() != 0
+    }
     /// Faux si le carnet est d'un schéma plus récent que ce code : ni instantané ni troncature.
     fn writable(&self) -> bool {
         true
@@ -665,7 +685,7 @@ pub struct Report {
     pub forked: bool,
     pub gaps: Vec<(Id, u64)>,
     pub snapshots_applied: usize,
-    /// Entrées appliquées mais en attente de dépendances : curseur non avancé, relues au prochain tour.
+    /// Entrées lues au-delà du préfixe confirmé, à relire au prochain tour.
     pub parked: usize,
     /// Un auteur avait vu `(flux, numéro)` que le stockage ne liste pas : retenue, ou stockage en retard.
     pub withheld: Vec<(Id, u64)>,
@@ -779,7 +799,8 @@ pub fn sync(
         .map(|(st, s)| (*st, s.iter().copied().max().unwrap_or(0)))
         .collect();
     let mut stopped: BTreeSet<Id> = BTreeSet::new();
-    let mut parked: Vec<(Id, u64)> = Vec::new();
+    // Pour chaque flux dont le curseur est retenu, le suffixe lu depuis ce curseur.
+    let mut parked: BTreeMap<Id, Vec<(u64, Vec<String>)>> = BTreeMap::new();
     for (st, seq) in plan.fetch {
         if stopped.contains(&st) {
             continue;
@@ -788,10 +809,14 @@ pub fn sync(
             stopped.insert(st);
             continue;
         };
-        match dev.receive(&st, seq, &env) {
+        let last_read = parked.get(&st).and_then(|entries| entries.last());
+        let batch = match last_read {
+            Some((after, _)) => dev.receive_after(&st, seq, &env, *after),
+            None => dev.receive(&st, seq, &env),
+        };
+        match batch {
             Ok(None) => {}
             Ok(Some(batch)) => {
-                let before = replica.pending_count();
                 for (k, u) in &batch.docs {
                     replica.apply(k, u)?;
                 }
@@ -804,10 +829,10 @@ pub fn sync(
                     }
                 }
                 rep.received += 1;
-                if replica.pending_count() > before {
-                    // Elle attend une dépendance : on ne la compte pas encore, ni la suite de son flux.
-                    parked.push((st, seq));
-                    stopped.insert(st);
+                if last_read.is_some() || batch.docs.iter().any(|(doc, _)| replica.has_pending(doc))
+                {
+                    let docs = batch.docs.into_iter().map(|(doc, _)| doc).collect();
+                    parked.entry(st).or_default().push((seq, docs));
                 } else {
                     dev.commit(&st, seq);
                 }
@@ -818,13 +843,16 @@ pub fn sync(
             }
         }
     }
-    // Plus rien n'attend : les entrées mises de côté sont intégrées, on peut les compter.
-    if replica.pending_count() == 0 {
-        for (st, seq) in &parked {
-            dev.commit(st, *seq);
+    // La suite du flux ou un autre flux a pu apporter les dépendances. Confirmer le préfixe
+    // intégré de chaque flux, indépendamment des documents en attente ailleurs.
+    for (st, entries) in parked {
+        for (i, (seq, docs)) in entries.iter().enumerate() {
+            if docs.iter().any(|doc| replica.has_pending(doc)) {
+                rep.parked += entries.len() - i;
+                break;
+            }
+            dev.commit(&st, *seq);
         }
-    } else {
-        rep.parked = parked.len();
     }
     rep.withheld.sort();
     rep.withheld.dedup();
@@ -846,7 +874,7 @@ pub fn snapshot_and_truncate(
     min_age_ms: u64,
     rng: &mut dyn Rng,
 ) -> Result<usize, Error> {
-    if dev.has_outgoing() || replica.pending_count() > 0 || !replica.writable() {
+    if dev.has_outgoing() || replica.has_pending_updates() || !replica.writable() {
         return Ok(0);
     }
     let covers = dev.covers();

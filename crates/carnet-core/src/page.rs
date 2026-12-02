@@ -308,7 +308,7 @@ impl Page {
                 .map_err(|e| Error::Update(e.to_string()))?;
             txn.has_missing_updates()
         };
-        if missing {
+        if missing && !self.deferred.iter().any(|raw| raw.as_slice() == bytes) {
             self.deferred.push(bytes.to_vec());
         }
         for _ in 0..8 {
