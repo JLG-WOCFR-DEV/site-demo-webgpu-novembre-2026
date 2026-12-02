@@ -148,7 +148,14 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   // ?ralenti=4 : transitions quatre fois plus lentes (pour les régler, ou les montrer).
   const slow = Math.max(1, Number(params.get("ralenti")) || 1);
   // Une vignette du Créateur (?vignette) ne parle à personne : elle ne suit ni ne commande la vue présentateur.
-  const channel = typeof BroadcastChannel === "function" && !params.has("vignette") ? new BroadcastChannel(`presse-diapo:${location.pathname}`) : null;
+  const ouvrirCanal = (session = "") => typeof BroadcastChannel === "function" && !params.has("vignette")
+    ? new BroadcastChannel(`presse-diapo:${location.pathname}${session ? `:${session}` : ""}`) : null;
+  const channel = ouvrirCanal(params.get("presentateur") ?? "");
+  // Le canal historique reste accessible aux présentateurs ouverts directement avec ?presentateur.
+  // P relie sa propre fenêtre à cette seule projection, même si deux onglets montrent le même document.
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  let session: string | undefined = navigation?.type === "reload" ? history.state?.sessionDiapo : undefined;
+  let canalPrive = session ? ouvrirCanal(session) : null;
   // Une diapo masquée (`data-masquee`, réglée dans le Créateur) reste dans la page mais n'est pas présentée ; le
   // Créateur (?createur) et ses vignettes (?vignette) les gardent toutes, pour pouvoir les modifier.
   const all = params.has("createur") || params.has("vignette") || params.has("export");
@@ -317,7 +324,11 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     });
   }
 
-  const publish = () => channel?.postMessage({ type: "etat", i: cur, step, n } satisfies Msg);
+  const publish = () => {
+    const etat = { type: "etat", i: cur, step, n } satisfies Msg;
+    channel?.postMessage(etat);
+    canalPrive?.postMessage(etat);
+  };
 
   /** `fige` (export) : la diapo à son état final, sans rien jouer (ni arrivée, ni Magic Move, ni data-anim). */
   const render = (i: number, atEnd: boolean, fige = false) => {
@@ -354,7 +365,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     else api?.relayout();
     bar.style.setProperty("--p", String(n > 1 ? i / (n - 1) : 1));
     live.textContent = `Diapositive ${i + 1} sur ${n} : ${s.title}`;
-    history.replaceState(null, "", `#${i + 1}`);
+    history.replaceState(session ? { ...history.state, sessionDiapo: session } : history.state, "", `#${i + 1}`);
     dispatchEvent(new CustomEvent("diapo:change", { detail: { i } }));
     syncMedia();
     publish();
@@ -523,9 +534,15 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   };
   const openPresenter = () => {
     const u = new URL(location.href);
-    u.searchParams.set("presentateur", "");
+    if (!session) {
+      session = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, "0")).join("");
+      history.replaceState({ ...history.state, sessionDiapo: session }, "");
+      canalPrive = ouvrirCanal(session);
+      canalPrive?.addEventListener("message", recevoirCommande);
+    }
+    u.searchParams.set("presentateur", session);
     u.hash = "";
-    const w = window.open(u.href, "presse-presentateur", "popup,width=1100,height=720");
+    const w = window.open(u.href, `presse-presentateur-${session}`, "popup,width=1100,height=720");
     if (!w) say("Fenêtre bloquée : autorisez les fenêtres surgissantes pour la vue présentateur", 3000);
   };
   function onKey(e: KeyboardEvent, relayed = false) {
@@ -619,7 +636,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   addEventListener("pointermove", wakePointer, { passive: true });
   wakePointer();
 
-  channel?.addEventListener("message", (ev: MessageEvent<Msg>) => {
+  function recevoirCommande(ev: MessageEvent<Msg>) {
     const m = ev.data;
     if (m.type === "hello") publish();
     else if (m.type === "cmd") {
@@ -627,8 +644,9 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
       else if (m.cmd === "prev") prev();
       else if (m.cmd === "goto" && typeof m.i === "number") go(m.i);
     }
-  });
-
+  }
+  channel?.addEventListener("message", recevoirCommande);
+  canalPrive?.addEventListener("message", recevoirCommande);
   const numeroDansAdresse = () => {
     const numero = Number(location.hash.slice(1));
     return Number.isSafeInteger(numero) && numero >= 1 ? numero : undefined;

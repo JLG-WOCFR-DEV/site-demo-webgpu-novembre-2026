@@ -102,12 +102,19 @@ export function parcoursPanier(
       apres("form[data-vm-remise] input");
     };
     for (const b of portee.querySelectorAll<HTMLButtonElement>("[data-action]")) b.onclick = () => {
-      const cle = b.closest<HTMLElement>("[data-cle]")!.dataset.cle!;
+      const ligne = b.closest<HTMLElement>("[data-cle]")!;
+      const cle = ligne.dataset.cle!;
+      const action = b.dataset.action;
+      const voisine = (ligne.nextElementSibling ?? ligne.previousElementSibling) as HTMLElement | null;
       const l = magasin.etat().lignes.find(x => cleLigne(x) === cle);
       if (!l) return;
-      if (b.dataset.action === "retirer") magasin.retirer(cle);
-      else if (b.dataset.action === "moins" || margeVariante(magasin.etat(),produits.get(l.id)!,l.taille,l.couleur)) magasin.changerQuantite(cle,l.qte + (b.dataset.action === "plus" ? 1 : -1));
-      (portee.querySelector<HTMLElement>(`[data-cle="${CSS.escape(cle)}"] [data-action="${b.dataset.action}"]:not(:disabled)`) ?? portee.querySelector<HTMLElement>("button,a"))?.focus({preventScroll:true});
+      if (action === "retirer") magasin.retirer(cle);
+      else if (action === "moins" || margeVariante(magasin.etat(),produits.get(l.id)!,l.taille,l.couleur)) magasin.changerQuantite(cle,l.qte + (action === "plus" ? 1 : -1));
+      const retrouver = (id: string) => portee.querySelector<HTMLElement>(`[data-cle="${CSS.escape(id)}"]`);
+      const cible = retrouver(cle) ?? (voisine ? retrouver(voisine.dataset.cle!) : null);
+      (cible?.querySelector<HTMLElement>(`[data-action="${action}"]:not(:disabled)`)
+        ?? cible?.querySelector<HTMLElement>("[data-action]:not(:disabled)")
+        ?? portee.querySelector<HTMLElement>("button:not(:disabled),a[href]"))?.focus();
     };
     const bouton = (s: string, agir: () => void) => { const b = portee.querySelector<HTMLButtonElement>(s); if (b) b.onclick = () => { agir(); apres("[data-vm-etape], [data-v-commander]"); }; };
     bouton("[data-v-commander]", () => { etape = "livraison"; });
