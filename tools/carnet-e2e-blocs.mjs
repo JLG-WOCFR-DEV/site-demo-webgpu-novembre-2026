@@ -170,6 +170,33 @@ export async function testBlocks(browser, url) {
     check(!issues.length, "accessibilité de l’éditeur : " + issues.join(", "));
     await field.press("Escape");
     await a.evaluate(() => window.__carnet.store.flush());
+    await a.evaluate(() => {
+      const add = IDBObjectStore.prototype.add;
+      const send = BroadcastChannel.prototype.postMessage;
+      window.noteBroadcasts = 0;
+      BroadcastChannel.prototype.postMessage = function (data) {
+        if (this.name === "carnet:updates" && Array.isArray(data)) window.noteBroadcasts++;
+        return send.call(this, data);
+      };
+      IDBObjectStore.prototype.add = function (...args) {
+        const request = add.apply(this, args);
+        if (this.name === "journal") throw new DOMException("Quota simulé", "QuotaExceededError");
+        return request;
+      };
+      window.releaseNotebook = () => { IDBObjectStore.prototype.add = add; };
+    });
+    await quick.fill("Note visible après confirmation");
+    await quick.press("Enter");
+    const retry = a.locator("#cn-save").getByRole("button", { name: "Réessayer" });
+    await retry.waitFor();
+    const pending = page => page.locator(".cn-text", { hasText: "Note visible après confirmation" });
+    check(await pending(a).isVisible(), "la saisie reste dans l’onglet d’origine");
+    check(await a.evaluate(() => window.noteBroadcasts === 0), "une écriture refusée a été diffusée");
+    check(await pending(b).count() === 0, "la note en attente est apparue dans l’autre onglet");
+    await a.evaluate(() => window.releaseNotebook());
+    await retry.click();
+    await pending(b).waitFor();
+    check(await pending(b).count() === 1, "la reprise a dupliqué la note");
     await a.evaluate(async () => {
       if ("serviceWorker" in navigator) await navigator.serviceWorker.ready;
     });

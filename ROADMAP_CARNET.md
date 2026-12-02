@@ -151,8 +151,9 @@ résultats. Testable sans navigateur, portable vers Rune.
   sans traitement final garanti. Évaluer `durability: "strict"` pour les écritures essentielles sur Chrome Android.
 - **Journal + checkpoint** : on compacte un préfixe identifié du journal, puis, dans une seule transaction, on écrit le
   checkpoint et on supprime ce préfixe seulement. Les mises à jour arrivées pendant le calcul restent.
-- **Plusieurs onglets et PWA + onglet** : un seul écrivain du journal par carnet (Web Locks) ; les autres envoient leurs
-  mises à jour à l'écrivain (BroadcastChannel) et les reçoivent de lui.
+- **Plusieurs onglets et PWA + onglet** : chaque onglet écrit dans le journal partagé. IndexedDB ordonne les
+  transactions, puis l’onglet diffuse les modifications confirmées par BroadcastChannel. Un verrou Web Locks réserve
+  la compaction à un seul onglet à la fois.
 - `navigator.storage.persist()` demandé et son résultat vérifié ; `estimate()` suivi. Ce n'est pas une sauvegarde.
 - **Médias** : écrire le fichier, confirmer l'écriture, puis publier la référence. Un balayage au démarrage repère les
   références manquantes et les fichiers orphelins.

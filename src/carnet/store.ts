@@ -9,7 +9,7 @@
  *     contenir des lignes écrites par un autre onglet que celui-ci n'a pas encore reçues), on écrit le
  *     checkpoint, puis on supprime le préfixe relu. Les lignes ajoutées après restent.
  *   - Plusieurs onglets écrivent chacun leurs propres mises à jour (les ajouts IndexedDB sont
- *     atomiques et ordonnés) et se les diffusent par BroadcastChannel pour rafraîchir leurs vues.
+ *     atomiques et ordonnés) et diffusent les mises à jour confirmées par BroadcastChannel.
  *     La compaction se fait sous un verrou Web Locks, par un seul onglet à la fois.
  *
  * Contrat affiché (§ 3.3) : « modifié » (rien), « en cours » (rien sous 300 ms), « enregistré »
@@ -285,12 +285,11 @@ export class Store {
     if (this.core.renameDevice(book, device, name)) this.commit();
   }
 
-  /** Mises à jour venues d'ailleurs (sauvegarde restaurée), déjà appliquées au core : à enregistrer et diffuser. */
+  /** Met en file les mises à jour déjà appliquées au core. */
   append(updates: Uint8Array[], origin: UpdateOrigin = "local") {
     if (!updates.length) return;
     this.requireCurrent();
     this.pending.push(...updates.map(bytes => ({ bytes, origin })));
-    this.channel?.postMessage(updates);
     this.updateSaveState();
     // Écriture immédiate : une transaction part tout de suite ; ce qui arrive pendant qu'elle
     // s'écrit forme le lot suivant (pendant la frappe, les lots se font d'eux-mêmes). Attendre 250 ms
@@ -303,6 +302,8 @@ export class Store {
     while (this.flushing) await this.flushing;
     if (!this.pending.length) return;
     const batch = this.pending;
+    const updates = batch.map(u => u.bytes);
+    const local = batch.filter(u => u.origin === "local").map(u => u.bytes);
     const generation = this.generation;
     this.pending = [];
     this.flushing = (async () => {
@@ -310,15 +311,10 @@ export class Store {
       try {
         tx = this.db.transaction(["journal", "sync_outbox"], "readwrite", { durability: "strict" });
         const st = tx.objectStore("journal");
-        for (const { bytes } of batch) st.add(bytes);
-        const local = batch.filter(u => u.origin === "local").map(u => u.bytes);
+        for (const bytes of updates) st.add(bytes);
         this.queueLocal(tx, BOOK, local);
         tx.commit?.();
         await done(tx);
-        if (generation !== this.generation) return;
-        this.maintainOutbox(local.length);
-        this.journalSize += batch.length;
-        this.bookError = undefined;
       } catch (e) {
         try { tx?.abort(); } catch { /* transaction déjà terminée */ }
         // Rien n'est perdu : le lot repart en tête de file, et l'interface propose de réessayer.
@@ -328,6 +324,11 @@ export class Store {
         }
         throw e;
       }
+      if (generation !== this.generation) return;
+      this.maintainOutbox(local.length);
+      this.journalSize += batch.length;
+      this.bookError = undefined;
+      this.channel?.postMessage(updates);
     })();
     try {
       await this.flushing;

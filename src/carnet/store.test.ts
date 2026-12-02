@@ -298,6 +298,50 @@ describe("store", () => {
     r.store.close();
   });
 
+  test("seuls les lots confirmés sont diffusés, dans l’ordre des gestes en attente", { timeout: 5000 }, async t => {
+    const name = fresh(), book = await core(), peer = await core();
+    let receive!: () => void;
+    const delivered = new Promise<void>(resolve => { receive = resolve; });
+    const { store } = await Store.open(book, { name });
+    const { store: other } = await Store.open(peer, { name, onRemote: receive });
+    const send = BroadcastChannel.prototype.postMessage;
+    const sent: Uint8Array[][] = [];
+    t.mock.method(BroadcastChannel.prototype, "postMessage", function (this: BroadcastChannel, message: unknown) {
+      if (this.name === `${name}:updates` && Array.isArray(message)) sent.push(message);
+      send.call(this, message);
+    });
+    const add = IDBObjectStore.prototype.add;
+    const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+      const request = add.apply(this, args);
+      if (this.name === "sync_outbox") throw Error("quota");
+      return request;
+    });
+    try {
+      const id = book.add(dayPlace("2031-02-01"), { text: "Note en attente" });
+      store.commit();
+      await assert.rejects(store.flush(), /quota/);
+      book.setText(id, "Note en attente, complétée");
+      store.commit();
+      await assert.rejects(store.flush(), /quota/);
+      assert.equal(store.state, "error");
+      assert.deepEqual(texts(book), ["Note en attente, complétée"]);
+      assert.deepEqual(texts(peer), []);
+      assert.equal(sent.length, 0);
+      assert.equal(await countRows(name, "journal"), 0);
+      assert.equal(await countRows(name, "sync_outbox"), 0);
+
+      fault.mock.restore();
+      await store.flushAll();
+      await delivered;
+      assert.equal(store.state, "saved");
+      assert.deepEqual(texts(peer), texts(book));
+      assert.equal(peer.hasPending(), false);
+      assert.equal(sent.length, 1);
+      assert.equal(await countRows(name, "journal"), sent[0]!.length);
+      assert.equal(await countRows(name, "sync_outbox"), sent[0]!.length);
+    } finally { store.close(); other.close(); book.free(); peer.free(); }
+  });
+
   test("la compaction garde tout, y compris ce qu'un autre onglet a écrit sans qu'on le reçoive", async () => {
     const name = fresh();
     const a = await core();
