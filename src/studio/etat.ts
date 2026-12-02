@@ -143,6 +143,8 @@ export function regler(fiche: FicheParametres, etat: Etat, cle: string, brut: un
 export function rendreAuto(fiche: FicheParametres, etat: Etat, cle: string): Etat {
   const p = fiche.parametres.find((x) => x.cle === cle);
   if (!p) return etat;
+  // Réinitialiser la base doit aussi déplacer les paramètres qui suivaient ses défauts.
+  if (fiche.prereglages?.cle === cle && !p.auto) return regler(fiche, etat, cle, p.defaut).etat;
   const valeurs = { ...etat.valeurs };
   if (p.auto) delete valeurs[cle];
   else valeurs[cle] = defautsEffectifs(fiche, valeurs)[cle]!;

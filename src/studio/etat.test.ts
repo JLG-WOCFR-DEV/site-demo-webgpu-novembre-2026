@@ -121,6 +121,14 @@ test("préréglage : les défauts suivent la base, les valeurs réglées restent
   assert.equal(e.valeurs.mur, "un", "retour sans base : les défauts du module");
 });
 
+test("préréglage : le bouton défaut rend à la base les paramètres restés à leur défaut", () => {
+  const f = F("couloir");
+  const tunnel = depuisHash(f, "#v=1;presets=tunnel;inertie=0.9").etat;
+  const sansBase = rendreAuto(f, tunnel, "presets");
+  assert.equal(versHash(f, sansBase), "v=1;inertie=0.9");
+  assert.deepEqual(sansBase, depuisHash(f, "#v=1;inertie=0.9").etat);
+});
+
 test("attributs : conditions (si), écritures d'interrupteur, suffixe, cibles", () => {
   const r = F("ruban");
   let e = regler(r, etatInitial(r), "hauteurBarillet", 600).etat;
