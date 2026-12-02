@@ -17,6 +17,8 @@ Si **Réessayer** ne suffit pas à enregistrer tes modifications, garde l’ongl
 
 L’import d’une sauvegarde fusionne tes notes et tes pages. Le retour à une version remplace le carnet après avoir créé une copie de sécurité. Si l’enregistrement échoue dans les deux cas, le carnet reste dans son état initial et tu peux relancer l’opération.
 
+Si une photo manque ou si son fichier est abîmé, l’export manuel indique le nombre de photos absentes et conserve les données disponibles. La copie automatique attend que les photos soient de nouveau lisibles. Importer une sauvegarde contenant la photo d’origine permet de la retrouver.
+
 **Rappels des tâches datées et horaires** demande l’autorisation d’afficher des notifications sur cet appareil. Carnet vérifie les tâches ouvertes pendant que la page fonctionne. Au retour dans l’application, il peut signaler une échéance des dernières 24 heures si les rappels étaient déjà actifs. Une application fermée ne programme pas d’alarme système.
 
 Sur Android, choisis **Carnet** dans le menu de partage pour ajouter du texte, un lien ou des photos JPEG, PNG ou WebP au jour courant (32 Mio de photos par partage). Sur l’écran d’accueil Android, le widget **Aujourd’hui** ouvre directement cette page. Sa construction est décrite dans le [guide Android](twa.md).

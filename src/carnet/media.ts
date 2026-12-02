@@ -60,18 +60,31 @@ export async function prepare(file: File): Promise<Prepared> {
 export async function putMedia(blob: Blob): Promise<string> {
   const buf = await blob.arrayBuffer();
   const sha = await sha256(buf);
+  await writeMedia(sha, buf);
+  return sha;
+}
+
+async function writeMedia(sha: string, buf: ArrayBuffer) {
   const d = await dir();
   try {
     const existing = await d.getFileHandle(sha);
-    if ((await existing.getFile()).size === buf.byteLength) return sha;
+    const file = await existing.getFile();
+    if (file.size === buf.byteLength && await sha256(await file.arrayBuffer()) === sha) return;
   } catch {
-    /* absent : on l'écrit */
+    /* Fichier absent ou illisible. */
   }
   const fh = await d.getFileHandle(sha, { create: true });
   const w = await fh.createWritable();
-  await w.write(buf);
-  await w.close(); // confirmation : le fichier est complet
-  return sha;
+  try {
+    await w.write(buf);
+    await w.close();
+  } catch (e) {
+    await w.abort().catch(() => undefined);
+    throw e;
+  }
+  photoUrls.delete(sha);
+  for (const [img, binding] of bound)
+    if (binding.sha === sha && img.isConnected) bindMediaImage(img, sha, binding.shown);
 }
 
 export async function mediaFile(sha: string): Promise<File | null> {
@@ -109,18 +122,23 @@ export function holdMediaUrl(sha: string) {
       if (released) return;
       released = true;
       if (--held.users === 0) {
-        photoUrls.delete(sha);
+        if (photoUrls.get(sha) === held) photoUrls.delete(sha);
         if (held.url) URL.revokeObjectURL(held.url);
       }
     },
   };
 }
 
-const bound = new Map<HTMLImageElement, ReturnType<typeof holdMediaUrl>>();
+type BoundPhoto = {
+  sha: string;
+  held?: ReturnType<typeof holdMediaUrl>;
+  shown?: (available: boolean) => void;
+};
+const bound = new Map<HTMLImageElement, BoundPhoto>();
 let removal: MutationObserver | undefined;
 
 function unbind(img: HTMLImageElement) {
-  bound.get(img)?.release();
+  bound.get(img)?.held?.release();
   bound.delete(img);
   img.removeAttribute("src");
   if (!bound.size) removal?.disconnect();
@@ -129,7 +147,8 @@ function unbind(img: HTMLImageElement) {
 /** Charge une image montée dans la vue, et la libère si la vue la retire. */
 export function bindMediaImage(img: HTMLImageElement, sha: string, shown?: (available: boolean) => void) {
   const held = holdMediaUrl(sha);
-  bound.get(img)?.release();
+  const binding: BoundPhoto = { sha, held, shown };
+  bound.get(img)?.held?.release();
   if (!bound.size) {
     removal ??= new MutationObserver(records => {
       for (const record of records) {
@@ -144,12 +163,16 @@ export function bindMediaImage(img: HTMLImageElement, sha: string, shown?: (avai
     });
     removal.observe(document.body, { childList: true, subtree: true });
   }
-  bound.set(img, held);
+  bound.set(img, binding);
   void held.url.then(url => {
-    if (bound.get(img) !== held) return;
+    if (bound.get(img) !== binding) return;
     if (!img.isConnected) return unbind(img);
     if (url) img.src = url;
-    else unbind(img);
+    else {
+      held.release();
+      binding.held = undefined;
+      img.removeAttribute("src");
+    }
     shown?.(url !== null);
   });
 }
@@ -157,7 +180,9 @@ export function bindMediaImage(img: HTMLImageElement, sha: string, shown?: (avai
 export async function getMedia(sha: string): Promise<Uint8Array | null> {
   try {
     const file = await mediaFile(sha);
-    return file && new Uint8Array(await file.arrayBuffer());
+    if (!file) return null;
+    const bytes = await file.arrayBuffer();
+    return await sha256(bytes) === sha ? new Uint8Array(bytes) : null;
   } catch {
     return null;
   }
@@ -167,7 +192,7 @@ export async function getMedia(sha: string): Promise<Uint8Array | null> {
 export async function restoreMedia(sha: string, bytes: Uint8Array): Promise<boolean> {
   const buf = bytes.slice().buffer;
   if ((await sha256(buf)) !== sha) return false;
-  await putMedia(new Blob([buf]));
+  await writeMedia(sha, buf);
   return true;
 }
 

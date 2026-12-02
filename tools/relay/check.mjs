@@ -348,6 +348,22 @@ try {
     return document.activeElement === photo && !photo.classList.contains("is-missing") && img?.naturalWidth > 0;
   }, missingPhoto, { timeout: 5000 });
   await settleWeb();
+  await app.evaluate(async sha => {
+    const root = await navigator.storage.getDirectory();
+    const media = await root.getDirectoryHandle("media");
+    const file = await media.getFileHandle(sha);
+    const size = (await file.getFile()).size;
+    const writer = await file.createWritable();
+    await writer.write(new Uint8Array(size));
+    await writer.close();
+  }, photoSha);
+  const photoIsValid = () => app.evaluate(async sha => {
+    const { getMedia } = await import("/src/carnet/media.ts");
+    return !!await getMedia(sha);
+  }, photoSha);
+  assert.equal(await photoIsValid(), false);
+  await syncWeb();
+  assert.equal(await photoIsValid(), true);
   await receiver(["--sync-journal"]);
   const photoFromWeb = resolve("public/carnet/icon-maskable-512.png");
   const webPhoto = await app.evaluate(async bytes => {

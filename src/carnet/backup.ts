@@ -26,6 +26,7 @@ export type Manifest = {
   createdAt: string;
   app: string;
   entries: number;
+  missingMedia?: number;
   files: Record<string, { size: number; sha256: string }>;
 };
 
@@ -160,11 +161,14 @@ async function sha256(b: Uint8Array) {
 /* ───── Sauvegarde ───── */
 export async function backup(core: Core, pages: Map<string, PageCore> = new Map(), media: Map<string, Uint8Array> = new Map(), app = "carnet-p4b"): Promise<{ bytes: Uint8Array; manifest: Manifest }> {
   const savedPages = new Map([...pages].filter(([, p]) => !p.isEmpty()).map(([key, p]) => [key, p.encodeState()]));
-  return backupFromState(core.encodeState(), core.all().length, savedPages, media, app);
+  return backupFromState(core.encodeState(), core.all().length, savedPages, media, { app });
 }
 
 /** Assemble la sauvegarde à partir d'instantanés déjà détachés de leur document Wasm. */
-export async function backupFromState(doc: Uint8Array, entries: number, pages: Map<string, Uint8Array>, media: Map<string, Uint8Array>, app = "carnet-p4b"): Promise<{ bytes: Uint8Array; manifest: Manifest }> {
+export async function backupFromState(
+  doc: Uint8Array, entries: number, pages: Map<string, Uint8Array>, media: Map<string, Uint8Array>,
+  { app = "carnet-p4b", missingMedia = 0 } = {},
+): Promise<{ bytes: Uint8Array; manifest: Manifest }> {
   const extra = [
     ...[...pages].map(([key, data]) => ({ name: pageFile(key), data })),
     ...[...media].map(([sha, data]) => ({ name: `media/${sha}`, data })),
@@ -177,6 +181,7 @@ export async function backupFromState(doc: Uint8Array, entries: number, pages: M
     entries,
     files: { "notebook.yrs": { size: doc.length, sha256: await sha256(doc) } },
   };
+  if (missingMedia > 0) manifest.missingMedia = missingMedia;
   for (const f of extra) manifest.files[f.name] = { size: f.data.length, sha256: await sha256(f.data) };
   const enc = new TextEncoder();
   const bytes = zip([
@@ -199,6 +204,7 @@ export async function restore(core: Core, bytes: Uint8Array): Promise<{ manifest
   const m = JSON.parse(new TextDecoder().decode(raw)) as Manifest;
   if (m.format !== FORMAT) throw new Error(archives.formatInconnu);
   if (m.version > FORMAT_VERSION) throw new Error(archives.formatRecent(m.version));
+  if (!Number.isSafeInteger(m.missingMedia) || (m.missingMedia ?? 0) <= 0) delete m.missingMedia;
   const update = files.get("notebook.yrs");
   if (!update || !Object.hasOwn(m.files, "notebook.yrs")) throw Error(archives.fichierManquant("notebook.yrs"));
   for (const [name, f] of Object.entries(m.files)) {

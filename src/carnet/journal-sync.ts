@@ -114,8 +114,6 @@ async function media(relay: JournalRelay, journal: Journal, hashes: string[], up
     try {
       if (upload && local) {
         if (local.length > LIMIT) throw Error(appareils.journalMediaInvalide);
-        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", local.slice().buffer));
-        if (!sameBytes(digest, sha)) throw Error(appareils.journalMediaInvalide);
         const existing = await relay.put(path, journal.sealMedia(sha, local, random()));
         if (existing) {
           const bytes = journal.openMedia(sha, existing);

@@ -1558,14 +1558,16 @@ async function makeBackup(withMedia: boolean, { requireMedia = false, manual = f
   const entries = target.all(), saved = await pages.snapshot(withMedia, recoverPending);
   if (target !== core) throw Error(stockage.pageChangee);
   const media = new Map<string, Uint8Array>();
+  let missingMedia = 0;
   if (withMedia) {
     for (const sha of referencedMedia(entries, saved.media)) {
       const b = await getMedia(sha);
       if (b) media.set(sha, b);
-      else if(requireMedia) throw Error("Une photo du carnet manque sur cet appareil.");
+      else missingMedia++;
     }
   }
-  const archive = await backupFromState(state, entries.length, saved.pages, media);
+  if (requireMedia && missingMedia) throw Error(sauvegardes.photosAbsentes(missingMedia));
+  const archive = await backupFromState(state, entries.length, saved.pages, media, { missingMedia });
   await store.checkCurrentBook();
   if (target !== core) throw Error(stockage.pageChangee);
   return archive;
@@ -1601,15 +1603,26 @@ function artifactDownloads() {
   downloadsP ??= host?.use ? (host.use("downloads") as Promise<Downloads | null>).catch(() => null) : Promise.resolve(null);
   return downloadsP;
 }
-async function exportNow(bytes?: Uint8Array, name = backupName()) {
+async function exportNow(bytes?: Uint8Array, name = backupName(), missingMedia = 0) {
   let data = bytes;
   if (!data) {
-    try { data = (await makeBackup(true, { manual: true })).bytes; }
+    try {
+      const archive = await makeBackup(true, { manual: true });
+      data = archive.bytes;
+      missingMedia = archive.manifest.missingMedia ?? 0;
+    }
     catch (e) {
       toast(sauvegardes.enregistrementImpossible(` · ${e instanceof Error ? e.message : String(e)}`));
       return;
     }
   }
+  const confirmExport = (message: string) => {
+    if (missingMedia) toast(`${message}. ${sauvegardes.photosAbsentesDansCopie(missingMedia)}`);
+    else {
+      if (name.endsWith(".carnet")) markExported();
+      toast(message);
+    }
+  };
   const dl = await artifactDownloads();
   if (dl) {
     // Extensions permises : .zip. Une sauvegarde ordinaire EST un zip ; une sauvegarde chiffrée est
@@ -1618,8 +1631,7 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
     const payload = sealed ? zip([{ name, data }]) : data;
     try {
       await dl.save({ filename: name.replace(/\.carnet$/, ".zip"), data: new Blob([payload as Uint8Array<ArrayBuffer>], { type: "application/zip" }) });
-      if (name.endsWith(".carnet")) markExported();
-      toast(sauvegardes.sauvegardeEnregistree);
+      confirmExport(sauvegardes.sauvegardeEnregistree);
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code !== "declined") toast(sauvegardes.enregistrementImpossible(code ? ` (${code})` : ""));
@@ -1631,8 +1643,7 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
   if (matchMedia("(pointer: coarse)").matches && nav.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: sauvegardes.sauvegardeCarnet });
-      if (name.endsWith(".carnet")) markExported();
-      toast(sauvegardes.sauvegardePartagee);
+      confirmExport(sauvegardes.sauvegardePartagee);
     } catch (e) {
       if ((e as DOMException).name !== "AbortError") toast(sauvegardes.partageImpossible(e instanceof Error ? e.message : String(e)));
     }
@@ -1643,8 +1654,7 @@ async function exportNow(bytes?: Uint8Array, name = backupName()) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  if (name.endsWith(".carnet")) markExported();
-  toast(sauvegardes.sauvegardeTelechargee);
+  confirmExport(sauvegardes.sauvegardeTelechargee);
 }
 const incomingShare = new URL(location.href).searchParams.get("partage");
 async function takeMobileShare(id: string) {
@@ -1746,6 +1756,7 @@ $("#cn-backup").addEventListener("click", () => void exportNow());
 
 /** Une fois par jour où le carnet change : version sur l'appareil, et copie dans le dossier choisi (ordinateur). */
 let folderWaiting = false;
+let folderMissingMedia = 0;
 async function autoVersion() {
   if (readOnly || !versionsAvailable()) return;
   await navigator.locks.request("carnet:versions", { ifAvailable: true }, async (lock) => {
@@ -1767,6 +1778,8 @@ async function autoVersion() {
         folderWaiting = perm !== "granted";
         if (perm === "granted" && lsGet("carnet.dossier") !== h) {
           const full = await makeBackup(true);
+          folderMissingMedia = full.manifest.missingMedia ?? 0;
+          if (folderMissingMedia) return;
           await writeToFolder(dir, backupName(), full.bytes);
           lsSet("carnet.dossier", h);
           markExported();
@@ -1937,8 +1950,8 @@ async function openBackupPanel(anchor: HTMLElement) {
       if (phrase === null) return;
       toast(sauvegardes.chiffrement);
       try {
-        const zip = (await makeBackup(true, { manual: true })).bytes;
-        await exportNow(await sealBackup(zip, phrase), backupName().replace(/\.carnet$/, ".chiffree.carnet"));
+        const { bytes, manifest } = await makeBackup(true, { manual: true });
+        await exportNow(await sealBackup(bytes, phrase), backupName().replace(/\.carnet$/, ".chiffree.carnet"), manifest.missingMedia);
       } catch (e) {
         toast(sauvegardes.chiffrementImpossible(e instanceof Error ? e.message : String(e)));
       }
@@ -2081,9 +2094,18 @@ async function openBackupPanel(anchor: HTMLElement) {
   }
   if (folderAvailable()) {
     const dir = await savedFolder();
-    if (!dir) panel.append(btn(sauvegardes.choisirUnDossierDeSauvegardeAutomatique, () => void pickFolder().then(() => (close(), lsSet("carnet.dossier", ""), void autoVersion().then(() => toast(sauvegardes.frequence))), () => undefined)));
+    if (!dir) panel.append(btn(sauvegardes.choisirUnDossierDeSauvegardeAutomatique, () => {
+      void pickFolder().then(async () => {
+        close();
+        lsSet("carnet.dossier", "");
+        folderMissingMedia = 0;
+        await autoVersion();
+        toast(folderMissingMedia ? sauvegardes.dossierCopieReportee(folderMissingMedia) : sauvegardes.frequence);
+      }, () => undefined);
+    }));
     else {
       panel.append(p("cn-wx-intro", sauvegardes.dossierActuel(dir.name, folderWaiting ? sauvegardes.enAttenteDeTaPermission : sauvegardes.uneSauvegardeParJour)));
+      if (!folderWaiting && folderMissingMedia) panel.append(p("cn-wx-intro", sauvegardes.dossierCopieReportee(folderMissingMedia)));
       if (folderWaiting) panel.append(btn(sauvegardes.reprendreDossier(dir.name), () => void folderPermission(dir, true).then((s) => (close(), s === "granted" && void autoVersion()))));
       panel.append(btn(sauvegardes.nePlusSauvegarderDansCeDossier, () => void forgetFolder().then(() => (close(), toast(sauvegardes.dossierOublie)))));
     }
@@ -2182,7 +2204,8 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
     }
     const { manifest, added } = await mergeBytes(bytes, { origin: LOCAL_UPDATE, expected });
     scheduleCloud();
-    toast(sauvegardes.sauvegardeImportee(new Date(manifest.createdAt).toLocaleDateString("fr-FR", { dateStyle: "long" }), added));
+    const message = sauvegardes.sauvegardeImportee(new Date(manifest.createdAt).toLocaleDateString("fr-FR", { dateStyle: "long" }), added);
+    toast(manifest.missingMedia ? `${message}. ${sauvegardes.photosAbsentesDansCopie(manifest.missingMedia)}` : message);
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
   }

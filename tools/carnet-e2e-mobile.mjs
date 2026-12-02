@@ -207,6 +207,11 @@ async function checkEncryptedBackup(page) {
   assert.equal(pending, confirmed, "le pied de page garde sa hauteur pendant une écriture courte");
   const day = await page.evaluate(() => {
     Object.defineProperty(navigator, "canShare", { value: () => false });
+    const { core, ctx, store } = window.__carnet;
+    const missing = core.add({ scope: "day", day: ctx.now }, { text: "Photo absente de ce téléphone" });
+    core.setBlockType(missing, "image");
+    core.setBlockOption(missing, "image", "f".repeat(64));
+    store.commit();
     const add = IDBObjectStore.prototype.add;
     IDBObjectStore.prototype.add = function (...args) {
       if (this.name === "pjournal") throw new DOMException("Quota simulé", "QuotaExceededError");
@@ -249,6 +254,7 @@ async function checkEncryptedBackup(page) {
   ]);
   const buffer = await readFile(await backup.path());
   assert.equal(buffer.subarray(0, 3).toString(), "CNS");
+  await page.locator("#cn-toast", { hasText: "1 photo manquante dans cette copie." }).waitFor();
   assert.ok(!buffer.includes(Buffer.from("Mon mois imprimé")));
   assert.equal(await page.evaluate(async key => {
     const { store } = window.__carnet;
@@ -272,6 +278,7 @@ async function checkEncryptedBackup(page) {
   assert.equal(await page.evaluate(() => window.__carnet.core.all().length), 0);
   await restoreWith(phrase);
   await page.waitForFunction(() => window.__carnet.core.all().some(e => e.text === "Mon mois imprimé"));
+  await page.locator("#cn-toast", { hasText: /importée/ }).filter({ hasText: "1 photo manquante dans cette copie." }).waitFor();
   await photo.waitFor();
   assert.equal(await photo.evaluate(img => img.decode().then(() => img.naturalWidth)), 192);
   const jobs = await page.evaluate(() => window.vaultJobs);

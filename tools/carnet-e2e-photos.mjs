@@ -165,6 +165,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.waitForFunction(() => !document.querySelector(".cn-print-month") && window.photoUrls().active === 0);
 
+  await checkMediaIntegrity(page, await backup.path());
   await checkRecovery(browser, context, page);
   const report = {
     format: "carnet-photos/3",
@@ -180,6 +181,76 @@ try {
 } finally {
   await browser?.close();
   await site.close();
+}
+
+async function checkMediaIntegrity(page, completeArchive) {
+  await page.goto(url("jour"));
+  await waitForPhotos(page, 3);
+  const { damaged, absent, lastExport } = await page.evaluate(async () => {
+    const [damaged, absent] = [...new Set([...document.querySelectorAll(".cn-photo")].map(node => node.dataset.sha))];
+    const root = await navigator.storage.getDirectory();
+    const media = await root.getDirectoryHandle("media");
+    const host = await media.getFileHandle(damaged);
+    const bytes = new Uint8Array(await (await host.getFile()).arrayBuffer());
+    bytes.fill(0);
+    const sink = await host.createWritable();
+    await sink.write(bytes);
+    await sink.close();
+    await media.removeEntry(absent);
+    return { damaged, absent, lastExport: localStorage.getItem("carnet.export") };
+  });
+  await page.reload();
+  const availablePhoto = sha => page.locator(`.cn-photo[data-sha="${sha}"] img[src]`);
+  const shown = availablePhoto(damaged).first();
+  await shown.waitFor({ state: "attached" });
+  const oldUrl = await shown.getAttribute("src");
+  await page.evaluate(async () => {
+    Object.defineProperty(navigator, "canShare", { value: () => false });
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle("copie-automatique", { create: true });
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const name = `carnet-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.carnet`;
+    const sink = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await sink.write("Copie précédente");
+    await sink.close();
+    window.automaticCopy = async () => (await (await dir.getFileHandle(name)).getFile()).text();
+    window.showDirectoryPicker = async () => dir;
+  });
+  await page.tap("#cn-more-open");
+  await page.tap('#cn-more [data-proxy="cn-settings-open"]');
+  const [backup] = await Promise.all([page.waitForEvent("download"), page.click("#cn-backup")]);
+  const warning = "2 photos manquantes dans cette copie.";
+  await page.locator("#cn-toast", { hasText: warning }).waitFor();
+  const file = await backup.path();
+  const bytes = await readFile(file);
+  assert.match(bytes.toString("utf8"), /"missingMedia": 2/);
+  assert.ok(!bytes.includes(Buffer.from(`media/${damaged}`)) && !bytes.includes(Buffer.from(`media/${absent}`)));
+  assert.equal(await page.evaluate(() => localStorage.getItem("carnet.export")), lastExport);
+
+  await page.click("#cn-versions");
+  await page.getByRole("button", { name: /Choisir un dossier de sauvegarde automatique/ }).click();
+  await page.locator("#cn-toast", { hasText: /Copie automatique reportée/ }).waitFor();
+  assert.equal(await page.evaluate(() => window.automaticCopy()), "Copie précédente");
+  await page.click("#cn-versions");
+  await page.getByText("Copie automatique reportée. 2 photos indisponibles sur cet appareil.").waitFor();
+  await page.keyboard.press("Escape");
+
+  await page.locator("#cn-restore-file").setInputFiles(file);
+  await page.locator("#cn-toast", { hasText: /importée/ }).filter({ hasText: warning }).waitFor();
+  await page.locator("#cn-restore-file").setInputFiles(completeArchive);
+  await page.waitForFunction(({ damaged, oldUrl }) => {
+    const img = document.querySelector(`.cn-photo[data-sha="${damaged}"] img`);
+    return img?.complete && img.naturalWidth === 1600 && img.src !== oldUrl;
+  }, { damaged, oldUrl });
+  await availablePhoto(absent).first().waitFor({ state: "attached" });
+  await waitForPhotos(page, 3);
+  await page.evaluate(async () => {
+    await navigator.locks.request("carnet:versions", () => {});
+    await window.__carnet.autoVersion();
+  });
+  assert.ok(await page.evaluate(async () => (await window.automaticCopy()).startsWith("PK")));
+  console.log("OK · copie partielle signalée, copie automatique conservée, photos restaurées à la bonne empreinte.");
 }
 
 async function checkRecovery(browser, context, page) {
