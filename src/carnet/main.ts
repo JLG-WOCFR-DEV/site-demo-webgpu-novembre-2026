@@ -365,7 +365,7 @@ function showSave(s: SaveState) {
     retry.className = "cn-link";
     retry.type = "button";
     retry.textContent = edition.reessayer;
-    retry.addEventListener("click", () => void store.flush().catch(() => undefined));
+    retry.addEventListener("click", () => void store.flushAll().catch(() => undefined));
     n.append(retry);
   } else n.textContent = "";
 }
@@ -1552,7 +1552,14 @@ function artifactDownloads() {
   return downloadsP;
 }
 async function exportNow(bytes?: Uint8Array, name = backupName()) {
-  const data = bytes ?? (await makeBackup(true)).bytes;
+  let data = bytes;
+  if (!data) {
+    try { data = (await makeBackup(true)).bytes; }
+    catch (e) {
+      toast(sauvegardes.enregistrementImpossible(` · ${e instanceof Error ? e.message : String(e)}`));
+      return;
+    }
+  }
   const dl = await artifactDownloads();
   if (dl) {
     // Extensions permises : .zip. Une sauvegarde ordinaire EST un zip ; une sauvegarde chiffrée est
@@ -2324,6 +2331,8 @@ async function boot() {
     onState: showSave,
     onVersionChange: () => setReadOnly(carnet.rechargerOnglet),
     onRemotePage: (key, updates) => pages?.remote(key, updates),
+    onPagesRefused: keys => pages?.reloadRefused(keys),
+    onPageWritesSettled: () => pages?.schedulePrune(),
   });
   store = opened.store;
   pages = new Pages(store, (key) => decor?.refresh(key));
@@ -2393,9 +2402,10 @@ async function boot() {
   // Protection contre l'éviction (§ 3.3). Chrome l'accorde sans demander à une application installée
   // ou souvent utilisée ; ce n'est pas une sauvegarde.
   void navigator.storage?.persist?.().catch(() => false);
-  addEventListener("pagehide", () => void store.flush());
+  const flushInBackground = () => void store.flushAll().catch(() => undefined);
+  addEventListener("pagehide", flushInBackground);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) void store.flush();
+    if (document.hidden) flushInBackground();
   });
   if (route.col && route.col !== KEY_PAGE && !systemBase(route.col) && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
   draw();

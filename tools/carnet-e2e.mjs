@@ -928,12 +928,13 @@ await step("revue mensuelle sur téléphone : décisions, annuler et reprendre h
     await select().press("f");
     const finish = dialog().getByRole("button", { name: /Ouvrir le mois suivant/ });
     await q.evaluate(() => {
-      const { store } = window.__carnet;
-      const appendPage = store.appendPage;
-      store.appendPage = function (...args) {
-        this.appendPage = appendPage;
-        if (args[0] !== "cal:2026-02") return appendPage.apply(this, args);
-        return Promise.reject(new Error("Échec du premier enregistrement du sceau"));
+      const add = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function (...args) {
+        if (this.name === "pjournal" && args[0].doc === "cal:2026-02") {
+          IDBObjectStore.prototype.add = add;
+          this.transaction.abort();
+        }
+        return add.apply(this, args);
       };
     });
     await finish.click();

@@ -59,8 +59,30 @@ try {
   assert.ok(await images.evaluateAll((nodes, source) => nodes.some(img => img.src === source), blockUrl));
   assert.equal(await page.evaluate(() => window.photoUrls().active), 2);
   const ink = ".cn-ink path[data-id]";
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === "pjournal") throw new DOMException("Quota simulé", "QuotaExceededError");
+      return add.apply(this, args);
+    };
+    window.restorePageWrites = () => { IDBObjectStore.prototype.add = add; };
+  });
   await drawStroke(context, page);
   await page.locator(ink).waitFor({ state: "attached" });
+  const retry = page.locator("#cn-save").getByRole("button", { name: "Réessayer" });
+  await retry.waitFor();
+  await page.evaluate(async () => {
+    const { core, store } = window.__carnet;
+    const note = core.all().find(entry => entry.text === "Note de référence 2");
+    core.setText(note.id, `${note.text} · confirmée pendant l’échec du trait`);
+    store.commit();
+    await store.flush();
+  });
+  assert.equal(await retry.count(), 1);
+  await page.evaluate(() => window.restorePageWrites());
+  await retry.click();
+  await page.waitForFunction(() => window.__carnet.store.state === "saved");
+  assert.equal(await page.locator(ink).count(), 1);
   let peakOpenedPages = 0;
   for (let day = 2; day <= 25; day++) {
     await page.click("#next");

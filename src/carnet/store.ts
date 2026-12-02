@@ -25,6 +25,11 @@ export const LOCAL_UPDATE: UpdateOrigin = "local";
 export const REMOTE_UPDATE: UpdateOrigin = "remote";
 export type JournalUpdate = { doc: string; bytes: Uint8Array };
 type Update = JournalUpdate;
+type PageWrite = {
+  groups: [string, Uint8Array[]][];
+  origin: UpdateOrigin;
+  attempt?: { resolve: () => void; reject: (error: unknown) => void };
+};
 type SyncState = { revision: string; bytes: Uint8Array };
 type RotationKeys = { book: string; chain: Uint8Array };
 export type SnapshotPacket = [[string, Uint8Array], [string, Uint8Array]];
@@ -124,6 +129,9 @@ export type StoreOptions = {
   broadcast?: boolean;
   /** Une page graphique a changé dans un autre onglet (mises à jour à lui appliquer). */
   onRemotePage?: (key: string, updates: Uint8Array[]) => void;
+  /** Recharger les pages dont les modifications sont refusées par un schéma plus récent. */
+  onPagesRefused?: (keys: ReadonlySet<string>) => void;
+  onPageWritesSettled?: () => void;
 };
 
 /** Ce que le stockage demande à une page graphique (CarnetPage du module wasm). */
@@ -139,7 +147,10 @@ export class Store {
   private flushing: Promise<void> | null = null;
   private channel: BroadcastChannel | null = null;
   private pageChannel: BroadcastChannel | null = null;
-  private pageChain: Promise<void> = Promise.resolve();
+  private pageWrites: PageWrite[] = [];
+  private pageFlushing: Promise<void> | null = null;
+  private bookError?: { cause: unknown };
+  private pageError?: { cause: unknown };
   private journalSize = 0;
   private outboxWrites = 0;
   private generation = 0;
@@ -265,7 +276,7 @@ export class Store {
     if (!updates.length) return;
     this.pending.push(...updates.map(bytes => ({ bytes, origin })));
     this.channel?.postMessage(updates);
-    this.setState("saving");
+    this.updateSaveState();
     // Écriture immédiate : une transaction part tout de suite ; ce qui arrive pendant qu'elle
     // s'écrit forme le lot suivant (pendant la frappe, les lots se font d'eux-mêmes). Attendre 250 ms
     // perdait l'entrée qu'on venait de taper si la page était rechargée aussitôt.
@@ -280,8 +291,9 @@ export class Store {
     const generation = this.generation;
     this.pending = [];
     this.flushing = (async () => {
+      let tx: IDBTransaction | undefined;
       try {
-        const tx = this.db.transaction(["journal", "sync_outbox"], "readwrite", { durability: "strict" });
+        tx = this.db.transaction(["journal", "sync_outbox"], "readwrite", { durability: "strict" });
         const st = tx.objectStore("journal");
         for (const { bytes } of batch) st.add(bytes);
         const local = batch.filter(u => u.origin === "local").map(u => u.bytes);
@@ -291,13 +303,13 @@ export class Store {
         if (generation !== this.generation) return;
         this.maintainOutbox(local.length);
         this.journalSize += batch.length;
-        this.setState(this.pending.length ? "saving" : "saved");
+        this.bookError = undefined;
       } catch (e) {
+        try { tx?.abort(); } catch { /* transaction déjà terminée */ }
         // Rien n'est perdu : le lot repart en tête de file, et l'interface propose de réessayer.
         if (generation === this.generation) {
           this.pending = [...batch, ...this.pending];
-          this.lastError = e;
-          this.setState("error", e);
+          this.bookError = { cause: e };
         }
         throw e;
       }
@@ -306,6 +318,7 @@ export class Store {
       await this.flushing;
     } finally {
       this.flushing = null;
+      if (generation === this.generation) this.updateSaveState();
     }
     if (this.pending.length) return this.flush();
     if (this.journalSize >= COMPACT_AFTER) void this.compact();
@@ -376,40 +389,87 @@ export class Store {
     const changed = groups.filter(([, updates]) => updates.length);
     if (!changed.length) return Promise.resolve();
     if (origin === "local") this.requireWritable();
-    const generation = this.generation;
-    this.setState("saving");
-    const write = this.pageChain.then(async () => {
-      if (generation !== this.generation) return;
-      try {
-        const tx = this.db.transaction(["checkpoint", "pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
-        const finished = done(tx);
-        void finished.catch(() => undefined);
-        if (origin === "local") {
-          const schema = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA));
-          this.requireWritable(schema);
-        }
-        const st = tx.objectStore("pjournal");
-        for (const [key, updates] of changed) {
-          for (const u of updates) st.add({ doc: key, u });
-          if (origin === "local") this.queueLocal(tx, key, updates);
-        }
-        tx.commit?.();
-        await finished;
-        if (generation !== this.generation) return;
-        for (const [key, updates] of changed) this.pageChannel?.postMessage({ key, updates });
-        if (origin === "local") this.maintainOutbox(changed.reduce((total, [, updates]) => total + updates.length, 0));
-        if (!this.pending.length && !this.flushing) this.setState("saved");
-      } catch (e) {
-        if (generation === this.generation) {
-          if (e instanceof UnsupportedSchemaError) this.notifySchema(e.schema);
-          this.lastError = e;
-          this.setState("error", e);
-        }
-        throw e;
-      }
+    const write = new Promise<void>((resolve, reject) => {
+      this.pageWrites.push({ groups: changed, origin, attempt: { resolve, reject } });
     });
-    this.pageChain = write.catch(() => {});
+    void this.flushPages().catch(() => undefined);
     return write;
+  }
+
+  hasPendingPage(key: string) {
+    return this.pageWrites.some(write => write.groups.some(([doc]) => doc === key));
+  }
+
+  private async persistPages({ groups, origin }: PageWrite) {
+    const tx = this.db.transaction(["checkpoint", "pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    try {
+      if (origin === "local") {
+        const schema = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA));
+        this.requireWritable(schema);
+      }
+      const st = tx.objectStore("pjournal");
+      for (const [key, updates] of groups) {
+        for (const u of updates) st.add({ doc: key, u });
+        if (origin === "local") this.queueLocal(tx, key, updates);
+      }
+      tx.commit?.();
+      await finished;
+    } catch (e) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await finished.catch(() => undefined);
+      throw e;
+    }
+  }
+
+  private refuseLocalPages(error: UnsupportedSchemaError) {
+    const refused = new Set<string>();
+    this.pageWrites = this.pageWrites.filter(write => {
+      if (write.origin === "remote") return true;
+      write.attempt?.reject(error);
+      for (const [key] of write.groups) refused.add(key);
+      return false;
+    });
+    this.notifySchema(error.schema);
+    this.o.onPagesRefused?.(refused);
+  }
+
+  private async persistPendingPages(generation: number) {
+    try {
+      while (generation === this.generation && this.pageWrites.length) {
+        const write = this.pageWrites[0]!;
+        try {
+          await this.persistPages(write);
+        } catch (e) {
+          if (generation !== this.generation) return;
+          if (e instanceof UnsupportedSchemaError) {
+            this.refuseLocalPages(e);
+            continue;
+          }
+          // Garder les lots, avec leurs frontières et leur ordre. Les commandes déjà en
+          // attente reçoivent l'erreur pour que leurs interfaces puissent proposer une reprise.
+          this.pageError = { cause: e };
+          for (const pending of this.pageWrites) {
+            pending.attempt?.reject(e);
+            pending.attempt = undefined;
+          }
+          throw e;
+        }
+        if (generation !== this.generation) return;
+        this.pageWrites.shift();
+        for (const [key, updates] of write.groups) this.pageChannel?.postMessage({ key, updates });
+        if (write.origin === "local") this.maintainOutbox(write.groups.reduce((total, [, updates]) => total + updates.length, 0));
+        write.attempt?.resolve();
+      }
+      if (generation === this.generation) this.pageError = undefined;
+    } finally {
+      this.pageFlushing = null;
+      if (generation === this.generation) {
+        this.updateSaveState();
+        this.o.onPageWritesSettled?.();
+      }
+    }
   }
 
   private queueLocal(tx: IDBTransaction, doc: string, updates: Uint8Array[]) {
@@ -673,14 +733,27 @@ export class Store {
     return [...keys].sort();
   }
 
-  async flushPages(): Promise<void> {
-    await this.pageChain;
+  flushPages(): Promise<void> {
+    if (this.pageFlushing) return this.pageFlushing;
+    if (!this.pageWrites.length) return Promise.resolve();
+    const generation = this.generation;
+    this.pageFlushing = Promise.resolve().then(() => this.persistPendingPages(generation));
+    this.updateSaveState();
+    return this.pageFlushing;
+  }
+
+  async flushAll(): Promise<void> {
+    await Promise.all([this.flush(), this.flushPages()]);
   }
 
   /** Efface le carnet stocké (« Vider le carnet »). Le core doit être remplacé par un neuf. */
   async clear(core: Core, keepLink = false): Promise<void> {
     this.generation++;
     this.pending = [];
+    for (const write of this.pageWrites) write.attempt?.reject(Error(stockage.pageChangee));
+    this.pageWrites = [];
+    this.bookError = this.pageError = undefined;
+    this.lastError = null;
     const tables = [...DOC_TABLES, ...SYNC_TABLES];
     const tx = this.db.transaction(tables, "readwrite", { durability: "strict" });
     const finished = done(tx);
@@ -704,11 +777,20 @@ export class Store {
   close() {
     this.channel?.close();
     this.pageChannel?.close();
+    this.channel = this.pageChannel = null;
     this.db.close();
   }
 
+  private updateSaveState() {
+    const error = this.bookError ?? this.pageError;
+    this.lastError = error ? error.cause : null;
+    if (error) this.setState("error", error.cause);
+    else if (this.pending.length || this.flushing || this.pageWrites.length || this.pageFlushing) this.setState("saving");
+    else this.setState(this.writable() ? "saved" : "idle");
+  }
+
   private setState(s: SaveState, e?: unknown) {
-    if (s === this.state && s !== "error") return;
+    if (s === this.state) return;
     this.state = s;
     this.o.onState?.(s, e);
   }

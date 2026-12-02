@@ -3,7 +3,7 @@
  * apparition du bloc, enregistré à chaque geste, rafraîchi quand un autre onglet dessine.
  */
 import { createPage, type PageCore, type PageItem } from "./core.ts";
-import { UnsupportedSchemaError, type Store, type UpdateOrigin } from "./store.ts";
+import type { Store, UpdateOrigin } from "./store.ts";
 import { stockage } from "./textes.ts";
 
 const CACHE_LIMIT = 16;
@@ -12,9 +12,7 @@ type Open = {
   status: "loading" | "ready" | "failed";
   loading: Promise<void>;
   inUse: number;
-  failedWrite?: boolean;
   items?: PageItem[];
-  unsaved?: Uint8Array[];
 };
 
 export class Pages {
@@ -69,14 +67,14 @@ export class Pages {
     this.schedulePrune();
   }
 
-  private schedulePrune() {
+  schedulePrune() {
     if (this.docs.size <= CACHE_LIMIT || this.pruneTimer !== undefined) return;
     // Laisser les continuations de lecture et les gestes déjà engagés démarrer avant d'évincer.
     this.pruneTimer = setTimeout(() => {
       this.pruneTimer = undefined;
       for (const [key, item] of this.docs) {
         if (this.docs.size <= CACHE_LIMIT) break;
-        if (this.visible.has(key) || item.status === "loading" || item.inUse || item.failedWrite || item.unsaved) continue;
+        if (this.visible.has(key) || item.status === "loading" || item.inUse || this.store.hasPendingPage(key)) continue;
         this.docs.delete(key);
         item.page.free();
       }
@@ -119,23 +117,23 @@ export class Pages {
     });
     const r = fn(...opened.map(o => o.page));
     for (const o of opened) o.items = undefined;
-    void this.whileInUse(opened, () => this.store.commitPages(opened.map((o, i) => [keys[i]!, o.page]))).catch(e => {
-      for (const [i, o] of opened.entries()) {
-        o.failedWrite = true;
-        this.reloadRefused(keys[i]!, o, e);
-      }
-    });
+    void this.whileInUse(opened, () => this.store.commitPages(opened.map((o, i) => [keys[i]!, o.page]))).catch(() => undefined);
     return r;
   }
 
-  private reloadRefused(key: string, o: Open, error: unknown) {
-    if (!(error instanceof UnsupportedSchemaError) || this.docs.get(key) !== o) return;
-    this.docs.delete(key);
-    o.page.free();
-    const saved = this.open(key);
-    void saved.loading.then(() => {
-      if (this.docs.get(key) === saved && saved.page.isEmpty()) this.onChange(key);
-    }).catch(() => undefined);
+  reloadRefused(keys: ReadonlySet<string>) {
+    for (const key of keys) {
+      const o = this.docs.get(key);
+      if (!o) continue;
+      this.docs.delete(key);
+      const free = () => o.page.free();
+      if (o.status === "loading") void o.loading.then(free, free);
+      else free();
+      const saved = this.open(key);
+      void saved.loading.then(() => {
+        if (this.docs.get(key) === saved && saved.page.isEmpty()) this.onChange(key);
+      }).catch(() => undefined);
+    }
   }
 
   /** Une commande qui doit confirmer l'écriture avant de passer à l'étape suivante. */
@@ -146,11 +144,11 @@ export class Pages {
     this.store.requireWritable(o.page.schema());
     if (!fn(o.page)) return false;
     o.items = undefined;
-    const updates = [...(o.unsaved ?? []), ...o.page.takeUpdates()];
-    o.unsaved = updates;
-    try { await this.whileInUse([o], () => this.store.appendPage(key, updates)); }
-    catch (e) { this.reloadRefused(key, o, e); throw e; }
-    o.unsaved = undefined;
+    await this.whileInUse([o], async () => {
+      await this.store.commitPage(key, o.page);
+      if (this.store.hasPendingPage(key)) await this.store.flushPages();
+      if (this.docs.get(key) !== o) throw Error(stockage.pageChangee);
+    });
     this.onChange(key);
     return true;
   }
@@ -229,9 +227,6 @@ export class Pages {
       if (this.docs.get(key) !== o) return;
       await this.store.appendPage(key, [update], origin);
       if (this.docs.get(key) === o && o.status === "ready") this.onChange(key);
-    }).catch(e => {
-      o.failedWrite = true;
-      throw e;
     });
   }
 

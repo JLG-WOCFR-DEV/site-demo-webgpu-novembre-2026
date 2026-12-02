@@ -29,37 +29,84 @@ async function countRows(name: string, table: string) {
 }
 
 describe("store", () => {
-  test("l’éviction protège les pages affichées et les écritures jusqu’à leur confirmation", async () => {
+  test("l’éviction protège les pages affichées et les écritures jusqu’à leur confirmation", async t => {
     const book = await core();
     const { store } = await Store.open(book, { name: fresh(), broadcast: false });
     const pages = new Pages(store, () => undefined);
     const key = (n: number) => `day:2031-03-${String(n).padStart(2, "0")}`;
     const turn = () => new Promise(resolve => setTimeout(resolve, 0));
-    const original = store.commitPages.bind(store);
+    const add = IDBObjectStore.prototype.add;
+    const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+      if (this.name === "pjournal" && args[0].doc === key(3)) throw Error("quota");
+      return add.apply(this, args);
+    });
     try {
       pages.setVisible([key(1)]);
       await pages.readyTogether([key(1), key(2), key(3)]);
-      let finish!: () => void;
-      const disk = new Promise<void>(resolve => { finish = resolve; });
-      let pending: Promise<void> | undefined;
-      store.commitPages = docs => pending = disk.then(() => original(docs));
       pages.mutate(key(2), p => p.addSticker("pomme", "", 1, 1, 200, 0, 1));
-      store.commitPages = () => Promise.reject(new Error("quota"));
       pages.mutate(key(3), p => p.addSticker("pomme", "", 1, 1, 200, 0, 1));
+      assert.ok(store.hasPendingPage(key(2)) && store.hasPendingPage(key(3)));
+      await assert.rejects(store.flushPages(), /quota/);
+      assert.equal(pages.items(key(3)).length, 1);
       for (let i = 4; i <= 25; i++) await pages.ready(key(i));
       await turn();
       assert.equal(pages.cacheSize, 16);
-      assert.ok(pages.isReady(key(1)) && pages.isReady(key(2)) && pages.isReady(key(3)));
+      assert.ok(pages.isReady(key(1)) && pages.isReady(key(3)));
+      assert.equal(pages.isReady(key(2)), false);
       assert.equal(pages.isReady(key(4)), false);
-      finish();
-      await pending;
+      fault.mock.restore();
+      await store.flushPages();
       await pages.ready(key(26));
       await turn();
-      assert.equal(pages.isReady(key(2)), false);
-      assert.equal(pages.items(key(3)).length, 1);
-      await pages.ready(key(2));
-      assert.equal(pages.items(key(2)).length, 1);
+      assert.equal(pages.isReady(key(3)), false);
+      await pages.readyTogether([key(2), key(3)]);
+      for (const k of [key(2), key(3)]) assert.equal(pages.items(k).length, 1);
     } finally { pages.reset(store); store.close(); book.free(); }
+  });
+
+  test("la reprise garde un déplacement atomique et envoie chaque geste une seule fois", async t => {
+    const name = fresh(), book = await core();
+    const { store } = await Store.open(book, { name, broadcast: false });
+    const source = createPage(), destination = createPage(), next = createPage(), read = createPage();
+    const from = "day:2031-02-01", to = "day:2031-02-02", later = "day:2031-02-03";
+    try {
+      const sticker = source.addSticker("pomme", "", 1, 1, 200, 0, 1);
+      await store.commitPage(from, source);
+      source.deleteItem(sticker);
+      destination.addSticker("pomme", "", 2, 1, 200, 0, 1);
+      next.addSticker("pomme", "", 3, 1, 200, 0, 1);
+      const add = IDBObjectStore.prototype.add;
+      const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+        const request = add.apply(this, args);
+        if (this.name === "pjournal" && args[0].doc === to) throw Error("quota");
+        return request;
+      });
+      const move = store.commitPages([[from, source], [to, destination]]);
+      const another = store.commitPage(later, next);
+      await Promise.all([assert.rejects(move, /quota/), assert.rejects(another, /quota/)]);
+      assert.deepEqual(await store.pageKeys(), [from]);
+      assert.equal(await countRows(name, "pjournal"), 1);
+      assert.equal(await countRows(name, "sync_outbox"), 1);
+      await store.loadPage(from, read);
+      assert.equal(read.items().length, 1);
+
+      book.add(dayPlace("2031-02-01"), { kind: "note", text: "Une note écrite entre deux tentatives" });
+      store.commit();
+      await store.flush();
+      assert.equal(store.state, "error");
+      assert.match(String(store.lastError), /quota/);
+
+      fault.mock.restore();
+      await Promise.all([store.flushAll(), store.flushAll()]);
+      assert.equal(store.state, "saved");
+      assert.deepEqual(await store.pageKeys(), [from, to, later]);
+      assert.equal(await countRows(name, "pjournal"), 4);
+      assert.equal(await countRows(name, "sync_outbox"), 5);
+      await store.loadPage(from, read);
+      assert.equal(read.items().length, 0);
+      await store.loadPage(to, read);
+      assert.equal(read.items().length, 1);
+    } finally { for (const doc of [source, destination, next, read, book]) doc.free(); store.close(); }
   });
 
   test("les lectures de fond gardent seulement les pages ouvertes dans le cache", async () => {
@@ -92,22 +139,33 @@ describe("store", () => {
     } finally { pages.reset(store); source.free(); store.close(); book.free(); }
   });
 
-  test("la page attend sa lecture et une fiche future bloque les autres onglets sans bloquer la réception", async () => {
+  test("un nouveau schéma refuse les écritures locales en attente sans bloquer la réception", async t => {
     const name = fresh(), one = await core(), two = await core();
     const a = (await Store.open(one, { name, broadcast: false })).store;
-    const b = (await Store.open(two, { name, broadcast: false })).store;
+    const b = (await Store.open(two, { name, broadcast: false, onPagesRefused: keys => pages.reloadRefused(keys) })).store;
     const pages = new Pages(b, () => undefined), key = "day:2026-12-01";
     const source = createPage();
     try {
       assert.throws(() => pages.mutate(key, () => assert.fail("page pas encore chargée")), /se charge/);
       await pages.ready(key);
+      const add = IDBObjectStore.prototype.add;
+      const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+        if (this.name === "pjournal") throw Error("quota");
+        return add.apply(this, args);
+      });
+      pages.mutate(key, p => p.addSticker("pomme", "", 1, 1, 200, 0, 1));
+      await assert.rejects(b.flushPages(), /quota/);
+      assert.equal(pages.items(key).length, 1);
+      fault.mock.restore();
       source.addSticker("pomme", "", 1, 1, 200, 0, 1);
       const version = one.supportedSchema() + 1;
       const revision = await a.commitSync({ expected: null, bytes: Uint8Array.of(1), schema: version });
       assert.ok(revision);
       assert.equal(two.writable(), true, "le second onglet n’a reçu aucun message");
-      await assert.rejects(b.appendPage(key, source.takeUpdates()), /schéma/);
+      await b.flushPages();
       assert.equal(two.schema(), version);
+      assert.equal(b.hasPendingPage(key), false);
+      assert.deepEqual(await pages.readItems(key), []);
       assert.equal(await countRows(name, "pjournal"), 0);
 
       await a.commitSync({ expected: revision, bytes: Uint8Array.of(2), received: [{ id: "photo", updates: [{ doc: key, bytes: source.encodeState() }] }] });
