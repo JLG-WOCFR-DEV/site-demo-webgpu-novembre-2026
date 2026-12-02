@@ -1024,6 +1024,7 @@ export const interfaceCarnet = {
   leStyletEcritPartout: "Le stylet écrit partout",
   lireLaDeclarationEtSignalerUnProbleme: "Lire la déclaration et signaler un problème",
   lumiereDeLHeure: "Lumière de l’heure",
+  sonsDuCarnet: "Sons du carnet",
   masquerCeBandeau: "Masquer ce bandeau",
   menuDeLaPage: "Menu de la page",
   navigation: "Navigation",

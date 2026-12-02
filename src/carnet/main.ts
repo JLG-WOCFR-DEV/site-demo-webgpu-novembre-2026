@@ -39,6 +39,7 @@ import "./style.css";
 import { registerPwa } from "./pwa.ts";
 import { setMotionLevel } from "../motion-scale.ts";
 import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./light.ts";
+import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, sealBackup } from "./vault-ui.ts";
@@ -87,6 +88,7 @@ document.addEventListener("pointerdown", ev => {
 });
 const title = $("#cn-title");
 const opening = dailyOpening();
+const sounds = paperSounds();
 const fLong = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
 
 let core: Core;
@@ -104,6 +106,7 @@ const updateBook = bindBook(
   spread,
   month => themeFor(month, monthTheme(core, month)),
   day => {
+    if (ctx.view !== "month" || ctx.cur !== day) sounds.play("page");
     void openView("month", day);
     title.scrollIntoView({ block: "start" });
   },
@@ -669,6 +672,7 @@ async function openReview(month: string, task = "") {
       remember: (id) => lsSet(reviewCursor, `${month}:${id}`),
       finish: async () => {
         if (readOnly) return true;
+        sounds.prepare();
         const notebook = core;
         const savedStore = store;
         const day = `${month}-01`;
@@ -689,10 +693,13 @@ async function openReview(month: string, task = "") {
         if (finished) {
           if (!$("#cn-settings").hidden) $("#cn-settings-close").click();
           void openView("month", `${addMonths(month, 1)}-01`);
-          if (sealVisible) toast(revue.sceauPose, { label: revue.voirLeMoisRange, run: () => {
-            void openView("month", `${month}-01`);
-            title.scrollIntoView({ block: "start" });
-          } });
+          if (sealVisible) {
+            sounds.play("stamp");
+            toast(revue.sceauPose, { label: revue.voirLeMoisRange, run: () => {
+              void openView("month", `${month}-01`);
+              title.scrollIntoView({ block: "start" });
+            } });
+          }
         }
       },
     });
@@ -791,7 +798,7 @@ spread.addEventListener("click", (ev) => {
   const e = core.get(id);
   if (!e || row?.dataset.key?.startsWith("d:")) return;
   if (a.dataset.act === "cycle" && e.kind === "task") {
-    act(() => core.cycleState(id));
+    if (act(() => core.cycleState(id)) === "done") sounds.play("check");
   } else if (a.dataset.act === "migrate") {
     // Déplacer vers… : un menu plutôt qu'un glisser-déposer (clavier, TalkBack, doigt).
     openMoveMenu(a, moveChoices(e.place, ctx.now, core.collections()), (to) => moveEntry(id, to));
@@ -1034,6 +1041,7 @@ function step(n: number) {
         : ctx.view === "year"
           ? `${Number(ctx.cur.slice(0, 4)) + n}-${ctx.cur.slice(5, 7)}-01`
           : addDays(ctx.cur, n);
+  sounds.play("page");
   void openView(ctx.view, cur);
 }
 $("#prev").addEventListener("click", () => step(-1));
@@ -1044,6 +1052,7 @@ const stopTurn = bindPaperTurn(
   (progress, y) => engine?.fold?.(progress, y),
   step,
   () => Boolean(engine?.fold),
+  sounds.prepare,
 );
 bindQuietDesk(pageMenu, $("#cn-desk-enter"), $("#cn-desk-exit"), spread, active => {
   stopTurn();
@@ -2215,10 +2224,14 @@ async function boot() {
   });
   store = opened.store;
   pages = new Pages(store, (key) => decor?.refresh(key));
-  decor = new Decor(spread, { pages, today, toast, readOnly: () => readOnly, sky: day => {
-    const weather = core.weather(day, day)[0] ?? weatherOf(day);
-    return weather ? describe(weather.code).sky : "";
-  } });
+  decor = new Decor(spread, {
+    pages, today, toast, readOnly: () => readOnly,
+    stampPlaced: () => sounds.play("stamp"),
+    sky: day => {
+      const weather = core.weather(day, day)[0] ?? weatherOf(day);
+      return weather ? describe(weather.code).sky : "";
+    },
+  });
   $("#cn-stickers").addEventListener("click", () => decor!.toggleTray());
   $("#cn-draw").addEventListener("click", () => decor!.toggleDraw());
   initShell({
@@ -2335,6 +2348,7 @@ async function boot() {
   (window as unknown as { __carnet: object }).__carnet = { get core() { return core; }, get store() { return store; }, ctx, get presse() { return engine; }, get decor() { return decor; }, autoVersion, replaceWith };
 }
 
+bindSoundSetting();
 const refreshPaperLight = startLight();
 try {
   await boot();
@@ -2384,6 +2398,29 @@ void started.then((p) => {
   tick();
   setInterval(tick, 500);
 });
+
+function bindSoundSetting() {
+  const button = $("#cn-sounds");
+  if (typeof AudioContext !== "function") {
+    button.hidden = true;
+    return;
+  }
+  const key = "carnet.sons";
+  let enabled = false;
+  const apply = (on: boolean) => {
+    enabled = on;
+    sounds.setEnabled(on);
+    button.setAttribute("aria-pressed", String(on));
+  };
+  apply(lsGet(key) === "oui");
+  button.addEventListener("click", () => {
+    apply(!enabled);
+    lsSet(key, enabled ? "oui" : "non");
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === key || event.key === null) apply(lsGet(key) === "oui");
+  });
+}
 
 /* ───── Papier éclairé : météo et lumière du jour (P15-D) ───── */
 function startLight() {

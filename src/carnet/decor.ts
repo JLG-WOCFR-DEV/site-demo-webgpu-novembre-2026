@@ -46,6 +46,7 @@ export type DecorHooks = {
   pages: Pages;
   today: () => string;
   sky: (day: string) => string;
+  stampPlaced: () => void;
   toast: (msg: string, action?: { label: string; run: () => void }) => void;
   readOnly: () => string | null;
 };
@@ -784,6 +785,7 @@ export class Decor {
       this.select(key, id);
       this.refresh(key);
       this.focusSticker(key, id);
+      this.h.stampPlaced();
       this.h.toast(dessin.tamponPose, { label: commun.annuler, run: () => {
         if (!this.guard()) return;
         this.h.pages.mutate(key, p => p.deleteItem(id));

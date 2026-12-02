@@ -7,6 +7,7 @@ export function bindPaperTurn(
   paint: (x: number, y: number) => void,
   turn: (dir: number) => void,
   canFold: () => boolean,
+  prepareTurn: () => void,
 ) {
   let drag: { id: number; x: number; y: number; side: number; progress: number } | null = null;
   let raf = 0;
@@ -78,6 +79,7 @@ export function bindPaperTurn(
       if (goal) turn(side);
       return;
     }
+    if (goal) prepareTurn();
     const start = performance.now();
     const spring = solveSpring(0.26, 1, 1, 0);
     const settle = (now: number) => {

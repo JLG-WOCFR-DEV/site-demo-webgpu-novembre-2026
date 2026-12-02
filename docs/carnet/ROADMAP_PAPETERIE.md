@@ -121,6 +121,10 @@ Le dessin lunaire indique la phase approximative de la date affichée dans Jour 
 - **E1 Rendu hors écran** d'une double page quelconque (prérequis du film, du grammage et du livre PDF).
 - **E2 Film de l'année** : défilement des pages avec le pli, export WebM ; mémoire bornée, annulable.
 - **E3 Son** : trois gestes (page, coche, tampon), bruit filtré, réglage coupé par défaut.
+  **Livré.** « Sons du carnet » se règle dans « Cet appareil » et fonctionne hors ligne. Un feuillet
+  froissé accompagne le changement de page, un trait de crayon marque une tâche terminée et un choc
+  mat ponctue la pose d'un tampon ou du sceau mensuel. Les sons sont synthétisés sur l'appareil.
+  [Réglages avant](p15/sons-avant.png), [réglage livré](p15/sons-apres.png).
 
 ## 3. Ordre et portes
 

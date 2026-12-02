@@ -18,6 +18,7 @@ import { testMemories } from "./carnet-e2e-memory.mjs";
 import { testBook } from "./carnet-e2e-book.mjs";
 import { testPhotoPrint } from "./carnet-e2e-photo-print.mjs";
 import { testStamps } from "./carnet-e2e-stamps.mjs";
+import { testSounds } from "./carnet-e2e-sounds.mjs";
 import { testWashi } from "./carnet-e2e-washi.mjs";
 import { testRepeats } from "./carnet-e2e-repetitions.mjs";
 import { chromium, devices } from "playwright";
@@ -1477,6 +1478,8 @@ await step("Ce jour-là : trois ans, jour bissextile, humeur, météo et reprise
 await step("bureau dégagé : plein écran, écriture, navigation clavier et sortie tactile", () => testQuietDesk(b, url));
 
 await step("lumière du papier : météo, phase de lune, réglage et reprise hors ligne", () => testDaylight(b, url));
+
+await step("sons du carnet : page, coche, tampon, silence par défaut et reprise hors ligne", () => testSounds(b, url));
 
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });
