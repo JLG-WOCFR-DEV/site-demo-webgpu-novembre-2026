@@ -15,12 +15,36 @@ import { documentTitle, importLinks } from "./import-links.ts";
 
 const enc = new TextEncoder(),
   limit = 64 * 1024 * 1024;
-const clean = (s: string) =>
+const filenameText = (s: string) =>
   s
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
-    .replace(/[. ]+$/, "")
-    .slice(0, 100) || "Page";
-type Source = { path: string; body: string; rows?: string[][]; page?: string };
+    .replace(/[. ]+$/, "");
+const clean = (s: string) =>
+  [...filenameText(s.normalize("NFC")).replace(/^\.+/, "")].slice(0, 55).join("") || "Page";
+const caption = (name: string) => name.replace(/[\r\n]+/g, " ")
+  .replace(/[&<>\[\]]/g, (char) => `&#${char.charCodeAt(0)};`)
+  .replace(/[\\*#`~_]/g, "\\$&");
+type Source = { path: string; body: string; rows?: string[][]; page?: string; header?: ReturnType<typeof readPageHeader> };
+
+const pageHeader = /^<!-- carnet-page:v1 (\S+) -->\r?\n# [^\r\n]*\r?\n(?:\r?\n)?/;
+
+function readPageHeader(path: string, body: string) {
+  if (!/\.(md|markdown)$/i.test(path)) return;
+  const header = pageHeader.exec(body);
+  if (header) {
+    try {
+      const title = decodeURIComponent(header[1]!);
+      if (title.trim()) return { title, content: body.slice(header[0].length) };
+    } catch { return; }
+  }
+  // Les premiers ZIP Carnet utilisaient un titre brut et des fichiers à plat.
+  const legacy = /^Pages\/([^/]+)-[0-7][0-9A-HJKMNP-TV-Z]{25}\.md$/.exec(path);
+  const heading = legacy && /^# ([^\r\n]+)\r?\n\r?\n/.exec(body);
+  if (heading && (filenameText(heading[1]!).slice(0, 100) || "Page") === legacy![1]) {
+    return { title: heading[1]!, content: body.slice(heading[0].length) };
+  }
+}
+
 const hashText = async (s: string) =>
   Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))),
@@ -52,7 +76,7 @@ export async function planImport(core: Core, files: File[]) {
           ? importRows(body, "json")
           : undefined;
       if (rows && !rows.length) throw Error(portage.vide);
-      sources.push({ path, body, rows });
+      sources.push({ path, body, rows, header: readPageHeader(path, body) });
     } catch (e) {
       report.push(path + " · " + String(e));
     }
@@ -84,7 +108,7 @@ export async function planImport(core: Core, files: File[]) {
       }
       stage.dismiss(marker);
       if (!/\.json$/i.test(src.path)) {
-        src.page = stage.createCollection(documentTitle(src.path));
+        src.page = stage.createCollection(src.header?.title ?? documentTitle(src.path));
         links.add(src.page, src.path);
       } else src.page = "";
     }
@@ -148,7 +172,7 @@ export async function planImport(core: Core, files: File[]) {
           }
         } else {
           const html = /\.html?$/i.test(src.path);
-          for (const b of stage.readClipboard(src.body, html)) {
+          for (const b of stage.readClipboard(src.header?.content ?? src.body, html)) {
             if (!b.text && b.block !== "divider") continue;
             const entry = stage.add(place, { kind: "note", text: b.text });
             if (b.block) stage.setBlockType(entry, b.block);
@@ -169,16 +193,28 @@ export async function planImport(core: Core, files: File[]) {
 }
 
 const quote = (s: string) => '"' + s.replaceAll('"', '""') + '"';
+
+function relativeLink(from: string, to: string) {
+  const dir = from.split("/").slice(0, -1), dest = to.split("/");
+  let common = 0;
+  while (common < dir.length && dir[common] === dest[common]) common++;
+  return "../".repeat(dir.length - common) + dest.slice(common).map((part) =>
+    encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29"),
+  ).join("/");
+}
+
 export function markdownArchive(core: Core, month: string) {
   const files: { name: string; data: Uint8Array }[] = [];
   const add = (name: string, text: string) =>
     files.push({ name, data: enc.encode(text) });
   const collections = core.collections();
-  const filenames = new Map(
-    collections.map((c) => [c.id, clean(c.name) + "-" + c.id + ".md"]),
-  );
-  const names = new Map(collections.map((c) => [c.id, c.name]));
-  const md = (e: Entry) => {
+  const paths = new Map<string, string>();
+  for (const c of collections) {
+    const parent = c.parent && paths.get(c.parent);
+    paths.set(c.id, `${parent || "Pages"}/${clean(c.name)}-${c.id}`);
+  }
+  const labels = new Map(collections.map((c) => [c.id, caption(c.name)]));
+  const md = (e: Entry, from: string) => {
     const targets = new Set([
       e.options?.page,
       ...(e.spans || []).map((s) => s.marks.page),
@@ -186,19 +222,10 @@ export function markdownArchive(core: Core, month: string) {
     const links: string[] = [];
     for (const id of targets) {
       if (!id) continue;
-      const filename = filenames.get(id);
-      if (filename) {
-        const label = names.get(id)!.replace(/[\\[\]]/g, "\\$&");
-        links.push(
-          "[↗ " +
-            label +
-            "](../Pages/" +
-            encodeURIComponent(filename)
-              .replaceAll("(", "%28")
-              .replaceAll(")", "%29") +
-            ")",
-        );
-      }
+      const path = paths.get(id);
+      if (!path) continue;
+      const label = labels.get(id)!;
+      links.push(`[↗ ${label}](${relativeLink(from, path + ".md")})`);
     }
     const b: ClipBlock = {
       text: e.text,
@@ -210,17 +237,15 @@ export function markdownArchive(core: Core, month: string) {
       (e.kind === "task" ? (e.state === "done" ? "- [x] " : "- [ ] ") : "") +
       (e.time ? e.time + " " : "") +
       text +
-      (links.length ? " " + links.join(" ") : "")
+      (links.length ? "\n\n" + links.join(" ") : "")
     );
   };
   for (const c of collections) {
-    const name = "Pages/" + clean(c.name) + "-" + c.id;
+    const path = paths.get(c.id)! + ".md";
     add(
-      name + ".md",
-      "# " +
-        c.name +
-        "\n\n" +
-        (core.collectionView(c.id)?.lines || []).map(md).join("\n\n") +
+      path,
+      `<!-- carnet-page:v1 ${encodeURIComponent(c.name)} -->\n# ${labels.get(c.id)}\n\n` +
+        (core.collectionView(c.id)?.lines || []).map((e) => md(e, path)).join("\n\n") +
         "\n",
     );
     const spec = core.dbSpec(c.id);
@@ -244,7 +269,7 @@ export function markdownArchive(core: Core, month: string) {
       if (offset >= result.total || !result.rows.length) break;
     }
     add(
-      name + ".csv",
+      `Bases/${clean(c.name)}-${c.id}.csv`,
       rows.map((r) => r.map(quote).join(",")).join("\r\n") + "\r\n",
     );
   }
@@ -255,7 +280,7 @@ export function markdownArchive(core: Core, month: string) {
     const group = journal.get(key) || [];
     group.push(
       (e.place.scope !== "day" && e.place.day ? e.place.day + " · " : "") +
-        md(e),
+        md(e, "Journal/" + clean(key) + ".md"),
     );
     journal.set(key, group);
   }

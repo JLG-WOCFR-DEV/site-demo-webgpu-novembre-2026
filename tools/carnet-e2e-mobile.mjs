@@ -37,12 +37,20 @@ try {
   await page.waitForFunction(()=>window.__carnet.core.repeats().some(r=>r.text==="Agenda hors ligne"));
   assert.equal(await page.evaluate(()=>window.__carnet.core.all().some(e=>e.text==="Agenda hors ligne")),false);
   await checkImportWrites(page, context, origin);
-  await page.evaluate(() =>
+  await page.evaluate(async () => {
+    const { core, store } = window.__carnet;
+    const parent = core.createCollection("L’atelier (été)");
+    const child = core.createCollection(".Plans du soir");
+    core.movePage(child, parent, null);
+    const entry = core.add({ scope: "collection:" + child, day: null }, { kind: "note", text: "Revenir à l’atelier" });
+    core.formatText(entry, 0, "Revenir à l’atelier".length, "page", parent);
+    core.add({ scope: "collection:" + parent, day: null }, { kind: "note", text: "Bienvenue dans l’archive" });
+    await store.commit();
     Object.defineProperty(navigator, "canShare", {
       value: () => false,
       configurable: true,
-    }),
-  );
+    });
+  });
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.click("#cn-export-md"),
@@ -50,6 +58,7 @@ try {
   assert.match(download.suggestedFilename(), /^carnet-pages-.*\.zip$/);
   const archive = await readFile(await download.path());
   assert.ok(archive.includes(Buffer.from("Journal/2026-03-19.md")));
+  await checkArchiveRoundTrip(browser, origin, download.suggestedFilename(), archive);
   await page.evaluate(
     () =>
       (window.print = () => {
@@ -200,6 +209,28 @@ try {
 } finally {
   await browser?.close();
   await server.close();
+}
+
+async function checkArchiveRoundTrip(browser, origin, name, buffer) {
+  const context = await browser.newContext(devices["Pixel 7"]);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin + "/carnet.html?vue=jour");
+    await page.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.locator("#cn-doc-files").setInputFiles({ name, mimeType: "application/zip", buffer });
+    await page.waitForFunction(() => document.querySelector("#cn-import-report").textContent.includes("Plans du soir"));
+    const pages = await page.evaluate(() => window.__carnet.core.collections());
+    const parent = pages.find(p => p.name === "L’atelier (été)");
+    const child = pages.find(p => p.name === ".Plans du soir");
+    assert.equal(child.parent, parent.id);
+    await page.goto(origin + "/carnet.html?page=" + child.id);
+    const link = page.locator(".cn-colpage .cn-text a[data-block-page]");
+    assert.equal(await link.getAttribute("data-block-page"), parent.id);
+    await link.click();
+    await page.locator(".cn-colpage .cn-text", { hasText: "Bienvenue dans l’archive" }).waitFor();
+    console.log("ok   aller-retour du ZIP hors ligne · titres, sous-page et lien vers son parent");
+  } finally { await context.close(); }
 }
 
 async function checkSplitImport(page, origin) {

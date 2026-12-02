@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createCore } from "./core.ts";
+import { collectionPlace, createCore, dayPlace } from "./core.ts";
 import { planImport, markdownArchive } from "./portability.ts";
 import { dueTasks } from "./mobile-tools.ts";
 import { unzip, zip } from "./backup.ts";
@@ -101,7 +101,7 @@ test("P14 · archive Notion, liens Obsidian, HTML, journal JSON et réimportatio
     assert.ok(
       new TextDecoder()
         .decode(atlas[1])
-        .includes("../Pages/Lecture-" + get("Lecture") + ".md"),
+        .includes(`Atlas-${get("Atlas")}/Lecture-${get("Lecture")}.md`),
     );
     const day = "2026-12-01",
       at = new Date(day + "T09:00").getTime();
@@ -115,6 +115,70 @@ test("P14 · archive Notion, liens Obsidian, HTML, journal JSON et réimportatio
   } finally {
     core.free();
   }
+});
+
+test("P14 · un ZIP Markdown Carnet retrouve ses titres, son arborescence et ses liens", async () => {
+  const wasm = await readFile(new URL("./wasm/carnet_bg.wasm", import.meta.url));
+  const original = await createCore(wasm), reopened = await createCore(wasm);
+  try {
+    const root = original.createCollection(".Atlas #1 (été) %");
+    const left = original.createCollection("Lecture [soir]");
+    const right = original.createCollection("Lecture [soir]");
+    const leaf = original.createCollection("Carnet\nintime");
+    const outside = original.createCollection("Autre atlas");
+    original.movePage(left, root, null);
+    original.movePage(right, outside, null);
+    original.movePage(leaf, left, null);
+    original.enableDatabase(root);
+    const link = (place: ReturnType<typeof collectionPlace>, text: string, target: string) => {
+      const id = original.add(place, { kind: "note", text });
+      original.formatText(id, 0, text.length, "page", target);
+      return id;
+    };
+    link(collectionPlace(root), "Emprunter ce chemin", left);
+    const code = link(collectionPlace(leaf), "une();\ndeux();", outside);
+    original.setBlockType(code, "code");
+    link(collectionPlace(right), "Remonter à l’atlas", root);
+    original.add(collectionPlace(left), { kind: "note", text: "Première lecture" });
+    link(dayPlace("2026-12-01"), "Depuis le journal", leaf);
+
+    const bytes = markdownArchive(original, "2026-12");
+    const files = await unzip(bytes);
+    const parentDir = `Pages/Atlas #1 (été) %-${root}`;
+    const childDir = `${parentDir}/Lecture [soir]-${left}`;
+    assert.ok(files.has(parentDir + ".md"));
+    assert.ok(files.has(childDir + ".md"));
+    assert.ok(files.has(`${childDir}/Carnet_intime-${leaf}.md`));
+    assert.ok(files.has(`Bases/Atlas #1 (été) %-${root}.csv`));
+    const archive = new File([bytes as BlobPart], "carnet-pages.zip");
+    const apply = async (file: File) => {
+      const { update, report } = await planImport(reopened, [file]);
+      reopened.apply([update]);
+      return report;
+    };
+    assert.ok((await apply(archive)).every(line => !line.includes("en attente")));
+    const pages = reopened.collections();
+    const atlas = pages.find(p => p.name === ".Atlas #1 (été) %")!;
+    const other = pages.find(p => p.name === "Autre atlas")!;
+    const reading = pages.find(p => p.name === "Lecture [soir]" && p.parent === atlas.id)!;
+    const otherReading = pages.find(p => p.name === "Lecture [soir]" && p.parent === other.id)!;
+    const intimate = pages.find(p => p.name === "Carnet\nintime" && p.parent === reading.id)!;
+    const links = (id: string) => reopened.collectionView(id)!.lines.flatMap(e =>
+      e.spans?.flatMap(span => span.marks.page ? [span.marks.page] : []) ?? []);
+    assert.deepEqual(links(atlas.id), [reading.id]);
+    assert.deepEqual(links(otherReading.id), [atlas.id]);
+    assert.deepEqual(links(intimate.id), [other.id]);
+    assert.deepEqual(links(pages.find(p => p.name === "2026-12-01")!.id), [intimate.id]);
+    assert.deepEqual(reopened.collectionView(reading.id)!.lines.map(e => e.text), ["Première lecture"]);
+    assert.equal(reopened.collectionView(intimate.id)!.lines.find(e => e.block === "code")?.text, "une();\ndeux();");
+    await apply(archive);
+    assert.deepEqual(reopened.collections(), pages);
+
+    const legacy = `Pages/Vieil atlas-${root}.md`;
+    await apply(bundle({ [legacy]: "# Vieil atlas\n\n## Une note d’époque\n" }));
+    const restored = reopened.collections().find(p => p.name === "Vieil atlas")!;
+    assert.deepEqual(reopened.collectionView(restored.id)!.lines.map(e => e.text), ["Une note d’époque"]);
+  } finally { original.free(); reopened.free(); }
 });
 
 const bundle = (files: Record<string, string>) => new File([
