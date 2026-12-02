@@ -34,8 +34,9 @@ export function moveChoices(from: Place, now: Day, cols: Collection[]): MoveChoi
 }
 
 let open: { close: () => void } | null = null;
+type PickMove = (place: Place, pointer: boolean) => void;
 
-function chooseDay(anchor: HTMLElement, pick: (p: Place) => void) {
+function chooseDay(anchor: HTMLElement, pick: PickMove) {
   const dialog = el("dialog", "cn-move-dialog");
   dialog.dataset.glIgnore = "";
   dialog.setAttribute("aria-labelledby", "cn-move-day-title");
@@ -54,12 +55,14 @@ function chooseDay(anchor: HTMLElement, pick: (p: Place) => void) {
   cancel.onclick = () => dialog.close();
   const move = el("button", "cn-btn", deplacement.deplacer);
   move.type = "submit";
+  let pointer = false;
+  move.onclick = ev => { pointer = ev.detail > 0; };
   actions.append(cancel, move);
   form.append(label, actions);
   form.onsubmit = (ev) => {
     ev.preventDefault();
     dialog.close();
-    pick({ scope: "day", day: date.value });
+    pick({ scope: "day", day: date.value }, pointer);
   };
   dialog.onclose = () => {
     dialog.remove();
@@ -71,7 +74,7 @@ function chooseDay(anchor: HTMLElement, pick: (p: Place) => void) {
 }
 
 /** Ouvre le menu sous `anchor` ; `pick` reçoit la place choisie. */
-export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (p: Place) => void) {
+export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: PickMove) {
   open?.close();
   const menu = document.createElement("div");
   menu.className = "cn-move";
@@ -79,7 +82,7 @@ export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (
   menu.setAttribute("aria-label", deplacement.deplacerVers);
   menu.dataset.glIgnore = "";
   const items: HTMLElement[] = [];
-  const add = (label: string, hint: string | undefined, run: () => void) => {
+  const add = (label: string, hint: string | undefined, run: (event: MouseEvent) => void) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "cn-move-item";
@@ -98,9 +101,9 @@ export function openMoveMenu(anchor: HTMLElement, choices: MoveChoice[], pick: (
     return b;
   };
   for (const c of choices) {
-    add(c.label, c.hint, () => {
+    add(c.label, c.hint, ev => {
       close();
-      pick(c.place);
+      pick(c.place, ev.detail > 0);
     });
   }
   const pickDay = add(deplacement.choisirDate, undefined, () => {

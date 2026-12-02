@@ -307,14 +307,14 @@ kbd {
 .cn-bullet:disabled {
   cursor: default;
 }
-.cn-check {
+:is(.cn-check, .cn-departure-arrow) {
   display: block;
   width: 14px;
   height: 14px;
   margin: auto;
   pointer-events: none;
 }
-.cn-check path {
+:is(.cn-check, .cn-departure-arrow) path {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -349,10 +349,16 @@ kbd {
   background: var(--hover);
 }
 .state-done .cn-text,
-.state-migrated .cn-text,
 .state-cancelled .cn-text {
   color: var(--ink-soft);
 }
+.cn-row.state-migrated {
+  --cn-departure-offset: 12px;
+  --cn-departure-opacity: .82;
+  margin-inline-start: var(--cn-departure-offset);
+  opacity: var(--cn-departure-opacity);
+}
+.cn-row.state-migrated :is(.cn-mark, .cn-time) { color: var(--ink); }
 .state-cancelled {
   opacity: 0.6;
 }

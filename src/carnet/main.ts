@@ -42,7 +42,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS } from "./mood.ts";
-import { playTaskInk } from "./task-ink.ts";
+import { playDeparture, playTaskInk } from "./line-ink.ts";
 import { askPhrase, isSealed, openBackup, reopenVault, rotateVault, sealBackup } from "./vault-ui.ts";
 import type { RotationControl } from "./device-sync.ts";
 import { createTemplatedCollection } from "./templates.ts";
@@ -860,7 +860,7 @@ spread.addEventListener("click", (ev) => {
     }
   } else if (a.dataset.act === "migrate") {
     // Déplacer vers… : un menu plutôt qu'un glisser-déposer (clavier, TalkBack, doigt).
-    openMoveMenu(a, moveChoices(e.place, ctx.now, core.collections()), (to) => moveEntry(id, to));
+    openMoveMenu(a, moveChoices(e.place, ctx.now, core.collections()), (to, pointer) => moveEntry(id, to, pointer));
   } else if (a.dataset.act === "delete") {
     act(() => core.delete(id));
     toast(edition.entreeMiseALaCorbeille, { label: commun.annuler, run: () => act(() => core.restore(id)) });
@@ -906,7 +906,7 @@ function startEdit(t: HTMLElement, append?: string) {
   editing = { id, ...editor };
 }
 installBlockActions(spread, {
-  core: () => core, writable: () => !readOnly, change: fn => act(fn), notify: toast,
+  core: () => core, writable: () => !readOnly, change: fn => act(fn), move: moveLines, notify: toast,
   openPage: visitPage,
   openDay: day => void openView("day", day),
 });
@@ -946,20 +946,40 @@ function dropTargetAt(x: number, y: number, id: string): DropTarget | null {
 const entryDrag = initEntryDrag(spread, {
   enabled: () => !readOnly && !editing && !document.body.classList.contains("is-drawing") && !document.body.classList.contains("is-placing"),
   targetAt: dropTargetAt,
-  drop: (id, to) => moveEntry(id, to),
+  drop: (id, to) => moveEntry(id, to, true),
 });
 
 /** Migration : même entrée, nouvelle place ; ses lettres voyagent, la place quittée garde « > ». */
-function moveEntry(id: string, to: Place) {
-  ctx.from.set(`e:${id}`, `e:${id}`);
-  // Recopiée à la main : l'encre est fraîche à la nouvelle place.
-  ctx.fresh?.add(id);
-  let moved = false;
-  act(() => {
-    core.migrate(id, to);
-    moved = true;
+function moveLines(ids: string[], to: Place, pointer: boolean) {
+  const moved = act(() => {
+    const sources: { id: string; key: string }[] = [];
+    for (const id of ids) {
+      const entry = core.get(id);
+      if (!entry || entry.deletedAt != null || samePlace(entry.place, to)) continue;
+      core.migrate(id, to);
+      ctx.from.set(`e:${id}`, `e:${id}`);
+      // Recopiée à la main : l’encre est fraîche à la nouvelle place.
+      ctx.fresh?.add(id);
+      const place = entry.place.scope === "day" ? entry.place.day : entry.place.scope;
+      sources.push({ id, key: `d:${id}:${place}` });
+    }
+    return sources;
   });
-  if (!moved) return;
+  if (!moved?.length) return false;
+  for (const [i, source] of moved.entries()) {
+    const trace = spread.querySelector<HTMLElement>(`[data-key="${CSS.escape(source.key)}"]:not([hidden])`);
+    if (pointer && trace) playDeparture(trace);
+    if (!pointer && i === 0) {
+      const button = trace?.querySelector<HTMLElement>('[data-act="follow-move"]')
+        ?? spread.querySelector<HTMLElement>(`[data-key="${CSS.escape(`e:${source.id}`)}"]:not([hidden]) [data-act="edit"]`);
+      button?.focus({ preventScroll: true });
+    }
+  }
+  return true;
+}
+
+function moveEntry(id: string, to: Place, pointer: boolean) {
+  if (!moveLines([id], to, pointer)) return;
   const visible =
     to.scope === "day" && to.day
       ? ctx.view === "week"

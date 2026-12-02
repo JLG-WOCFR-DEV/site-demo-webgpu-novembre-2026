@@ -100,6 +100,7 @@ pub const DUR_COVER_MS: u32 = 600;
 pub const DUR_CHECK_STROKE_MS: u32 = 90;
 pub const DUR_CHECK_STRIKE_MS: u32 = 260;
 pub const DUR_CHECK_ERASE_MS: u32 = 160;
+pub const DUR_MOVE_TRACE_MS: u32 = 140;
 pub const DUR_SEASON_MS: u32 = 2400;
 pub const EASE_OUT: [f32; 4] = [0.16, 1.0, 0.3, 1.0];
 pub const EASE_IN_OUT: [f32; 4] = [0.65, 0.0, 0.35, 1.0];

@@ -310,9 +310,12 @@ Toutes les durées viennent de `tokens.ts`. Chaque animation a son test « mouve
 - [x] Le toucher demande une vibration de 6 ms au cochage si le navigateur expose cette commande.
 
 **L4.3 Migrer : la flèche et le départ**
-- [ ] La puce se transforme en « > » tracé (140 ms) ; la ligne glisse de 12 px vers la droite en
-      s'estompant jusqu'à l'état « migrée » ; les lettres voyagent déjà par Presse quand la destination
-      est visible (ne pas casser `ctx.from`).
+- [x] Au pointeur, la flèche « > » se trace en 140 ms. La trace glisse de 12 px vers la droite
+      et s’estompe jusqu’à son état au repos.
+- [x] Le menu de migration, les déplacements groupés et le glisser-déposer partagent ce retour.
+      Presse reprend les lettres de départ quand la destination est visible.
+- [x] Au clavier et avec le mouvement réduit, la trace apparaît immédiatement. Son bouton permet
+      de retrouver l’entrée après réouverture hors ligne.
 
 **L4.4 Autocollants : décoller, poser** (`decor.ts`, `style.css`)
 - [ ] Depuis la planche : l'autocollant choisi se soulève (échelle 1,08, ombre plus large, rotation

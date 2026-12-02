@@ -2,7 +2,7 @@ import { blockGestures } from "./block-gestures.ts";
 import { blocs, commun, repetitions } from "./textes.ts";
 import { blockTypes, highlights } from "./block-text.ts";
 import { el } from "./dom.ts";
-import type { BlockType, Core, Every, Line } from "./core.ts";
+import type { BlockType, Core, Every, Line, Place } from "./core.ts";
 import { repeatChoices } from "./repeat.ts";
 import { bindMediaImage, prepare, putMedia } from "./media.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
@@ -85,13 +85,14 @@ export function applyBlockFolds(root: HTMLElement) {
   for (const row of root.querySelectorAll<HTMLElement>(".cn-row[data-block-type]")) {
     const key = row.dataset.place + ":" + row.dataset.parent;
     const type = row.dataset.blockType;
+    const bullet = row.classList.contains("state-migrated") ? null : row.querySelector(".cn-bullet");
     if (type === "numberedList") {
       const n = (numbers.get(key) ?? 0) + 1;
       numbers.set(key, n);
-      row.querySelector(".cn-bullet")!.textContent = n + ".";
+      if (bullet) bullet.textContent = n + ".";
     } else {
       numbers.delete(key);
-      if (type === "bulletList") row.querySelector(".cn-bullet")!.textContent = "•";
+      if (bullet && type === "bulletList") bullet.textContent = "•";
     }
     row.hidden = hidden.has(row.dataset.parent!);
     if (row.hidden || row.hasAttribute("data-folded")) hidden.add(row.dataset.id!);
@@ -102,6 +103,7 @@ type Hooks = {
   core(): Core;
   writable(): boolean;
   change(run: () => void): void;
+  move(ids: string[], to: Place, pointer: boolean): boolean;
   notify(s: string, action?: { label: string; run(): void }): void;
   openPage(id: string): void;
   openDay(d: string): void;
@@ -340,9 +342,11 @@ export function installBlockActions(root: HTMLElement, h: Hooks) {
     }
     action(blocs.move, () => {
       dismiss();
-      openMoveMenu(handle, moveChoices(e.place, today(), core.collections()), (dest) =>
-        change(() => group.forEach((r) => core.migrate(r.dataset.id!, dest))),
-      );
+      openMoveMenu(handle, moveChoices(e.place, today(), core.collections()), (dest, pointer) => {
+        if (core !== h.core()) return;
+        core.breakHistory();
+        if (!h.move(group.map(r => r.dataset.id!), dest, pointer)) handle.focus();
+      });
     });
     // Répéter : une ligne d'un jour revient au crayon, au rythme choisi.
     if (group.length === 1 && e.place.scope === "day" && e.place.day && e.text.trim()) {

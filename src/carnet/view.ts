@@ -33,7 +33,7 @@ import { rhythmLabel } from "./repeat.ts";
 import { collectionStarters, templateOf, templates } from "./templates.ts";
 import { headerSvg, THEMES, type Theme } from "./themes.ts";
 import { paintYearPixels, paintYearTheme, yearControls, yearPixels, type YearMode } from "./year-pixels.ts";
-import { stopTaskInk, taskCross } from "./task-ink.ts";
+import { departureArrow, stopTaskInk, taskCross } from "./line-ink.ts";
 
 export type View = "week" | "day" | "month" | "year" | "collections";
 export type RenderCtx = {
@@ -218,8 +218,10 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       const time = el("span", "cn-time");
       const body = el("span", "cn-body");
       const t = el("span", "cn-text");
-      t.dataset.glText = "";
-      t.dataset.glMorphId = key;
+      if (!e.departedTo) {
+        t.dataset.glText = "";
+        t.dataset.glMorphId = key;
+      }
       // Un appui ouvre l'éditeur (edit.ts) ; au clavier, Entrée ou Espace.
       t.tabIndex = 0;
       t.dataset.act = "edit";
@@ -268,7 +270,9 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       const [mark, b, time, body, ops] = [...li.children] as HTMLElement[];
       const text = marginText(mark!, e.text, ctx.signs, e.priority ? "★" : e.idea ? "!" : "");
       const glyph = glyphOf(e);
-      if (glyph === "×" && e.block !== "numberedList" && e.block !== "bulletList") {
+      if (e.departedTo) {
+        if (b!.firstElementChild?.getAttribute("data-direction") !== glyph) b!.replaceChildren(departureArrow(glyph));
+      } else if (glyph === "×" && e.block !== "numberedList" && e.block !== "bulletList") {
         if (!b!.firstElementChild) b!.replaceChildren(taskCross());
       } else if (b!.textContent !== glyph || b!.firstElementChild) b!.textContent = glyph;
       (b as HTMLButtonElement).disabled = e.kind !== "task" && !e.departedTo;
@@ -287,7 +291,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
         if (!e.departedTo) t.setAttribute("role", t.querySelector("a") ? "group" : "button");
         printedContent.set(t, signature);
       }
-      t.dataset.glText = "";
+      if (!e.departedTo) t.dataset.glText = "";
       paintBlock(li, body!, e, ctx.core);
       const color = paintHighlight(t, e.departedTo ? 0 : e.hl);
       if (!e.departedTo) {
