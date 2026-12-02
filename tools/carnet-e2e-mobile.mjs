@@ -187,15 +187,21 @@ try {
     "ok   mobile hors ligne · import, PDF, rappel, partage texte/lien/photo et rechargement",
   );
   await checkEncryptedBackup(page);
-  console.log("ok   coffre hors ligne · export, refus de la mauvaise phrase, restauration et rendu pendant Argon2id");
+  console.log("ok   coffre hors ligne · secours après échec d’écriture, refus de la mauvaise phrase, restauration et rendu pendant Argon2id");
 } finally {
   await browser?.close();
   await server.close();
 }
 
 async function checkEncryptedBackup(page) {
-  await page.evaluate(() => {
+  const day = await page.evaluate(() => {
     Object.defineProperty(navigator, "canShare", { value: () => false });
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === "pjournal") throw new DOMException("Quota simulé", "QuotaExceededError");
+      return add.apply(this, args);
+    };
+    window.restorePageWrites = () => { IDBObjectStore.prototype.add = add; };
     window.vaultJobs = [];
     const send = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (message, ...options) {
@@ -210,7 +216,15 @@ async function checkEncryptedBackup(page) {
       }
       return send.call(this, message, ...options);
     };
+    return window.__carnet.ctx.now;
   });
+  const photo = page.locator(`[data-block="day:${day}"] .cn-photo img[src]`);
+  await page.locator("#cn-photo-file").setInputFiles({
+    name: "photo-secours.png", mimeType: "image/png",
+    buffer: await readFile(new URL("../dist/carnet/icon-192.png", import.meta.url)),
+  });
+  await photo.waitFor();
+  await page.locator("#cn-save").getByRole("button", { name: "Réessayer" }).waitFor();
   await page.tap("#cn-more-open");
   await page.tap('#cn-more [data-proxy="cn-settings-open"]');
   await page.click("#cn-versions");
@@ -224,8 +238,13 @@ async function checkEncryptedBackup(page) {
   const buffer = await readFile(await backup.path());
   assert.equal(buffer.subarray(0, 3).toString(), "CNS");
   assert.ok(!buffer.includes(Buffer.from("Mon mois imprimé")));
+  assert.equal(await page.evaluate(async key => {
+    const { store } = window.__carnet;
+    return store.state === "error" && store.hasPendingPage(key) && !(await store.pageKeys()).includes(key);
+  }, "day:" + day), true);
 
   // Nouveau carnet local pour vérifier que l’entrée est réellement récupérée du fichier.
+  await page.evaluate(() => window.restorePageWrites());
   await page.locator("#cn-reset").dispatchEvent("click");
   await page.waitForFunction(() => window.__carnet.core.all().length === 0);
   async function restoreWith(secret) {
@@ -241,6 +260,8 @@ async function checkEncryptedBackup(page) {
   assert.equal(await page.evaluate(() => window.__carnet.core.all().length), 0);
   await restoreWith(phrase);
   await page.waitForFunction(() => window.__carnet.core.all().some(e => e.text === "Mon mois imprimé"));
+  await photo.waitFor();
+  assert.equal(await photo.evaluate(img => img.decode().then(() => img.naturalWidth)), 192);
   const jobs = await page.evaluate(() => window.vaultJobs);
   assert.deepEqual(jobs.map(job => job.method), ["sealBackup", "openBackup", "openBackup"]);
   assert.ok(jobs.every(job => job.done && job.transferred));

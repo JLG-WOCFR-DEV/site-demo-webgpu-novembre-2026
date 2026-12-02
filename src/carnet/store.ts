@@ -50,6 +50,7 @@ const DB = "carnet";
 const VERSION = 3;
 const BOOK = "notebook";
 const SCHEMA = "observed-schema";
+const PAGE_TABLES = ["pcheckpoint", "pjournal"];
 const DOC_TABLES = ["journal", "checkpoint", "pjournal", "pcheckpoint"];
 const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
 const COMPACT_AFTER = 400; // lignes de journal
@@ -360,13 +361,20 @@ export class Store {
   /** Charge une page : son checkpoint puis ses lignes de journal. */
   async loadPage(key: string, page: PageDoc): Promise<void> {
     const generation = this.generation;
-    const tx = this.db.transaction(["pcheckpoint", "pjournal"], "readonly");
-    const cp = await req(tx.objectStore("pcheckpoint").get(key) as IDBRequest<Uint8Array | undefined>);
-    const lines = await req(tx.objectStore("pjournal").index("doc").getAll(key) as IDBRequest<{ doc: string; u: Uint8Array }[]>);
+    const updates = await this.readPageUpdates(this.db.transaction(PAGE_TABLES), key);
     if (generation !== this.generation) return;
-    if (cp) page.apply([cp]);
-    if (lines.length) page.apply(lines.map((l) => l.u));
+    if (updates.length) page.apply(updates);
     if (generation === this.generation) await this.observeSchema(page.schema());
+  }
+
+  private async readPageUpdates(tx: IDBTransaction, key: string): Promise<Uint8Array[]> {
+    const [checkpoint, lines] = await Promise.all([
+      req<Uint8Array | undefined>(tx.objectStore("pcheckpoint").get(key)),
+      req<{ doc: string; u: Uint8Array }[]>(tx.objectStore("pjournal").index("doc").getAll(key)),
+    ]);
+    const updates = lines.map(line => line.u);
+    if (checkpoint) updates.unshift(checkpoint);
+    return updates;
   }
 
   /** Enregistre les mises à jour d'une page (tout de suite, une transaction à la fois) et les diffuse. */
@@ -721,8 +729,7 @@ export class Store {
   }
 
   /** Toutes les pages qui ont quelque chose d'enregistré. */
-  async pageKeys(): Promise<string[]> {
-    const tx = this.db.transaction(["pcheckpoint", "pjournal"], "readonly");
+  async pageKeys(tx = this.db.transaction(PAGE_TABLES)): Promise<string[]> {
     const keys = new Set((await req(tx.objectStore("pcheckpoint").getAllKeys())) as string[]);
     // L'index fournit la clé de document sans cloner les mises à jour du journal.
     const scan = tx.objectStore("pjournal").index("doc").openKeyCursor(null, "nextunique");
@@ -731,6 +738,28 @@ export class Store {
       cursor.continue();
     }
     return [...keys].sort();
+  }
+
+  /** Récupère le journal et les gestes en attente à une même frontière d'écriture. */
+  async scanRecoveryPages(visit: (key: string, updates: Uint8Array[]) => void) {
+    const generation = this.generation;
+    const tx = this.db.transaction(PAGE_TABLES);
+    const pending = new Map<string, Uint8Array[]>();
+    for (const { groups } of this.pageWrites) {
+      for (const [key, updates] of groups) {
+        const batch = pending.get(key);
+        if (batch) {
+          for (const update of updates) batch.push(update);
+        } else pending.set(key, updates.slice());
+      }
+    }
+    const keys = new Set([...await this.pageKeys(tx), ...pending.keys()]);
+    for (const key of keys) {
+      const saved = await this.readPageUpdates(tx, key);
+      if (generation !== this.generation) throw Error(stockage.pageChangee);
+      visit(key, saved.concat(pending.get(key) ?? []));
+    }
+    if (generation !== this.generation) throw Error(stockage.pageChangee);
   }
 
   flushPages(): Promise<void> {

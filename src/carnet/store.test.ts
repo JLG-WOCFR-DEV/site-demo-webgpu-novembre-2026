@@ -68,12 +68,13 @@ describe("store", () => {
     const name = fresh(), book = await core();
     const { store } = await Store.open(book, { name, broadcast: false });
     const source = createPage(), destination = createPage(), next = createPage(), read = createPage();
+    const pages = new Pages(store, () => undefined), photo = "a".repeat(64);
     const from = "day:2031-02-01", to = "day:2031-02-02", later = "day:2031-02-03";
     try {
       const sticker = source.addSticker("pomme", "", 1, 1, 200, 0, 1);
       await store.commitPage(from, source);
       source.deleteItem(sticker);
-      destination.addSticker("pomme", "", 2, 1, 200, 0, 1);
+      destination.addPhoto(photo, 1, false, 2, 1, 200, 0, 1);
       next.addSticker("pomme", "", 3, 1, 200, 0, 1);
       const add = IDBObjectStore.prototype.add;
       const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
@@ -90,6 +91,17 @@ describe("store", () => {
       await store.loadPage(from, read);
       assert.equal(read.items().length, 1);
 
+      const recovery = await pages.snapshot(true, true);
+      assert.deepEqual([...recovery.pages.keys()], [from, to, later]);
+      assert.deepEqual([...recovery.media], [photo]);
+      read.apply([recovery.pages.get(from)!]);
+      assert.equal(read.items().length, 0, "la suppression sur la page source fait partie de la copie");
+      read.apply([recovery.pages.get(to)!]);
+      assert.equal(read.items()[0]?.type, "photo");
+      assert.equal(pages.cacheSize, 0);
+      assert.equal(await countRows(name, "pjournal"), 1);
+      assert.equal(await countRows(name, "sync_outbox"), 1);
+
       book.add(dayPlace("2031-02-01"), { kind: "note", text: "Une note écrite entre deux tentatives" });
       store.commit();
       await store.flush();
@@ -102,10 +114,13 @@ describe("store", () => {
       assert.deepEqual(await store.pageKeys(), [from, to, later]);
       assert.equal(await countRows(name, "pjournal"), 4);
       assert.equal(await countRows(name, "sync_outbox"), 5);
-      await store.loadPage(from, read);
-      assert.equal(read.items().length, 0);
-      await store.loadPage(to, read);
-      assert.equal(read.items().length, 1);
+      const persisted = createPage();
+      try {
+        await store.loadPage(from, persisted);
+        assert.equal(persisted.items().length, 0);
+        await store.loadPage(to, persisted);
+        assert.equal(persisted.items().length, 1);
+      } finally { persisted.free(); }
     } finally { for (const doc of [source, destination, next, read, book]) doc.free(); store.close(); }
   });
 

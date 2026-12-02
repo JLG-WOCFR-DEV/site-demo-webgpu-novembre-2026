@@ -206,13 +206,25 @@ export class Pages {
     return media;
   }
 
-  async snapshot(withMedia: boolean) {
+  async snapshot(withMedia: boolean, recoverPending = false) {
     const pages = new Map<string, Uint8Array>();
     const media = new Set<string>();
-    await this.scanSaved((page, key) => {
+    const collect = (page: PageCore, key: string) => {
       if (withMedia) for (const sha of page.media()) media.add(sha);
       if (!page.isEmpty()) pages.set(key, page.encodeState());
-    });
+    };
+    if (recoverPending) {
+      const epoch = this.epoch;
+      await this.store.scanRecoveryPages((key, updates) => {
+        this.requireCurrent(epoch);
+        const page = createPage();
+        try {
+          page.apply(updates);
+          collect(page, key);
+        } finally { page.free(); }
+      });
+      this.requireCurrent(epoch);
+    } else await this.scanSaved(collect);
     return { pages, media };
   }
 

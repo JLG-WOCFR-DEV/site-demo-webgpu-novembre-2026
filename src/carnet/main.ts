@@ -1500,14 +1500,19 @@ function referencedMedia(entries: Entry[], refs: Set<string>) {
   return refs;
 }
 /** Le carnet complet au format `.carnet` ; avec les photos pour un export, sans pour une version (elles restent dans l'OPFS). */
-async function makeBackup(withMedia: boolean, requireMedia = false) {
+async function makeBackup(withMedia: boolean, { requireMedia = false, manual = false } = {}) {
   const target = core;
   await store.flush().catch(() => undefined);
-  await store.flushPages();
-  const saved = await pages.snapshot(withMedia);
+  let recoverPending = false;
+  try { await store.flushPages(); }
+  catch (e) {
+    if (!manual) throw e;
+    recoverPending = true;
+  }
   if (target !== core) throw Error(stockage.pageChangee);
   const state = target.encodeState();
-  const entries = target.all();
+  const entries = target.all(), saved = await pages.snapshot(withMedia, recoverPending);
+  if (target !== core) throw Error(stockage.pageChangee);
   const media = new Map<string, Uint8Array>();
   if (withMedia) {
     for (const sha of referencedMedia(entries, saved.media)) {
@@ -1554,7 +1559,7 @@ function artifactDownloads() {
 async function exportNow(bytes?: Uint8Array, name = backupName()) {
   let data = bytes;
   if (!data) {
-    try { data = (await makeBackup(true)).bytes; }
+    try { data = (await makeBackup(true, { manual: true })).bytes; }
     catch (e) {
       toast(sauvegardes.enregistrementImpossible(` · ${e instanceof Error ? e.message : String(e)}`));
       return;
@@ -1795,7 +1800,7 @@ async function exchangeDevices(manual = false) {
     const count = await deviceSync.exchange(
       async () => {
         await store.flush();
-        return makeBackup(true, true);
+        return makeBackup(true, { requireMedia: true });
       },
       async (bytes) => {
         const probe = await createCore();
@@ -1892,7 +1897,7 @@ async function openBackupPanel(anchor: HTMLElement) {
       if (phrase === null) return;
       toast(sauvegardes.chiffrement);
       try {
-        const zip = (await makeBackup(true)).bytes;
+        const zip = (await makeBackup(true, { manual: true })).bytes;
         await exportNow(await sealBackup(zip, phrase), backupName().replace(/\.carnet$/, ".chiffree.carnet"));
       } catch (e) {
         toast(sauvegardes.chiffrementImpossible(e instanceof Error ? e.message : String(e)));

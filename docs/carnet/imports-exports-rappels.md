@@ -13,6 +13,8 @@ Le rapport indique le résultat par fichier. Les documents identiques sont recon
 
 **Exporter les pages en Markdown et CSV** produit un ZIP lisible dans un éditeur ou un tableur. Pour retrouver aussi les dessins, les photos et les réglages du carnet, utilise la sauvegarde complète **Exporter**. Pour un PDF, choisis le mois, touche **Imprimer le mois ou enregistrer un PDF**, puis sélectionne l’enregistrement en PDF dans le dialogue d’impression.
 
+Si **Réessayer** ne suffit pas à enregistrer tes modifications, garde l’onglet ouvert et lance un export complet, avec ou sans chiffrement. Tant que le carnet enregistré reste lisible, le fichier reprend aussi les notes et les gestes encore en mémoire. Tu peux ensuite l’importer dans Carnet.
+
 **Rappels des tâches datées et horaires** demande l’autorisation d’afficher des notifications sur cet appareil. Carnet vérifie les tâches ouvertes pendant que la page fonctionne. Au retour dans l’application, il peut signaler une échéance des dernières 24 heures si les rappels étaient déjà actifs. Une application fermée ne programme pas d’alarme système.
 
 Sur Android, choisis **Carnet** dans le menu de partage pour ajouter du texte, un lien ou des photos JPEG, PNG ou WebP au jour courant (32 Mio de photos par partage). Sur l’écran d’accueil Android, le widget **Aujourd’hui** ouvre directement cette page. Sa construction est décrite dans le [guide Android](twa.md).

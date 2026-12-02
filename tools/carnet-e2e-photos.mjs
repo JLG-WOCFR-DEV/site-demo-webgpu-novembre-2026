@@ -165,6 +165,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.waitForFunction(() => !document.querySelector(".cn-print-month") && window.photoUrls().active === 0);
 
+  await checkRecovery(browser, context, page);
   const report = {
     format: "carnet-photos/3",
     at: new Date().toISOString(),
@@ -179,6 +180,62 @@ try {
 } finally {
   await browser?.close();
   await site.close();
+}
+
+async function checkRecovery(browser, context, page) {
+  const date = where(26), destination = url("jour", 26), note = "Une note récupérée après un échec d’écriture";
+  await page.goto(destination);
+  await page.waitForFunction(day => window.__carnet?.ctx.cur === day, date);
+  await page.evaluate(async ({ date, note }) => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (["journal", "pjournal"].includes(this.name)) throw new DOMException("Quota simulé", "QuotaExceededError");
+      return add.apply(this, args);
+    };
+    Object.defineProperty(navigator, "canShare", { value: () => false });
+    const { core, store } = window.__carnet;
+    core.add({ scope: "day", day: date }, { kind: "note", text: note });
+    store.commit();
+    // Une photo qui n’existe dans aucune autre page ni dans le contexte de restauration.
+    const canvas = new OffscreenCanvas(96, 64);
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#385853";
+    g.fillRect(0, 0, 96, 64);
+    const file = new File([await canvas.convertToBlob()], "secours.png", {
+      type: "image/png", lastModified: new Date(date + "T12:00:00").getTime(),
+    });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const input = document.querySelector("#cn-photo-file");
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change"));
+  }, { date, note });
+  const photo = `[data-block="day:${date}"] .cn-photo img[src]`;
+  await page.locator(photo).waitFor();
+  await drawStroke(context, page);
+  const ink = `[data-block="day:${date}"] .cn-ink path[data-id]`;
+  await page.locator(ink).waitFor({ state: "attached" });
+  await page.tap("#cn-more-open");
+  await page.tap('#cn-more [data-proxy="cn-settings-open"]');
+  const [backup] = await Promise.all([page.waitForEvent("download"), page.click("#cn-backup")]);
+  assert.equal(await page.evaluate(async key => {
+    const { store } = window.__carnet;
+    return store.state === "error" && store.hasPendingPage(key) && !(await store.pageKeys()).includes(key);
+  }, "day:" + date), true, "la copie réussit pendant que les écritures échouent encore");
+
+  const restored = await browser.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  try {
+    const fresh = await restored.newPage();
+    await fresh.goto(destination);
+    await fresh.waitForFunction(() => window.__carnet?.decor);
+    await fresh.click("#cn-reset");
+    await fresh.locator("#cn-toast", { hasText: "Carnet vidé. Page blanche." }).waitFor();
+    await fresh.locator("#cn-restore-file").setInputFiles(await backup.path());
+    await fresh.waitForFunction(text => window.__carnet.core.all().some(entry => entry.text === text), note);
+    await fresh.locator(ink).waitFor({ state: "attached" });
+    assert.equal(await fresh.locator(photo).evaluate(img => img.decode().then(() => img.naturalWidth)), 96);
+  } finally { await restored.close(); }
+  console.log("OK · export de secours hors ligne, note, trait et photo restaurés dans un profil vierge.");
 }
 
 async function waitForPhotos(page, count) {
