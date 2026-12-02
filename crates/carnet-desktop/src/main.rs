@@ -5,6 +5,8 @@ mod files;
 mod ink;
 mod join;
 mod journal_sync;
+mod pairing;
+mod pairing_ui;
 mod passphrase;
 mod rotation;
 pub mod store;
@@ -44,6 +46,9 @@ fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if let [op] = args.as_slice() {
         let op = op.to_str().unwrap_or_default();
+        if matches!(op, "--sync-pair-offer" | "--sync-pair-join") {
+            return pairing::command(&database_path()?, op == "--sync-pair-offer");
+        }
         if matches!(
             op,
             "--sync-rotate" | "--sync-resume-rotation" | "--sync-unlock" | "--sync-unlock-recover"
@@ -255,6 +260,7 @@ fn main() -> Result<()> {
                     );
                 })
                 .unwrap();
+            pairing_ui::smoke(store.clone(), cx).expect("recette d’appairage");
             cx.quit();
         }
     });

@@ -455,7 +455,11 @@ en AES-GCM. Le destinataire confirme à son tour, vérifie le trousseau, puis re
 propre flux. Le relais conserve des vérificateurs distincts pour réclamer l’invitation et lire la réponse.
 Le lien est retiré de la barre d’adresse à l’ouverture. Une rotation invalide immédiatement la boîte aux lettres.
 
+Le bureau émet le même QR et accepte le lien créé par le navigateur ou un autre bureau. Il utilise la même
+boîte aux lettres et calcule le même code. Après confirmation, SQLite adopte le trousseau et l’instantané de
+rotation dans la même transaction, comme lors d’une jonction par phrase.
+
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
-| Appairage et mesures | Porter l’appairage X25519 dans l’application de bureau, ajouter les noms des appareils, contrôler le schéma des pages et lancer le banc Argon2id sur le téléphone de référence. |
+| Appareils et mesures | Ajouter les noms des appareils, contrôler le schéma des pages et lancer le banc Argon2id sur le téléphone de référence. |

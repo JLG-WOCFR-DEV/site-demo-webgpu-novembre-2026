@@ -512,7 +512,9 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [x] Lancement et reprise de la rotation depuis Sauvegardes. Le bureau relit l’instantané produit par le web.
 - [x] Appairage X25519 dans Sauvegardes par QR ou lien, comparaison du code sur deux navigateurs
       et jonction au coffre courant après rotation. Le relais annule les invitations des anciennes générations.
-- [ ] Appairage depuis l’application de bureau et mesures Argon2id au banc
+- [x] Appairage depuis l’application de bureau, dans les deux sens avec le navigateur. Les appareils comparent
+      le code et récupèrent le trousseau courant, les notes et les photos après rotation.
+- [ ] Mesures Argon2id au banc
 - [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
 
 #### P4b — avancement

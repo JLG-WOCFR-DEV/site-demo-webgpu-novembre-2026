@@ -25,6 +25,17 @@ Déposer une photo PNG, JPEG, GIF ou WebP sur la fenêtre pour l’attacher au j
 
 Pour passer d’un appareil à l’autre, exporter un fichier `.carnet` puis l’importer dans Carnet sur l’autre appareil. Les documents fusionnent par identifiant. Le navigateur et le bureau savent aussi échanger une sauvegarde chiffrée avec la même phrase secrète. Sur le bureau, choisir **Exporter chiffré…**. Le chiffrement porte sur le fichier exporté. Les versions, les pages et les décors que le bureau ne propose pas d’éditer restent présents dans la sauvegarde. Pour recevoir les changements automatiquement, choisir **Relier cet appareil…**. [Synchronisation entre appareils](appareils.md)
 
+## Appairer un appareil
+
+Sur un bureau déjà relié, **Relier un autre appareil…** affiche un QR et un lien à copier valables cinq minutes.
+Sur le nouvel appareil, ouvre le QR dans le navigateur ou colle le lien dans **Relier cet appareil…** sur le
+bureau. Compare les huit chiffres des deux côtés et confirme sur chaque appareil. Le bureau propose aussi
+**Utiliser une phrase ou une clé de récupération…**.
+
+Les commandes `--sync-pair-offer` et `--sync-pair-join` utilisent la même procédure. La première affiche le lien.
+La seconde le lit sur l’entrée standard. Chaque commande affiche ensuite son code et attend celui de l’autre
+appareil sur l’entrée standard, avec l’espace entre les deux groupes de chiffres.
+
 ## Choix de la pile graphique
 
 GPUI Kit 0.9.1 de Longbridge fournit les champs de saisie, boutons, fenêtres et composants de tableau de gpui-component 0.9.1, ainsi que les rôles AccessKit. Le moteur publié est gpui-pre 0.3.12 (révision Zed `d2a4fb6ded7c470be25d1541281da3882495b65b`). Les trois crates sont sous Apache-2.0. Carnet utilise les versions épinglées dans Cargo.lock, sans correctif local de GPUI. Le thème lit les couleurs et les tailles de carnet-theme, générées depuis design/tokens.json. [GPUI Kit](https://github.com/longbridge/gpui-kit)

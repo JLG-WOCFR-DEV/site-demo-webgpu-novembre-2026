@@ -672,6 +672,16 @@ impl Render for Desk {
                 v.choose(true, false, cx)
             }));
         if crate::sync::linked(self.store.read(cx)) {
+            side = side.child(self.button(
+                "inviter",
+                "Relier un autre appareil…",
+                cx,
+                |v, _, cx| {
+                    if let Err(e) = crate::pairing_ui::open(v.store.clone(), true, cx) {
+                        v.report(Err(e), cx)
+                    }
+                },
+            ));
             side = side.child(
                 self.button("synchro", "Synchroniser maintenant", cx, |v, _, cx| {
                     v.message = "Synchronisation en cours…".into();
@@ -716,7 +726,7 @@ impl Render for Desk {
         } else {
             side = side.child(
                 self.button("relier", "Relier cet appareil…", cx, |v, _, cx| {
-                    if let Err(e) = crate::join::open(v.store.clone(), cx) {
+                    if let Err(e) = crate::pairing_ui::open(v.store.clone(), false, cx) {
                         v.report(Err(e), cx)
                     }
                 }),

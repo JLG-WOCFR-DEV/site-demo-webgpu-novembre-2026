@@ -14,7 +14,7 @@ pub(crate) struct Link {
     pub(crate) origin: String,
     pub(crate) nb: Id,
     pub(crate) root: [u8; 32],
-    stream: Id,
+    pub(crate) stream: Id,
     seen: BTreeMap<String, String>,
     fingerprint: String,
     #[serde(default)]
@@ -33,7 +33,7 @@ pub(crate) fn http_with_status(status_as_error: bool) -> ureq::Agent {
         .build()
         .into()
 }
-fn origin(input: &str) -> Result<String> {
+pub(crate) fn origin(input: &str) -> Result<String> {
     let url = Url::parse(input)?;
     ensure!(
         url.scheme() == "https"
@@ -82,17 +82,48 @@ fn save(s: &Store, l: &Link) -> Result<()> {
 pub fn join(path: &Path, address: &str, id: &str, secret: &str, recover: bool) -> Result<()> {
     let _lock = sync_lock(path)?;
     let mut s = Store::open(path)?;
-    ensure!(
-        !s.db
-            .query_row("SELECT EXISTS(SELECT 1 FROM device_link)", [], |r| r
-                .get::<_, bool>(0))?,
-        "Un carnet est déjà relié"
-    );
+    check_unlinked(&s)?;
     let origin = origin(address)?;
     let nb = unhex(id).context("Code du carnet invalide")?;
     let base = format!("{origin}/sync/{id}");
     let rotation = crate::rotation::discover(&base)?;
     let keys = crate::rotation::open_keybox(&base, &nb, &rotation, secret, recover)?.1;
+    install_join(&mut s, origin, nb, &rotation, keys)
+}
+
+pub(crate) fn join_pair(
+    path: &Path,
+    origin: String,
+    nb: Id,
+    generation: &str,
+    keys: Vec<RootKey>,
+) -> Result<()> {
+    let _lock = sync_lock(path)?;
+    let mut store = Store::open(path)?;
+    check_unlinked(&store)?;
+    let base = format!("{origin}/sync/{}", hex(&nb));
+    let rotation = crate::rotation::discover(&base)?;
+    let current = keys.first().context("Coffre vide")?;
+    ensure!(
+        rotation.ready()
+            && rotation.generation == generation
+            && rotation.version == current.version,
+        "La clé du carnet a changé. Demande une nouvelle invitation."
+    );
+    fetch(
+        &format!("{base}?prefix=log%2F"),
+        Some(&hex(&current.relay_token())),
+    )?;
+    install_join(&mut store, origin, nb, &rotation, keys)
+}
+
+fn install_join(
+    store: &mut Store,
+    origin: String,
+    nb: Id,
+    rotation: &crate::rotation::Rotation,
+    keys: Vec<RootKey>,
+) -> Result<()> {
     let mut link = Link {
         origin,
         nb,
@@ -104,9 +135,9 @@ pub fn join(path: &Path, address: &str, id: &str, secret: &str, recover: bool) -
         keyring: Vec::new(),
     };
     if rotation.version > 1 {
-        return crate::rotation::install(&mut s, &mut link, &rotation, keys);
+        return crate::rotation::install(store, &mut link, rotation, keys);
     }
-    s.db.execute(
+    store.db.execute(
         "INSERT INTO device_link VALUES(1,?)",
         [serde_json::to_vec(&link)?],
     )?;
@@ -149,12 +180,16 @@ pub(crate) fn sync_lock(path: &Path) -> Result<std::fs::File> {
     Ok(file)
 }
 pub fn linked(store: &Store) -> bool {
+    has_link(store).unwrap_or(false)
+}
+fn has_link(store: &Store) -> rusqlite::Result<bool> {
     store
         .db
-        .query_row("SELECT EXISTS(SELECT 1 FROM device_link)", [], |r| {
-            r.get::<_, bool>(0)
-        })
-        .unwrap_or(false)
+        .query_row("SELECT EXISTS(SELECT 1 FROM device_link)", [], |r| r.get(0))
+}
+pub(crate) fn check_unlinked(store: &Store) -> Result<()> {
+    ensure!(!has_link(store)?, "Un carnet est déjà relié");
+    Ok(())
 }
 pub fn disconnect(path: &Path, store: &Store) -> Result<()> {
     let _lock = sync_lock(path)?;

@@ -18,10 +18,16 @@ use std::path::Path;
 
 #[derive(Deserialize)]
 pub(crate) struct Rotation {
-    generation: String,
+    pub(crate) generation: String,
     pub(crate) version: u32,
     phase: Phase,
     snapshot: Option<String>,
+}
+
+impl Rotation {
+    pub(crate) fn ready(&self) -> bool {
+        self.phase == Phase::Ready
+    }
 }
 
 #[derive(Deserialize, PartialEq, Eq)]

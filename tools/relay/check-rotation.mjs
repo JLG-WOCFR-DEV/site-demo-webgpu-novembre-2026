@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { join, resolve } from "node:path";
 import { acceptInvitation, finishPairing, invitationFields, openInvitation } from "./check-pairing.mjs";
+import { checkDesktopPairing } from "./check-desktop-pairing.mjs";
 
 async function personal(browser, origin) {
   const page = await browser.newPage();
@@ -350,6 +351,7 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     }, [...await readFile(file)]);
     assert.deepEqual(notes, { count: 6, images: [sha, webPhoto].sort() });
     console.log("OK · retrait depuis Sauvegardes, ancien accès refusé, reprise après rechargement et instantané web vérifié par le bureau.");
+    await checkDesktopPairing(browser, freshWeb, dir, native, fourth.version, "Note web restée dans la file", webPhoto);
   } finally {
     await web?.close();
     await freshWeb?.close();
