@@ -6,6 +6,7 @@ mod ink;
 mod join;
 mod journal_sync;
 mod passphrase;
+mod rotation;
 pub mod store;
 mod sync;
 mod ui;
@@ -41,6 +42,31 @@ fn request_accessibility_tree() {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [op] = args.as_slice() {
+        let op = op.to_str().unwrap_or_default();
+        if matches!(
+            op,
+            "--sync-rotate" | "--sync-resume-rotation" | "--sync-unlock" | "--sync-unlock-recover"
+        ) {
+            let mut secret = String::new();
+            std::io::stdin().read_line(&mut secret)?;
+            let secret = secret.trim_end_matches(['\r', '\n']);
+            let path = database_path()?;
+            match op {
+                "--sync-rotate" => {
+                    let mut phrase = String::new();
+                    std::io::stdin().read_line(&mut phrase)?;
+                    rotation::start(&path, secret, phrase.trim_end_matches(['\r', '\n']))?;
+                }
+                "--sync-resume-rotation" => rotation::resume(&path, secret)?,
+                _ => rotation::unlock(&path, secret, op == "--sync-unlock-recover")?,
+            }
+            println!(
+                "Coffre courant ouvert. Relance la synchronisation pour envoyer les écritures locales."
+            );
+            return Ok(());
+        }
+    }
     if let [op] = args.as_slice()
         && op == "--sync-migrate"
     {
@@ -86,7 +112,7 @@ fn main() -> Result<()> {
         let mut secret = String::new();
         std::io::stdin().read_line(&mut secret)?;
         sync::join(
-            &store,
+            &database_path()?,
             &origin.to_string_lossy(),
             &id.to_string_lossy(),
             secret.trim_end_matches(['\r', '\n']),

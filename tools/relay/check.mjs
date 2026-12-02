@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { relay } from "./server.mjs";
 import { checkWebSnapshots } from "./check-web-snapshots.mjs";
+import { checkRotation } from "./check-rotation.mjs";
 
 const dir = await mkdtemp(join(tmpdir(), "carnet-p13-")),
   secret = randomBytes(32).toString("hex");
@@ -603,7 +604,10 @@ try {
   await newcomer.evaluate(link => localStorage.setItem("carnet.sync.v1", link), await app.evaluate(() => localStorage.getItem("carnet.sync.v1")));
   const actualSnapshot = newcomer.waitForResponse(response => response.status() === 200 && response.url().includes("/snap/"), { timeout: 15000 });
   await newcomer.reload();
-  await actualSnapshot;
+  await Promise.all([actualSnapshot, newcomer.waitForFunction(() => window.__carnet?.store).then(() => newcomer.evaluate(async () => {
+    const { exchangeJournal } = await import("/src/carnet/device-sync.ts");
+    return exchangeJournal(window.__carnet.store);
+  }))]);
   await newcomer.evaluate(() => navigator.locks.request("carnet:sync", () => {}));
   assert.deepEqual(await newcomer.evaluate(async sha => {
     const { getMedia } = await import("/src/carnet/media.ts");
@@ -650,6 +654,7 @@ try {
   assert.equal(await metasCount(), beforeThreshold + 1);
   console.log("OK · instantanés P6, seuil automatique, corps réémis à l’identique, troncature à deux preuves, reprise web avec note et photo.");
   await checkWebSnapshots(browser, origin, backend, secret);
+  await checkRotation(browser, origin, backend, secret, dir, native);
   console.log(
     "OK · deux navigateurs, coupure, récupération sur le bureau, retour vers le web et partage isolé.",
   );

@@ -486,13 +486,45 @@ impl Device {
         now_ms: u64,
         rng: &mut dyn Rng,
     ) -> Result<[(String, Vec<u8>); 2], Error> {
+        self.verified_snapshot_with_bound(docs, schema, now_ms, None, rng)
+    }
+
+    /// Écrit une borne après que l'hôte a relu le journal figé sous la clé précédente.
+    pub fn verified_rotation_snapshot(
+        &mut self,
+        docs: &Docs,
+        schema: u32,
+        now_ms: u64,
+        previous_version: u32,
+        rng: &mut dyn Rng,
+    ) -> Result<[(String, Vec<u8>); 2], Error> {
+        if previous_version.checked_add(1) != Some(self.key().version) || self.has_outgoing() {
+            return Err(Error::Format("borne de rotation invalide"));
+        }
+        self.verified_snapshot_with_bound(
+            docs,
+            schema,
+            now_ms,
+            Some((previous_version, self.covers())),
+            rng,
+        )
+    }
+
+    fn verified_snapshot_with_bound(
+        &mut self,
+        docs: &Docs,
+        schema: u32,
+        now_ms: u64,
+        bound: Option<(u32, Covers)>,
+        rng: &mut dyn Rng,
+    ) -> Result<[(String, Vec<u8>); 2], Error> {
         self.check_outgoing_key()?;
         if self.next_snap == u64::MAX {
             return Err(Error::Format("flux d'instantanés complet"));
         }
         // Yrs réunit certaines structures adjacentes au chargement.
         let canonical = reload_snapshot_documents(docs, true)?;
-        let pair = self.snapshot(&canonical, schema, now_ms, None, rng);
+        let pair = self.snapshot(&canonical, schema, now_ms, bound, rng);
         let stream = self.stream;
         let meta = self.open_meta(&stream, self.next_snap - 1, &pair[1].1)?;
         let decoded = self.open_body(&meta, &pair[0].1)?;
@@ -715,6 +747,39 @@ impl Device {
 /// Vérifie que le corps contient des documents complets et relisibles indépendamment.
 pub fn verify_snapshot_documents(docs: &Docs) -> Result<(), Error> {
     reload_snapshot_documents(docs, false).map(|_| ())
+}
+
+/// Différence entre les documents fusionnés localement et le point de départ de la nouvelle clé.
+pub fn rotation_delta(base: &Docs, merged: &Docs) -> Result<Docs, Error> {
+    use yrs::{updates::decoder::Decode, Doc, ReadTxn, StateVector, Transact, Update};
+    let vectors = base
+        .iter()
+        .map(|(name, bytes)| {
+            let update = Update::decode_v1(bytes).map_err(|e| Error::Core(e.to_string()))?;
+            let doc = Doc::with_client_id(0);
+            doc.transact_mut()
+                .apply_update(update)
+                .map_err(|e| Error::Core(e.to_string()))?;
+            let vector = doc.transact().state_vector();
+            Ok((name, vector))
+        })
+        .collect::<Result<BTreeMap<_, _>, Error>>()?;
+    let empty = StateVector::default();
+    let mut out = Docs::new();
+    for (name, bytes) in merged {
+        let update = Update::decode_v1(bytes).map_err(|e| Error::Core(e.to_string()))?;
+        let doc = Doc::with_client_id(0);
+        doc.transact_mut()
+            .apply_update(update)
+            .map_err(|e| Error::Core(e.to_string()))?;
+        let diff = doc
+            .transact()
+            .encode_diff_v1(vectors.get(name).unwrap_or(&empty));
+        if diff != [0, 0] {
+            out.push((name.clone(), diff));
+        }
+    }
+    Ok(out)
 }
 
 fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<Docs, Error> {

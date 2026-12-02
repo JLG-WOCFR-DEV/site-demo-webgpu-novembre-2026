@@ -11,6 +11,7 @@ const pathPattern =
 const journalPath = /^(log|meta|snap)\/[a-f0-9]{32}\/[a-f0-9]{16}$/;
 const streamId = /^[a-f0-9]{32}$/;
 const sequence = /^[a-f0-9]{16}$/;
+const snapshotName = /^[a-f0-9]{32}\/[a-f0-9]{16}$/;
 const maxBytes = 64 * 1024 * 1024;
 const fail = (status) => {
   throw Object.assign(new Error(), { status });
@@ -26,6 +27,72 @@ async function body(req, limit) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+const initialRotation = { generation: "0000000000000001", version: 1, phase: "ready", snapshot: null };
+
+function parseJson(bytes) {
+  try { return JSON.parse(bytes); }
+  catch { fail(400); }
+}
+
+function hexBytes(raw) {
+  if (typeof raw !== "string" || !/^(?:[a-f0-9]{2})+$/.test(raw)) fail(400);
+  return Buffer.from(raw, "hex");
+}
+
+function envelopeVersion(bytes, kind, version) {
+  return bytes.length >= 49 && bytes.subarray(0, 3).equals(Buffer.from("CNV"))
+    && bytes[3] === 1 && bytes[4] === kind && bytes.readUInt32LE(5) === version;
+}
+
+function openRotation(db, id, book, state, payload) {
+  const next = parseJson(payload);
+  if (!next || next.expected !== state.generation || state.phase !== "ready" || state.version === 0xffffffff) fail(409);
+  const version = state.version + 1;
+  const generation = (BigInt(`0x${state.generation}`) + 1n).toString(16).padStart(16, "0");
+  if (!sequence.test(generation) || next.generation !== generation || next.version !== version) fail(400);
+  if (![next.data, next.box].every(value => typeof value === "string" && hex.test(value))) fail(400);
+  const data = Buffer.from(next.data, "hex"), box = Buffer.from(next.box, "hex");
+  if (data.equals(Buffer.from(book.data)) || box.equals(Buffer.from(book.box))) fail(400);
+  const params = hexBytes(next.params), keybox = hexBytes(next.keybox);
+  if (params.length !== 21 || !params.subarray(0, 4).equals(Buffer.from([67, 78, 80, 1]))
+    || keybox.length < 47 || !keybox.subarray(0, 4).equals(Buffer.from([67, 78, 75, 1]))
+    || keybox.subarray(4, 20).toString("hex") !== id
+    || keybox.readBigUInt64LE(20) !== BigInt(`0x${generation}`)
+    || !keybox.subarray(28, 45).equals(params.subarray(4))) fail(400);
+  if (!Number.isSafeInteger(next.reserve) || next.reserve < 98 || next.reserve > maxBytes + 1024 * 1024 + 128
+    || !Array.isArray(next.cutoff) || !next.cutoff.every(entry => Array.isArray(entry) && entry.length === 2
+      && typeof entry[0] === "string" && typeof entry[1] === "string" && streamId.test(entry[0]) && sequence.test(entry[1]))) fail(400);
+  const tips = db.prepare(`SELECT substr(path,5,32) AS stream, max(substr(path,38,16)) AS seq
+    FROM objects WHERE book=? AND path GLOB 'log/*' AND deleted IS NULL GROUP BY stream ORDER BY stream`).all(id);
+  if (tips.length !== next.cutoff.length || tips.some(({ stream, seq }, i) => stream !== next.cutoff[i][0] || seq !== next.cutoff[i][1])) fail(409);
+  const used = db.prepare("SELECT coalesce(sum(length(bytes)),0) AS size FROM objects WHERE book=?").get(id).size;
+  if (used + keybox.length + params.length + next.reserve > 512 * 1024 * 1024) fail(507);
+  const insert = db.prepare("INSERT INTO objects VALUES(?,?,?,NULL) ON CONFLICT DO NOTHING");
+  if (insert.run(id, `keyparams/${generation}`, params).changes !== 1
+    || insert.run(id, `keybox/${generation}`, keybox).changes !== 1) fail(409);
+  db.prepare("UPDATE books SET data=?,box=? WHERE id=?").run(data, box, id);
+  db.prepare("INSERT OR REPLACE INTO journal_rotations VALUES(?,?,?,'pending',NULL)").run(id, generation, version);
+}
+
+function finishRotation(db, id, state, payload) {
+  if (state.phase !== "pending") fail(409);
+  // En-tête ASCII : génération, adresse <flux>/<numéro>, taille de la fiche. Puis fiche et corps.
+  const end = payload.indexOf("\n\n");
+  if (end < 0 || end > 90) fail(400);
+  const [generation, path, length, ...extra] = payload.subarray(0, end).toString("ascii").split("\n");
+  if (generation !== state.generation) fail(409);
+  if (!snapshotName.test(path) || !/^\d{1,7}$/.test(length) || extra.length) fail(400);
+  const start = end + 2, split = start + Number(length);
+  const meta = payload.subarray(start, split), snap = payload.subarray(split);
+  if (meta.length > 1024 * 1024 || snap.length > maxBytes
+    || !envelopeVersion(meta, 5, state.version) || !envelopeVersion(snap, 2, state.version)) fail(400);
+  const used = db.prepare("SELECT coalesce(sum(length(bytes)),0) AS size FROM objects WHERE book=?").get(id).size;
+  if (used + meta.length + snap.length > 512 * 1024 * 1024) fail(507);
+  const insert = db.prepare("INSERT INTO objects VALUES(?,?,?,NULL) ON CONFLICT DO NOTHING");
+  if (insert.run(id, `snap/${path}`, snap).changes !== 1 || insert.run(id, `meta/${path}`, meta).changes !== 1) fail(409);
+  db.prepare("UPDATE journal_rotations SET phase='ready',snapshot=? WHERE book=?").run(path, id);
 }
 
 /** Le relais compare les preuves dont le client a déjà vérifié le contenu chiffré. */
@@ -71,8 +138,11 @@ export function relay(filename, provision) {
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
     CREATE TABLE IF NOT EXISTS books(id TEXT PRIMARY KEY, data BLOB, box BLOB, admin BLOB);
     CREATE TABLE IF NOT EXISTS objects(book TEXT, path TEXT, bytes BLOB NOT NULL, deleted INTEGER, PRIMARY KEY(book,path));
-    CREATE TABLE IF NOT EXISTS journal_migrations(book TEXT PRIMARY KEY);`);
+    CREATE TABLE IF NOT EXISTS journal_migrations(book TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS journal_rotations(book TEXT PRIMARY KEY, generation TEXT NOT NULL, version INTEGER NOT NULL,
+      phase TEXT NOT NULL, snapshot TEXT);`);
   const migrated = db.prepare("SELECT 1 FROM journal_migrations WHERE book=?");
+  const rotationFor = db.prepare("SELECT generation,version,phase,snapshot FROM journal_rotations WHERE book=?");
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -89,7 +159,12 @@ export function relay(filename, provision) {
       const control = key === "" && ["POST", "PATCH"].includes(req.method);
       const migration = key === "transport";
       const maintenance = key === "maintenance";
-      if (req.method === "PUT") {
+      const rotationControl = key === "rotation";
+      if (rotationControl && (req.method === "POST" || req.method === "PUT")) {
+        const owner = db.prepare("SELECT admin FROM books WHERE id=?").get(id);
+        if (!same(owner?.admin)) fail(403);
+      }
+      if (req.method === "PUT" && !rotationControl) {
         if (!pathPattern.test(key)) fail(400);
         const owner = db
           .prepare("SELECT data,admin FROM books WHERE id=?")
@@ -98,6 +173,8 @@ export function relay(filename, provision) {
       }
       let payload = null;
       if (migration && req.method === "POST") await body(req, 0);
+      else if (rotationControl && req.method === "POST") payload = await body(req, 256 * 1024);
+      else if (rotationControl && req.method === "PUT") payload = await body(req, maxBytes + 1024 * 1024 + 128);
       else if (maintenance && req.method === "POST") payload = await body(req, 128 * 1024);
       else if (control || req.method === "PUT") payload = await body(req, control ? 8192 : maxBytes);
       // Aucun await entre la vérification des jetons et la fin de la transaction.
@@ -106,13 +183,17 @@ export function relay(filename, provision) {
         const book = db.prepare("SELECT * FROM books WHERE id=?").get(id);
         const admin = same(book?.admin);
         const writer = same(book?.data);
+        const rotation = rotationFor.get(id) ?? initialRotation;
         let status = 200,
           result;
         if (control) {
           if (req.method === "POST") {
             if (!same(hash(Buffer.from(provision, "hex")))) fail(403);
             if (book) fail(409);
-          } else if (!admin) fail(403);
+          } else {
+            if (!admin) fail(403);
+            if (migrated.get(id)) fail(409);
+          }
           let v;
           try {
             v = JSON.parse(payload);
@@ -158,13 +239,26 @@ export function relay(filename, provision) {
             db.prepare("INSERT OR IGNORE INTO journal_migrations VALUES(?)").run(id);
           } else fail(405);
           status = 204;
+        } else if (rotationControl) {
+          if (!book) fail(404);
+          if (req.method === "GET") {
+            res.setHeader("Content-Type", "application/json");
+            result = JSON.stringify(rotation);
+          } else {
+            if (!admin) fail(403);
+            if (!migrated.get(id)) fail(409);
+            if (req.method === "POST") openRotation(db, id, book, rotation, payload);
+            else if (req.method === "PUT") finishRotation(db, id, rotation, payload);
+            else fail(405);
+            status = 204;
+          }
         } else if (maintenance) {
           if (!book) fail(404);
           if (!writer && !admin) fail(403);
           if (req.method !== "POST") fail(405);
-          let operation;
-          try { operation = JSON.parse(payload); }
-          catch { fail(400); }
+          if (rotation.phase === "pending") fail(409);
+          const operation = parseJson(payload);
+          if (rotation.snapshot && Array.isArray(operation?.remove) && operation.remove.includes(`meta/${rotation.snapshot}`)) fail(409);
           result = maintain(db, id, operation);
           status = result === null ? 204 : 200;
           if (status === 200) res.setHeader("Content-Type", "application/json");
@@ -175,6 +269,7 @@ export function relay(filename, provision) {
           if (!list && !pathPattern.test(key)) fail(400);
           const resource = list ? prefix : key;
           const read = req.method === "GET";
+          if (read && !admin && !list && resource.startsWith("keybox/") && resource !== `keybox/${rotation.generation}`) fail(403);
           if (
             !(
               writer ||
@@ -188,6 +283,8 @@ export function relay(filename, provision) {
             fail(403);
           // La barrière et les écritures concurrentes d'archives partagent cette transaction.
           if (!read && key.startsWith("archive/") && migrated.get(id)) fail(409);
+          if (!read && rotation.phase === "pending") fail(409);
+          if (!read && rotation.snapshot && [`meta/${rotation.snapshot}`, `snap/${rotation.snapshot}`].includes(key)) fail(409);
           if (list) {
             if (
               !/^(?:(?:keyparams|keybox|media)\/|(?:archive|log|meta|snap)\/(?:[a-f0-9]{32}\/)?$)$/.test(
@@ -214,6 +311,10 @@ export function relay(filename, provision) {
             result = Buffer.from(row.bytes);
           } else if (req.method === "PUT") {
             if (/^key(?:params|box)\//.test(key) && !admin) fail(403);
+            if (rotation.version > 1) {
+              const kind = { log: 1, snap: 2, media: 3, meta: 5 }[key.split("/")[0]];
+              if (kind && !envelopeVersion(payload, kind, rotation.version)) fail(409);
+            }
             if (key.startsWith("meta/") && !db.prepare("SELECT 1 FROM objects WHERE book=? AND path=? AND deleted IS NULL").get(id, `snap/${key.slice(5)}`)) fail(409);
             if (req.headers["if-none-match"] !== "*") fail(428);
             const row = db

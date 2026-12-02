@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use carnet_sync::{
     device::{hex, unhex, unseq},
     envelope::{self, Kind},
-    keys::{self, Id, KDF_P1, Keybox, RootKey},
+    keys::{self, Id, RootKey},
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io::Cursor, path::Path, time::Duration};
@@ -19,6 +19,8 @@ pub(crate) struct Link {
     fingerprint: String,
     #[serde(default)]
     journal: bool,
+    #[serde(default)]
+    keyring: Vec<(u32, [u8; 32])>,
 }
 fn http() -> ureq::Agent {
     http_with_status(true)
@@ -77,7 +79,9 @@ fn save(s: &Store, l: &Link) -> Result<()> {
     )?;
     Ok(())
 }
-pub fn join(s: &Store, address: &str, id: &str, secret: &str, recover: bool) -> Result<()> {
+pub fn join(path: &Path, address: &str, id: &str, secret: &str, recover: bool) -> Result<()> {
+    let _lock = sync_lock(path)?;
+    let mut s = Store::open(path)?;
     ensure!(
         !s.db
             .query_row("SELECT EXISTS(SELECT 1 FROM device_link)", [], |r| r
@@ -87,41 +91,21 @@ pub fn join(s: &Store, address: &str, id: &str, secret: &str, recover: bool) -> 
     let origin = origin(address)?;
     let nb = unhex(id).context("Code du carnet invalide")?;
     let base = format!("{origin}/sync/{id}");
-    let recovery = if recover {
-        Some(keys::recovery_parse(secret)?)
-    } else {
-        None
-    };
-    let t = if let Some(r) = &recovery {
-        keys::admin_token(&nb, r)
-    } else {
-        let (p, salt) =
-            Keybox::decode_params(&fetch(&format!("{base}/keyparams/0000000000000001"), None)?)?;
-        ensure!(p == KDF_P1.id, "Profil inconnu");
-        keys::derive_phrase(KDF_P1, secret, &salt)?.1
-    };
-    let b = Keybox::decode(&fetch(
-        &format!("{base}/keybox/0000000000000001"),
-        Some(&hex(&t)),
-    )?)?;
-    ensure!(
-        b.nb == nb && b.kdf == KDF_P1.id && b.r#gen == 1,
-        "Coffre incompatible"
-    );
-    let k = if let Some(r) = recovery {
-        b.open_with_recovery(&r)?
-    } else {
-        b.open_with_phrase(secret)?
-    };
-    let link = Link {
+    let rotation = crate::rotation::discover(&base)?;
+    let keys = crate::rotation::open_keybox(&base, &nb, &rotation, secret, recover)?.1;
+    let mut link = Link {
         origin,
         nb,
-        root: *k.keys.first().context("Coffre vide")?.bytes(),
+        root: *keys.last().context("Coffre vide")?.bytes(),
         stream: rand::random(),
         seen: BTreeMap::new(),
         fingerprint: String::new(),
         journal: false,
+        keyring: Vec::new(),
     };
+    if rotation.version > 1 {
+        return crate::rotation::install(&mut s, &mut link, &rotation, keys);
+    }
     s.db.execute(
         "INSERT INTO device_link VALUES(1,?)",
         [serde_json::to_vec(&link)?],
@@ -181,11 +165,27 @@ pub fn disconnect(path: &Path, store: &Store) -> Result<()> {
 }
 
 impl Link {
-    fn base(&self) -> String {
+    pub(crate) fn base(&self) -> String {
         format!("{}/sync/{}", self.origin, hex(&self.nb))
     }
-    fn data_key(&self) -> RootKey {
+    pub(crate) fn data_key(&self) -> RootKey {
+        if let Some((version, bytes)) = self.keyring.first() {
+            return RootKey::from_bytes(&self.nb, *version, *bytes);
+        }
         RootKey::from_bytes(&self.nb, 1, self.root)
+    }
+    pub(crate) fn keys(&self) -> Vec<RootKey> {
+        if self.keyring.is_empty() {
+            return vec![self.data_key()];
+        }
+        self.keyring
+            .iter()
+            .map(|(version, bytes)| RootKey::from_bytes(&self.nb, *version, *bytes))
+            .collect()
+    }
+    pub(crate) fn adopt_keys(&mut self, keys: &[RootKey]) {
+        self.keyring = keys.iter().map(|key| (key.version, *key.bytes())).collect();
+        self.journal = true;
     }
 }
 
@@ -211,8 +211,8 @@ pub fn migrate(path: &Path, recovery: &str) -> Result<()> {
 /// Rattrape chaque tête P13 stable avant d'utiliser le journal. Le verrou est déjà tenu.
 pub(crate) fn prepare_journal(s: &mut Store, l: &mut Link) -> Result<Option<usize>> {
     let base = l.base();
-    let root = l.data_key();
-    let token = hex(&root.relay_token());
+    let root = RootKey::from_bytes(&l.nb, 1, l.root);
+    let token = hex(&l.data_key().relay_token());
     let reply = http_with_status(false)
         .get(format!("{base}/transport"))
         .header("Authorization", format!("Bearer {token}"))
@@ -221,6 +221,9 @@ pub(crate) fn prepare_journal(s: &mut Store, l: &mut Link) -> Result<Option<usiz
         204 => {}
         400 | 404 if !l.journal => return Ok(None),
         400 | 404 => anyhow::bail!("La migration vers le journal a disparu du relais"),
+        403 if crate::rotation::discover(&base).is_ok_and(|r| r.version > l.data_key().version) => {
+            anyhow::bail!("La clé du carnet a changé. Rouvre le coffre avec --sync-unlock.")
+        }
         status => anyhow::bail!("État de migration illisible ({status})"),
     }
     if !l.journal {

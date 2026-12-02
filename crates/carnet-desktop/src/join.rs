@@ -47,7 +47,7 @@ impl Join {
         let secret = self.secret.read(cx).value().to_string();
         let task = cx.background_executor().spawn(async move {
             let path = database_path()?;
-            sync::join(&Store::open(&path)?, &address, &code, &secret, recover)?;
+            sync::join(&path, &address, &code, &secret, recover)?;
             sync::run(&path)
         });
         cx.spawn_in(w, async move |this, cx| {

@@ -1,8 +1,8 @@
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use carnet_core::{Env, Notebook, Page};
 use carnet_sync::{
     codec::Docs,
-    device::{Device, hex},
+    device::{Device, hex, rotation_delta},
 };
 use percent_encoding::percent_decode_str;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
@@ -41,6 +41,24 @@ fn snapshot_ready(db: &Connection) -> Result<bool> {
         [],
         |r| r.get(0),
     )?)
+}
+
+fn complete_documents(db: &Connection) -> Result<Option<(u32, Docs)>> {
+    let book = load_book(db)?;
+    if !book.writable() || book.has_pending() {
+        return Ok(None);
+    }
+    let mut docs = vec![("notebook".into(), book.encode_state())];
+    let mut pages = db.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?;
+    for key in pages.query_map([BOOK], |r| r.get::<_, String>(0))? {
+        let key = key?;
+        let page = load_page(db, &key)?;
+        if page.has_pending() {
+            return Ok(None);
+        }
+        docs.push((journal_doc(&key)?.into_owned(), page.encode_state()));
+    }
+    Ok(Some((book.schema(), docs)))
 }
 
 struct Clock;
@@ -315,21 +333,43 @@ impl Store {
         if !snapshot_ready(&tx)? {
             return Ok(None);
         }
-        let book = load_book(&tx)?;
-        if !book.writable() || book.has_pending() {
-            return Ok(None);
-        }
-        let mut docs = vec![("notebook".into(), book.encode_state())];
-        let mut pages = tx.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?;
-        for key in pages.query_map([BOOK], |r| r.get::<_, String>(0))? {
-            let key = key?;
-            let page = load_page(&tx, &key)?;
-            if page.has_pending() {
-                return Ok(None);
+        complete_documents(&tx)
+    }
+
+    /// La base de rotation, le nouveau flux et sa différence sont durables ensemble.
+    pub(crate) fn install_rotation(
+        &mut self,
+        mut device: Device,
+        base: &Docs,
+        link: &[u8],
+    ) -> Result<()> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // Active la lecture de dépendances en attente lors de l'amorçage d'un appareil neuf.
+        write_sync_state(&tx, &device.encode())?;
+        for (doc, bytes) in base {
+            if doc == "notebook" {
+                append(&tx, BOOK, bytes)?;
+            } else {
+                append(&tx, &crate::archive::page_name(doc), bytes)?;
             }
-            docs.push((journal_doc(&key)?.into_owned(), page.encode_state()));
         }
-        Ok(Some((book.schema(), docs)))
+        let (_, merged) = complete_documents(&tx)?
+            .context("La copie locale attend des mises à jour absentes de la base de rotation")?;
+        for (doc, diff) in rotation_delta(base, &merged)? {
+            device.queue(&doc, diff);
+        }
+        write_sync_state(&tx, &device.encode())?;
+        tx.execute_batch(
+            "DELETE FROM sync_outbox; DELETE FROM sync_snapshot; DELETE FROM sync_received;
+            INSERT INTO sync_received VALUES('transport');",
+        )?;
+        tx.execute("INSERT OR REPLACE INTO device_link VALUES(1,?)", [link])?;
+        let book = read_book_as(&tx, self.client)?;
+        tx.commit()?;
+        self.book = book;
+        Ok(())
     }
 
     /// Écrit les deux enveloppes et réserve leur numéro dans la même transaction.

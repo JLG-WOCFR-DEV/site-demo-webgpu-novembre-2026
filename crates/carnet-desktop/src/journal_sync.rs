@@ -6,7 +6,7 @@ mod media;
 use crate::{
     archive::page_name,
     passphrase::Random,
-    store::{Store, SyncCommit, load_book, load_page},
+    store::{Store, SyncCommit, fresh_book, load_book, load_page},
     sync::{fetch, http_with_status, load, names, sync_lock},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -15,14 +15,15 @@ use carnet_sync::{
     Error,
     codec::Docs,
     device::{
-        Ack, Device, JournalRead, Paths, Replica, hex, join_from_snapshots, read_metas, unhex,
-        unseq,
+        Ack, Device, JournalRead, Paths, Replica, dominates, hex, join_from_snapshots,
+        journal_tips, read_metas, snapshot_rank, unhex, unseq, verify_snapshot_documents,
     },
     keys::{Id, RootKey},
     store::{MemStore, Put, Store as _},
 };
 use rusqlite::Connection;
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
@@ -183,18 +184,19 @@ pub(crate) fn run_locked(
     link: crate::sync::Link,
     publish_snapshot: bool,
 ) -> Result<(usize, usize)> {
-    let root = RootKey::from_bytes(&link.nb, 1, link.root);
+    let keys = link.keys();
+    let root = &keys[0];
     let relay = Relay {
         base: format!("{}/sync/{}", link.origin, hex(&link.nb)),
         token: hex(&root.relay_token()),
         prefix: Paths(&link.nb).root(),
     };
     if store.read_sync()?.state.is_none() {
-        store.begin_sync(Device::new(link.nb, vec![root.clone()], &mut Random))?;
+        store.begin_sync(Device::new(link.nb, keys.clone(), &mut Random))?;
     }
     let saved = store.read_sync()?;
     let state = saved.state.context("État du journal absent")?;
-    let mut dev = Device::decode(&state.bytes, vec![root])?;
+    let mut dev = Device::decode(&state.bytes, keys)?;
     ensure!(dev.nb == link.nb, "Le journal appartient à un autre carnet");
     let mut revision = state.revision;
 
@@ -356,4 +358,88 @@ pub(crate) fn run_locked(
         bail!("Le carnet ou sa clé a besoin d'une mise à jour avant de produire un instantané");
     }
     Ok((sent, received))
+}
+
+/// Relit la coupure dans un carnet vierge, sans inclure les écritures locales de l'opérateur.
+pub(crate) fn read_rotation_base(
+    link: &crate::sync::Link,
+    token: &str,
+    previous: Vec<RootKey>,
+) -> Result<(Device, u32, Docs)> {
+    let relay = Relay {
+        base: link.base(),
+        token: token.to_string(),
+        prefix: Paths(&link.nb).root(),
+    };
+    let mut device = Device::new(link.nb, previous, &mut Random);
+    let listing = relay.streams("log/")?;
+    let tips = journal_tips(&listing);
+    let mut metas = Vec::new();
+    for (stream, numbers) in relay.streams("meta/")? {
+        for n in numbers {
+            if let Some(raw) = relay.get(&device.paths().meta(&stream, n))?
+                && let Ok(meta) = device.open_meta(&stream, n, &raw)
+            {
+                metas.push(meta);
+            }
+        }
+    }
+    metas.sort_unstable_by_key(|meta| Reverse(snapshot_rank(meta)));
+    let db = Connection::open_in_memory()?;
+    let mut staged = Staged {
+        db: &db,
+        book: fresh_book(),
+        pages: BTreeMap::new(),
+        updates: Vec::new(),
+    };
+    // On part d'une page vierge. load_page pourra y ouvrir chaque clé de dessin à la demande.
+    db.execute_batch(
+        "CREATE TABLE journal(seq INTEGER PRIMARY KEY,doc TEXT NOT NULL,bytes BLOB NOT NULL);",
+    )?;
+    for meta in &metas {
+        if dominates(&device.covers(), &meta.covers) || !dominates(&tips, &meta.covers) {
+            continue;
+        }
+        let Some(raw) = relay.get(&device.paths().snap(&meta.st, meta.n))? else {
+            continue;
+        };
+        let Ok(docs) = device.open_body(meta, &raw) else {
+            continue;
+        };
+        if verify_snapshot_documents(&docs).is_err() {
+            continue;
+        }
+        for (doc, data) in docs {
+            staged.apply(&doc, &data)?;
+        }
+        staged.updates.clear();
+        device.adopt(&meta.covers);
+    }
+    let plan = device.plan(&listing);
+    ensure!(plan.gaps.is_empty(), "Le journal figé comporte un trou");
+    let mut reading = JournalRead::default();
+    for (stream, seq) in plan.fetch {
+        let raw = relay
+            .get(&device.paths().log(&stream, seq))?
+            .context("Lot absent du journal figé")?;
+        if let Some(batch) = reading.next(&mut device, &stream, seq, &raw)? {
+            ensure!(
+                dominates(&tips, &batch.seen),
+                "Des lots attendus manquent au journal figé"
+            );
+            for (doc, bytes) in batch.docs {
+                staged.apply(&doc, &bytes)?;
+            }
+            staged.updates.clear();
+        }
+    }
+    reading.confirm(&mut device, |doc| staged.has_pending(doc));
+    ensure!(
+        staged.book.writable()
+            && !staged.book.has_pending()
+            && !staged.pages.values().any(Page::has_pending)
+            && dominates(&device.covers(), &tips),
+        "Le journal figé est incomplet ou utilise un schéma plus récent"
+    );
+    Ok((device, staged.book.schema(), staged.states()))
 }

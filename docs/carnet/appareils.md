@@ -55,6 +55,12 @@ Mettre à jour le relais et les appareils, puis exporter une sauvegarde indépen
 
 Le navigateur et le bureau publient des instantanés chiffrés quand le journal atteint 256 lots ou 1 Mio depuis le dernier instantané vérifié. Un carnet utilisé sur le web effectue cet entretien pendant les échanges au premier plan. Depuis une base reliée et synchronisée, `carnet-desktop --sync-snapshot` demande une publication immédiate. Les clients retirent les anciennes entrées couvertes par deux instantanés vérifiés d’au moins sept jours. Un appareil neuf ou resté hors ligne peut repartir de ces instantanés tout en conservant ses écritures locales.
 
+## Renouveler la clé depuis le bureau
+
+Sur un carnet déjà basculé vers P6, lancer `carnet-desktop --sync-rotate` depuis un bureau relié. Fournir sur l’entrée standard la clé de récupération, puis la nouvelle phrase sur une deuxième ligne. Le relais compare les dernières écritures avant de couper les anciens accès. Une fois la coupure effective, il attend la publication du nouvel instantané.
+
+Après une interruption, lancer `carnet-desktop --sync-resume-rotation` avec la clé de récupération sur l’entrée standard. Les autres bureaux rouvrent le coffre avec `carnet-desktop --sync-unlock` et la nouvelle phrase, puis synchronisent normalement. `--sync-unlock-recover` accepte la clé de récupération. Les écritures locales sont reprises dans un nouveau flux. Le parcours de rotation couvre actuellement les clients de bureau. Un navigateur déjà relié garde sa copie locale en attendant la prise en charge du nouveau coffre.
+
 ## CI locale
 
 Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et des profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Il couvre aussi la reprise de la migration P13, les échanges P6 entre web et bureau et l’entretien des instantanés depuis le navigateur seul. Les bases temporaires sont supprimées à la fin.
