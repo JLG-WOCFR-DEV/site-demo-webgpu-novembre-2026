@@ -154,6 +154,9 @@ résultats. Testable sans navigateur, portable vers Rune.
 - **Plusieurs onglets et PWA + onglet** : chaque onglet écrit dans le journal partagé. IndexedDB ordonne les
   transactions, puis l’onglet diffuse les modifications confirmées par BroadcastChannel. Un verrou Web Locks réserve
   la compaction à un seul onglet à la fois.
+- **Remplacement ou effacement** : IndexedDB attribue une nouvelle identité au carnet dans la même transaction.
+  Les onglets restés sur l’identité précédente doivent recharger avant d’écrire. Les messages reçus portent aussi
+  l’identité du carnet auquel ils appartiennent.
 - `navigator.storage.persist()` demandé et son résultat vérifié ; `estimate()` suivi. Ce n'est pas une sauvegarde.
 - **Médias** : écrire le fichier, confirmer l'écriture, puis publier la référence. Un balayage au démarrage repère les
   références manquantes et les fichiers orphelins.

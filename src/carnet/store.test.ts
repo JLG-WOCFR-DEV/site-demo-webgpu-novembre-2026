@@ -275,6 +275,100 @@ describe("store", () => {
       finally { locked.close(); reopened.free(); }
     } finally { pages.reset(b); source.free(); a.close(); b.close(); one.free(); two.free(); }
   });
+
+  test("un onglet qui manque le remplacement ne peut plus lire ni écrire le nouveau carnet", async () => {
+    const name = fresh(), original = await core(), next = await core(), empty = await core();
+    const { store } = await Store.open(original, { name, broadcast: false });
+    const old: { book: Core; store: Store }[] = [];
+    const page = createPage(), day = "2031-02-01", key = "day:" + day;
+    let warned = 0;
+    const openPeer = async () => {
+      const book = await core();
+      const opened = await Store.open(book, { name, broadcast: false, onBookReplaced: () => warned++ });
+      const peer = { book, store: opened.store };
+      old.push(peer);
+      return peer;
+    };
+    try {
+      original.add(dayPlace(day), { text: "Ancien carnet" });
+      store.commit();
+      await store.flush();
+      const [writer, drawing, relay, reader, resetter] = await Promise.all(Array.from({ length: 5 }, () => openPeer()));
+      next.add(dayPlace(day), { text: "Version restaurée" });
+      await store.replaceArchive(next, { update: next.encodeState(), pages: new Map() }, original);
+
+      writer!.book.add(dayPlace(day), { text: "Saisie de l’ancien onglet" });
+      writer!.store.commit();
+      await assert.rejects(writer!.store.flush(), /remplacé dans un autre onglet/);
+      assert.equal(writer!.store.state, "idle");
+      assert.equal(writer!.store.writable(), false);
+      assert.deepEqual(texts(writer!.book), ["Ancien carnet", "Saisie de l’ancien onglet"]);
+
+      page.addSticker("pomme", "", 1, 1, 200, 0, 1);
+      await assert.rejects(drawing!.store.commitPage(key, page), /remplacé dans un autre onglet/);
+      await assert.rejects(relay!.store.commitSync({ expected: null, bytes: Uint8Array.of(1) }), /remplacé dans un autre onglet/);
+      await assert.rejects(reader!.store.load(), /remplacé dans un autre onglet/);
+      await assert.rejects(resetter!.store.clear(resetter!.book), /remplacé dans un autre onglet/);
+      assert.equal(warned, 5);
+      assert.deepEqual(texts(reader!.book), ["Ancien carnet"]);
+      assert.deepEqual(await store.pageKeys(), []);
+      assert.equal((await store.readSync()).state, null);
+      const reopened = await openPeer();
+      assert.deepEqual(texts(reopened.book), ["Version restaurée"]);
+
+      await store.clear(empty);
+      reopened.book.add(dayPlace(day), { text: "Saisie après effacement" });
+      reopened.store.commit();
+      await assert.rejects(reopened.store.flush(), /remplacé dans un autre onglet/);
+      assert.equal(await store.load(), true);
+    } finally {
+      for (const peer of old) { peer.store.close(); peer.book.free(); }
+      store.close(); page.free(); original.free(); next.free(); empty.free();
+    }
+  });
+
+  test("un message retardé ne mélange pas deux carnets", { timeout: 5000 }, async () => {
+    const name = fresh(), original = await core(), next = await core(), reopened = await core();
+    const { store } = await Store.open(original, { name, broadcast: false });
+    const notes = new BroadcastChannel(`${name}:updates`);
+    const pages = new BroadcastChannel(`${name}:pages`);
+    const readId = async () => {
+      const db = await openDb(name);
+      try {
+        const request = db.transaction("checkpoint").objectStore("checkpoint").get("book-id");
+        return await new Promise<string>((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      } finally { db.close(); }
+    };
+    let receiver: Store | undefined;
+    try {
+      original.add(dayPlace("2031-02-01"), { text: "Ancienne note" });
+      const previous = await readId();
+      await store.replaceArchive(next, { update: next.encodeState(), pages: new Map() }, original);
+      const current = await readId();
+      assert.notEqual(current, previous);
+
+      let noteAccepted!: () => void, pageAccepted!: () => void;
+      const noteDelivered = new Promise<void>(resolve => { noteAccepted = resolve; });
+      const pageDelivered = new Promise<void>(resolve => { pageAccepted = resolve; });
+      const received: string[] = [];
+      receiver = (await Store.open(reopened, { name, onRemote: noteAccepted, onRemotePage: key => {
+        received.push(key);
+        if (key === "day:2031-02-02") pageAccepted();
+      } })).store;
+      notes.postMessage({ bookId: previous, value: [original.encodeState()] });
+      notes.postMessage({ bookId: previous, value: original.supportedSchema() + 1 });
+      notes.postMessage({ bookId: current, value: next.schema() });
+      pages.postMessage({ bookId: previous, key: "day:2031-02-01", updates: [] });
+      pages.postMessage({ bookId: current, key: "day:2031-02-02", updates: [] });
+      await Promise.all([noteDelivered, pageDelivered]);
+      assert.deepEqual(texts(reopened), []);
+      assert.equal(reopened.writable(), true);
+      assert.deepEqual(received, ["day:2031-02-02"]);
+    } finally { notes.close(); pages.close(); receiver?.close(); store.close(); original.free(); next.free(); reopened.free(); }
+  });
   test("ce qui est enregistré revient à la réouverture", async () => {
     const name = fresh();
     const a = await core();
@@ -307,7 +401,8 @@ describe("store", () => {
     const send = BroadcastChannel.prototype.postMessage;
     const sent: Uint8Array[][] = [];
     t.mock.method(BroadcastChannel.prototype, "postMessage", function (this: BroadcastChannel, message: unknown) {
-      if (this.name === `${name}:updates` && Array.isArray(message)) sent.push(message);
+      if (this.name === `${name}:updates` && message && typeof message === "object" &&
+        "value" in message && Array.isArray(message.value)) sent.push(message.value);
       send.call(this, message);
     });
     const add = IDBObjectStore.prototype.add;
@@ -496,7 +591,7 @@ describe("store", () => {
     assert.equal((await one.readSync()).state?.revision, next);
     await one.clear(a);
     assert.deepEqual(await one.readSync(), { state: null, pending: [], outgoing: [] });
-    assert.equal(await two.commitSync({ ...change, expected: next, bytes: Uint8Array.of(4) }), null);
+    await assert.rejects(two.commitSync({ ...change, expected: next, bytes: Uint8Array.of(4) }), /remplacé dans un autre onglet/);
     one.close();
     two.close();
   });

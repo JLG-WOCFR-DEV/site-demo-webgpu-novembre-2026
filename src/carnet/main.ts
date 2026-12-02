@@ -1531,6 +1531,7 @@ async function makeBackup(withMedia: boolean, { requireMedia = false, manual = f
     }
   }
   const archive = await backupFromState(state, entries.length, saved.pages, media);
+  await store.checkCurrentBook();
   if (target !== core) throw Error(stockage.pageChangee);
   return archive;
 }
@@ -2349,6 +2350,7 @@ async function boot() {
     },
     onState: showSave,
     onVersionChange: () => setReadOnly(carnet.rechargerOnglet),
+    onBookReplaced: () => setReadOnly(stockage.carnetRemplace),
     onRemotePage: (key, updates) => pages?.remote(key, updates),
     onPagesRefused: keys => pages?.reloadRefused(keys),
     onPageWritesSettled: () => pages?.schedulePrune(),
@@ -2425,6 +2427,7 @@ async function boot() {
   addEventListener("pagehide", flushInBackground);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flushInBackground();
+    else void store.checkCurrentBook().catch(() => undefined);
   });
   if (route.col && route.col !== KEY_PAGE && !systemBase(route.col) && !core.collections().some(p => p.id === route.col)) toast(pageNav.absente);
   draw();

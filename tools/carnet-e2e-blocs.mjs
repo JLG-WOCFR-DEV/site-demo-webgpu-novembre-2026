@@ -175,7 +175,7 @@ export async function testBlocks(browser, url) {
       const send = BroadcastChannel.prototype.postMessage;
       window.noteBroadcasts = 0;
       BroadcastChannel.prototype.postMessage = function (data) {
-        if (this.name === "carnet:updates" && Array.isArray(data)) window.noteBroadcasts++;
+        if (this.name === "carnet:updates" && Array.isArray(data?.value)) window.noteBroadcasts++;
         return send.call(this, data);
       };
       IDBObjectStore.prototype.add = function (...args) {

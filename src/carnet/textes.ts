@@ -830,6 +830,7 @@ export const autocollants = {
 } as const;
 
 export const stockage = {
+  carnetRemplace: "Le carnet a été remplacé dans un autre onglet. Recharge la page pour continuer à écrire.",
   schemaPlusRecent: (version: number) => `Le schéma ${version} de ce carnet demande une version plus récente de Carnet.`,
   pageEnChargement: "La page se charge encore.",
   pageChangee: "Cette page a changé. Réessaie sur la page ouverte.",

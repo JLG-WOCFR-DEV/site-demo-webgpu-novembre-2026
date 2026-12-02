@@ -262,11 +262,33 @@ await step("version, tout effacer, revenir à la version", async () => {
   await p.reload();
   await p.waitForFunction(() => window.__carnet?.core);
   eq(await live(), ["Le carnet courant doit rester intact"], "le retour avorté conserve le carnet sur disque");
-  await openSettings(p);
-  await p.click("#cn-versions");
-  await back.click();
-  await back.click();
-  await p.waitForFunction((n) => window.__carnet.core.all().filter((e) => !e.deletedAt).length === n, before.length);
+  const stale = await ctx.newPage();
+  try {
+    await stale.addInitScript(() => {
+      const listen = BroadcastChannel.prototype.addEventListener;
+      BroadcastChannel.prototype.addEventListener = function (type, ...args) {
+        if (this.name !== "carnet:control" || type !== "message") listen.call(this, type, ...args);
+      };
+    });
+    await stale.goto(p.url());
+    await stale.waitForFunction(() => window.__carnet?.core.all().some(e => e.text === "Le carnet courant doit rester intact"));
+    await openSettings(p);
+    await p.click("#cn-versions");
+    await back.click();
+    await back.click();
+    await p.waitForFunction((n) => window.__carnet.core.all().filter((e) => !e.deletedAt).length === n, before.length);
+    const refusal = await stale.evaluate(async () => {
+      const { core, ctx, store } = window.__carnet;
+      core.add({ scope: "day", day: ctx.now }, { text: "Tentative depuis l’ancien carnet" });
+      try { store.commit(); await store.flush(); }
+      catch (e) { return e.message; }
+      return "";
+    });
+    ok(refusal.includes("remplacé dans un autre onglet"), "la transaction d’un onglet resté en arrière doit être refusée");
+    await stale.locator("#cn-readonly").filter({ hasText: "remplacé dans un autre onglet" }).waitFor();
+    await p.reload();
+    await p.waitForFunction(() => window.__carnet?.core);
+  } finally { await stale.close(); }
   eq((await live()).sort(), before, "contenu après retour");
   eq(await p.evaluate(() => window.__carnet.core.pref("titres")), "banniere", "préférence après retour");
   eq(await p.evaluate(() => window.__carnet.core.pref("cle")), key, "clé des puces après retour");
