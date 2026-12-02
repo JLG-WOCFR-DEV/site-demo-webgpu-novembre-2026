@@ -51,10 +51,14 @@ fn main() -> Result<()> {
         return Ok(());
     }
     if let [op] = args.as_slice()
-        && op == "--sync-journal"
+        && (op == "--sync-journal" || op == "--sync-snapshot")
     {
-        let (sent, received) = journal_sync::run(&database_path()?)?;
+        let snapshot = op == "--sync-snapshot";
+        let (sent, received) = journal_sync::run(&database_path()?, snapshot)?;
         println!("{sent} lot(s) envoyé(s), {received} lot(s) reçu(s)");
+        if snapshot {
+            println!("Instantané publié.");
+        }
         return Ok(());
     }
     let smoke = matches!(args.as_slice(), [op] if op == "--smoke");

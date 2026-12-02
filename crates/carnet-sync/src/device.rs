@@ -18,6 +18,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const STATE_FORMAT: u8 = 1;
 pub const SNAPSHOT_FORMAT: u8 = 1;
+pub const SNAPSHOT_MIN_AGE_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+pub const SNAPSHOT_ENTRIES: u64 = 256;
+pub const SNAPSHOT_BYTES: u64 = 1024 * 1024;
+pub const SNAPSHOT_DELAY_MS: u64 = 10 * 60 * 1000;
 
 /* ───── Noms canoniques (hexadécimal minuscule, longueur fixe ; le reste est ignoré) ───── */
 
@@ -447,6 +451,30 @@ impl Device {
         ]
     }
 
+    /// Vérifier les enveloppes produites et recharger chaque document dans un cœur vierge.
+    pub fn verified_snapshot(
+        &mut self,
+        docs: &Docs,
+        schema: u32,
+        now_ms: u64,
+        rng: &mut dyn Rng,
+    ) -> Result<[(String, Vec<u8>); 2], Error> {
+        self.check_outgoing_key()?;
+        if self.next_snap == u64::MAX {
+            return Err(Error::Format("flux d'instantanés complet"));
+        }
+        // Yrs réunit certaines structures adjacentes au chargement.
+        let canonical = reload_snapshot_documents(docs, true)?;
+        let pair = self.snapshot(&canonical, schema, now_ms, None, rng);
+        let stream = self.stream;
+        let meta = self.open_meta(&stream, self.next_snap - 1, &pair[1].1)?;
+        let decoded = self.open_body(&meta, &pair[0].1)?;
+        if decoded != canonical || reload_snapshot_documents(&decoded, true)? != canonical {
+            return Err(Error::Format("instantané non conforme à l'état local"));
+        }
+        Ok(pair)
+    }
+
     pub fn open_meta(&mut self, st: &Id, n: u64, env: &[u8]) -> Result<Meta, Error> {
         let (_, key_version) = envelope::peek(env)?;
         let plain = envelope::open(
@@ -657,6 +685,50 @@ impl Device {
     }
 }
 
+/// Vérifie que le corps contient des documents complets et relisibles indépendamment.
+pub fn verify_snapshot_documents(docs: &Docs) -> Result<(), Error> {
+    reload_snapshot_documents(docs, false).map(|_| ())
+}
+
+fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<Docs, Error> {
+    struct Replay;
+    impl carnet_core::Env for Replay {
+        fn now_ms(&mut self) -> f64 {
+            0.
+        }
+        fn random(&mut self) -> u128 {
+            0
+        }
+    }
+    let mut keys = BTreeSet::new();
+    let mut canonical = Vec::new();
+    for (doc, bytes) in docs {
+        if doc.is_empty() || doc.len() > u16::MAX as usize || !keys.insert(doc.as_str()) {
+            return Err(Error::Format("clé de document d'instantané invalide"));
+        }
+        let err = |e: carnet_core::Error| Error::Core(e.to_string());
+        let (pending, reencoded) = if doc == "notebook" {
+            let mut book = carnet_core::Notebook::new(0, Box::new(Replay));
+            book.apply_update(bytes).map_err(err)?;
+            (book.has_pending(), reencode.then(|| book.encode_state()))
+        } else {
+            let mut page = carnet_core::Page::new(0, Box::new(Replay));
+            page.apply_update(bytes).map_err(err)?;
+            (page.has_pending(), reencode.then(|| page.encode_state()))
+        };
+        if pending {
+            return Err(Error::Format("document d'instantané incomplet"));
+        }
+        if let Some(update) = reencoded {
+            canonical.push((doc.clone(), update));
+        }
+    }
+    if !keys.contains("notebook") {
+        return Err(Error::Format("document du carnet absent de l'instantané"));
+    }
+    Ok(canonical)
+}
+
 /* ───── Pilote synchrone (tests, outils) ───── */
 
 /// Ce que la synchro demande à l'état local.
@@ -815,6 +887,9 @@ fn apply_snapshots(
         let Ok(docs) = dev.open_body(m, &env) else {
             continue;
         };
+        if verify_snapshot_documents(&docs).is_err() {
+            continue;
+        }
         for (k, state) in &docs {
             replica.apply(k, state)?;
         }
@@ -944,15 +1019,8 @@ pub fn snapshot_and_truncate(
     {
         return Ok(0);
     }
-    let states = replica.states();
-    let [(bp, be), (mp, me)] = dev.snapshot(&states, replica.schema(), now_ms, None, rng);
-    // Vérifié avant envoi : relu et déchiffré, il redonne exactement l'état de chaque document.
-    let n = dev.next_snap - 1;
-    let st = dev.stream;
-    let meta = dev.open_meta(&st, n, &me)?;
-    if dev.open_body(&meta, &be)? != states {
-        return Err(Error::Format("instantané non conforme à l'état local"));
-    }
+    let [(bp, be), (mp, me)] =
+        dev.verified_snapshot(&replica.states(), replica.schema(), now_ms, rng)?;
     if store.put_new(&bp, &be) != Put::Created || store.put_new(&mp, &me) != Put::Created {
         return Ok(0);
     }
@@ -960,36 +1028,58 @@ pub fn snapshot_and_truncate(
     let mut verified: Vec<Meta> = Vec::new();
     for m in read_metas(dev, store) {
         if let Some(env) = store.get(&dev.paths().snap(&m.st, m.n)) {
-            if dev.open_body(&m, &env).is_ok() {
+            if dev
+                .open_body(&m, &env)
+                .and_then(|docs| verify_snapshot_documents(&docs))
+                .is_ok()
+            {
                 verified.push(m);
             }
         }
     }
-    let old: Vec<&Meta> = verified
-        .iter()
+    let plan = plan_truncation(
+        verified,
+        &listing(store, &dev.paths().logs()),
+        now_ms,
+        min_age_ms,
+    );
+    for (stream, seq) in &plan.logs {
+        store.delete(&dev.paths().log(stream, *seq));
+    }
+    for (stream, seq) in &plan.snapshots {
+        store.delete(&dev.paths().meta(stream, *seq));
+        store.delete(&dev.paths().snap(stream, *seq));
+    }
+    Ok(plan.logs.len())
+}
+
+#[derive(Default)]
+pub struct Truncation {
+    /// La liste des fiches à conserver, avec leurs corps, pendant le retrait.
+    pub witnesses: Vec<(Id, u64)>,
+    pub snapshots: Vec<(Id, u64)>,
+    pub logs: Vec<(Id, u64)>,
+}
+
+/// Planifier un retrait avec des fiches et corps déjà vérifiés par l'appelant.
+pub fn plan_truncation(
+    verified: Vec<Meta>,
+    listing: &[(Id, Vec<u64>)],
+    now_ms: u64,
+    min_age_ms: u64,
+) -> Truncation {
+    let mut plan = Truncation::default();
+    let mut alive: Vec<_> = verified
+        .into_iter()
         .filter(|m| {
             now_ms
                 .checked_sub(m.created_ms)
                 .is_some_and(|age| age >= min_age_ms)
         })
         .collect();
-    let mut removed = 0;
-    for (st, seqs) in listing(store, &dev.paths().logs()) {
-        // Le deuxième plus grand numéro couvert pour ce flux, parmi les instantanés assez anciens.
-        let mut c: Vec<u64> = old
-            .iter()
-            .map(|m| m.covers.get(&st).copied().unwrap_or(0))
-            .collect();
-        c.sort_unstable_by(|a, b| b.cmp(a));
-        let upto = c.get(1).copied().unwrap_or(0);
-        for s in seqs.into_iter().filter(|&s| s < upto) {
-            store.delete(&dev.paths().log(&st, s));
-            removed += 1;
-        }
-    }
-    // Instantanés dominés par deux autres restants, du moins couvrant au plus couvrant.
-    let mut alive: Vec<Meta> = verified;
+    // Garder les anciennes preuves même si un instantané plus récent les domine déjà.
     alive.sort_unstable_by_key(snapshot_rank);
+    alive.dedup_by_key(|m| (m.st, m.n));
     let mut i = 0;
     while i < alive.len() {
         let m = &alive[i];
@@ -1001,13 +1091,26 @@ pub fn snapshot_and_truncate(
             })
             .count();
         if by >= 2 && m.bound.is_none() {
-            let key = (m.st, m.n);
-            store.delete(&dev.paths().meta(&key.0, key.1));
-            store.delete(&dev.paths().snap(&key.0, key.1));
+            plan.snapshots.push((m.st, m.n));
             alive.remove(i);
         } else {
             i += 1;
         }
     }
-    Ok(removed)
+    plan.witnesses = alive.iter().map(|m| (m.st, m.n)).collect();
+    for (stream, seqs) in listing {
+        let mut covered: Vec<u64> = alive
+            .iter()
+            .filter_map(|m| m.covers.get(stream).copied())
+            .collect();
+        covered.sort_unstable_by_key(|&n| Reverse(n));
+        if let Some(&boundary) = covered.get(1) {
+            plan.logs.extend(
+                seqs.iter()
+                    .filter(|&&seq| seq < boundary)
+                    .map(|&seq| (*stream, seq)),
+            );
+        }
+    }
+    plan
 }

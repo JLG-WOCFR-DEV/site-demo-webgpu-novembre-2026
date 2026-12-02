@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer as httpServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { relay } from "./server.mjs";
@@ -223,6 +224,8 @@ try {
   const uploaded = Promise.withResolvers();
   const release = Promise.withResolvers();
   let rejectMedia = false;
+  let loseSnapshotAnswer = false;
+  const snapshotAttempts = [];
   const journalAttempts = [];
   interruption = httpServer((incoming, outgoing) => {
     if (rejectMedia && incoming.method === "PUT" && incoming.url.includes("/media/")) {
@@ -231,15 +234,21 @@ try {
       return;
     }
     const watch = incoming.method === "PUT" && incoming.url.includes("/log/");
-    const digest = watch ? createHash("sha256") : null;
+    const snapshot = incoming.method === "PUT" && incoming.url.includes("/snap/");
+    const digest = watch || snapshot ? createHash("sha256") : null;
     if (digest) incoming.on("data", chunk => digest.update(chunk));
     const upstream = request(new URL(incoming.url, backend), {
       method: incoming.method,
       headers: incoming.headers,
     }, response => {
-      if (digest) journalAttempts.push({
+      if (digest) (snapshot ? snapshotAttempts : journalAttempts).push({
         path: incoming.url, digest: digest.digest("hex"), status: response.statusCode,
       });
+      if (snapshot && loseSnapshotAnswer) {
+        response.resume();
+        outgoing.destroy();
+        return;
+      }
       if (watch && loseAnswer) {
         response.resume();
         uploaded.resolve();
@@ -520,6 +529,124 @@ try {
   await app.route("**/sync/*/transport", route => route.fulfill({ status: 404 }));
   await assert.rejects(syncWeb(), /bascule vers le journal a disparu/);
   console.log("OK · bascule P13 vers P6, écriture concurrente refusée, archives reprises après rechargement et saisie hors ligne conservée.");
+
+  const listRemote = async prefix => (await fetch(`${relayPath}?${new URLSearchParams({ prefix })}`, { headers: auth })).json();
+  const getObject = path => fetch(`${relayPath}/${path}`, { headers: auth });
+  const putObject = (path, body) => fetch(`${relayPath}/${path}`, { method: "PUT", headers: { ...auth, "If-None-Match": "*" }, body });
+  const maintenance = operation => fetch(`${relayPath}/maintenance`, { method: "POST", headers: auth, body: JSON.stringify(operation) });
+  const allLogs = async () => (await Promise.all((await listRemote("log/")).map(async stream =>
+    (await listRemote(`log/${stream}/`)).map(n => `log/${stream}/${n}`)))).flat();
+  await sender(["--sync-journal"]);
+  await receiver(["--sync"]);
+  const journalBefore = await allLogs();
+  loseSnapshotAnswer = true;
+  try { await assert.rejects(sender(["--sync-snapshot"])); }
+  finally { loseSnapshotAnswer = false; }
+  const draft = snapshotAttempts.at(-1);
+  assert.equal(draft.status, 201);
+  assert.equal((await getObject(draft.path.split("/").slice(-3).join("/").replace("snap/", "meta/"))).status, 404);
+  await sender(["--sync-journal"]);
+  assert.deepEqual(snapshotAttempts.at(-1), { ...draft, status: 412 });
+  await sender(["--sync-snapshot"]);
+  assert.deepEqual(await allLogs(), journalBefore, "Deux corps récents ne suffisent pas à retirer le journal");
+
+  await receiver(["--sync"]);
+  const complete = join(dir, "instantane-complet.carnet");
+  await receiver(["--export", complete]);
+  const dbPath = join(dir, "journal-b.sqlite3");
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  let state;
+  try { state = [...db.prepare("SELECT bytes FROM sync_state WHERE id=1").get().bytes]; }
+  finally { db.close(); }
+  const packets = await app.evaluate(async ({ state, archive }) => {
+    const { loadVault } = await import("/src/carnet/vault-ui.ts");
+    const { createCore } = await import("/src/carnet/core.ts");
+    const { restore } = await import("/src/carnet/backup.ts");
+    const link = JSON.parse(localStorage.getItem("carnet.sync.v1"));
+    const fromHex = s => Uint8Array.from(s.match(/../g), b => parseInt(b, 16));
+    const v = await loadVault();
+    const engine = new v.Journal(fromHex(link.id), fromHex(link.root), Uint8Array.from(state), crypto.getRandomValues(new Uint8Array(32)));
+    const core = await createCore();
+    try {
+      const { pages } = await restore(core, Uint8Array.from(archive));
+      const docs = [["notebook", core.encodeState()], ...pages];
+      const older = BigInt(Date.now() - 8 * 86400_000);
+      return Array.from({ length: 3 }, (_, i) => engine.snapshotPacket(docs, core.schema(), older + BigInt(i), crypto.getRandomValues(new Uint8Array(48)))
+        .map(([path, bytes]) => [path, [...bytes]]));
+    } finally { core.free(); engine.free(); }
+  }, { state, archive: [...await readFile(complete)] });
+  for (const packet of packets) {
+    for (const [path, bytes] of packet) assert.equal((await putObject(path, Uint8Array.from(bytes))).status, 201);
+  }
+  const oldest = packets[0][1][0];
+  const witnesses = packets.slice(1).map(packet => packet[1][0]);
+  await receiver(["--sync"]);
+  const remaining = await allLogs();
+  assert.ok(remaining.length < journalBefore.length);
+  assert.equal((await getObject(oldest)).status, 404);
+  assert.equal((await getObject(packets[0][0][0])).status, 404);
+  for (const path of witnesses) assert.equal((await getObject(path)).status, 200);
+  const retired = journalBefore.find(path => !remaining.includes(path));
+  assert.equal((await putObject(retired, new Uint8Array([0]))).status, 412, "Le numéro retiré reste réservé");
+  assert.equal((await maintenance({ keep: [oldest, witnesses[0]], remove: [remaining[0]] })).status, 409);
+  const last = remaining.filter(path => path.startsWith(remaining[0].slice(0, -16))).at(-1);
+  assert.equal((await maintenance({ keep: witnesses, remove: [last] })).status, 409, "Le relais garde la dernière borne");
+  assert.equal((await fetch(`${relayPath}/${last}`, { method: "DELETE", headers: auth })).status, 403);
+
+  const newcomer = await browser.newPage();
+  await newcomer.goto(origin + "/carnet.html");
+  await newcomer.waitForFunction(() => window.__carnet?.store);
+  await newcomer.click("#cn-reset");
+  await newcomer.waitForFunction(() => window.__carnet.core.all().length === 0);
+  await newcomer.evaluate(link => localStorage.setItem("carnet.sync.v1", link), await app.evaluate(() => localStorage.getItem("carnet.sync.v1")));
+  const actualSnapshot = newcomer.waitForResponse(response => response.status() === 200 && response.url().includes("/snap/"), { timeout: 15000 });
+  await newcomer.reload();
+  await actualSnapshot;
+  await newcomer.evaluate(() => navigator.locks.request("carnet:sync", () => {}));
+  assert.deepEqual(await newcomer.evaluate(async sha => {
+    const { getMedia } = await import("/src/carnet/media.ts");
+    return {
+      notes: window.__carnet.core.all().filter(e => e.text === "Web vers le bureau par le journal").length,
+      photo: !!await getMedia(sha),
+    };
+  }, webPhoto), { notes: 1, photo: true });
+  await newcomer.close();
+  const many = await app.evaluate(async () => {
+    const { loadVault } = await import("/src/carnet/vault-ui.ts");
+    const { createCore, dayPlace } = await import("/src/carnet/core.ts");
+    const link = JSON.parse(localStorage.getItem("carnet.sync.v1"));
+    const fromHex = s => Uint8Array.from(s.match(/../g), b => parseInt(b, 16));
+    const random = () => crypto.getRandomValues(new Uint8Array(32));
+    const v = await loadVault();
+    const engine = new v.Journal(fromHex(link.id), fromHex(link.root), new Uint8Array(), random());
+    const core = await createCore();
+    try {
+      return Array.from({ length: 256 }, (_, i) => {
+        core.add(dayPlace("2026-11-30"), { text: `Lot incrémental ${i}` });
+        for (const raw of core.takeUpdates()) engine.queue("notebook", raw);
+        const [path, bytes] = engine.prepare(random());
+        engine.acknowledge(true, new Uint8Array(), random());
+        return [path, [...bytes]];
+      });
+    } finally { core.free(); engine.free(); }
+  });
+  for (const [path, bytes] of many) assert.equal((await putObject(path, Uint8Array.from(bytes))).status, 201);
+  const stream = many[0][0].split("/")[1];
+  const stats = await (await maintenance({ since: [[stream, "0000000000000000"]] })).json();
+  assert.equal(stats.entries, 256);
+  const metasCount = async () => (await Promise.all((await listRemote("meta/")).map(async stream => (await listRemote(`meta/${stream}/`)).length))).reduce((a, b) => a + b, 0);
+  const beforeThreshold = await metasCount();
+  await receiver(["--sync"]);
+  assert.equal(await metasCount(), beforeThreshold);
+  const clock = new DatabaseSync(dbPath);
+  try {
+    const { deadline } = clock.prepare("SELECT deadline FROM sync_snapshot WHERE id=1").get();
+    assert.ok(deadline >= Date.now() - 15000 && deadline <= Date.now() + 600000);
+    clock.exec("UPDATE sync_snapshot SET deadline=0 WHERE id=1");
+  } finally { clock.close(); }
+  await receiver(["--sync"]);
+  assert.equal(await metasCount(), beforeThreshold + 1);
+  console.log("OK · instantanés P6, seuil automatique, corps réémis à l’identique, troncature à deux preuves, reprise web avec note et photo.");
   console.log(
     "OK · deux navigateurs, coupure, récupération sur le bureau, retour vers le web et partage isolé.",
   );

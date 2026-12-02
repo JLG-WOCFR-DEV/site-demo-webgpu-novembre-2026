@@ -8,6 +8,9 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest();
 const hex = /^[0-9a-f]{64}$/;
 const pathPattern =
   /^(?:(?:archive|log|meta|snap)\/[a-f0-9]{32}\/[a-f0-9]{16}|(?:media|share)\/[a-f0-9]{32}|(?:keyparams|keybox)\/[a-f0-9]{16})$/;
+const journalPath = /^(log|meta|snap)\/[a-f0-9]{32}\/[a-f0-9]{16}$/;
+const streamId = /^[a-f0-9]{32}$/;
+const sequence = /^[a-f0-9]{16}$/;
 const maxBytes = 64 * 1024 * 1024;
 const fail = (status) => {
   throw Object.assign(new Error(), { status });
@@ -23,6 +26,42 @@ async function body(req, limit) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+/** Le relais compare les preuves dont le client a déjà vérifié le contenu chiffré. */
+function maintain(db, id, operation) {
+  if (operation?.since) {
+    if (!Array.isArray(operation.since) || operation.since.length > 1024) fail(400);
+    const scan = db.prepare(`SELECT count(*) AS entries, coalesce(sum(length(bytes)),0) AS bytes
+      FROM objects WHERE book=? AND path>? AND path<=? AND deleted IS NULL`);
+    let entries = 0, bytes = 0;
+    for (const range of operation.since) {
+      if (!Array.isArray(range) || range.length !== 2 || !range.every(name => typeof name === "string")
+        || !streamId.test(range[0]) || !sequence.test(range[1])) fail(400);
+      const [stream, after] = range;
+      const counts = scan.get(id, `log/${stream}/${after}`, `log/${stream}/ffffffffffffffff`);
+      entries += counts.entries;
+      bytes += counts.bytes;
+    }
+    return JSON.stringify({ entries, bytes });
+  }
+  const { keep, remove } = operation ?? {};
+  const valid = (names, min, max, types) => Array.isArray(names) && names.length >= min && names.length <= max
+    && new Set(names).size === names.length
+    && names.every(path => typeof path === "string" && journalPath.test(path) && types.includes(path.split("/")[0]));
+  if (!valid(keep, 2, 1024, ["meta"]) || !valid(remove, 1, 256, ["meta", "log"]) || keep.some(path => remove.includes(path))) fail(400);
+  const active = db.prepare("SELECT 1 FROM objects WHERE book=? AND path=? AND deleted IS NULL");
+  for (const path of keep) {
+    if (!active.get(id, path) || !active.get(id, `snap/${path.slice(5)}`)) fail(409);
+  }
+  const later = db.prepare("SELECT 1 FROM objects WHERE book=? AND path>? AND path<=? AND deleted IS NULL LIMIT 1");
+  const retire = db.prepare("UPDATE objects SET deleted=unixepoch() WHERE book=? AND path=? AND deleted IS NULL");
+  for (const path of remove.slice().sort().reverse()) {
+    if (path.startsWith("log/") && active.get(id, path) && !later.get(id, path, `${path.slice(0, -16)}ffffffffffffffff`)) fail(409);
+    retire.run(id, path);
+    if (path.startsWith("meta/")) retire.run(id, `snap/${path.slice(5)}`);
+  }
+  return null;
 }
 
 export function relay(filename, provision) {
@@ -49,6 +88,7 @@ export function relay(filename, provision) {
       const same = (v) => digest && v && timingSafeEqual(v, digest);
       const control = key === "" && ["POST", "PATCH"].includes(req.method);
       const migration = key === "transport";
+      const maintenance = key === "maintenance";
       if (req.method === "PUT") {
         if (!pathPattern.test(key)) fail(400);
         const owner = db
@@ -58,6 +98,7 @@ export function relay(filename, provision) {
       }
       let payload = null;
       if (migration && req.method === "POST") await body(req, 0);
+      else if (maintenance && req.method === "POST") payload = await body(req, 128 * 1024);
       else if (control || req.method === "PUT") payload = await body(req, control ? 8192 : maxBytes);
       // Aucun await entre la vérification des jetons et la fin de la transaction.
       db.exec("BEGIN IMMEDIATE");
@@ -117,6 +158,16 @@ export function relay(filename, provision) {
             db.prepare("INSERT OR IGNORE INTO journal_migrations VALUES(?)").run(id);
           } else fail(405);
           status = 204;
+        } else if (maintenance) {
+          if (!book) fail(404);
+          if (!writer && !admin) fail(403);
+          if (req.method !== "POST") fail(405);
+          let operation;
+          try { operation = JSON.parse(payload); }
+          catch { fail(400); }
+          result = maintain(db, id, operation);
+          status = result === null ? 204 : 200;
+          if (status === 200) res.setHeader("Content-Type", "application/json");
         } else {
           if (!book) fail(404);
           const prefix = url.searchParams.get("prefix");
@@ -163,6 +214,7 @@ export function relay(filename, provision) {
             result = Buffer.from(row.bytes);
           } else if (req.method === "PUT") {
             if (/^key(?:params|box)\//.test(key) && !admin) fail(403);
+            if (key.startsWith("meta/") && !db.prepare("SELECT 1 FROM objects WHERE book=? AND path=? AND deleted IS NULL").get(id, `snap/${key.slice(5)}`)) fail(409);
             if (req.headers["if-none-match"] !== "*") fail(428);
             const row = db
               .prepare(
@@ -193,6 +245,7 @@ export function relay(filename, provision) {
               status = 201;
             }
           } else if (req.method === "DELETE" && !key.startsWith("key")) {
+            if (journalPath.test(key) && !admin) fail(403);
             db.prepare(
               "UPDATE objects SET deleted=unixepoch() WHERE book=? AND path=? AND deleted IS NULL",
             ).run(id, key);
@@ -219,10 +272,10 @@ export function relay(filename, provision) {
     }
   });
   const clean = setInterval(
-    () =>
-      db
-        .prepare("DELETE FROM objects WHERE deleted<=unixepoch()-2592000")
-        .run(),
+    () => db.exec(`DELETE FROM objects WHERE deleted<=unixepoch()-2592000
+        AND path NOT GLOB 'log/*' AND path NOT GLOB 'snap/*' AND path NOT GLOB 'meta/*';
+      UPDATE objects SET bytes=X'' WHERE deleted<=unixepoch()-2592000 AND length(bytes)>0
+        AND (path GLOB 'log/*' OR path GLOB 'snap/*' OR path GLOB 'meta/*');`),
     3600000,
   );
   clean.unref();

@@ -1,7 +1,10 @@
 use crate::{array, err, Given};
 use carnet_sync::{
     codec::{Covers, Docs},
-    device::{dominates, hex, snapshot_rank, unhex, unseq, Ack, Device, JournalRead, Meta},
+    device::{
+        dominates, hex, snapshot_rank, unhex, unseq, verify_snapshot_documents, Ack, Device,
+        JournalRead, Meta,
+    },
     envelope::{self, Kind},
     keys::{media_id, Id, RootKey},
     store::Put,
@@ -230,8 +233,46 @@ impl Journal {
             return None;
         }
         let docs = self.device.open_body(meta, bytes).ok()?;
+        verify_snapshot_documents(&docs).ok()?;
         self.device.adopt(&meta.covers);
         Some(docs_array(docs))
+    }
+
+    #[wasm_bindgen(js_name = snapshotPacket)]
+    pub fn snapshot_packet(
+        &mut self,
+        states: Array,
+        schema: u32,
+        now: u64,
+        random: &[u8],
+    ) -> Result<Array, JsError> {
+        if random.len() < 48 || self.device.has_outgoing() {
+            return Err(err("instantané du journal indisponible"));
+        }
+        let mut docs = Docs::new();
+        for value in states.iter() {
+            let pair: Array = value.dyn_into().map_err(|_| err("document invalide"))?;
+            let doc = pair
+                .get(0)
+                .as_string()
+                .ok_or_else(|| err("document invalide"))?;
+            let bytes: Uint8Array = pair
+                .get(1)
+                .dyn_into()
+                .map_err(|_| err("état de document invalide"))?;
+            docs.push((doc, bytes.to_vec()));
+        }
+        let mut rng = entropy(random)?;
+        let root = self.device.paths().root();
+        let pair = self
+            .device
+            .verified_snapshot(&docs, schema, now, &mut rng)
+            .map_err(err)?;
+        Ok(docs_array(
+            pair.into_iter()
+                .map(|(path, bytes)| (path[root.len()..].to_string(), bytes))
+                .collect(),
+        ))
     }
 
     #[wasm_bindgen(js_name = mediaPath)]

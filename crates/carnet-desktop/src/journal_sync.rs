@@ -1,5 +1,6 @@
 //! Transport incrémental P6 pour le bureau, sous le même verrou que P13.
 
+mod maintenance;
 mod media;
 
 use crate::{
@@ -168,16 +169,20 @@ fn save(store: &mut Store, revision: &str, dev: &Device, sent: &[i64]) -> Result
         .context("L'état du journal a changé")
 }
 
-pub fn run(path: &Path) -> Result<(usize, usize)> {
+pub fn run(path: &Path, publish_snapshot: bool) -> Result<(usize, usize)> {
     let _lock = sync_lock(path)?;
     let mut store = Store::open(path)?;
     let mut link = load(&store)?;
     let archives = crate::sync::prepare_journal(&mut store, &mut link)?.unwrap_or(0);
-    let (sent, received) = run_locked(store, link)?;
+    let (sent, received) = run_locked(store, link, publish_snapshot)?;
     Ok((sent, archives + received))
 }
 
-pub(crate) fn run_locked(mut store: Store, link: crate::sync::Link) -> Result<(usize, usize)> {
+pub(crate) fn run_locked(
+    mut store: Store,
+    link: crate::sync::Link,
+    publish_snapshot: bool,
+) -> Result<(usize, usize)> {
     let root = RootKey::from_bytes(&link.nb, 1, link.root);
     let relay = Relay {
         base: format!("{}/sync/{}", link.origin, hex(&link.nb)),
@@ -244,7 +249,7 @@ pub(crate) fn run_locked(mut store: Store, link: crate::sync::Link) -> Result<(u
     let mut confirmed = Vec::new();
     let mut staged = Staged::new(&store.db)?;
     if plan.needs_snapshot {
-        for meta in metas {
+        for meta in &metas {
             let path = dev.paths().snap(&meta.st, meta.n);
             if let Some(bytes) = relay.get(&path)? {
                 snapshots.put(&path, &bytes);
@@ -345,5 +350,10 @@ pub(crate) fn run_locked(mut store: Store, link: crate::sync::Link) -> Result<(u
         return Err(error.context("Des médias locaux restent à envoyer"));
     }
     download?;
+    if writable && store.book.writable() && dev.check_outgoing_key().is_ok() {
+        maintenance::run(&relay, &mut store, &mut dev, metas, publish_snapshot)?;
+    } else if publish_snapshot {
+        bail!("Le carnet ou sa clé a besoin d'une mise à jour avant de produire un instantané");
+    }
     Ok((sent, received))
 }

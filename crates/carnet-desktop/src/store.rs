@@ -9,6 +9,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::path::Path;
 
 pub const BOOK: &str = "notebook.yrs";
+pub(crate) type SnapshotPacket = [(String, Vec<u8>); 2];
 
 pub struct SyncState {
     pub revision: String,
@@ -31,6 +32,15 @@ pub struct SyncCommit<'a> {
 
 fn sync_enabled(db: &Connection) -> Result<bool> {
     Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM sync_state)", [], |r| r.get(0))?)
+}
+
+fn snapshot_ready(db: &Connection) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM sync_outbox) AND NOT EXISTS(
+        SELECT 1 FROM sync_received WHERE id NOT GLOB 'archive/*' AND id != 'transport')",
+        [],
+        |r| r.get(0),
+    )?)
 }
 
 struct Clock;
@@ -155,6 +165,8 @@ impl Store {
             CREATE TABLE IF NOT EXISTS sync_state(id INTEGER PRIMARY KEY CHECK(id=1),revision TEXT NOT NULL,bytes BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS sync_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,doc TEXT NOT NULL,bytes BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS sync_received(id TEXT PRIMARY KEY NOT NULL);
+            CREATE TABLE IF NOT EXISTS sync_snapshot(id INTEGER PRIMARY KEY CHECK(id=1), deadline INTEGER,
+                body_path TEXT, body BLOB, meta_path TEXT, meta BLOB, verified_path TEXT);
             CREATE INDEX IF NOT EXISTS doc_seq ON journal(doc,seq);
             CREATE TABLE IF NOT EXISTS media(sha TEXT PRIMARY KEY,bytes BLOB NOT NULL);")?;
         let mut store = Self {
@@ -249,6 +261,103 @@ impl Store {
             [],
         )?;
         Ok(())
+    }
+
+    pub(crate) fn snapshot_deadline(&self) -> Result<Option<u64>> {
+        Ok(self
+            .db
+            .query_row("SELECT deadline FROM sync_snapshot WHERE id=1", [], |r| {
+                r.get::<_, Option<i64>>(0)
+            })
+            .optional()?
+            .flatten()
+            .map(u64::try_from)
+            .transpose()?)
+    }
+
+    pub(crate) fn set_snapshot_deadline(&self, deadline: Option<u64>) -> Result<()> {
+        self.db.execute("INSERT INTO sync_snapshot(id,deadline) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET deadline=excluded.deadline", [deadline.map(i64::try_from).transpose()?])?;
+        Ok(())
+    }
+
+    pub(crate) fn pending_snapshot(&self) -> Result<Option<SnapshotPacket>> {
+        Ok(self.db.query_row(
+            "SELECT body_path,body,meta_path,meta FROM sync_snapshot WHERE id=1 AND body_path IS NOT NULL", [],
+            |r| Ok([(r.get(0)?,r.get(1)?),(r.get(2)?,r.get(3)?)]),
+        ).optional()?)
+    }
+
+    pub(crate) fn clear_snapshot(&self) -> Result<()> {
+        self.db
+            .execute("UPDATE sync_snapshot SET deadline=NULL,body_path=NULL,body=NULL,meta_path=NULL,meta=NULL WHERE id=1", [])?;
+        Ok(())
+    }
+
+    pub(crate) fn snapshot_baseline(&self) -> Result<Option<String>> {
+        Ok(self
+            .db
+            .query_row(
+                "SELECT verified_path FROM sync_snapshot WHERE id=1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    pub(crate) fn set_snapshot_baseline(&self, path: &str) -> Result<()> {
+        self.db.execute("INSERT INTO sync_snapshot(id,verified_path) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET verified_path=excluded.verified_path", [path])?;
+        Ok(())
+    }
+
+    pub(crate) fn snapshot_material(&self) -> Result<Option<(u32, Docs)>> {
+        let tx = self.db.unchecked_transaction()?;
+        if !snapshot_ready(&tx)? {
+            return Ok(None);
+        }
+        let book = load_book(&tx)?;
+        if !book.writable() || book.has_pending() {
+            return Ok(None);
+        }
+        let mut docs = vec![("notebook".into(), book.encode_state())];
+        let mut pages = tx.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?;
+        for key in pages.query_map([BOOK], |r| r.get::<_, String>(0))? {
+            let key = key?;
+            let page = load_page(&tx, &key)?;
+            if page.has_pending() {
+                return Ok(None);
+            }
+            docs.push((journal_doc(&key)?.into_owned(), page.encode_state()));
+        }
+        Ok(Some((book.schema(), docs)))
+    }
+
+    /// Écrit les deux enveloppes et réserve leur numéro dans la même transaction.
+    pub(crate) fn freeze_snapshot(
+        &mut self,
+        expected: &str,
+        device: &Device,
+        p: &SnapshotPacket,
+    ) -> Result<bool> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let actual: String =
+            tx.query_row("SELECT revision FROM sync_state WHERE id=1", [], |r| {
+                r.get(0)
+            })?;
+        if actual != expected || !snapshot_ready(&tx)? {
+            return Ok(false);
+        }
+        tx.execute(
+            "INSERT INTO sync_snapshot(id,body_path,body,meta_path,meta) VALUES(1,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET deadline=NULL,body_path=excluded.body_path,body=excluded.body,
+                meta_path=excluded.meta_path,meta=excluded.meta",
+            params![p[0].0, p[0].1, p[1].0, p[1].1],
+        )?;
+        write_sync_state(&tx, &device.encode())?;
+        tx.commit()?;
+        Ok(true)
     }
 
     /// L'amorce et l'activation partagent un verrou SQLite avec les écritures locales.

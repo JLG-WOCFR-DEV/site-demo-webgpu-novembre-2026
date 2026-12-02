@@ -175,7 +175,7 @@ pub fn linked(store: &Store) -> bool {
 pub fn disconnect(path: &Path, store: &Store) -> Result<()> {
     let _lock = sync_lock(path)?;
     let tx = store.db.unchecked_transaction()?;
-    tx.execute_batch("DELETE FROM device_link; DELETE FROM sync_state; DELETE FROM sync_outbox; DELETE FROM sync_received;")?;
+    tx.execute_batch("DELETE FROM device_link; DELETE FROM sync_state; DELETE FROM sync_outbox; DELETE FROM sync_received; DELETE FROM sync_snapshot;")?;
     tx.commit()?;
     Ok(())
 }
@@ -291,7 +291,7 @@ pub fn run(path: &Path) -> Result<usize> {
     let mut s = Store::open(path)?;
     let mut l = load(&s)?;
     if let Some(archives) = prepare_journal(&mut s, &mut l)? {
-        return Ok(archives + crate::journal_sync::run_locked(s, l)?.1);
+        return Ok(archives + crate::journal_sync::run_locked(s, l, false)?.1);
     }
     let base = l.base();
     let root = l.data_key();

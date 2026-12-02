@@ -53,6 +53,8 @@ Mettre à jour le relais et les appareils, puis exporter une sauvegarde indépen
 
 À la prochaine synchronisation, les clients à jour fusionnent les dernières archives P13 avec leurs écritures locales, puis commencent à échanger par le journal. Le navigateur reprend la lecture après un rechargement. Les archives restent consultables pendant la migration et leurs photos sont reprises avec les pages. Un client ancien reçoit un refus s’il tente de publier une archive. Ses écritures attendent dans sa copie locale jusqu’à sa mise à jour.
 
+Le bureau publie des instantanés chiffrés quand le journal atteint 256 lots ou 1 Mio depuis le dernier instantané vérifié. Depuis une base reliée et synchronisée, `carnet-desktop --sync-snapshot` demande une publication immédiate. Le bureau retire les anciennes entrées que deux instantanés vérifiés couvrent depuis au moins sept jours. Le navigateur utilise ces instantanés pour rattraper un carnet en retard et conserve ses écritures locales.
+
 ## CI locale
 
 Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et des profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Il teste aussi le journal entre web et bureau, le renvoi du même lot après un accusé perdu, l’affichage d’une photo arrivée après sa page, et la reprise de la migration P13 après une coupure. Les bases temporaires sont supprimées à la fin.

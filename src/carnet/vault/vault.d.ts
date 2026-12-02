@@ -20,6 +20,7 @@ export class Journal {
     read(path: string, bytes: Uint8Array | number[]): Array<any>;
     reconcile(own: string, random: Uint8Array | number[]): void;
     sealMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[], random: Uint8Array | number[]): Uint8Array;
+    snapshotPacket(states: Array<any>, schema: number, now: bigint, random: Uint8Array | number[]): Array<any>;
     snapshot(path: string, bytes: Uint8Array | number[]): Array<any> | undefined;
     snapshots(): string;
     stream(): string;
@@ -81,6 +82,7 @@ export interface InitOutput {
     readonly journal_reconcile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly journal_sealMedia: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly journal_snapshot: (a: number, b: number, c: number, d: number, e: number) => any;
+    readonly journal_snapshotPacket: (a: number, b: any, c: number, d: bigint, e: number, f: number) => [number, number, number];
     readonly journal_snapshots: (a: number) => [number, number];
     readonly journal_stream: (a: number) => [number, number];
     readonly journal_withheld: (a: number) => number;
@@ -90,12 +92,12 @@ export interface InitOutput {
     readonly sealBackup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly syncArchive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly unlockLink: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
-    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }

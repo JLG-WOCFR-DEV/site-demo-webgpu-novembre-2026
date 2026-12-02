@@ -504,7 +504,9 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       et modèle économique
 - [x] Bascule d’un carnet P13 avec la clé de récupération. Le relais fige les archives. Le navigateur et le
       bureau reprennent leur import après une interruption, puis utilisent le journal lors des échanges normaux.
-- [ ] Rotation de bout en bout, publication et troncature des instantanés
+- [x] Instantanés du bureau avec seuil, délai, vérification des documents et reprise de publication. Retrait
+      atomique sur le relais à deux preuves anciennes. Récupération du texte et du décor depuis le navigateur.
+- [ ] Entretien des instantanés depuis le navigateur et rotation de bout en bout
 - [ ] Appairage X25519, interface, mesures Argon2id au banc
 - [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
 
