@@ -139,11 +139,28 @@ export function ressourcesDuHtml(html: string): { genre: GenreRessource; url: st
     if (!u || ignorable(u)) return;
     out.push({ genre: genre ?? genreRessource(u), url: u, origine });
   };
-  const srcset = (v: string | undefined) => (v ?? "").split(",").map((s) => s.trim().split(/\s+/)[0]).filter(Boolean);
+  // Dans srcset, une virgule à l'intérieur de l'URL fait partie du nom (y compris dans une URL data:).
+  const srcset = (valeur = "") => {
+    const urls: string[] = [];
+    const candidat = /[^\s,]\S*/g;
+    let m: RegExpExecArray | null;
+    while ((m = candidat.exec(valeur))) {
+      urls.push(m[0].replace(/,+$/, ""));
+      if (!m[0].endsWith(",")) {
+        const fin = valeur.indexOf(",", candidat.lastIndex);
+        if (fin < 0) break;
+        candidat.lastIndex = fin + 1;
+      }
+    }
+    return urls;
+  };
   for (const e of doc.querySelectorAll("script[src]")) ajouter(e.getAttribute("src"), "script", "js");
-  for (const e of doc.querySelectorAll("link[href]")) {
+  for (const e of doc.querySelectorAll("link")) {
     const rel = (e.getAttribute("rel") ?? "").toLowerCase().split(/\s+/);
-    const as = e.getAttribute("as") ?? "";
+    const as = (e.getAttribute("as") ?? "").toLowerCase();
+    if (rel.includes("preload") && as === "image") {
+      for (const u of srcset(e.getAttribute("imagesrcset"))) ajouter(u, "link imagesrcset", "image");
+    }
     if (rel.includes("stylesheet")) ajouter(e.getAttribute("href"), "link stylesheet", "css");
     else if (rel.includes("modulepreload")) ajouter(e.getAttribute("href"), "link modulepreload", "js");
     else if (rel.includes("preload") || rel.includes("prefetch")) ajouter(e.getAttribute("href"), `link ${rel.includes("preload") ? "preload" : "prefetch"}${as ? ` as=${as}` : ""}`, as === "font" ? "fonte" : as === "style" ? "css" : as === "script" ? "js" : as === "image" ? "image" : undefined);

@@ -59,6 +59,15 @@ test("doctor : genres et ressources déclarées", () => {
   assert.deepEqual(ressourcesDuCss(`a{background:url(data:x)}@font-face{src:url('/f/a.woff2') format("woff2"),url(b.woff)}`), ["/f/a.woff2", "b.woff"]);
 });
 
+test("doctor : les images adaptatives gardent leurs virgules et le préchargement peut omettre href", () => {
+  const html = `<link rel="preload" as="image" imagesrcset="petit.webp 320w, grand.webp 960w">
+    <img srcset="data:image/png;base64,AAAA 1x, photo,large.webp 2x">
+    <picture><source srcset="sans-densite.jpg, autre.jpg 2x"></picture>`;
+  assert.deepEqual(ressourcesDuHtml(html).map((r) => r.url), [
+    "petit.webp", "grand.webp", "photo,large.webp", "sans-densite.jpg", "autre.jpg",
+  ]);
+});
+
 test("doctor : statique sans build — budget non mesuré (alerte), rien n'est inventé", () => {
   const r = diagnostiquerPage(sansBuild.racine, "goo.html");
   assert.equal(r.page, "goo.html");

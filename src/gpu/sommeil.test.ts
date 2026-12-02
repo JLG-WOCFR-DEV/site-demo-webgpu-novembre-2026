@@ -24,6 +24,19 @@ const image = (t: number) => {
   return l.length;
 };
 
+test("un démontage pendant le rendu annule aussi la prochaine image différée", () => {
+  file = [];
+  minuteries = [];
+  const boucle = sommeil(() => {
+    boucle.plusTard(3000);
+    boucle.stop();
+  });
+  image(0);
+  assert.equal(minuteries.length, 0);
+  assert.equal(file.length, 0);
+  assert.ok(boucle.asleep);
+});
+
 test("wake() pendant l'image ne double pas la boucle (une capture, un fond animé)", () => {
   file = [];
   const s = sommeil(() => s.wake());

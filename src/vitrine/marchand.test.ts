@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { prixCatalogue, prixVariante, PRODUITS, type ProduitVitrine } from "./donnees.ts";
 import { totalCentimes, type EtatPanier } from "../presse/panier.ts";
-import { rechercheCatalogue, selectionCollection, stockVariante } from "./marchand-collection.ts";
+import { correspondAuxVariantes, rechercheCatalogue, selectionCollection, stockVariante } from "./marchand-collection.ts";
 import { calculCommande, margeVariante } from "./marchand-panier.ts";
 
 test("le stock fictif se répartit exactement entre les variantes, y compris les ruptures", () => {
@@ -53,4 +53,22 @@ test("les résultats utilisent exclusivement les pièces du catalogue actif", ()
   assert.deepEqual(selectionCollection(ps,"categorie:"+ps[0]!.categorie),ps);
   assert.deepEqual(rechercheCatalogue(ps,ps[0]!.nom.toUpperCase()),ps);
   assert.deepEqual(rechercheCatalogue(ps,"inexistant"),[]);
+});
+
+test("les filtres taille et couleur s’appliquent à une même référence du catalogue", () => {
+  const p: ProduitVitrine = {
+    ...PRODUITS[0]!,
+    tailles: ["S", "M", "L"],
+    couleurs: [{ nom: "Bleu", hex: "#123456" }, { nom: "Vert", hex: "#345612" }],
+    variantes: [
+      { id: "bleu-s", taille: "S", couleur: "Bleu", stock: 2 },
+      { id: "vert-m", taille: "M", couleur: "Vert", stock: 0 },
+    ],
+  };
+  assert.equal(correspondAuxVariantes(p, ["M"], ["Bleu"], false), false);
+  assert.equal(correspondAuxVariantes(p, ["L"], [], false), false);
+  assert.equal(correspondAuxVariantes(p, ["M"], ["Vert"], false), true);
+  assert.equal(correspondAuxVariantes(p, ["M"], ["Vert"], true), false);
+  assert.equal(correspondAuxVariantes(p, ["S", "M"], ["Bleu"], true), true);
+  assert.equal(correspondAuxVariantes({ ...p, variantes: undefined }, ["M"], ["Bleu"], false), true);
 });

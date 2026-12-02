@@ -58,6 +58,7 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     reported = false;
     frame(t);
     woke = false;
+    if (stopped) return;
     // Une image qui n'a rien dessiné (hors écran, pas prête) compte comme identique.
     if (!reported) same++;
     // Un wake() pendant l'image (une capture, un fond animé) a déjà demandé la suivante : en demander une seconde
@@ -130,6 +131,8 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
       stopped = true;
       cancelAnimationFrame(raf);
       clearTimeout(attente);
+      raf = 0;
+      attente = 0;
       for (const e of EVENTS_REVEIL) removeEventListener(e, wake, { capture: true });
       document.removeEventListener("visibilitychange", wake);
       mo?.disconnect();

@@ -23,6 +23,18 @@ export function stockVariante(p: ProduitVitrine, taille: string, couleur: string
   return Math.floor(p.stock / nombre) + Number(rang < p.stock % nombre);
 }
 
+export function correspondAuxVariantes(
+  p: ProduitVitrine, tailles: readonly string[], couleurs: readonly string[], enStock: boolean,
+): boolean {
+  const correspond = (taille: string, couleur: string) =>
+    (!tailles.length || tailles.includes(taille)) && (!couleurs.length || couleurs.includes(couleur));
+  if (p.variantes) {
+    return p.variantes.some(v => correspond(v.taille, v.couleur) && (!enStock || v.stock > 0));
+  }
+  return p.tailles.some(t => p.couleurs.some(c =>
+    correspond(t, c.nom) && (!enStock || stockVariante(p, t, c.nom) > 0)));
+}
+
 export function selectionCollection(ps: readonly ProduitVitrine[], id: string): ProduitVitrine[] {
   if (id === "nouveautes") return [...ps].sort((a, b) => Number(b.badges.includes("nouveau")) - Number(a.badges.includes("nouveau")));
   if (id === "meilleures-ventes") return [...ps].sort((a, b) => b.avis - a.avis);
@@ -121,8 +133,7 @@ export function armerCollection(el: HTMLElement, ps: readonly ProduitVitrine[], 
       const tarif = prixCatalogue(p);
       if (d.get("minimum") && tarif < Number(d.get("minimum"))) return false;
       if (d.get("maximum") && tarif > Number(d.get("maximum"))) return false;
-      return p.tailles.some(t => (!tailles.length || tailles.includes(t)) && p.couleurs.some(c =>
-        (!couleurs.length || couleurs.includes(c.nom)) && (!d.has("stock") || stockVariante(p, t, c.nom) > 0)));
+      return correspondAuxVariantes(p, tailles, couleurs, d.has("stock"));
     });
     if (tri.value === "croissant") visibles.sort((a,b) => prixCatalogue(a)-prixCatalogue(b));
     if (tri.value === "decroissant") visibles.sort((a,b) => prixCatalogue(b)-prixCatalogue(a));
