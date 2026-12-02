@@ -1748,6 +1748,28 @@ async function exportNow(bytes?: Uint8Array, name = backupName(), missingMedia =
   confirmExport(sauvegardes.sauvegardeTelechargee);
 }
 const incomingShare = new URL(location.href).searchParams.get("partage");
+function requireImportBook(target: Core) {
+  if (target !== core || readOnly) throw Error(readOnly ?? stockage.pageChangee);
+  store.requireWritable();
+}
+
+/** Sous le verrou de l'import, relit les marqueurs écrits par un autre onglet. */
+async function loadImportBook() {
+  const target = core;
+  requireImportBook(target);
+  await store.load();
+  requireImportBook(target);
+  return target;
+}
+
+async function saveImportedNotes(target: Core, update: Uint8Array) {
+  requireImportBook(target);
+  // Le lot peut s'appuyer sur des notes encore en file lors de la préparation.
+  await store.flush();
+  requireImportBook(target);
+  await store.mergeArchive({ update, pages: new Map() }, target.schema(), LOCAL_UPDATE, target, { writable: true });
+}
+
 async function takeMobileShare(id: string) {
   if (!/^[a-f0-9-]{36}$/.test(id) || readOnly) return;
   await navigator.locks.request("carnet:share:" + id, async () => {
@@ -1755,17 +1777,17 @@ async function takeMobileShare(id: string) {
     const path = new URL("./partages/" + id, location.href);
     const response = await cache.match(path);
     if (!response) return;
+    const target = await loadImportBook();
     const marker = "mobile-share:" + id;
-    if (!core.isDismissed(marker)) {
-      const target = core;
+    if (!target.isDismissed(marker)) {
       const data = await response.formData();
       const text = ["title", "text", "url"].map((k) => data.get(k)).filter((v): v is string => typeof v === "string" && !!v.trim());
       const images: string[] = [];
       for (const f of data.getAll("photos")) if (f instanceof File) images.push(await putMedia((await prepare(f)).blob));
       const stage = await createCore();
       try {
-        if (target !== core || readOnly) throw Error(readOnly || portage.documents);
-        stage.apply([core.encodeState()]);
+        requireImportBook(target);
+        stage.apply([target.encodeState()]);
         const before = stage.stateVector();
         const place = dayPlace(today());
         if (text.length) stage.add(place, { kind: "note", text: [...new Set(text)].join("\n") });
@@ -1775,15 +1797,11 @@ async function takeMobileShare(id: string) {
           stage.setBlockOption(line, "image", sha);
         }
         stage.dismiss(marker);
-        const update = stage.diff(before);
-        core.apply([update]);
-        store.append([update]);
-        draw();
+        await saveImportedNotes(target, stage.diff(before));
       } finally {
         stage.free();
       }
     }
-    await store.flush();
     await cache.delete(path);
   });
 }
@@ -1800,15 +1818,10 @@ function mobileTools() {
       field.value = "";
       try {
         await navigator.locks.request("carnet:import", async () => {
-          if (readOnly) throw Error(readOnly);
-          const target = core;
           const { planImport } = await import("./portability.ts");
+          const target = await loadImportBook();
           const { update, report: lines } = await planImport(target, files);
-          if (target !== core || readOnly) throw Error(readOnly || portage.documents);
-          core.apply([update]);
-          store.append([update]);
-          await store.flush();
-          draw();
+          await saveImportedNotes(target, update);
           report.textContent = lines.join("\n");
         });
       } catch (e) {

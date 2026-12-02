@@ -8,7 +8,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCore, createPage, dayPlace, type Core } from "./core.ts";
-import { openDb, Store, type SnapshotPacket } from "./store.ts";
+import { openDb, Store, UnsupportedSchemaError, type SnapshotPacket } from "./store.ts";
 import { Pages } from "./pages.ts";
 
 const wasm = readFileSync(new URL("./wasm/carnet_bg.wasm", import.meta.url));
@@ -194,6 +194,22 @@ describe("store", () => {
       assert.deepEqual(texts(original), ["Note importée", "Note locale"]);
       assert.deepEqual((await store.readSync()).outgoing.map(u => u.doc), outgoing);
     } finally { store.close(); page.free(); original.free(); incoming.free(); reopened.free(); }
+  });
+
+  test("un import local refuse un schéma plus récent écrit après la préparation", async () => {
+    const name = fresh(), original = await core(), peer = await core(), incoming = await core();
+    const { store } = await Store.open(original, { name, broadcast: false });
+    const { store: other } = await Store.open(peer, { name, broadcast: false });
+    try {
+      incoming.add(dayPlace("2031-02-01"), { text: "Note à importer" });
+      const archive = { update: incoming.encodeState(), pages: new Map() };
+      await other.observeSchema(original.supportedSchema() + 1);
+      assert.equal(original.writable(), true, "l'onglet n'a pas encore reçu le nouveau schéma");
+      await assert.rejects(store.mergeArchive(archive, incoming.schema(), "local", original, { writable: true }), UnsupportedSchemaError);
+      assert.deepEqual(texts(original), []);
+      assert.equal(await countRows(name, "journal"), 0);
+      assert.equal(await countRows(name, "sync_outbox"), 0);
+    } finally { store.close(); other.close(); original.free(); peer.free(); incoming.free(); }
   });
 
   test("un retour à une version conserve le carnet et son lien si la transaction échoue", async t => {

@@ -39,6 +39,7 @@ function localPath(base: string, ref: string) {
   return parts.join("/");
 }
 export async function planImport(core: Core, files: File[]) {
+  const snapshot = core.encodeState();
   const sources: Source[] = [],
     report: string[] = [];
   let total = 0;
@@ -83,8 +84,9 @@ export async function planImport(core: Core, files: File[]) {
   }
   const stage = await createCore();
   try {
-    stage.apply([core.encodeState()]);
+    stage.apply([snapshot]);
     const before = stage.stateVector();
+    const existing = stage.collections();
     const pages = new Map<string, string>(),
       byName = new Map<string, string[]>();
     for (const src of sources) {
@@ -102,7 +104,7 @@ export async function planImport(core: Core, files: File[]) {
         byName.set(name, [...(byName.get(name) || []), src.page]);
       } else src.page = "";
     }
-    for (const p of core.collections())
+    for (const p of existing)
       byName.set(p.name, [...(byName.get(p.name) || []), p.id]);
     for (const src of sources) {
       if (src.page === undefined) continue;

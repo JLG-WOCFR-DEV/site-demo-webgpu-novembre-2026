@@ -630,7 +630,7 @@ export class Store {
   }
 
   /** Une fusion n'apparaît dans aucune vue tant que toutes ses écritures ne sont pas confirmées. */
-  async mergeArchive(archive: ArchiveDocuments, schema: number, origin: UpdateOrigin, expected: Core) {
+  async mergeArchive(archive: ArchiveDocuments, schema: number, origin: UpdateOrigin, expected: Core, { writable = false } = {}) {
     this.requireCurrent(expected);
     const generation = this.generation, updates = archiveUpdates(archive);
     const tx = this.db.transaction(["journal", "checkpoint", "pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
@@ -641,6 +641,7 @@ export class Store {
       await this.requireBook(tx);
       await this.rememberSchema(tx, schema);
       observed = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)) ?? 0;
+      if (writable) this.requireWritable(Math.max(schema, observed));
       enqueue = origin === "local" && Math.max(schema, observed, expected.schema()) <= expected.supportedSchema();
       this.writeDocuments(tx, updates, enqueue);
       tx.commit?.();

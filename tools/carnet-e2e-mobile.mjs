@@ -35,18 +35,7 @@ try {
   await page.locator("#cn-ics-file").setInputFiles({name:"agenda.ics",mimeType:"text/calendar",buffer:Buffer.from(ics)});
   await page.waitForFunction(()=>window.__carnet.core.repeats().some(r=>r.text==="Agenda hors ligne"));
   assert.equal(await page.evaluate(()=>window.__carnet.core.all().some(e=>e.text==="Agenda hors ligne")),false);
-  await page.locator("#cn-doc-files").setInputFiles({
-    name: "Journal.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(
-      JSON.stringify({
-        entries: [{ date: "2026-03-19", text: "Mon mois imprimé" }],
-      }),
-    ),
-  });
-  await page.waitForFunction(() =>
-    document.querySelector("#cn-import-report").textContent.includes("1 ligne"),
-  );
+  await checkImportWrites(page, context, origin);
   await page.evaluate(() =>
     Object.defineProperty(navigator, "canShare", {
       value: () => false,
@@ -139,6 +128,16 @@ try {
       new URL("../dist/carnet/icon-192.png", import.meta.url),
     ),
   });
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("p14-test-share-fault") || !new URL(location.href).searchParams.has("partage")) return;
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      const request = add.apply(this, args);
+      if (this.name === "sync_outbox") throw new DOMException("Quota de partage simulé", "QuotaExceededError");
+      return request;
+    };
+  });
+  await page.evaluate(() => sessionStorage.setItem("p14-test-share-fault", "1"));
   await Promise.all([
     page.waitForNavigation(),
     page.evaluate(() => document.querySelector("#p14-share").submit()),
@@ -150,6 +149,14 @@ try {
     window.__carnet.core
       .all()
       .some((e) => e.block === "image" && e.text === "Photo");
+  await page.locator("#cn-toast", { hasText: "Quota de partage simulé" }).waitFor();
+  assert.equal(await page.evaluate(shared), false, "le partage attend sa confirmation");
+  assert.equal(await page.evaluate(async () => {
+    const id = new URL(location.href).searchParams.get("partage");
+    return Boolean(id && await (await caches.open("partages-carnet-v1")).match(new URL("./partages/" + id, location.href)));
+  }), true, "le partage reçu reste disponible pour la relance");
+  await page.evaluate(() => sessionStorage.removeItem("p14-test-share-fault"));
+  await page.reload();
   await page.waitForFunction(shared);
   await page.reload();
   await page.waitForFunction(shared);
@@ -191,6 +198,55 @@ try {
 } finally {
   await browser?.close();
   await server.close();
+}
+
+async function checkImportWrites(page, context, origin) {
+  const file = {
+    name: "Journal.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ entries: [{ date: "2026-03-19", text: "Mon mois imprimé" }] })),
+  };
+  const imported = tab => tab.evaluate(() => window.__carnet.core.all().filter(e => e.text === "Mon mois imprimé").length);
+  const select = tab => tab.locator("#cn-doc-files").setInputFiles(file);
+  const report = (tab, text) => tab.waitForFunction(text => document.querySelector("#cn-import-report").textContent.includes(text), text);
+  const stale = await context.newPage();
+  try {
+    await stale.addInitScript(() => {
+      // Reproduit un onglet qui n'a reçu ni la diffusion ni le signal de reprise.
+      Object.defineProperty(window, "BroadcastChannel", { value: undefined });
+      window.addEventListener("focus", event => event.stopImmediatePropagation(), true);
+      document.addEventListener("visibilitychange", event => event.stopImmediatePropagation(), true);
+    });
+    await stale.goto(origin + "/carnet.html?vue=jour");
+    await stale.waitForFunction(() => window.__carnet?.core);
+    await page.evaluate(async () => {
+      await window.__carnet.store.flush();
+      const add = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function (...args) {
+        const request = add.apply(this, args);
+        if (this.name === "sync_outbox") throw new DOMException("Quota d’import simulé", "QuotaExceededError");
+        return request;
+      };
+      window.restoreImportWrites = () => { IDBObjectStore.prototype.add = add; };
+    });
+    try {
+      await select(page);
+      await report(page, "Quota d’import simulé");
+      assert.equal(await imported(page), 0, "une transaction refusée ne publie pas la note");
+    } finally { await page.evaluate(() => window.restoreImportWrites()); }
+
+    await select(page);
+    await report(page, "1 ligne");
+    assert.equal(await imported(page), 1);
+    assert.equal(await imported(stale), 0, "le deuxième onglet est bien en retard");
+    await select(stale);
+    await report(stale, "déjà importé");
+    assert.equal(await imported(stale), 1, "le deuxième import relit la note sans la dupliquer");
+    await stale.reload();
+    await stale.waitForFunction(() => window.__carnet?.core);
+    assert.equal(await imported(stale), 1);
+    console.log("ok   import hors ligne · transaction refusée, relance et déduplication entre deux onglets");
+  } finally { await stale.close(); }
 }
 
 async function checkEncryptedBackup(page) {
