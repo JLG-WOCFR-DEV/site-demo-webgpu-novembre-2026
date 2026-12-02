@@ -60,14 +60,14 @@ export function pageFromTemplate(tpl: string, site: Site, doc: SitePage) {
     .map(([k, v]) => (v === "" ? ` ${k}` : ` ${k}="${esc(v)}"`))
     .join("");
   const parts = splitLandmarks(doc.blocks);
-  const part = (bs: SitePage["blocks"]) => expandHtml(bs.map((b) => renderBlock(b, site, doc)).join("\n"));
+  const part = (bs: SitePage["blocks"]) => (bs.length ? expandHtml(bs.map((b) => renderBlock(b, site, doc)).join("\n")) : "");
   const body = `${part(parts.head)}\n<main>\n${part(parts.main)}\n</main>\n${part(parts.foot)}`;
   return tpl
     .replace(/<!--[\s\S]*?-->\s*/, "")
-    .replace(/<html[^>]*>/, `<html${attrs}>`)
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(docTitle(site, doc))}</title>`)
-    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(page.description)}" />`)
-    .replace(/<\/head>/, `  <style>${rootCss(page)}</style>\n  </head>`)
+    .replace(/<html[^>]*>/, () => `<html${attrs}>`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(docTitle(site, doc))}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${esc(page.description)}" />`)
+    .replace(/<\/head>/, () => `  <style>${rootCss(page)}</style>\n  </head>`)
     .replace(/<main data-ps-main><\/main>/, () => body);
 }
 

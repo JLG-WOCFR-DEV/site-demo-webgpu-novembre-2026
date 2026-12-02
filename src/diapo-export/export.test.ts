@@ -298,6 +298,13 @@ test("HTML autonome : préparé, aucune URL externe, les balises requises", () =
   assert.deepEqual(urlsExternes(`<img src="./a.jpg"><link href="https://x.y/z.css"><div style="background:url('/m.png')"></div><a href="#2">`).sort(), ["./a.jpg", "/m.png", "https://x.y/z.css"]);
 });
 
+test("HTML autonome : les scripts distants et les URL temporaires sont signalés", () => {
+  const html = `<script data-libelle="a > b" src="lecteur.js"></script>
+    <script>const exemple = '<img src="exemple.jpg">';</script>
+    <img src="blob:https://exemple.fr/image"><img src="data:image/png;base64,AA">`;
+  assert.deepEqual(urlsExternes(html), ["lecteur.js", "blob:https://exemple.fr/image"]);
+});
+
 test("HTML autonome : pages vivantes et vidéos externes remplacées, avec avertissement", () => {
   const { main } = charger(`<main data-diapo><section data-diapo-slide><h2>Vivant</h2>
     <iframe data-diapo-live data-src="goo.html" title="Goo"></iframe><video data-diapo-video src="film.mp4"></video>

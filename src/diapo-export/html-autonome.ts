@@ -99,10 +99,10 @@ export function urlsExternes(html: string): string[] {
   const out = new Set<string>();
   const ok = (u: string) => {
     const t = u.trim().replace(/^['"]|['"]$/g, "");
-    return !t || t.startsWith("data:") || t.startsWith("#") || t.startsWith("about:") || t.startsWith("blob:");
+    return !t || t.startsWith("data:") || t.startsWith("#") || t.startsWith("about:");
   };
   // Le contenu des srcdoc (cartouches) est du texte échappé : hors de portée des attributs ci-dessous.
-  const sansScripts = html.replace(/<script\b[\s\S]*?<\/script>/gi, "").replace(/\ssrcdoc="[^"]*"/gi, "");
+  const sansScripts = html.replace(/(<script\b(?:[^>"']|"[^"]*"|'[^']*')*>)[\s\S]*?<\/script>/gi, "$1").replace(/\ssrcdoc="[^"]*"/gi, "");
   for (const m of sansScripts.matchAll(/\s(?:src|href|poster|data-src|action|srcset)\s*=\s*("([^"]*)"|'([^']*)')/gi)) {
     const u = m[2] ?? m[3] ?? "";
     if (!ok(u)) out.add(u.slice(0, 120));

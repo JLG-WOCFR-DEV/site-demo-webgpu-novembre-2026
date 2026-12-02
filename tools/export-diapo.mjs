@@ -42,7 +42,7 @@ const AVEC_VALEUR = new Set(["sortie", "image", "largeur", "port"]);
 const pages = args.filter((a, i) => !a.startsWith("--") && !(i > 0 && AVEC_VALEUR.has(args[i - 1].replace(/^--/, ""))));
 if (!pages.length || drapeau("aide")) {
   console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(2, 22).map((l) => l.replace(/^ \*\s?/, "")).join("\n"));
-  process.exit(pages.length ? 0 : 1);
+  process.exit(drapeau("aide") ? 0 : 1);
 }
 let formats = ["pptx", "pdf", "html"].filter((f) => drapeau(f));
 if (!formats.length) formats = ["pptx", "pdf", "html"];
