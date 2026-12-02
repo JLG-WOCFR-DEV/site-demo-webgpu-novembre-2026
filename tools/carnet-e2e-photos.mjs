@@ -230,12 +230,38 @@ async function checkRecovery(browser, context, page) {
     await fresh.waitForFunction(() => window.__carnet?.decor);
     await fresh.click("#cn-reset");
     await fresh.locator("#cn-toast", { hasText: "Carnet vidé. Page blanche." }).waitFor();
-    await fresh.locator("#cn-restore-file").setInputFiles(await backup.path());
+    const local = "Note du carnet de destination";
+    await fresh.evaluate(async ({ date, local }) => {
+      const { core, store } = window.__carnet;
+      core.add({ scope: "day", day: date }, { text: local });
+      store.commit();
+      await store.flush();
+      const add = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function (...args) {
+        const request = add.apply(this, args);
+        if (this.name === "pjournal" && args[0].doc === "day:" + date)
+          throw new DOMException("Quota simulé pendant l’import", "QuotaExceededError");
+        return request;
+      };
+    }, { date, local });
+    const file = await backup.path();
+    await fresh.locator("#cn-restore-file").setInputFiles(file);
+    await fresh.locator("#cn-toast", { hasText: "Quota simulé pendant l’import" }).waitFor();
+    const unchanged = async () => {
+      assert.deepEqual(await fresh.evaluate(() => window.__carnet.core.all().map(entry => entry.text)), [local]);
+      assert.deepEqual(await fresh.evaluate(() => window.__carnet.store.pageKeys()), []);
+    };
+    await unchanged();
+    await fresh.reload();
+    await fresh.waitForFunction(() => window.__carnet?.decor);
+    await unchanged();
+    await fresh.locator("#cn-restore-file").setInputFiles(file);
     await fresh.waitForFunction(text => window.__carnet.core.all().some(entry => entry.text === text), note);
+    assert.ok(await fresh.evaluate(text => window.__carnet.core.all().some(entry => entry.text === text), local));
     await fresh.locator(ink).waitFor({ state: "attached" });
     assert.equal(await fresh.locator(photo).evaluate(img => img.decode().then(() => img.naturalWidth)), 96);
   } finally { await restored.close(); }
-  console.log("OK · export de secours hors ligne, note, trait et photo restaurés dans un profil vierge.");
+  console.log("OK · export de secours hors ligne, annulation d’un import en panne puis restauration de la note, du trait et de la photo.");
 }
 
 async function waitForPhotos(page, count) {

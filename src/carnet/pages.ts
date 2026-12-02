@@ -3,7 +3,7 @@
  * apparition du bloc, enregistré à chaque geste, rafraîchi quand un autre onglet dessine.
  */
 import { createPage, type PageCore, type PageItem } from "./core.ts";
-import type { Store, UpdateOrigin } from "./store.ts";
+import type { Store } from "./store.ts";
 import { stockage } from "./textes.ts";
 
 const CACHE_LIMIT = 16;
@@ -226,20 +226,6 @@ export class Pages {
       this.requireCurrent(epoch);
     } else await this.scanSaved(collect);
     return { pages, media };
-  }
-
-  /** Une page restaurée d'une sauvegarde : appliquée et enregistrée telle quelle. */
-  restore(key: string, update: Uint8Array, origin: UpdateOrigin = "local") {
-    const o = this.open(key);
-    o.page.apply([update]);
-    o.items = undefined;
-    const schema = o.page.schema();
-    return this.whileInUse([o], async () => {
-      await this.store.observeSchema(schema);
-      if (this.docs.get(key) !== o) return;
-      await this.store.appendPage(key, [update], origin);
-      if (this.docs.get(key) === o && o.status === "ready") this.onChange(key);
-    });
   }
 
   /** Carnet vidé : on oublie les pages ouvertes. */

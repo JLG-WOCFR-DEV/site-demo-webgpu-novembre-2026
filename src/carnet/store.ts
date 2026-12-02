@@ -25,6 +25,7 @@ export const LOCAL_UPDATE: UpdateOrigin = "local";
 export const REMOTE_UPDATE: UpdateOrigin = "remote";
 export type JournalUpdate = { doc: string; bytes: Uint8Array };
 type Update = JournalUpdate;
+type ArchiveDocuments = { update: Uint8Array; pages: ReadonlyMap<string, Uint8Array> };
 type PageWrite = {
   groups: [string, Uint8Array[]][];
   origin: UpdateOrigin;
@@ -54,6 +55,10 @@ const PAGE_TABLES = ["pcheckpoint", "pjournal"];
 const DOC_TABLES = ["journal", "checkpoint", "pjournal", "pcheckpoint"];
 const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
 const COMPACT_AFTER = 400; // lignes de journal
+
+function archiveUpdates({ update, pages }: ArchiveDocuments): Update[] {
+  return [{ doc: BOOK, bytes: update }, ...Array.from(pages, ([doc, bytes]) => ({ doc, bytes }))];
+}
 
 const pendingReceipt = (id: string) => id !== "transport" && !id.startsWith("archive/");
 const syncRevision = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
@@ -155,6 +160,7 @@ export class Store {
   private journalSize = 0;
   private outboxWrites = 0;
   private generation = 0;
+  private replacing = false;
   state: SaveState = "idle";
   lastError: unknown = null;
 
@@ -209,7 +215,12 @@ export class Store {
   schema() { return this.core.schema(); }
   writable() { return this.core.writable(); }
 
+  private requireCurrent(expected = this.core) {
+    if (expected !== this.core || this.replacing) throw Error(stockage.pageChangee);
+  }
+
   requireWritable(schema = 0) {
+    this.requireCurrent();
     const version = Math.max(this.core.schema(), schema);
     if (version > this.core.supportedSchema()) throw new UnsupportedSchemaError(version);
   }
@@ -231,6 +242,7 @@ export class Store {
 
   async observeSchema(version: number) {
     if (version <= this.core.supportedSchema()) return;
+    this.requireCurrent();
     const target = this.core, generation = this.generation;
     const tx = this.db.transaction("checkpoint", "readwrite", { durability: "strict" });
     const finished = done(tx);
@@ -259,6 +271,7 @@ export class Store {
 
   /** Prend les mises à jour produites par le core et programme leur écriture. À appeler après chaque commande. */
   commit() {
+    this.requireCurrent();
     this.append(this.core.takeUpdates());
   }
 
@@ -275,6 +288,7 @@ export class Store {
   /** Mises à jour venues d'ailleurs (sauvegarde restaurée), déjà appliquées au core : à enregistrer et diffuser. */
   append(updates: Uint8Array[], origin: UpdateOrigin = "local") {
     if (!updates.length) return;
+    this.requireCurrent();
     this.pending.push(...updates.map(bytes => ({ bytes, origin })));
     this.channel?.postMessage(updates);
     this.updateSaveState();
@@ -396,6 +410,7 @@ export class Store {
   private appendPages(groups: readonly [string, Uint8Array[]][], origin: UpdateOrigin): Promise<void> {
     const changed = groups.filter(([, updates]) => updates.length);
     if (!changed.length) return Promise.resolve();
+    this.requireCurrent();
     if (origin === "local") this.requireWritable();
     const write = new Promise<void>((resolve, reject) => {
       this.pageWrites.push({ groups: changed, origin, attempt: { resolve, reject } });
@@ -485,6 +500,41 @@ export class Store {
     for (const bytes of updates) queue.add({ doc, bytes });
   }
 
+  private writeDocuments(tx: IDBTransaction, updates: readonly Update[], enqueue = false) {
+    for (const { doc, bytes } of updates) {
+      if (doc === BOOK) tx.objectStore("journal").add(bytes);
+      else tx.objectStore("pjournal").add({ doc, u: bytes });
+      if (enqueue) this.queueLocal(tx, doc, [bytes]);
+    }
+  }
+
+  /** Une fusion n'apparaît dans aucune vue tant que toutes ses écritures ne sont pas confirmées. */
+  async mergeArchive(archive: ArchiveDocuments, schema: number, origin: UpdateOrigin, expected: Core) {
+    this.requireCurrent(expected);
+    const generation = this.generation, updates = archiveUpdates(archive);
+    const tx = this.db.transaction(["journal", "checkpoint", "pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    let observed: number, enqueue: boolean;
+    try {
+      await this.rememberSchema(tx, schema);
+      observed = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)) ?? 0;
+      enqueue = origin === "local" && Math.max(schema, observed, expected.schema()) <= expected.supportedSchema();
+      this.writeDocuments(tx, updates, enqueue);
+      tx.commit?.();
+      await finished;
+    } catch (e) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await finished.catch(() => undefined);
+      throw e;
+    }
+    if (generation !== this.generation) throw Error(stockage.pageChangee);
+    this.applyRemote(expected, updates);
+    this.notifySchema(observed, expected);
+    if (enqueue) this.maintainOutbox(updates.length);
+    this.updateSaveState();
+  }
+
   private maintainOutbox(written: number) {
     this.outboxWrites += written;
     if (this.outboxWrites < 128) return;
@@ -561,9 +611,11 @@ export class Store {
 
   /** Le nouveau coffre, la base et la différence à envoyer changent dans la même transaction. */
   async installRotation(keys: RotationKeys, base: Update[], rebase: (merged: Update[]) => { bytes: Uint8Array; schema: number }) {
+    const target = this.core;
     await this.flush();
     await this.flushPages();
-    const target = this.core, generation = this.generation;
+    this.requireCurrent(target);
+    const generation = this.generation;
     const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
     const finished = done(tx);
     void finished.catch(() => undefined);
@@ -576,10 +628,7 @@ export class Store {
       }
       const { bytes, schema } = rebase([...await this.syncDocuments(tx), ...base]);
       observed = await this.rememberSchema(tx, schema);
-      for (const { doc, bytes } of base) {
-        if (doc === BOOK) tx.objectStore("journal").add(bytes);
-        else tx.objectStore("pjournal").add({ doc, u: bytes });
-      }
+      this.writeDocuments(tx, base);
       state.put({ revision: syncRevision(), bytes }, "main");
       state.put(keys, "keys");
       state.delete("snapshot");
@@ -602,6 +651,7 @@ export class Store {
 
   /** Une tête P13 est importée et mise en file une seule fois, même après un rechargement. */
   async importSyncArchive(id: string, updates: readonly Update[], schema = 0): Promise<void> {
+    this.requireCurrent();
     const target = this.core, generation = this.generation;
     const tx = this.db.transaction(["journal", "checkpoint", "pjournal", "sync_outbox", "sync_received"], "readwrite", { durability: "strict" });
     const finished = done(tx);
@@ -615,11 +665,7 @@ export class Store {
       }
       observed = await this.rememberSchema(tx, schema);
       const persisted = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)) ?? 0;
-      for (const { doc, bytes } of updates) {
-        if (doc === BOOK) tx.objectStore("journal").add(bytes);
-        else tx.objectStore("pjournal").add({ doc, u: bytes });
-        if (target.writable() && persisted <= target.supportedSchema()) this.queueLocal(tx, doc, [bytes]);
-      }
+      this.writeDocuments(tx, updates, target.writable() && persisted <= target.supportedSchema());
       receipts.add(true, id);
       tx.commit?.();
       await finished;
@@ -635,6 +681,7 @@ export class Store {
   }
 
   async clearSync() {
+    this.requireCurrent();
     const tx = this.db.transaction(SYNC_TABLES, "readwrite", { durability: "strict" });
     for (const table of SYNC_TABLES) tx.objectStore(table).clear();
     await done(tx);
@@ -660,6 +707,7 @@ export class Store {
 
   /** Persiste un tour P6 vérifié. Renvoie null si le stockage a changé depuis readSync. */
   async commitSync(change: SyncCommit): Promise<string | null> {
+    this.requireCurrent();
     const target = this.core;
     const generation = this.generation;
     const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
@@ -680,11 +728,8 @@ export class Store {
       if (!current) tx.objectStore("sync_outbox").clear(); // Le premier échange part de l'état local complet.
       for (const batch of change.received ?? []) {
         if (await req(receipts.get(batch.id))) continue;
-        for (const { doc, bytes } of batch.updates) {
-          if (doc === BOOK) tx.objectStore("journal").add(bytes);
-          else tx.objectStore("pjournal").add({ doc, u: bytes });
-          accepted.push({ doc, bytes });
-        }
+        this.writeDocuments(tx, batch.updates);
+        for (const update of batch.updates) accepted.push(update);
         receipts.add(true, batch.id);
       }
       for (const id of change.confirmed ?? []) receipts.delete(id);
@@ -775,28 +820,81 @@ export class Store {
     await Promise.all([this.flush(), this.flushPages()]);
   }
 
+  /** Échange le carnet sur disque en une fois. Le carnet ouvert reste valide si l'écriture échoue. */
+  async replaceArchive(core: Core, archive: ArchiveDocuments, expected: Core) {
+    this.requireCurrent(expected);
+    await this.flushAll();
+    this.requireCurrent(expected);
+    if (this.flushing || this.pageFlushing || this.pending.length || this.pageWrites.length) {
+      throw Error(stockage.pageChangee);
+    }
+
+    this.replacing = true;
+    try {
+      const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
+      const finished = done(tx);
+      void finished.catch(() => undefined);
+      try {
+        const saved = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)) ?? 0;
+        const version = Math.max(expected.schema(), saved);
+        if (version > expected.supportedSchema()) throw new UnsupportedSchemaError(version);
+        await this.clearTables(tx, true);
+        await this.rememberSchema(tx, core.schema());
+        this.writeDocuments(tx, archiveUpdates(archive));
+        if (core.writable()) this.queueLocal(tx, BOOK, [archive.update]);
+        tx.commit?.();
+        await finished;
+      } catch (e) {
+        try { tx.abort(); } catch { /* transaction déjà terminée */ }
+        await finished.catch(() => undefined);
+        if (e instanceof UnsupportedSchemaError) this.notifySchema(e.schema, expected);
+        throw e;
+      }
+
+      this.generation++;
+      this.core = core;
+      this.journalSize = 1;
+      this.outboxWrites = 0;
+      this.setState("idle");
+    } finally { this.replacing = false; }
+  }
+
+  private async clearTables(tx: IDBTransaction, keepLink: boolean) {
+    const keys = keepLink ? await req<RotationKeys | undefined>(tx.objectStore("sync_state").get("keys")) : undefined;
+    for (const n of [...DOC_TABLES, ...SYNC_TABLES]) tx.objectStore(n).clear();
+    if (keys) {
+      tx.objectStore("sync_state").put(keys, "keys");
+      tx.objectStore("sync_received").add(true, "transport");
+    }
+  }
+
   /** Efface le carnet stocké (« Vider le carnet »). Le core doit être remplacé par un neuf. */
   async clear(core: Core, keepLink = false): Promise<void> {
+    this.requireCurrent();
     this.generation++;
     this.pending = [];
     for (const write of this.pageWrites) write.attempt?.reject(Error(stockage.pageChangee));
     this.pageWrites = [];
     this.bookError = this.pageError = undefined;
     this.lastError = null;
-    const tables = [...DOC_TABLES, ...SYNC_TABLES];
-    const tx = this.db.transaction(tables, "readwrite", { durability: "strict" });
-    const finished = done(tx);
-    void finished.catch(() => undefined);
-    const keys = keepLink ? await req<RotationKeys | undefined>(tx.objectStore("sync_state").get("keys")) : undefined;
-    for (const n of tables) tx.objectStore(n).clear();
-    if (keys) {
-      tx.objectStore("sync_state").put(keys, "keys");
-      tx.objectStore("sync_received").add(true, "transport");
-    }
-    await finished;
-    this.core = core;
-    this.journalSize = 0;
-    this.setState("idle");
+    this.replacing = true;
+    try {
+      const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
+      const finished = done(tx);
+      void finished.catch(() => undefined);
+      try {
+        await this.clearTables(tx, keepLink);
+        tx.commit?.();
+        await finished;
+      } catch (e) {
+        try { tx.abort(); } catch { /* transaction déjà terminée */ }
+        await finished.catch(() => undefined);
+        throw e;
+      }
+      this.core = core;
+      this.journalSize = 0;
+      this.setState("idle");
+    } finally { this.replacing = false; }
   }
 
   get waiting() {

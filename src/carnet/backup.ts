@@ -199,6 +199,8 @@ export async function restore(core: Core, bytes: Uint8Array): Promise<{ manifest
   const m = JSON.parse(new TextDecoder().decode(raw)) as Manifest;
   if (m.format !== FORMAT) throw new Error(archives.formatInconnu);
   if (m.version > FORMAT_VERSION) throw new Error(archives.formatRecent(m.version));
+  const update = files.get("notebook.yrs");
+  if (!update || !Object.hasOwn(m.files, "notebook.yrs")) throw Error(archives.fichierManquant("notebook.yrs"));
   for (const [name, f] of Object.entries(m.files)) {
     const data = files.get(name);
     if (!data) throw new Error(archives.fichierManquant(name));
@@ -210,18 +212,19 @@ export async function restore(core: Core, bytes: Uint8Array): Promise<{ manifest
   for (const name of Object.keys(m.files)) {
     const k = name.match(/^pages\/(.+)\.yrs$/);
     if (k) {
+      const key = decodeURIComponent(k[1]!);
+      if (key === "notebook") throw Error(archives.fichierAbime(name));
       const state = files.get(name)!;
       const page = createPage();
       try {
         page.apply([state]);
         version = Math.max(version, page.schema());
       } finally { page.free(); }
-      pages.set(decodeURIComponent(k[1]!), state);
+      pages.set(key, state);
     }
     const md = name.match(/^media\/([0-9a-f]{64})$/);
     if (md) media.set(md[1]!, files.get(name)!);
   }
-  const update = files.get("notebook.yrs")!;
   core.apply([update]);
   if (version > core.supportedSchema()) core.observeSchema(version);
   return { manifest: m, update, pages, media };

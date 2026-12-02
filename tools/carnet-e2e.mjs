@@ -237,9 +237,33 @@ await step("version, tout effacer, revenir à la version", async () => {
     window.__carnet.store.commit();
   });
   eq((await live()).length, 0, "effacement");
+  await p.evaluate(async () => {
+    const { core, ctx, store } = window.__carnet;
+    core.add({ scope: "day", day: ctx.now }, { text: "Le carnet courant doit rester intact" });
+    store.commit();
+    await store.flush();
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      const request = add.apply(this, args);
+      if (this.name === "journal" && this.transaction.objectStoreNames.contains("pcheckpoint")) {
+        IDBObjectStore.prototype.add = add;
+        throw new DOMException("Quota simulé pendant le retour", "QuotaExceededError");
+      }
+      return request;
+    };
+  });
   await openSettings(p);
   await p.click("#cn-versions");
-  const back = p.locator(".cn-version .cn-move-item").first();
+  const back = p.locator(".cn-version").filter({ hasNotText: "avant un retour" }).locator(".cn-move-item").first();
+  await back.click();
+  await back.click();
+  await p.locator("#cn-toast", { hasText: "Quota simulé pendant le retour" }).waitFor();
+  eq(await live(), ["Le carnet courant doit rester intact"], "le retour avorté conserve le carnet ouvert");
+  await p.reload();
+  await p.waitForFunction(() => window.__carnet?.core);
+  eq(await live(), ["Le carnet courant doit rester intact"], "le retour avorté conserve le carnet sur disque");
+  await openSettings(p);
+  await p.click("#cn-versions");
   await back.click();
   await back.click();
   await p.waitForFunction((n) => window.__carnet.core.all().filter((e) => !e.deletedAt).length === n, before.length);

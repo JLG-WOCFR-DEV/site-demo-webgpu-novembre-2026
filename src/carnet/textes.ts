@@ -555,6 +555,7 @@ export const sauvegardes = {
   premiereVersion: "Aucune version pour le moment. Continue à écrire pour créer la première.",
   rappelExport: (age: string) => `Exporte une copie pour retrouver ton carnet sur un autre appareil. Dernier export : ${age}.`,
   reprendreDossier: (dossier: string) => `Reprendre la sauvegarde dans « ${dossier} »`,
+  retablissementEnCours: "Retour à la version en cours…",
   revenir: "Revenir",
   revenirVersion: (date: string) => `Revenir à la version du ${date}`,
   sauvegardeCarnet: "Sauvegarde Carnet",

@@ -154,6 +154,85 @@ describe("store", () => {
     } finally { pages.reset(store); source.free(); store.close(); book.free(); }
   });
 
+  test("une archive fusionne les notes, les pages et la file de synchronisation à la même écriture", async t => {
+    const name = fresh(), original = await core(), incoming = await core(), reopened = await core();
+    const changed: string[] = [];
+    const { store } = await Store.open(original, { name, broadcast: false, onRemotePage: key => changed.push(key) });
+    const page = createPage(), day = "2031-02-01", first = "day:2031-02-01", last = "day:2031-02-02";
+    try {
+      await store.commitSync({ expected: null, bytes: Uint8Array.of(1) });
+      original.add(dayPlace(day), { text: "Note locale" });
+      store.commit();
+      await store.flush();
+      incoming.add(dayPlace(day), { text: "Note importée" });
+      page.addSticker("pomme", "", 1, 1, 200, 0, 1);
+      const state = page.encodeState();
+      const archive = { update: incoming.encodeState(), pages: new Map([[first, state], [last, state]]) };
+      const add = IDBObjectStore.prototype.add;
+      const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+        const request = add.apply(this, args);
+        if (this.name === "pjournal" && args[0].doc === last) throw Error("quota");
+        return request;
+      });
+      await assert.rejects(store.mergeArchive(archive, incoming.schema(), "local", original), /quota/);
+      assert.deepEqual(texts(original), ["Note locale"]);
+      assert.deepEqual(changed, []);
+      assert.deepEqual(await store.pageKeys(), []);
+      assert.deepEqual((await store.readSync()).outgoing.map(u => u.doc), ["notebook"]);
+      const onDisk = (await Store.open(reopened, { name, broadcast: false })).store;
+      onDisk.close();
+      assert.deepEqual(texts(reopened), ["Note locale"]);
+
+      fault.mock.restore();
+      await store.mergeArchive(archive, incoming.schema(), "local", original);
+      assert.deepEqual(texts(original), ["Note importée", "Note locale"]);
+      assert.deepEqual(changed, [first, last]);
+      assert.deepEqual(await store.pageKeys(), [first, last]);
+      const outgoing = ["notebook", "notebook", first, last];
+      assert.deepEqual((await store.readSync()).outgoing.map(u => u.doc), outgoing);
+      await store.mergeArchive(archive, incoming.schema(), "remote", original);
+      assert.deepEqual(texts(original), ["Note importée", "Note locale"]);
+      assert.deepEqual((await store.readSync()).outgoing.map(u => u.doc), outgoing);
+    } finally { store.close(); page.free(); original.free(); incoming.free(); reopened.free(); }
+  });
+
+  test("un retour à une version conserve le carnet et son lien si la transaction échoue", async t => {
+    const name = fresh(), original = await core(), next = await core(), reopened = await core();
+    const { store } = await Store.open(original, { name, broadcast: false });
+    const page = createPage(), previousKey = "day:2031-02-01", nextKey = "day:2031-02-02";
+    const keys = { book: "carnet-versions", chain: new Uint8Array(64).fill(11) };
+    try {
+      await store.installRotation(keys, [], () => ({ bytes: Uint8Array.of(7), schema: 0 }));
+      original.add(dayPlace("2031-02-01"), { text: "Note d’avant" });
+      store.commit();
+      page.addSticker("pomme", "", 1, 1, 200, 0, 1);
+      await store.commitPage(previousKey, page);
+      await store.flushAll();
+      const linked = await store.readSync();
+      next.add(dayPlace("2031-02-02"), { text: "Note de la version" });
+      const archive = { update: next.encodeState(), pages: new Map([[nextKey, page.encodeState()]]) };
+      const add = IDBObjectStore.prototype.add;
+      const fault = t.mock.method(IDBObjectStore.prototype, "add", function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore["add"]>) {
+        if (this.name === "pjournal" && args[0].doc === nextKey) throw Error("quota");
+        return add.apply(this, args);
+      });
+      await assert.rejects(store.replaceArchive(next, archive, original), /quota/);
+      assert.deepEqual(texts(original), ["Note d’avant"]);
+      assert.deepEqual(await store.pageKeys(), [previousKey]);
+      assert.deepEqual(await store.readSync(), linked);
+      assert.deepEqual(await store.rotationKeys(keys.book), keys.chain);
+
+      fault.mock.restore();
+      await store.replaceArchive(next, archive, original);
+      assert.deepEqual(await store.pageKeys(), [nextKey]);
+      assert.deepEqual(await store.rotationKeys(keys.book), keys.chain);
+      assert.ok((await store.migrationReceipts()).has("transport"));
+      const onDisk = (await Store.open(reopened, { name, broadcast: false })).store;
+      onDisk.close();
+      assert.deepEqual(texts(reopened), ["Note de la version"]);
+    } finally { store.close(); page.free(); original.free(); next.free(); reopened.free(); }
+  });
+
   test("un nouveau schéma refuse les écritures locales en attente sans bloquer la réception", async t => {
     const name = fresh(), one = await core(), two = await core();
     const a = (await Store.open(one, { name, broadcast: false })).store;

@@ -1,5 +1,5 @@
 import { seasonOf } from "./stickers.ts";
-import { revue, appareils, portage, repetitions, stockage } from "./textes.ts";
+import { revue, appareils, archives, portage, repetitions, stockage } from "./textes.ts";
 import { rhythmLabel } from "./repeat.ts";
 import { bindQuietDesk } from "./quiet-desk.ts";
 import { bindBook } from "./book.ts";
@@ -51,7 +51,7 @@ import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts"
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type MarkType, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { addDays, dayKey, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
-import { LOCAL_UPDATE, REMOTE_UPDATE, Store, type SaveState } from "./store.ts";
+import { LOCAL_UPDATE, REMOTE_UPDATE, Store, type SaveState, type UpdateOrigin } from "./store.ts";
 import { backupFromState, backupName, restore, unzip, zip } from "./backup.ts";
 import { folderAvailable, folderPermission, forgetFolder, pickFolder, savedFolder, writeToFolder } from "./folder.ts";
 import { ageLabel, lastExport, listVersions, markExported, prune, readVersion, safetyName, shouldNudge, VERSION_EVERY_MS, versionName, versionsAvailable, writeVersion, type VersionInfo } from "./versions.ts";
@@ -1081,12 +1081,21 @@ document.addEventListener("keydown", (ev) => {
   else if (ev.key === "/") (ev.preventDefault(), openSearch($("#cn-search")));
 });
 async function freshCore(sample: boolean) {
+  if (readOnly === sauvegardes.retablissementEnCours) throw Error(readOnly);
+  const target = core;
   if(localStorage.getItem("carnet.sync.v1")) await (await import("./device-sync.ts")).disconnect(store);
   editing?.close();
   await store.flush().catch(() => undefined);
-  core.free();
-  core = await createCore();
-  await store.clear(core);
+  const next = await createCore();
+  try {
+    if (target !== core || readOnly === sauvegardes.retablissementEnCours) throw Error(stockage.pageChangee);
+    await store.clear(next);
+  } catch (e) {
+    next.free();
+    throw e;
+  }
+  core = next;
+  target.free();
   pages.reset(store);
   setSample(sample);
   if (sample) seed(core);
@@ -1103,11 +1112,11 @@ function decorateSample() {
   void seedDecor(spread, pages, today()).catch(e => console.warn("[carnet] décor d’exemple", e));
 }
 $("#cn-reset").addEventListener("click", () => {
-  void freshCore(false).then(() => toast(carnet.carnetVide));
+  void freshCore(false).then(() => toast(carnet.carnetVide)).catch(e => toast(String(e)));
 });
 $("#cn-reseed").addEventListener("click", () => {
   showSampleBanner();
-  void freshCore(true);
+  void freshCore(true).catch(e => toast(String(e)));
 });
 
 /* ───── Photos : collées au jour de leur prise de vue ───── */
@@ -1743,36 +1752,41 @@ function updateDatabaseSchema() {
 }
 
 async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
-  if (readOnly) return void toast(readOnly);
+  if (readOnly) throw Error(readOnly);
+  const target = core;
   editing?.close();
-  const safety = safetyName();
-  if (versionsAvailable()) await writeVersion(safety, (await makeBackup(false)).bytes);
-  await store.flush().catch(() => undefined);
   const next = await createCore();
-  let r: Awaited<ReturnType<typeof restore>>;
+  const safety = safetyName();
+  let installed = false;
   try {
-    r = await restore(next, bytes);
-  } catch (e) {
-    next.free();
-    return void toast(e instanceof Error ? e.message : String(e));
-  }
-  core.free();
-  core = next;
-  await store.clear(core, true);
-  pages.reset(store);
-  setSample(false);
-  if (mediaAvailable()) for (const [sha, b] of r.media) await restoreMedia(sha, b);
-  await store.observeSchema(core.schema());
-  store.append([r.update], core.writable() ? LOCAL_UPDATE : REMOTE_UPDATE);
-  updateDatabaseSchema();
-  for (const [key, u] of r.pages) await pages.restore(key, u, REMOTE_UPDATE);
-  await store.flush().catch(() => undefined);
-  await store.flushPages();
-  lsSet("carnet.version", "");
-  ctx.from.clear();
-  draw();
-  control?.postMessage("remplacé");
-  toast(message ?? sauvegardes.versionRetablie(label), versionsAvailable() ? { label: commun.annuler, run: () => void readVersion(safety).then((b) => replaceWith(b, "", sauvegardes.etatDAvant)) } : undefined);
+    const archive = await restore(next, bytes);
+    await restoreArchiveMedia(archive.media);
+    if (target !== core || readOnly) throw Error(readOnly ?? stockage.pageChangee);
+    editing?.close();
+    const pause = sauvegardes.retablissementEnCours;
+    readOnly = pause;
+    try {
+      if (versionsAvailable()) await writeVersion(safety, (await makeBackup(false)).bytes);
+      if (target !== core || readOnly !== pause) throw Error(readOnly ?? stockage.pageChangee);
+      await store.replaceArchive(next, archive, target);
+    } finally { if (readOnly === pause) readOnly = null; }
+
+    core = next;
+    installed = true;
+    target.free();
+    pages.reset(store);
+    setSample(false);
+    updateDatabaseSchema();
+    lsSet("carnet.version", "");
+    ctx.from.clear();
+    draw();
+    control?.postMessage("remplacé");
+    scheduleCloud();
+    toast(message ?? sauvegardes.versionRetablie(label), versionsAvailable() ? {
+      label: commun.annuler,
+      run: () => void readVersion(safety).then(b => replaceWith(b, "", sauvegardes.etatDAvant)).catch(e => toast(String(e))),
+    } : undefined);
+  } finally { if (!installed) next.free(); }
 }
 // Un autre onglet a remplacé le carnet : on recharge (sinon il réécrirait l'ancien état par-dessus).
 const control = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("carnet:control") : null;
@@ -1794,6 +1808,7 @@ async function exchangeDevices(manual = false) {
   )
     return;
   exchanging = true;
+  const expected = core;
   let deviceSync: typeof import("./device-sync.ts") | undefined;
   try {
     deviceSync = await import("./device-sync.ts");
@@ -1803,18 +1818,7 @@ async function exchangeDevices(manual = false) {
         return makeBackup(true, { requireMedia: true });
       },
       async (bytes) => {
-        const probe = await createCore();
-        try {
-          const { media } = await restore(probe, bytes);
-          if (!probe.writable())
-            throw Error("Ce carnet nécessite une version plus récente.");
-          for (const [sha, b] of media)
-            if (!(await restoreMedia(sha, b)))
-              throw Error("Photo distante invalide.");
-        } finally {
-          probe.free();
-        }
-        await mergeBytes(bytes);
+        await mergeBytes(bytes, { allowFuture: false, expected });
         await store.flush();
         await store.flushPages();
       },
@@ -2074,7 +2078,7 @@ async function openBackupPanel(anchor: HTMLElement) {
         return;
       }
       close();
-      void readVersion(v.name).then((b) => replaceWith(b, label));
+      void readVersion(v.name).then(b => replaceWith(b, label)).catch(e => toast(String(e)));
     });
     back.setAttribute("aria-label", sauvegardes.revenirVersion(label));
     const exp = btn(sauvegardes.exporterCetteVersion, () => void readVersion(v.name).then((b) => exportNow(b, `carnet-${v.name}.carnet`)));
@@ -2124,6 +2128,7 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
   input.value = "";
   if (!f) return;
   if (readOnly) return void toast(readOnly);
+  const expected = core;
   try {
     // Fusion : la sauvegarde s'ajoute au carnet ouvert, rien n'est effacé.
     let bytes: Uint8Array = new Uint8Array(await f.arrayBuffer());
@@ -2139,17 +2144,8 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
       toast(sauvegardes.dechiffrement);
       bytes = await openBackup(bytes, phrase);
     }
-    const before = core.all().length;
-    const { manifest, update, pages: restored, media } = await restore(core, bytes);
-    // Fichiers d'abord, références ensuite (§ 3.3).
-    if (mediaAvailable()) for (const [sha, b] of media) await restoreMedia(sha, b);
-    await store.observeSchema(core.schema());
-    const origin = core.writable() ? LOCAL_UPDATE : REMOTE_UPDATE;
-    store.append([update], origin);
-    updateDatabaseSchema();
-    for (const [key, u] of restored) await pages.restore(key, u, origin);
-    draw();
-    const added = core.all().length - before;
+    const { manifest, added } = await mergeBytes(bytes, { origin: LOCAL_UPDATE, expected });
+    scheduleCloud();
     toast(sauvegardes.sauvegardeImportee(new Date(manifest.createdAt).toLocaleDateString("fr-FR", { dateStyle: "long" }), added));
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
@@ -2185,13 +2181,31 @@ function renderCloud(note?: string) {
 }
 
 /** Fusionne une sauvegarde dans le carnet ouvert (CRDT : rien ne se perd, d'un côté comme de l'autre). */
-async function mergeBytes(bytes: Uint8Array) {
-  const { update, pages: restored } = await restore(core, bytes);
-  await store.observeSchema(core.schema());
-  store.append([update], REMOTE_UPDATE);
-  updateDatabaseSchema();
-  for (const [key, u] of restored) await pages.restore(key, u, REMOTE_UPDATE);
-  draw();
+async function mergeBytes(bytes: Uint8Array, {
+  origin = REMOTE_UPDATE, allowFuture = true, expected = core,
+}: { origin?: UpdateOrigin; allowFuture?: boolean; expected?: Core } = {}) {
+  const stage = await createCore();
+  try {
+    const archive = await restore(stage, bytes);
+    if (!allowFuture && !stage.writable()) throw Error(carnet.versionPlusRecente(stage.schema()));
+    await restoreArchiveMedia(archive.media);
+    if (expected !== core || readOnly === sauvegardes.retablissementEnCours) throw Error(stockage.pageChangee);
+    const before = core.all().length;
+    await store.mergeArchive(archive, stage.schema(), origin, expected);
+    if (expected !== core) throw Error(stockage.pageChangee);
+    updateDatabaseSchema();
+    for (const sha of archive.media.keys()) decor?.mediaRestored(sha);
+    draw();
+    return { manifest: archive.manifest, added: core.all().length - before };
+  } finally { stage.free(); }
+}
+
+/** Les fichiers adressés par empreinte précèdent la transaction qui créera leurs références. */
+async function restoreArchiveMedia(media: ReadonlyMap<string, Uint8Array>) {
+  if (media.size && !mediaAvailable()) throw Error(photos.stockageIndisponible);
+  for (const [sha, bytes] of media) {
+    if (!(await restoreMedia(sha, bytes))) throw Error(archives.empreinteInvalide(`media/${sha}`));
+  }
 }
 
 /** Relit la copie : elle remplace un carnet d'exemple ou vide ; sinon elle s'y fusionne. */
