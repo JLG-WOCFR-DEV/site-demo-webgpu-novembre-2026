@@ -1,6 +1,9 @@
 use anyhow::{Result, ensure};
 use carnet_core::{Env, Notebook, Page};
-use carnet_sync::{codec::Docs, device::hex};
+use carnet_sync::{
+    codec::Docs,
+    device::{Device, hex},
+};
 use percent_encoding::percent_decode_str;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::path::Path;
@@ -94,20 +97,23 @@ pub(crate) fn queue_local(db: &Connection, key: &str, updates: &[Vec<u8>]) -> Re
     if updates.is_empty() || !sync_enabled(db)? {
         return Ok(());
     }
-    let doc = if key == BOOK {
-        "notebook".into()
-    } else {
-        let encoded = key
-            .strip_prefix("pages/")
-            .and_then(|name| name.strip_suffix(".yrs"))
-            .ok_or_else(|| anyhow::anyhow!("Nom de page invalide"))?;
-        percent_decode_str(encoded).decode_utf8()?
-    };
+    let doc = journal_doc(key)?;
     let mut add = db.prepare("INSERT INTO sync_outbox(doc,bytes) VALUES(?,?)")?;
     for bytes in updates {
         add.execute(params![doc, bytes])?;
     }
     Ok(())
+}
+
+fn journal_doc(key: &str) -> Result<std::borrow::Cow<'_, str>> {
+    if key == BOOK {
+        return Ok("notebook".into());
+    }
+    let encoded = key
+        .strip_prefix("pages/")
+        .and_then(|name| name.strip_suffix(".yrs"))
+        .ok_or_else(|| anyhow::anyhow!("Nom de page invalide"))?;
+    Ok(percent_decode_str(encoded).decode_utf8()?)
 }
 
 fn persist(
@@ -229,6 +235,29 @@ impl Store {
         })
     }
 
+    /// L'amorce et l'activation partagent un verrou SQLite avec les écritures locales.
+    pub(crate) fn begin_sync(&mut self, mut device: Device) -> Result<()> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        ensure!(
+            !sync_enabled(&tx)?,
+            "Synchronisation incrémentale déjà préparée"
+        );
+        let book = load_book(&tx)?;
+        ensure!(book.writable(), "Carnet local de version plus récente");
+        device.queue("notebook", book.encode_state());
+        let mut stmt = tx.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?;
+        for key in stmt.query_map([BOOK], |r| r.get::<_, String>(0))? {
+            let key = key?;
+            device.queue(&journal_doc(&key)?, load_page(&tx, &key)?.encode_state());
+        }
+        drop(stmt);
+        write_sync_state(&tx, &device.encode())?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Applique un tour déjà vérifié. None indique que la révision lue a changé.
     pub fn commit_sync(&mut self, change: SyncCommit<'_>) -> Result<Option<String>> {
         let tx = self
@@ -242,11 +271,7 @@ impl Store {
         if revision.as_deref() != change.expected {
             return Ok(None);
         }
-        let revision = hex(&rand::random::<[u8; 16]>());
-        tx.execute(
-            "INSERT INTO sync_state VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,bytes=excluded.bytes",
-            params![revision, change.bytes],
-        )?;
+        let revision = write_sync_state(&tx, change.bytes)?;
         let mut book_changed = false;
         for (id, updates) in change.received {
             if tx.execute("INSERT OR IGNORE INTO sync_received VALUES(?)", [id])? == 0 {
@@ -276,6 +301,15 @@ impl Store {
         }
         Ok(Some(revision))
     }
+}
+
+fn write_sync_state(db: &Connection, bytes: &[u8]) -> Result<String> {
+    let revision = hex(&rand::random::<[u8; 16]>());
+    db.execute(
+        "INSERT INTO sync_state VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,bytes=excluded.bytes",
+        params![revision, bytes],
+    )?;
+    Ok(revision)
 }
 
 #[cfg(test)]

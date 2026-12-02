@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer as httpServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
@@ -31,6 +32,7 @@ const site = await createServer({
 await site.listen();
 const origin = "http://127.0.0.1:" + site.httpServer.address().port;
 let browser;
+let interruption;
 try {
   browser = await chromium.launch({
     channel: "chrome",
@@ -163,7 +165,7 @@ try {
         );
     }),
   );
-  const native = (args, input = "") =>
+  const native = (args, input = "", database = "native.sqlite3") =>
     new Promise((res, rej) => {
       const child = execFile(
         resolve("target/debug/carnet-desktop"),
@@ -171,7 +173,7 @@ try {
         {
           env: {
             ...process.env,
-            CARNET_DESKTOP_DB: join(dir, "native.sqlite3"),
+            CARNET_DESKTOP_DB: join(dir, database),
           },
         },
         (e, s) => (e ? rej(e) : res(s)),
@@ -216,11 +218,106 @@ try {
   await app.waitForFunction(() =>
     window.__carnet?.core.all().some((e) => e.text === "Depuis B"),
   );
+
+  let loseAnswer = false;
+  const uploaded = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let rejectMedia = false;
+  const journalAttempts = [];
+  interruption = httpServer((incoming, outgoing) => {
+    if (rejectMedia && incoming.method === "PUT" && incoming.url.includes("/media/")) {
+      incoming.resume();
+      outgoing.writeHead(503).end();
+      return;
+    }
+    const watch = incoming.method === "PUT" && incoming.url.includes("/log/");
+    const digest = watch ? createHash("sha256") : null;
+    if (digest) incoming.on("data", chunk => digest.update(chunk));
+    const upstream = request(new URL(incoming.url, backend), {
+      method: incoming.method,
+      headers: incoming.headers,
+    }, response => {
+      if (digest) journalAttempts.push({
+        path: incoming.url, digest: digest.digest("hex"), status: response.statusCode,
+      });
+      if (watch && loseAnswer) {
+        response.resume();
+        uploaded.resolve();
+        void release.promise.then(() => outgoing.destroy()); // Le relais a déjà terminé sa transaction.
+        return;
+      }
+      outgoing.writeHead(response.statusCode, response.headers);
+      response.pipe(outgoing);
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  await new Promise(resolve => interruption.listen(0, "127.0.0.1", resolve));
+  const interruptedOrigin = "http://127.0.0.1:" + interruption.address().port;
+  const sender = (args, input) => native(args, input, "journal-a.sqlite3");
+  const receiver = (args, input) => native(args, input, "journal-b.sqlite3");
+  await sender(["--sync-recover", interruptedOrigin, id], recovery + "\n");
+  await receiver(["--sync-recover", backend, id], recovery + "\n");
+  await sender(["--sync-journal"]);
+  await receiver(["--sync-journal"]);
+
+  const journalNote = join(dir, "nouvelle-note.md");
+  await writeFile(journalNote, "Une note transmise par le journal");
+  await sender(["--import", journalNote]);
+  journalAttempts.length = 0;
+  loseAnswer = true;
+  const failed = assert.rejects(sender(["--sync-journal"]));
+  try {
+    await Promise.race([uploaded.promise, failed.then(() => { throw Error("Le lot n'a pas atteint le relais"); })]);
+    await assert.rejects(sender(["--sync-journal"]), /Synchronisation déjà en cours/);
+  } finally { release.resolve(); }
+  await failed;
+  assert.equal(journalAttempts[0]?.status, 201);
+  loseAnswer = false;
+  assert.match(await sender(["--sync-journal"]), /^1 lot\(s\) envoyé\(s\)/);
+  assert.ok(journalAttempts.length >= 2);
+  assert.deepEqual(journalAttempts.at(-1), { ...journalAttempts[0], status: 412 });
+  assert.match(await receiver(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 1 lot\(s\) reçu\(s\)/);
+  assert.match(await receiver(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 0 lot\(s\) reçu\(s\)/);
+  const photo = resolve("public/carnet/icon-512.png");
+  const photoSha = createHash("sha256").update(await readFile(photo)).digest("hex");
+  await sender(["--import", photo]);
+  rejectMedia = true;
+  await assert.rejects(sender(["--sync-journal"]), /médias locaux/);
+  assert.match(await receiver(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 1 lot\(s\) reçu\(s\)/);
+  rejectMedia = false;
+  assert.match(await sender(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 0 lot\(s\) reçu\(s\)/);
+  assert.match(await receiver(["--sync-journal"]), /^0 lot\(s\) envoyé\(s\), 0 lot\(s\) reçu\(s\)/);
+  const recoveredFile = join(dir, "journal-retabli.carnet");
+  await receiver(["--export", recoveredFile]);
+  const verified = await app.evaluate(async ({ bytes, photoSha }) => {
+    const { createCore } = await import("/src/carnet/core.ts");
+    const { restore } = await import("/src/carnet/backup.ts");
+    const book = await createCore();
+    try {
+      const { pages, media } = await restore(book, Uint8Array.from(bytes));
+      const { createPage } = await import("/src/carnet/core.ts");
+      const page = createPage();
+      try {
+        page.apply([...pages.values()]);
+        return {
+          notes: book.all().filter(entry => entry.text === "Une note transmise par le journal").length,
+          photo: media.has(photoSha) && page.media().includes(photoSha),
+        };
+      } finally { page.free(); }
+    } finally { book.free(); }
+  }, { bytes: [...await readFile(recoveredFile)], photoSha });
+  assert.deepEqual(verified, { notes: 1, photo: true });
+  console.log("OK · journal P6 natif, accusé perdu, mêmes octets renvoyés, note reçue une seule fois et média réessayé.");
   console.log(
     "OK · deux navigateurs, coupure, récupération sur le bureau, retour vers le web et partage isolé.",
   );
 } finally {
   await browser?.close();
+  if (interruption) {
+    interruption.closeAllConnections();
+    await new Promise(resolve => interruption.close(resolve));
+  }
   await site.close();
   await new Promise((r) => service.close(r));
   await rm(dir, { recursive: true, force: true });

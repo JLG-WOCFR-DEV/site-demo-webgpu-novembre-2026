@@ -4,6 +4,7 @@ mod archive;
 mod files;
 mod ink;
 mod join;
+mod journal_sync;
 mod passphrase;
 pub mod store;
 mod sync;
@@ -40,6 +41,13 @@ fn request_accessibility_tree() {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [op] = args.as_slice()
+        && op == "--sync-journal"
+    {
+        let (sent, received) = journal_sync::run(&database_path()?)?;
+        println!("{sent} lot(s) envoyé(s), {received} lot(s) reçu(s)");
+        return Ok(());
+    }
     let smoke = matches!(args.as_slice(), [op] if op == "--smoke");
     let temp = if smoke {
         Some(tempfile::tempdir()?)

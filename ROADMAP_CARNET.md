@@ -495,6 +495,8 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       non confirmés testée après redémarrage simulé.
 - [x] Persistance transactionnelle du journal, de l'état P6 et de la file sur le web et le bureau.
       Deux arrêts forcés de Chromium, essais SQLite d'annulation et de reprise.
+- [x] Tour incrémental explicite sur le bureau sous le verrou P13. Reprise d'un envoi après perte de
+      l'accusé, lecture du journal et rattrapage des médias vérifiés avec le relais local.
 - [ ] **[produit]** Hébergement : relais Carnet (recommandé) ou stockage personnel à création conditionnelle ; quotas
       et modèle économique
 - [ ] Liaison wasm, hôte TypeScript (origine des mises à jour dans `Store`, verrou d'envoyeur, transactions `strict`,

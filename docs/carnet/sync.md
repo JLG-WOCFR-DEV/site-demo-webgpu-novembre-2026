@@ -341,6 +341,7 @@ peut supprimer, pas détruire.
 | 13 | Médias : identifiant stable à la rotation | ✓ ; envoi, préchargement : avec l'hôte |
 | 14 | Stockage client : transaction, redémarrage, compaction et conflit de révision | ✓ IndexedDB et SQLite. Deux arrêts forcés de Chromium. Verrou d'envoyeur P6 à raccorder. |
 | 15 | Téléphone : Argon2id `p1` (temps, mémoire), coût d'un lot, réveils | à faire (banc) |
+| 16 | Transport bureau : échanges réels, verrou, réponse du PUT perdue, reprise du média | ✓ relais local, deux bases SQLite |
 
 ## 12. Questions restantes
 
@@ -401,9 +402,15 @@ Les stockages web et bureau préservent ensemble le journal, la file et l'état 
 d'une transaction et un échange concurrent. Le parcours d'interruptions force deux arrêts de Chromium avec une
 dépendance manquante, puis avec la note intégrée. Le transport P13 en service continue d'échanger des instantanés.
 
+Le bureau dispose d'un tour incrémental explicite avec `--sync-journal` sur un carnet déjà relié. Le premier tour
+amorce le journal depuis l'état SQLite dans la transaction qui active la file. Sous le même verrou que P13, chaque
+lot est figé au disque avant l'envoi conditionnel. Une réponse perdue fait renvoyer les mêmes octets. La lecture
+confirme les curseurs avec les lots reçus et peut appliquer un instantané disponible pour franchir un trou.
+Un média temporairement indisponible est retenté au prochain tour, même si sa référence a déjà été synchronisée.
+
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Rotation de bout en bout | Le relais doit couper l'ancien jeton avant le tirage final, puis la publication doit reprendre après une interruption. Un appareil légitime en retard doit se recaler sur l'instantané sous la nouvelle clé et renvoyer sa différence locale. Le pilote Rust ne fait pas cet échange. |
 | Publication et troncature | Recharger chaque document depuis le corps d'un instantané avant sa publication. Le pilote compare aujourd'hui les octets décodés à ceux du réplicat. Il reste à raccorder le seuil, le délai et la politique de suppression du relais. |
-| Transport incrémental | Raccorder le moteur et le verrou d'envoyeur aux transactions du navigateur et du bureau. Vérifier les interruptions entre la préparation, l'envoi au relais et l'accusé, la création conditionnelle et la reprise du transport par instantanés P13. |
+| Transport incrémental | Raccorder le moteur WebAssembly et le verrou d'envoyeur aux transactions du navigateur. Vérifier les échanges P6 entre web et bureau et définir le passage d'un carnet P13 au journal. |
 | Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |

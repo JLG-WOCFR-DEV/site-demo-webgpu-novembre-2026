@@ -2,6 +2,12 @@
 
 Depuis la racine du dépôt, `tools/desktop/macos.sh` construit et signe localement `target/Carnet.app`. Ouvrir cette application depuis le Finder. Sur un poste équipé de Rust 1.99 et des dépendances de GPUI, `cargo +1.99.0 run --locked -p carnet-desktop` lance directement le journal. Les paquets système de compilation Linux figurent dans `tools/desktop/Dockerfile`.
 
+Pour la recette incrémentale P6, relier d'abord deux carnets de test au même relais, puis lancer un tour sur chaque
+base avec `cargo +1.99.0 run --locked -p carnet-desktop -- --sync-journal`. La commande utilise la base indiquée
+par `CARNET_DESKTOP_DB` ou la base habituelle. Les essais reproductibles du relais vérifient la reprise et les
+médias avec des bases temporaires via `npm run carnet:test:appareils`. La synchronisation de la fenêtre utilise
+le transport P13. [Protocole P6](sync.md)
+
 ## Écrire et retrouver son carnet
 
 La fenêtre démarre sur le jour courant. Choisir Tâche, Note ou Événement, saisir le texte et valider avec Entrée. Les flèches changent de jour. Cliquer sur le texte d’une entrée pour le modifier. Dans la barre latérale, ouvrir Humeur, Suivis ou une base personnelle dans sa propre fenêtre. Les fenêtres d’un même processus partagent immédiatement les écritures. Une base personnelle accepte des lignes et de nouvelles colonnes de texte, de nombres et de cases à cocher.

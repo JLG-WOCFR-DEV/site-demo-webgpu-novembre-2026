@@ -10,18 +10,22 @@ use std::{collections::BTreeMap, io::Cursor, path::Path, time::Duration};
 use url::Url;
 
 #[derive(Serialize, Deserialize)]
-struct Link {
-    origin: String,
-    nb: Id,
-    root: [u8; 32],
+pub(crate) struct Link {
+    pub(crate) origin: String,
+    pub(crate) nb: Id,
+    pub(crate) root: [u8; 32],
     stream: Id,
     seen: BTreeMap<String, String>,
     fingerprint: String,
 }
 fn http() -> ureq::Agent {
+    http_with_status(true)
+}
+pub(crate) fn http_with_status(status_as_error: bool) -> ureq::Agent {
     ureq::Agent::config_builder()
         .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(30)))
+        .http_status_as_error(status_as_error)
         .build()
         .into()
 }
@@ -43,7 +47,7 @@ fn origin(input: &str) -> Result<String> {
     );
     Ok(url.origin().ascii_serialization())
 }
-fn fetch(url: &str, token: Option<&str>) -> Result<Vec<u8>> {
+pub(crate) fn fetch(url: &str, token: Option<&str>) -> Result<Vec<u8>> {
     let a = http();
     let mut r = a.get(url);
     if let Some(t) = token {
@@ -55,7 +59,7 @@ fn fetch(url: &str, token: Option<&str>) -> Result<Vec<u8>> {
         .limit(64 * 1024 * 1024)
         .read_to_vec()?)
 }
-fn load(s: &Store) -> Result<Link> {
+pub(crate) fn load(s: &Store) -> Result<Link> {
     Ok(serde_json::from_slice(
         &s.db
             .query_row("SELECT state FROM device_link WHERE id=1", [], |row| {
@@ -121,7 +125,7 @@ pub fn join(s: &Store, address: &str, id: &str, secret: &str, recover: bool) -> 
     )?;
     Ok(())
 }
-fn names(base: &str, prefix: &str, token: &str) -> Result<Vec<String>> {
+pub(crate) fn names(base: &str, prefix: &str, token: &str) -> Result<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     loop {
         let mut u = Url::parse(base)?;
@@ -134,7 +138,7 @@ fn names(base: &str, prefix: &str, token: &str) -> Result<Vec<String>> {
         for n in page {
             ensure!(
                 out.last().is_none_or(|last| last < &n)
-                    && if prefix == "archive/" {
+                    && if matches!(prefix, "archive/" | "log/" | "meta/" | "media/") {
                         unhex(&n).is_some()
                     } else {
                         unseq(&n).is_some()
@@ -148,7 +152,7 @@ fn names(base: &str, prefix: &str, token: &str) -> Result<Vec<String>> {
         }
     }
 }
-fn sync_lock(path: &Path) -> Result<std::fs::File> {
+pub(crate) fn sync_lock(path: &Path) -> Result<std::fs::File> {
     let file = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)

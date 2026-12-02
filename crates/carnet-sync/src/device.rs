@@ -203,7 +203,8 @@ impl Device {
         c
     }
 
-    fn check_outgoing_key(&self) -> Result<(), Error> {
+    /// Vérifier la clé avant une écriture du journal ou de ses médias.
+    pub fn check_outgoing_key(&self) -> Result<(), Error> {
         if self.key().version < self.max_version_seen {
             return Err(Error::Unsupported(
                 "une clé plus récente existe : rouvre le coffre",
@@ -264,6 +265,16 @@ impl Device {
             .map(|f| f.seq)
             .unwrap_or(self.next_seq);
         own.iter().any(|&s| s > next) || (own.contains(&next) && self.inflight.is_none())
+    }
+
+    /// Vérifier le flux à partir de sa liste distante avant de préparer un envoi.
+    pub fn reconcile_stream(&mut self, own: &[u64], rng: &mut dyn Rng) -> Result<bool, Error> {
+        self.check_outgoing_key()?;
+        if self.own_conflict(own) {
+            self.fork(rng);
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     /// Réponse du stockage à [`outgoing`](Self::outgoing).
@@ -657,6 +668,53 @@ pub trait Replica {
     }
 }
 
+/// Lecture d'un tour, indépendante du transport. L'hôte doit appliquer chaque lot retourné
+/// avant de confirmer et persister le nouveau curseur avec ces lots.
+#[derive(Default)]
+pub struct JournalRead {
+    entries: BTreeMap<Id, Vec<(u64, Vec<String>)>>,
+}
+
+impl JournalRead {
+    pub fn next(
+        &mut self,
+        dev: &mut Device,
+        st: &Id,
+        seq: u64,
+        env: &[u8],
+    ) -> Result<Option<Batch>, Error> {
+        let entries = self.entries.entry(*st).or_default();
+        let batch = match entries.last() {
+            Some((after, _)) => dev.receive_after(st, seq, env, *after)?,
+            None => dev.receive(st, seq, env)?,
+        };
+        if let Some(batch) = &batch {
+            entries.push((seq, batch.docs.iter().map(|(doc, _)| doc.clone()).collect()));
+        }
+        Ok(batch)
+    }
+
+    pub fn confirm(
+        self,
+        dev: &mut Device,
+        mut has_pending: impl FnMut(&str) -> bool,
+    ) -> (Vec<(Id, u64)>, usize) {
+        let mut confirmed = Vec::new();
+        let mut parked = 0;
+        for (st, entries) in self.entries {
+            for (i, (seq, docs)) in entries.iter().enumerate() {
+                if docs.iter().any(|doc| has_pending(doc)) {
+                    parked += entries.len() - i;
+                    break;
+                }
+                dev.commit(&st, *seq);
+                confirmed.push((st, *seq));
+            }
+        }
+        (confirmed, parked)
+    }
+}
+
 /// Liste `{ flux → numéros }` sous un préfixe (`log/`, `meta/`), noms canoniques seulement.
 pub fn listing(store: &dyn Store, prefix: &str) -> Vec<(Id, Vec<u64>)> {
     store
@@ -762,16 +820,12 @@ pub fn sync(
     let metas = read_metas(dev, store);
     // Envoyer, après avoir vérifié que notre flux est bien à nous.
     if dev.has_outgoing() {
-        dev.check_outgoing_key()?;
         let own: Vec<u64> = store
             .list(&dev.paths().log_stream(&dev.stream))
             .iter()
             .filter_map(|n| unseq(n))
             .collect();
-        if dev.own_conflict(&own) {
-            dev.fork(rng);
-            rep.forked = true;
-        }
+        rep.forked = dev.reconcile_stream(&own, rng)?;
     }
     while let Some((path, env)) = dev.outgoing(rng)? {
         let put = store.put_new(&path, &env);
@@ -799,8 +853,7 @@ pub fn sync(
         .map(|(st, s)| (*st, s.iter().copied().max().unwrap_or(0)))
         .collect();
     let mut stopped: BTreeSet<Id> = BTreeSet::new();
-    // Pour chaque flux dont le curseur est retenu, le suffixe lu depuis ce curseur.
-    let mut parked: BTreeMap<Id, Vec<(u64, Vec<String>)>> = BTreeMap::new();
+    let mut reading = JournalRead::default();
     for (st, seq) in plan.fetch {
         if stopped.contains(&st) {
             continue;
@@ -809,12 +862,7 @@ pub fn sync(
             stopped.insert(st);
             continue;
         };
-        let last_read = parked.get(&st).and_then(|entries| entries.last());
-        let batch = match last_read {
-            Some((after, _)) => dev.receive_after(&st, seq, &env, *after),
-            None => dev.receive(&st, seq, &env),
-        };
-        match batch {
+        match reading.next(dev, &st, seq, &env) {
             Ok(None) => {}
             Ok(Some(batch)) => {
                 for (k, u) in &batch.docs {
@@ -829,13 +877,6 @@ pub fn sync(
                     }
                 }
                 rep.received += 1;
-                if last_read.is_some() || batch.docs.iter().any(|(doc, _)| replica.has_pending(doc))
-                {
-                    let docs = batch.docs.into_iter().map(|(doc, _)| doc).collect();
-                    parked.entry(st).or_default().push((seq, docs));
-                } else {
-                    dev.commit(&st, seq);
-                }
             }
             Err(e) => {
                 rep.rejected.push((st, seq, e));
@@ -843,17 +884,7 @@ pub fn sync(
             }
         }
     }
-    // La suite du flux ou un autre flux a pu apporter les dépendances. Confirmer le préfixe
-    // intégré de chaque flux, indépendamment des documents en attente ailleurs.
-    for (st, entries) in parked {
-        for (i, (seq, docs)) in entries.iter().enumerate() {
-            if docs.iter().any(|doc| replica.has_pending(doc)) {
-                rep.parked += entries.len() - i;
-                break;
-            }
-            dev.commit(&st, *seq);
-        }
-    }
+    rep.parked = reading.confirm(dev, |doc| replica.has_pending(doc)).1;
     rep.withheld.sort();
     rep.withheld.dedup();
     Ok(rep)
