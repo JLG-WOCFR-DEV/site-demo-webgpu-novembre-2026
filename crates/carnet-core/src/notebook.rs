@@ -170,6 +170,7 @@ pub struct Entry {
     pub state: State,
     pub priority: bool,
     pub idea: bool,
+    pub hl: u8,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reflection: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -422,6 +423,9 @@ fn read_entry<T: ReadTxn>(id: &str, m: &MapRef, t: &T) -> Option<Entry> {
         state,
         priority: get_bool(m, t, "priority"),
         idea: get_bool(m, t, "idea"),
+        hl: get_num(m, t, "hl")
+            .filter(|n| (1.0..=5.0).contains(n) && n.fract() == 0.0)
+            .map_or(0, |n| n as u8),
         reflection: get_bool(m, t, "reflection"),
         position: get_str(m, t, "position").and_then(|v| serde_json::from_str(&v).ok()),
         parent: None,
@@ -869,6 +873,20 @@ impl Notebook {
                 } else {
                     m.remove(txn, k);
                 }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_highlight(&mut self, id: &str, color: u8) -> Result<(), Error> {
+        if color > 5 {
+            return Err(Error::Invalid("couleur de surlignage invalide".into()));
+        }
+        self.edit(|txn, entries, _| {
+            let m = Self::live_map(entries, txn, id)?;
+            if get_num(&m, txn, "hl").unwrap_or(0.0) != f64::from(color) {
+                // L'effacement est aussi une valeur pour départager les éditions concurrentes.
+                m.insert(txn, "hl", i32::from(color));
             }
             Ok(())
         })

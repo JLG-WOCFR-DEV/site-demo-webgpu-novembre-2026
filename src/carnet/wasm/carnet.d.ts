@@ -131,6 +131,7 @@ export class Carnet {
     search(query: string, limit: number): any;
     setBlockOption(id: string, key: string, value?: string | null): void;
     setBlockType(id: string, kind: any): void;
+    setHighlight(id: string, color: number): void;
     setMarks(id: string, priority: boolean, idea: boolean): void;
     /**
      * Humeur d'un jour : 1 … 5, ou 0 pour l'effacer. Vrai si quelque chose a changé.
@@ -285,6 +286,7 @@ export interface InitOutput {
     readonly carnet_searchFiltered: (a: number, b: number, c: number, d: any, e: number) => [number, number, number];
     readonly carnet_setBlockOption: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_setBlockType: (a: number, b: number, c: number, d: any) => [number, number];
+    readonly carnet_setHighlight: (a: number, b: number, c: number, d: number) => [number, number];
     readonly carnet_setMarks: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_setMood: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly carnet_setPageDetail: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];

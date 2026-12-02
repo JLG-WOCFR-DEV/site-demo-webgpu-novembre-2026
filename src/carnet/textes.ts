@@ -1170,6 +1170,8 @@ export const blocs = {
   up: "Monter le bloc", down: "Descendre le bloc", indent: "Imbriquer sous le bloc précédent",
   outdent: "Sortir du bloc parent", url: "Adresse du lien (https://…)", apply: "Appliquer",
   none: "Effacer le surlignage", yellow: "Jaune", green: "Vert", blue: "Bleu", pink: "Rose", purple: "Violet",
+  highlightLine: "Surligner la ligne", highlightColors: "Couleurs de surlignage",
+  highlightedLine: (label: string, color: string) => `${label}. Surlignage ${color.toLocaleLowerCase("fr")}`,
   invalidLink: "Saisis une adresse commençant par https:// ou http://.",
   selectText: "Sélectionne le texte à mettre en forme.", commands: "Insérer un bloc",
   edit: "Modifier le bloc", cell: "Insérer une cellule", row: "Insérer une ligne", icon: "Icône de l’encadré", tomorrow: "Demain", sticker: "Autocollant", selected: "Sélectionner le bloc",

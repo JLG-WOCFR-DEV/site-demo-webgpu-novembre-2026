@@ -2601,6 +2601,48 @@ body.is-moving-entry * {
 .cn-body [data-highlight="blue"], [data-block-type="callout"][data-color="blue"] { background-color: #79abcc55; }
 .cn-body [data-highlight="pink"], [data-block-type="callout"][data-color="pink"] { background-color: #db8aab55; }
 .cn-body [data-highlight="purple"], [data-block-type="callout"][data-color="purple"] { background-color: #a189cb55; }
+[data-line-highlight="yellow"] { --line-marker: #e1bd50; }
+[data-line-highlight="green"] { --line-marker: #72b880; }
+[data-line-highlight="blue"] { --line-marker: #79abcc; }
+[data-line-highlight="pink"] { --line-marker: #db8aab; }
+[data-line-highlight="purple"] { --line-marker: #a189cb; }
+.state-cancelled:has(.cn-text[data-line-highlight]) { opacity: 1; }
+.cn-row .cn-text[data-line-highlight] { color: var(--ink); }
+.cn-text[data-line-highlight]::before {
+  content: "";
+  position: absolute;
+  inset: .16em -.04em .14em;
+  background: var(--line-marker);
+  opacity: light-dark(.18, .22);
+  clip-path: polygon(0 13%, 16% 8%, 59% 10%, 95% 3%, 99% 11%, 100% 83%, 91% 91%, 43% 96%, 5% 90%, 1% 96%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cn-text.is-marking::before { animation: cn-mark-line .32s ease-out; }
+}
+@keyframes cn-mark-line {
+  from { transform: scaleX(0); transform-origin: left; }
+  to { transform: scaleX(1); transform-origin: left; }
+}
+.cn-line-colors {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: .3em;
+}
+.cn-block-panel .cn-line-color {
+  min-width: 24px;
+  background: color-mix(in srgb, var(--line-marker, var(--paper)) 72%, var(--paper));
+}
+.cn-line-color[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.cn-line-color:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .cn-block-panel .cn-line-color { min-width: 44px; }
+}
+@media (forced-colors: active) {
+  .cn-text[data-line-highlight] { border-block-end: 1px dashed CanvasText; }
+  .cn-line-color[aria-pressed="true"] { border: 2px solid ButtonText; }
+}
 [data-block-type^="heading"] .cn-text { line-height: 1.2; font-weight: 650; }
 [data-block-type="heading1"] .cn-text { font-size: 1.65em; }
 [data-block-type="heading2"] .cn-text { font-size: 1.4em; }

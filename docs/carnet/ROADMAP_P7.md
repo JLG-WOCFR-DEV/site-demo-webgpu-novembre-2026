@@ -250,14 +250,16 @@ dans `main.ts`).
 - [ ] Aujourd'hui : le style choisi, en accent plein ; les autres jours, au trait.
 
 **L3.2 Surligner une ligne** (core + coquille)
-- [ ] Core : champ `hl` de l'entrée (0 : aucun, 1 à 5 : couleur), `set_highlight(id, u8)` ; lu dans
-      `Entry` (`#[serde(default)]`), exporté `setHighlight`. Test de convergence.
-- [ ] Coquille : dans les opérations d'une ligne (à côté de « › » et « × »), un bouton surligneur ouvre
-      5 pastilles + « aucun » ; raccourci clavier `h` sur une ligne focalisée (cycle).
-- [ ] Rendu : `.cn-text.hl-n` reçoit un fond en dégradé irrégulier (bords SVG en `mask-image`), couleur
-      `--hl-n`, `mix-blend-mode: multiply` en clair, `screen` + alpha 0,35 en sombre : l'encre GPU
-      dessous reste lisible (contraste du texte vérifié ≥ 4,5:1 pour les 5 couleurs, test).
-- [ ] Animation : le surlignage passe de gauche à droite en 320 ms (`clip-path: inset(0 100% 0 0)` → 0).
+- [x] Le champ `hl` de l’entrée conserve la couleur de 1 à 5. Les anciennes lignes et les lignes
+      effacées se lisent avec la valeur 0. Le test couvre les modifications concurrentes, l’annulation
+      et la restauration.
+- [x] Dans **Actions du bloc → Surligner la ligne**, choisir une des cinq couleurs ou effacer le
+      surlignage. La touche `h` parcourt ces choix quand le texte imprimé ou les actions du bloc
+      ont le focus. Pendant l’édition, elle écrit la lettre.
+- [x] La bande translucide aux bords irréguliers laisse voir l’encre DOM ou WebGPU. Le test vérifie
+      le contraste sur les papiers et encres du carnet, en mode clair et sombre.
+- [x] La bande se pose de gauche à droite en 320 ms. Avec le mouvement réduit, elle apparaît
+      immédiatement.
 
 **L3.3 Washi tape** (objet de page)
 

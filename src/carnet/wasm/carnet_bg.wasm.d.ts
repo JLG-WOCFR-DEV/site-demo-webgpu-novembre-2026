@@ -70,6 +70,7 @@ export const carnet_search: (a: number, b: number, c: number, d: number) => [num
 export const carnet_searchFiltered: (a: number, b: number, c: number, d: any, e: number) => [number, number, number];
 export const carnet_setBlockOption: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
 export const carnet_setBlockType: (a: number, b: number, c: number, d: any) => [number, number];
+export const carnet_setHighlight: (a: number, b: number, c: number, d: number) => [number, number];
 export const carnet_setMarks: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const carnet_setMood: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const carnet_setPageDetail: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];

@@ -30,6 +30,7 @@ export type Entry = {
   state: State;
   priority: boolean;
   idea: boolean;
+  hl?: number;
   reflection?: boolean;
   text: string;
   time: string | null;
@@ -115,6 +116,7 @@ export interface Core {
   cycleState(id: string): State;
   setTime(id: string, time: string | null): void;
   setMarks(id: string, priority: boolean, idea: boolean): void;
+  setHighlight(id: string, color: number): void;
   migrate(id: string, to: Place): void;
   delete(id: string): void;
   restore(id: string): void;

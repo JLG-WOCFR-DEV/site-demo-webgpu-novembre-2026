@@ -266,6 +266,11 @@ impl Carnet {
         self.nb.set_marks(id, priority, idea).map_err(err)
     }
 
+    #[wasm_bindgen(js_name = setHighlight)]
+    pub fn set_highlight(&mut self, id: &str, color: u8) -> Result<(), JsError> {
+        self.nb.set_highlight(id, color).map_err(err)
+    }
+
     pub fn migrate(&mut self, id: &str, to: JsValue) -> Result<(), JsError> {
         self.nb.migrate(id, place(to)?).map_err(err)
     }

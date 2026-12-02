@@ -42,6 +42,34 @@ fn rich_text_roundtrips_without_migrating_plain_entries() {
 }
 
 #[test]
+fn line_highlight_converges_and_survives_a_snapshot() {
+    let c = clock(1000.);
+    let mut a = notebook(1, &c);
+    let mut b = notebook(2, &c);
+    let id = add(&mut a, "Une ligne");
+    let schema = a.schema();
+    assert_eq!(a.get(&id).unwrap().hl, 0);
+    assert!(a.set_highlight(&id, 6).is_err());
+    a.set_highlight(&id, 1).unwrap();
+    sync(&mut a, &mut b);
+    a.set_highlight(&id, 2).unwrap();
+    b.set_highlight(&id, 0).unwrap();
+    sync(&mut a, &mut b);
+    let agreed = a.get(&id).unwrap().hl;
+    assert!([0, 2].contains(&agreed));
+    assert_eq!(b.get(&id).unwrap().hl, agreed);
+    a.break_history();
+    a.set_highlight(&id, 5).unwrap();
+    assert!(a.undo_edit(false).unwrap());
+    assert_eq!(a.get(&id).unwrap().hl, agreed);
+    assert!(a.undo_edit(true).unwrap());
+    assert_eq!(a.schema(), schema);
+    let mut restored = notebook(3, &c);
+    restored.apply_update(&a.encode_state()).unwrap();
+    assert_eq!(restored.get(&id).unwrap().hl, 5);
+}
+
+#[test]
 fn undo_groups_typing_and_replicates_only_local_edits() {
     let c = clock(1000.);
     let mut a = notebook(1, &c);

@@ -125,11 +125,35 @@ export function installBlockActions(root: HTMLElement, h: Hooks) {
     panel?.remove();
     panel = null;
   };
+  function markLine(text: HTMLElement, id: string, value: number) {
+    const core = h.core();
+    core.breakHistory();
+    h.change(() => core.setHighlight(id, value));
+    core.breakHistory();
+    if (value && !matchMedia("(prefers-reduced-motion: reduce)").matches) text.classList.add("is-marking");
+  }
+  root.addEventListener("animationend", (e) => {
+    if (e.animationName === "cn-mark-line" && e.target instanceof HTMLElement)
+      e.target.classList.remove("is-marking");
+  });
   document.addEventListener("pointerdown", (e) => {
     if (!(e.target as HTMLElement).closest(".cn-block-panel,.cn-handle")) dismiss();
   });
   root.addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement;
+    if (e.key === "h" && !e.defaultPrevented && !e.repeat && !e.isComposing &&
+        !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && h.writable() &&
+        target.matches('.cn-text[data-act="edit"], .cn-handle')) {
+      const row = target.closest<HTMLElement>(".cn-row")!;
+      const text = row.querySelector<HTMLElement>('.cn-text[data-act="edit"]');
+      const entry = h.core().get(row.dataset.id!);
+      if (text && entry && !text.hidden && entry.deletedAt == null) {
+        e.preventDefault();
+        dismiss();
+        markLine(text, entry.id, ((entry.hl ?? 0) + 1) % (highlights.length + 1));
+        return;
+      }
+    }
     if (
       (e.ctrlKey || e.metaKey) &&
       !e.altKey &&
@@ -218,6 +242,36 @@ export function installBlockActions(root: HTMLElement, h: Hooks) {
       dismiss();
       row.querySelector<HTMLElement>('.cn-text[data-act="edit"]')?.click();
     });
+    if (group.length === 1) {
+      const text = row.querySelector<HTMLElement>('.cn-text[data-act="edit"]')!;
+      const colors = el("span", "cn-line-colors");
+      colors.id = "cn-line-highlight-colors";
+      colors.hidden = true;
+      colors.setAttribute("role", "group");
+      colors.setAttribute("aria-label", blocs.highlightColors);
+      const showColors = control(blocs.highlightLine, () => {
+        colors.hidden = !colors.hidden;
+        showColors.setAttribute("aria-expanded", String(!colors.hidden));
+        if (!colors.hidden) colors.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+      });
+      showColors.setAttribute("aria-expanded", "false");
+      showColors.setAttribute("aria-controls", colors.id);
+      for (const [value, color] of [null, ...highlights].entries()) {
+        const label = color ? blocs[color] : blocs.none;
+        const swatch = control(color ? "" : "∅", () => {
+          dismiss();
+          markLine(text, id, value);
+          handle.focus();
+        });
+        swatch.classList.add("cn-line-color");
+        if (color) swatch.dataset.lineHighlight = color;
+        swatch.title = label;
+        swatch.setAttribute("aria-label", label);
+        swatch.setAttribute("aria-pressed", String(value === (e.hl ?? 0)));
+        colors.append(swatch);
+      }
+      menu.append(showColors, colors);
+    }
     const moving = new Set(group);
     const peers = group.every((r) => r.dataset.parent === row.dataset.parent);
     const index = siblings.findIndex((r) => moving.has(r));

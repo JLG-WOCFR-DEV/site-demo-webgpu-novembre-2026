@@ -17,7 +17,7 @@ import { TRACKERS_DB, MOODS_DB, systemBases,systemBase } from "./database-types.
  * ses lettres partent de la source.
  */
 import { choice, type Choice } from "./prefs.ts";
-import { richFragment } from "./block-text.ts";
+import { highlights, richFragment } from "./block-text.ts";
 import { paintBlock } from "./block-actions.ts";
 import { blocs, commun, deplacement, nombreFr, pages } from "./textes.ts";
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
@@ -186,6 +186,16 @@ function marginText(mark: HTMLElement, text: string, signs: Sign[], native = "")
 
 const printedContent = new WeakMap<HTMLElement, string>();
 
+function paintHighlight(text: HTMLElement, value = 0) {
+  const color = highlights[value - 1];
+  if (color) text.dataset.lineHighlight = color;
+  else {
+    delete text.dataset.lineHighlight;
+    text.classList.remove("is-marking");
+  }
+  return color;
+}
+
 function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
   // Une trace « > » est une autre ligne que l'entrée vivante : sa propre clé, son propre morphing.
   const key = e.departedTo ? `d:${e.id}:${ctx.placeKey}` : `e:${e.id}`;
@@ -209,6 +219,7 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       t.tabIndex = 0;
       t.dataset.act = "edit";
       t.setAttribute("role", "button");
+      if (!e.departedTo) t.setAttribute("aria-keyshortcuts", "H");
       body.append(t);
       const ops = el("span", "cn-ops");
       const mig = el("button", "cn-op", "›");
@@ -268,7 +279,11 @@ function entrySpec(e: Line, ctx: RenderCtx): RowSpec {
       }
       t.dataset.glText = "";
       paintBlock(li, body!, e, ctx.core);
-      if (!e.departedTo) t.setAttribute("aria-label", pages.modifierEntree(e.text));
+      const color = paintHighlight(t, e.departedTo ? 0 : e.hl);
+      if (!e.departedTo) {
+        const label = pages.modifierEntree(e.text);
+        t.setAttribute("aria-label", color ? blocs.highlightedLine(label, blocs[color]) : label);
+      }
       const struck = !e.departedTo && e.kind === "task" && (e.state === "done" || e.state === "cancelled");
       const has = t.querySelector(".cn-strike");
       if (struck && !has) t.append(strike(e.id));
@@ -740,6 +755,7 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
         t!.textContent = l.place.day ? String(Number(l.place.day.slice(8))) : "";
         const tx = body!.firstElementChild as HTMLElement;
         if (tx.textContent !== text) tx.textContent = text;
+        paintHighlight(tx, l.hl);
       },
     })),
   );

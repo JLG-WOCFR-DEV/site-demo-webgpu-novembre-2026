@@ -1064,6 +1064,19 @@ export class Carnet {
     }
     /**
      * @param {string} id
+     * @param {number} color
+     */
+    setHighlight(id, color) {
+        const val2 = +color;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.carnet_setHighlight(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {string} id
      * @param {boolean} priority
      * @param {boolean} idea
      */

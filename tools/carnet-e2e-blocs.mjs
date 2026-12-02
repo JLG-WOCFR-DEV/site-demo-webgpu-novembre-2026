@@ -1,4 +1,5 @@
 // Un jour vide dans deux onglets partageant IndexedDB et BroadcastChannel.
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 export async function testBlocks(browser, url) {
@@ -277,6 +278,113 @@ export async function testBlocks(browser, url) {
   }
 }
 
+export async function testLineHighlight(browser, url) {
+  const ctx = await browser.newContext({ reducedMotion: "reduce" });
+  const path = url + "?vue=jour&date=2034-03-19";
+  try {
+    const page = await ctx.newPage();
+    await page.goto(path);
+    const field = page.locator(".cn-form input").first();
+    await field.fill("Une ligne à retrouver");
+    await field.press("Enter");
+    const text = page.locator(".cn-text", { hasText: "Une ligne à retrouver" });
+    const row = page.locator(".cn-row").filter({ has: text });
+    const handle = row.getByRole("button", { name: "Actions du bloc" });
+    const colors = row.getByRole("group", { name: "Couleurs de surlignage" });
+    const mark = async () => {
+      await handle.press("Enter");
+      await row.getByRole("button", { name: "Surligner la ligne" }).press("Enter");
+      await colors.waitFor();
+    };
+    await mark();
+    const clear = colors.getByRole("button", { name: "Effacer le surlignage" });
+    assert.ok(await clear.evaluate(node => node === document.activeElement));
+    await colors.getByRole("button", { name: "Rose" }).press("Enter");
+    assert.ok(await handle.evaluate(node => node === document.activeElement));
+    assert.equal(await text.getAttribute("data-line-highlight"), "pink");
+    assert.match(await text.getAttribute("aria-label"), /Surlignage rose/);
+    await text.press("ControlOrMeta+z");
+    assert.equal(await text.getAttribute("data-line-highlight"), null);
+    await text.press("ControlOrMeta+Shift+z");
+    assert.equal(await text.getAttribute("data-line-highlight"), "pink");
+
+    await page.addScriptTag({ content: await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") });
+    await mark();
+    assert.equal(await colors.getByRole("button", { name: "Rose" }).getAttribute("aria-pressed"), "true");
+    assert.deepEqual(await colors.evaluate(async node =>
+      (await window.axe.run(node, { runOnly: ["wcag2a", "wcag2aa", "best-practice"] })).violations.map(v => v.id)), []);
+    await clear.press("Enter");
+    assert.equal(await text.getAttribute("data-line-highlight"), null);
+    await text.press("Enter");
+    const editor = row.getByRole("textbox");
+    await editor.press("End");
+    await editor.press("h");
+    await editor.press("Escape");
+    assert.match(await text.textContent(), /retrouverh$/);
+    assert.equal(await text.getAttribute("data-line-highlight"), null);
+
+    const other = await ctx.newPage();
+    await other.goto(path);
+    const mirror = other.locator(".cn-text", { hasText: "Une ligne à retrouverh" });
+    await mirror.waitFor();
+    let minContrast = Infinity;
+    for (const [i, color] of ["yellow", "green", "blue", "pink", "purple"].entries()) {
+      await text.press("h");
+      assert.equal(await text.getAttribute("data-line-highlight"), color);
+      assert.equal(await text.evaluate(node => getComputedStyle(node, "::before").animationName), "none");
+      for (const theme of ["light", "dark"]) {
+        const ratio = await text.evaluate((node, theme) => {
+          const root = document.documentElement;
+          root.dataset.theme = theme;
+          const css = getComputedStyle(root);
+          const mark = getComputedStyle(node, "::before");
+          const alpha = Number(mark.opacity);
+          const num = rgb => rgb.match(/\d+/g).map(Number);
+          const rgb = value => {
+            const probe = document.createElement("span");
+            probe.style.color = value;
+            root.append(probe);
+            const result = num(getComputedStyle(probe).color);
+            probe.remove();
+            return result;
+          };
+          const overlay = num(mark.backgroundColor);
+          const underMark = value => value.map((ch, k) => (1 - alpha) * ch + alpha * overlay[k]);
+          const luminance = value => value.map(ch => {
+            const u = ch / 255;
+            return u <= .04045 ? u / 12.92 : ((u + .055) / 1.055) ** 2.4;
+          }).reduce((sum, ch, k) => sum + ch * [.2126, .7152, .0722][k], 0);
+          const papers = theme === "dark" ? ["--cn-paper-dark"] : ["--cn-paper-light", "--cn-paper-white", "--cn-paper-kraft"];
+          return Math.min(...papers.flatMap(paper => {
+            const bg = luminance(underMark(rgb(css.getPropertyValue(paper))));
+            return ["ink", "ink-noire", "ink-sepia", "ink-bouteille", "ink-prune"].map(ink => {
+              const fg = luminance(underMark(rgb(css.getPropertyValue(`--cn-${ink}-${theme}`))));
+              return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+            });
+          }));
+        }, theme);
+        assert.ok(ratio >= 4.5, `${color} en mode ${theme} : ${ratio.toFixed(2)}:1`);
+        minContrast = Math.min(minContrast, ratio);
+      }
+      if (i === 4) await mirror.and(other.locator('[data-line-highlight="purple"]')).waitFor();
+    }
+
+    await page.evaluate(async () => {
+      await window.__carnet.store.flush();
+      await navigator.serviceWorker.ready;
+    });
+    await ctx.setOffline(true);
+    await page.reload();
+    await text.and(page.locator('[data-line-highlight="purple"]')).waitFor();
+    await text.press("h");
+    assert.equal(await text.getAttribute("data-line-highlight"), null);
+    await mirror.and(other.locator(":not([data-line-highlight])")).waitFor();
+    console.log(`     contraste minimal du surligneur : ${minContrast.toFixed(2)}:1`);
+  } finally {
+    await ctx.close();
+  }
+}
+
 if (process.argv[1]?.endsWith("/carnet-e2e-blocs.mjs")) {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({
@@ -285,8 +393,13 @@ if (process.argv[1]?.endsWith("/carnet-e2e-blocs.mjs")) {
     args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
   });
   try {
-    await testBlocks(browser, process.argv[2]);
-    console.log("ok   éditeur de blocs");
+    if (process.argv.includes("--surlignage")) {
+      await testLineHighlight(browser, process.argv[2]);
+      console.log("ok   surlignage des lignes");
+    } else {
+      await testBlocks(browser, process.argv[2]);
+      console.log("ok   éditeur de blocs");
+    }
   } finally {
     await browser.close();
   }

@@ -31,6 +31,7 @@ try {
   const id = web.add(dayPlace("2026-11-30"), {
     text: "Tâche écrite sur le Web",
   });
+  web.setHighlight(id, 4);
   const page = createPage();
   const key = "day:2026-11-30";
   page.addStroke(
@@ -75,7 +76,7 @@ try {
   const restored = await createCore(wasm);
   const result = await restore(restored, readFileSync(dest));
   assert.equal(restored.all().length, 3);
-  assert.ok(restored.all().some((e) => e.id === id));
+  assert.equal(restored.get(id).hl, 4);
   assert.ok(restored.all().some((e) => e.text === "Note du bureau · été"));
   assert.ok(
     restored
