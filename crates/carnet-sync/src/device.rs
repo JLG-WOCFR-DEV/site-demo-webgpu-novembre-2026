@@ -13,6 +13,7 @@ use crate::keys::{Id, Rng, RootKey};
 use crate::store::{Put, Store};
 use crate::Error;
 use sha2::{Digest, Sha256};
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const STATE_FORMAT: u8 = 1;
@@ -117,6 +118,11 @@ pub struct Meta {
     pub bound: Option<(u32, Covers)>,
 }
 
+fn snapshot_rank(meta: &Meta) -> (u128, Id, u64) {
+    let total = meta.covers.values().map(|&n| u128::from(n)).sum();
+    (total, meta.st, meta.n)
+}
+
 /// Ce qu'il faut tirer.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Plan {
@@ -145,8 +151,6 @@ pub struct Device {
     /// Bornes figées des anciennes versions (instantanés de rotation) : au-delà, une enveloppe sous
     /// une ancienne clé est refusée (§ 3.4, appareil retiré).
     pub bounds: BTreeMap<u32, Covers>,
-    /// Fiches déjà lues (non gardé : relu après un redémarrage).
-    pub metas: BTreeMap<(Id, u64), Meta>,
 }
 
 impl Device {
@@ -166,7 +170,6 @@ impl Device {
             retired: Vec::new(),
             max_version_seen: v,
             bounds: BTreeMap::new(),
-            metas: BTreeMap::new(),
         }
     }
 
@@ -200,22 +203,32 @@ impl Device {
         c
     }
 
-    /// L'entrée à écrire : celle en vol (à l'identique), sinon un nouveau lot, figé. L'hôte garde l'état avant d'envoyer.
-    pub fn outgoing(&mut self, rng: &mut dyn Rng) -> Result<Option<(String, Vec<u8>)>, Error> {
+    fn check_outgoing_key(&self) -> Result<(), Error> {
         if self.key().version < self.max_version_seen {
             return Err(Error::Unsupported(
                 "une clé plus récente existe : rouvre le coffre",
             ));
         }
+        if let Some(inflight) = &self.inflight {
+            if envelope::peek(&inflight.env)?.1 != self.key().version {
+                return Err(Error::Stale); // La reprise après rotation doit recalculer la différence.
+            }
+        }
+        Ok(())
+    }
+
+    /// L'entrée à écrire : celle en vol (à l'identique), sinon un nouveau lot, figé. L'hôte garde l'état avant d'envoyer.
+    pub fn outgoing(&mut self, rng: &mut dyn Rng) -> Result<Option<(String, Vec<u8>)>, Error> {
+        self.check_outgoing_key()?;
         if self.inflight.is_none() && !self.pending.is_empty() {
             let mut docs: Docs = Vec::new();
-            for (k, ups) in std::mem::take(&mut self.pending) {
-                let merged = if ups.len() == 1 {
-                    ups.into_iter().next().unwrap()
+            for (k, ups) in &self.pending {
+                let merged = if let [update] = ups.as_slice() {
+                    update.clone()
                 } else {
-                    yrs::merge_updates_v1(&ups).map_err(|e| Error::Core(e.to_string()))?
+                    yrs::merge_updates_v1(ups).map_err(|e| Error::Core(e.to_string()))?
                 };
-                docs.push((k, merged));
+                docs.push((k.clone(), merged));
             }
             let batch = Batch {
                 seen: self.covers(),
@@ -234,6 +247,7 @@ impl Device {
                 batch,
                 env,
             });
+            self.pending.clear();
         }
         Ok(self
             .inflight
@@ -395,9 +409,6 @@ impl Device {
     }
 
     pub fn open_meta(&mut self, st: &Id, n: u64, env: &[u8]) -> Result<Meta, Error> {
-        if let Some(m) = self.metas.get(&(*st, n)) {
-            return Ok(m.clone());
-        }
         let (_, key_version) = envelope::peek(env)?;
         let plain = envelope::open(
             &self.keys,
@@ -416,11 +427,19 @@ impl Device {
         let covers = decode_covers(&mut r)?;
         let bound = match r.u8()? {
             0 => None,
-            _ => {
+            1 => {
                 let v = r.u32()?;
-                Some((v, decode_covers(&mut r)?))
+                let bound = decode_covers(&mut r)?;
+                if v.checked_add(1) != Some(key_version) || !dominates(&covers, &bound) {
+                    return Err(Error::Format("borne de rotation invalide"));
+                }
+                Some((v, bound))
             }
+            _ => return Err(Error::Format("marqueur de rotation inconnu")),
         };
+        if !r.0.is_empty() {
+            return Err(Error::Format("fiche d'instantané mal formée"));
+        }
         let m = Meta {
             st: *st,
             n,
@@ -431,11 +450,17 @@ impl Device {
             covers,
             bound,
         };
-        if let Some((v, c)) = &m.bound {
+        if let Some((v, c)) = m
+            .bound
+            .as_ref()
+            .filter(|_| key_version == self.key().version.max(self.max_version_seen))
+        {
+            if self.bounds.get(v).is_some_and(|known| known != c) {
+                return Err(Error::Format("borne de rotation contradictoire"));
+            }
             self.bounds.insert(*v, c.clone());
         }
         self.max_version_seen = self.max_version_seen.max(key_version);
-        self.metas.insert((*st, n), m.clone());
         Ok(m)
     }
 
@@ -443,6 +468,17 @@ impl Device {
     pub fn open_body(&self, meta: &Meta, env: &[u8]) -> Result<Docs, Error> {
         if Sha256::digest(env).as_slice() != meta.body_sha256 {
             return Err(Error::Decrypt);
+        }
+        let (_, version) = envelope::peek(env)?;
+        if version != meta.key_version {
+            return Err(Error::Format(
+                "versions du corps et de la fiche différentes",
+            ));
+        }
+        // La couverture d'un instantané ne dit pas quelles écritures composent son état.
+        // Seuls les corps sous la clé courante peuvent faire avancer les curseurs.
+        if version < self.key().version.max(self.max_version_seen) {
+            return Err(Error::Stale);
         }
         let plain = envelope::open(
             &self.keys,
@@ -578,7 +614,6 @@ impl Device {
             retired,
             max_version_seen,
             bounds,
-            metas: BTreeMap::new(),
         })
     }
 }
@@ -654,26 +689,30 @@ pub fn read_metas(dev: &mut Device, store: &dyn Store) -> Vec<Meta> {
     out
 }
 
-/// Repartir des instantanés (§ 6.3) : applique **tous** ceux qu'aucun autre ne domine (fusion CRDT), puis
-/// curseurs = maximum flux par flux. Rend le nombre d'instantanés appliqués.
+/// Repartir des instantanés (§ 6.3). Seul un corps vérifié et appliqué peut écarter une couverture.
 pub fn join_from_snapshots(
     dev: &mut Device,
     store: &dyn Store,
     replica: &mut dyn Replica,
 ) -> Result<usize, Error> {
     let metas = read_metas(dev, store);
+    apply_snapshots(dev, store, replica, metas)
+}
+
+fn apply_snapshots(
+    dev: &mut Device,
+    store: &dyn Store,
+    replica: &mut dyn Replica,
+    mut metas: Vec<Meta>,
+) -> Result<usize, Error> {
+    // Toute couverture strictement dominante a une somme supérieure. La parcourir d'abord évite de
+    // télécharger les corps qu'elle remplace, tout en gardant un repli si son corps est indisponible.
+    metas.sort_unstable_by_key(|m| Reverse(snapshot_rank(m)));
     let mut applied = 0;
+    let mut covered = dev.covers();
     for m in &metas {
-        if dominates(&dev.cursors, &m.covers) {
+        if dominates(&covered, &m.covers) {
             continue; // rien de neuf pour nous
-        }
-        let dominated = metas.iter().any(|o| {
-            o != m
-                && dominates(&o.covers, &m.covers)
-                && (o.covers != m.covers || (o.st, o.n) > (m.st, m.n))
-        });
-        if dominated {
-            continue;
         }
         let Some(env) = store.get(&dev.paths().snap(&m.st, m.n)) else {
             continue;
@@ -685,6 +724,7 @@ pub fn join_from_snapshots(
             replica.apply(k, state)?;
         }
         dev.adopt(&m.covers);
+        covered = dev.covers();
         applied += 1;
     }
     Ok(applied)
@@ -699,9 +739,10 @@ pub fn sync(
 ) -> Result<Report, Error> {
     let mut rep = Report::default();
     // Fiches d'abord : elles apprennent les bornes des anciennes clés et les versions récentes.
-    read_metas(dev, store);
+    let metas = read_metas(dev, store);
     // Envoyer, après avoir vérifié que notre flux est bien à nous.
     if dev.has_outgoing() {
+        dev.check_outgoing_key()?;
         let own: Vec<u64> = store
             .list(&dev.paths().log_stream(&dev.stream))
             .iter()
@@ -723,8 +764,12 @@ pub fn sync(
     // Tirer.
     let mut list = listing(store, &dev.paths().logs());
     let mut plan = dev.plan(&list);
-    if plan.needs_snapshot {
-        rep.snapshots_applied = join_from_snapshots(dev, store, replica)?;
+    let covers = dev.covers();
+    let needs_rotation_base = metas.iter().any(|m| {
+        m.key_version == dev.key().version && m.bound.is_some() && !dominates(&covers, &m.covers)
+    });
+    if plan.needs_snapshot || needs_rotation_base {
+        rep.snapshots_applied = apply_snapshots(dev, store, replica, metas)?;
         list = listing(store, &dev.paths().logs());
         plan = dev.plan(&list);
     }
@@ -804,6 +849,25 @@ pub fn snapshot_and_truncate(
     if dev.has_outgoing() || replica.pending_count() > 0 || !replica.writable() {
         return Ok(0);
     }
+    let covers = dev.covers();
+    if listing(store, &dev.paths().logs())
+        .iter()
+        .any(|(st, seqs)| {
+            seqs.iter()
+                .max()
+                .is_some_and(|&seq| covers.get(st).copied().unwrap_or(0) < seq)
+        })
+    {
+        return Ok(0);
+    }
+    let latest = read_metas(dev, store);
+    if dev.key().version < dev.max_version_seen
+        || latest
+            .iter()
+            .any(|m| m.key_version == dev.key().version && m.schema > replica.schema())
+    {
+        return Ok(0);
+    }
     let states = replica.states();
     let [(bp, be), (mp, me)] = dev.snapshot(&states, replica.schema(), now_ms, None, rng);
     // Vérifié avant envoi : relu et déchiffré, il redonne exactement l'état de chaque document.
@@ -811,7 +875,6 @@ pub fn snapshot_and_truncate(
     let st = dev.stream;
     let meta = dev.open_meta(&st, n, &me)?;
     if dev.open_body(&meta, &be)? != states {
-        dev.metas.remove(&(st, n));
         return Err(Error::Format("instantané non conforme à l'état local"));
     }
     if store.put_new(&bp, &be) != Put::Created || store.put_new(&mp, &me) != Put::Created {
@@ -828,7 +891,11 @@ pub fn snapshot_and_truncate(
     }
     let old: Vec<&Meta> = verified
         .iter()
-        .filter(|m| m.created_ms + min_age_ms <= now_ms)
+        .filter(|m| {
+            now_ms
+                .checked_sub(m.created_ms)
+                .is_some_and(|age| age >= min_age_ms)
+        })
         .collect();
     let mut removed = 0;
     for (st, seqs) in listing(store, &dev.paths().logs()) {
@@ -846,19 +913,21 @@ pub fn snapshot_and_truncate(
     }
     // Instantanés dominés par deux autres restants, du moins couvrant au plus couvrant.
     let mut alive: Vec<Meta> = verified;
-    alive.sort_by_key(|m| m.covers.values().sum::<u64>());
+    alive.sort_unstable_by_key(snapshot_rank);
     let mut i = 0;
     while i < alive.len() {
         let m = &alive[i];
         let by = alive
             .iter()
-            .filter(|o| (o.st, o.n) != (m.st, m.n) && dominates(&o.covers, &m.covers))
+            .filter(|o| {
+                dominates(&o.covers, &m.covers)
+                    && (!dominates(&m.covers, &o.covers) || (o.st, o.n) > (m.st, m.n))
+            })
             .count();
         if by >= 2 && m.bound.is_none() {
             let key = (m.st, m.n);
             store.delete(&dev.paths().meta(&key.0, key.1));
             store.delete(&dev.paths().snap(&key.0, key.1));
-            dev.metas.remove(&key);
             alive.remove(i);
         } else {
             i += 1;

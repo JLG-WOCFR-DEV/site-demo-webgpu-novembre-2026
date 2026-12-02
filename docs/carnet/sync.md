@@ -1,6 +1,6 @@
 # Carnet — synchro chiffrée (P6) : spécification
 
-Statut au 30 novembre 2026. **Cette spécification décrit le protocole incrémental P6.** Le premier transport P13 en service local utilise le coffre et les enveloppes de cette crate avec des instantanés complets par appareil. Le [guide P13](appareils.md) décrit le format réellement échangé et les limites de cette version. La contre-revue du protocole et de son implémentation reste ouverte avant un service public.
+Statut au 2 décembre 2026. **Cette spécification décrit le protocole incrémental P6.** Le transport P13 en service local utilise le coffre et les enveloppes de cette crate avec des instantanés complets par appareil. Le [guide P13](appareils.md) décrit le format réellement échangé. La [contre-revue P6](#annexe-c--contre-revue-du-moteur-incrémental-2-décembre-2026) recense les corrections du moteur et les conditions qui restent à remplir avant son intégration.
 
 Conventions : entiers **petit-boutistes** partout ; identifiants et numéros dans les chemins en **hexadécimal
 minuscule de longueur fixe** (32 et 16 caractères), tout autre nom est ignoré ; mises à jour yrs en **encodage v1**.
@@ -117,6 +117,10 @@ avec la nouvelle phrase, puis envoie, dans un **nouveau flux** sous v + 1, `diff
 de son carnet : ce qu'il avait écrit au-delà de la borne n'est pas perdu. Un appareil n'écrit jamais sous une version
 inférieure à la plus grande qu'il a vue.
 
+La fiche de rotation sous v + 1 authentifie uniquement la borne de v, incluse dans sa couverture. Une borne déjà apprise
+reste figée. Pour reprendre après la rotation, l'appareil ouvre un corps sous la clé courante. Il conserve un lot
+éventuellement figé sous l'ancienne clé pour recalculer la différence après avoir repris l'état de référence.
+
 ## 4. Enveloppe
 
 ### 4.1 Format
@@ -160,6 +164,7 @@ coffre ne sont pas remplies (taille fixe).
 - Un lot part après 2 s sans frappe, au plus tard 20 s, et au passage en arrière-plan. Il est **figé** avant envoi :
   texte clair et enveloppe gardés dans l'état de synchro (même transaction), puis `put_new`. Au redémarrage, la même
   enveloppe repart, à l'identique : `Exists` avec les mêmes octets veut dire « accusé de réception perdu ».
+  Si la fusion d'un lot échoue, la file reste disponible pour la reprise.
 - **Avant d'écrire**, lister son propre flux : un numéro plus grand que le sien, ou le sien déjà pris alors que rien
   n'est en vol, veut dire que quelqu'un d'autre écrit sous ce flux (profil cloné, base restaurée, y compris quand la
   place visée a été libérée par une troncature) : fourche (§ 5.4).
@@ -220,16 +225,19 @@ Chaque ouverture du core tire un identifiant client yrs neuf (53 bits) : collisi
 - Une entrée `(st, seq)` est supprimable si **deux** de ces instantanés la couvrent, **sauf la dernière couverte de
   chaque flux** : elle reste comme borne, sinon un flux entièrement supprimé deviendrait invisible, et un appareil en
   retard (ou restauré, § 5.1) ne saurait pas qu'il lui faut un instantané.
-- Un instantané est supprimable s'il est dominé par deux autres encore présents (examen du moins couvrant au plus
-  couvrant). Les instantanés de rotation restent.
+- Un instantané est supprimable s'il est dominé par deux autres vérifiés encore présents (examen du moins
+  couvrant au plus couvrant). En cas de couverture équivalente, la paire `(flux, numéro)` la plus grande a
+  priorité. Les instantanés de rotation restent.
 - La règle des deux instantanés ne protège pas d'un défaut systématique qui produirait deux mauvais instantanés : la
   vérification § 6.1, l'âge minimal et les sauvegardes `.carnet` s'en chargent.
 
 ### 6.3 Repartir des instantanés
 
-Quand un flux a son suivant manquant (nouvel appareil, ou appareil en retard sur une troncature) : lire les fiches,
-appliquer **tous** les corps qu'aucune autre fiche ne domine (fusion CRDT, par-dessus l'état local : rien de local
-n'est perdu), curseurs = maximum flux par flux de leurs `covers`, puis reprendre le journal.
+Quand un flux a son suivant manquant (nouvel appareil, ou appareil en retard sur une troncature), ou que la fiche de
+rotation pour la clé courante couvre du journal encore inconnu, lire les fiches les plus couvrantes en premier.
+Vérifier et appliquer leurs corps par-dessus l'état local (fusion CRDT) et avancer les curseurs flux par flux.
+Une fiche dont le corps manque ou échoue à la vérification laisse les autres instantanés éligibles. Les instantanés
+à couverture incomparable se complètent, puis les entrées restantes du journal sont lues.
 
 Rejoindre avec un carnet local déjà rempli : après les instantanés et le journal, envoyer
 `diff(vecteur d'état distant)` pour chaque document (c'est la fusion de deux carnets, voulue). Un appareil qui rejoint
@@ -321,7 +329,7 @@ peut supprimer, pas détruire.
 | 9 | Rotation : borne, appareil retiré refusé, pas d'écriture sous une clé dépassée | ✓ |
 | 10 | Pas d'écho | ✓ |
 | 11 | Dépendance en attente : curseur retenu, pas d'instantané | ✓ |
-| 12 | Instantanés concurrents incomparables ; âge minimal | ✓ |
+| 12 | Instantanés incomparables, corps absent ou altéré, âge minimal, journal en avance, schéma récent | ✓ |
 | 13 | Médias : identifiant stable à la rotation | ✓ ; envoi, préchargement : avec l'hôte |
 | 14 | Hôte web : transactions, verrou d'envoyeur, coupures réelles (outil d'interruptions de P2) | à faire |
 | 15 | Téléphone : Argon2id `p1` (temps, mémoire), coût d'un lot, réveils | à faire (banc) |
@@ -370,3 +378,19 @@ wasm, hôte TypeScript (transactions IndexedDB, verrou, file d'origine locale), 
 | 24 | Interface de stockage | mineur | pagination ; ticket WebSocket (§ 5.3, § 8.1) |
 | 25 | Rejoindre avec un carnet local | mineur | `diff` du vecteur d'état distant ; pas d'exemple (§ 6.3) |
 | — | Sous-spécifications (octets, noms, clés de documents, encodages) | important | conventions en tête, formats écrits dans chaque section |
+
+## Annexe C — Contre-revue du moteur incrémental (2 décembre 2026)
+
+Le pilote Rust garde la file en cas d'échec de fusion et reprend depuis un corps de secours lorsque le meilleur
+instantané est indisponible. Il renonce à publier et à tronquer si le journal visible est en avance ou si une
+fiche authentifiée annonce un schéma plus récent. La reprise sur rotation utilise un instantané de la clé
+courante et conserve le lot local figé si sa clé a changé. Ces règles sont testées avec de vrais carnets et un
+stockage simulé dans `crates/carnet-sync/tests/sync.rs`.
+
+| Travail ouvert | Condition à vérifier avant intégration |
+|---|---|
+| Curseurs et dépendances | Le nombre total de mises à jour en attente peut rester stable quand une dépendance se résout et qu'une autre apparaît. Le curseur doit attendre l'intégration de la mise à jour concernée. Le journal reçu, les données en attente, l'état de synchro et la file locale doivent survivre ensemble aux interruptions et à la compaction. |
+| Rotation de bout en bout | Le relais doit couper l'ancien jeton avant le tirage final, puis la publication doit reprendre après une interruption. Un appareil légitime en retard doit se recaler sur l'instantané sous la nouvelle clé et renvoyer sa différence locale. Le pilote Rust ne fait pas cet échange. |
+| Publication et troncature | Recharger chaque document depuis le corps d'un instantané avant sa publication. Le pilote compare aujourd'hui les octets décodés à ceux du réplicat. Il reste à raccorder le seuil, le délai et la politique de suppression du relais. |
+| Transport incrémental | Relier la crate au navigateur et au bureau. Vérifier la file durable, le verrou d'envoyeur, la création conditionnelle du relais et la reprise avec le transport par instantanés P13 déjà installé. |
+| Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |

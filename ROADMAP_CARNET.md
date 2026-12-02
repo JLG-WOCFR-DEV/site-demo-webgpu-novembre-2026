@@ -477,7 +477,7 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [ ] Recette sur le téléphone : feuille de partage vers Drive et Fichiers, retour à une version, espace occupé
 - [x] Sauvegarde chiffrée par phrase : voir P4c
 
-#### P6 — avancement (en attente : D10)
+#### P6 — avancement
 
 - [x] Spec `docs/carnet/sync.md` v1, relue par un agent indépendant (25 constats dont 9 bloquants : écho, écrivains
       multiples, mises à jour en attente perdues, création seule contournée, rotation sans barrière, retrait qui ne coupe
@@ -486,9 +486,11 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [x] `crates/carnet-sync`, sans entrées-sorties, indépendant du stockage : XChaCha20-Poly1305 (nonces aléatoires,
       AAD reconstruite à la lecture), HKDF, Argon2id `p1`, coffre versionné, rotation à borne, clé de récupération,
       journaux par appareil en création seule, vecteur `seen`, mise de côté des dépendances, fourches, instantanés
-      (corps + fiche) et troncature à deux instantanés vérifiés. 18 tests sur de vrais carnets, dont une convergence
+      (corps + fiche) et troncature à deux instantanés vérifiés. 22 tests sur de vrais carnets, dont une convergence
       chiffrée (proptest, 3 000 cas) ; compile pour wasm
-- [ ] Contre-revue Codex de la spec v2
+- [x] Contre-revue du protocole v2 et du pilote Rust. Reprise depuis un instantané vérifié, garde de
+      la file locale, conditions de troncature et reprise à la rotation précisées. Les conditions
+      d'intégration restent dans [l'annexe C](docs/carnet/sync.md#annexe-c--contre-revue-du-moteur-incrémental-2-décembre-2026).
 - [ ] **[produit]** Hébergement : relais Carnet (recommandé) ou stockage personnel à création conditionnelle ; quotas
       et modèle économique
 - [ ] Liaison wasm, hôte TypeScript (origine des mises à jour dans `Store`, verrou d'envoyeur, transactions `strict`,

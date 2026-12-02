@@ -395,6 +395,19 @@ fn accuse_de_reception_perdu_puis_reprise() {
 }
 
 #[test]
+fn fusion_impossible_conserve_la_file_locale() {
+    let (nb, keys) = carnet(23);
+    let mut r = rng(23);
+    let (mut phone, mut device) = (Phone::new(23), Device::new(nb, keys, &mut r));
+    phone.add(&mut device, "À conserver", "2026-11-08");
+    phone.sticker(&mut device, "day:2026-11-08", "feuille");
+    device.queue("day:2026-11-08", vec![0x80]); // Encodage tronqué.
+    let before = device.encode();
+    assert!(matches!(device.outgoing(&mut r), Err(Error::Core(_))));
+    assert_eq!(device.encode(), before);
+}
+
+#[test]
 fn fourche_profil_clone() {
     let (nb, keys) = carnet(7);
     let mut store = MemStore::new();
@@ -505,6 +518,83 @@ fn instantane_troncature_et_retour_d_un_absent() {
 }
 
 #[test]
+fn restauration_replie_sur_un_instantane_utilisable() {
+    let (nb, keys) = carnet(24);
+    let mut r = rng(24);
+    let mut store = MemStore::new();
+    let (mut author, mut device) = (Phone::new(24), Device::new(nb, keys.clone(), &mut r));
+    for i in 1..=6 {
+        author.add(&mut device, &format!("note {i}"), "2026-11-08");
+        sync(&mut device, &mut store, &mut author, &mut r).unwrap();
+        if i % 3 == 0 {
+            snapshot_and_truncate(&mut device, &mut store, &author, 0, 0, &mut r).unwrap();
+        }
+    }
+    assert!(store.get(&device.paths().log(&device.stream, 1)).is_none());
+    let body_path = device.paths().snap(&device.stream, 2);
+    let mut damaged = store.get(&body_path).unwrap();
+    damaged[0] ^= 1;
+    for replacement in [None, Some(damaged)] {
+        let mut partial = store.clone();
+        match replacement {
+            Some(body) => partial.put(&body_path, &body),
+            None => partial.delete(&body_path),
+        }
+        let mut replica = Phone::new(33);
+        let mut reader = Device::new(nb, keys.clone(), &mut r);
+        let report = sync(&mut reader, &mut partial, &mut replica, &mut r).unwrap();
+        assert_eq!(report.snapshots_applied, 1);
+        assert!(report.gaps.is_empty());
+        assert_eq!(replica.texts(), author.texts());
+    }
+}
+
+#[test]
+fn ni_instantane_ni_troncature_si_le_journal_a_avance() {
+    let (nb, keys) = carnet(25);
+    let mut r = rng(25);
+    let mut store = MemStore::new();
+    let (mut a, mut da) = (Phone::new(25), Device::new(nb, keys.clone(), &mut r));
+    let (mut b, mut db) = (Phone::new(26), Device::new(nb, keys, &mut r));
+    a.add(&mut da, "À recevoir", "2026-11-08");
+    sync(&mut da, &mut store, &mut a, &mut r).unwrap();
+    let before = store.files.clone();
+    let sequence = db.next_snap;
+    assert_eq!(
+        snapshot_and_truncate(&mut db, &mut store, &b, 0, 0, &mut r).unwrap(),
+        0
+    );
+    assert_eq!(store.files, before);
+    assert_eq!(db.next_snap, sequence);
+    sync(&mut db, &mut store, &mut b, &mut r).unwrap();
+    snapshot_and_truncate(&mut db, &mut store, &b, 0, 0, &mut r).unwrap();
+    assert!(store.get(&db.paths().meta(&db.stream, sequence)).is_some());
+}
+
+#[test]
+fn ni_instantane_ni_troncature_si_une_fiche_annonce_un_schema_plus_recent() {
+    let (nb, keys) = carnet(26);
+    let mut r = rng(26);
+    let mut store = MemStore::new();
+    let (mut a, mut da) = (Phone::new(26), Device::new(nb, keys.clone(), &mut r));
+    let (mut b, mut db) = (Phone::new(27), Device::new(nb, keys, &mut r));
+    a.add(&mut da, "Note synchronisée", "2026-11-08");
+    sync(&mut da, &mut store, &mut a, &mut r).unwrap();
+    sync(&mut db, &mut store, &mut b, &mut r).unwrap();
+    let [(body_path, body), (meta_path, meta)] = da.snapshot(&a.states(), 2, 0, None, &mut r);
+    store.put_new(&body_path, &body);
+    store.put_new(&meta_path, &meta);
+
+    let before = store.files.clone();
+    assert_eq!(
+        snapshot_and_truncate(&mut db, &mut store, &b, 0, 0, &mut r).unwrap(),
+        0
+    );
+    assert_eq!(store.files, before);
+    assert_eq!(db.next_snap, 1);
+}
+
+#[test]
 fn rotation_borne_et_appareil_retire() {
     let mut r = rng(11);
     let nb = [3u8; 16];
@@ -518,10 +608,31 @@ fn rotation_borne_et_appareil_retire() {
     sync(&mut dx, &mut store, &mut x, &mut r).unwrap();
     sync(&mut da, &mut store, &mut a, &mut r).unwrap();
     // Rotation (§ 3.4) : nouvelle clé, puis instantané de rotation qui fige la borne de la version 1.
+    let [(_, old_body), (_, old_meta)] = da.snapshot(&a.states(), 1, 0, None, &mut r);
+    let stream = da.stream;
+    let old_meta = da.open_meta(&stream, 1, &old_meta).unwrap();
+    assert!(da.open_body(&old_meta, &old_body).is_ok());
+    let mut retained = Device::new(nb, vec![root.clone()], &mut r);
+    retained.queue("notebook", a.nb.encode_state());
+    retained.outgoing(&mut r).unwrap();
     let (keys, _) = kb
         .rotate(&[root], "nouvelle phrase", &recovery, None, &mut r)
         .unwrap();
     da.keys = keys.clone();
+    retained.keys = keys.clone();
+    let before = retained.encode();
+    assert_eq!(retained.outgoing(&mut r), Err(Error::Stale));
+    assert_eq!(retained.encode(), before);
+    // Un conflit de flux ne doit pas recycler ce lot sous la nouvelle clé.
+    let mut concurrent = MemStore::new();
+    concurrent.put(&retained.paths().log(&retained.stream, 2), &[]);
+    let mut retained_phone = Phone::new(44);
+    assert!(matches!(
+        sync(&mut retained, &mut concurrent, &mut retained_phone, &mut r),
+        Err(Error::Stale)
+    ));
+    assert_eq!(retained.encode(), before);
+    assert_eq!(da.open_body(&old_meta, &old_body), Err(Error::Stale));
     let bound = Some((1, da.covers()));
     let [(bp, be), (mp, me)] = da.snapshot(&a.states(), 1, 0, bound, &mut r);
     store.put_new(&bp, &be);
@@ -539,6 +650,7 @@ fn rotation_borne_et_appareil_retire() {
         .keys;
     let (mut c, mut dc) = (Phone::new(33), Device::new(nb, opened, &mut r));
     let rep = sync(&mut dc, &mut store, &mut c, &mut r).unwrap();
+    assert_eq!(rep.snapshots_applied, 1);
     assert_eq!(
         c.texts(),
         vec!["avant le retrait", "sous la clé 1", "sous la clé 2"]
@@ -655,21 +767,25 @@ fn dependance_en_attente_curseur_retenu() {
 #[test]
 fn instantanes_concurrents_incomparables() {
     let (nb, keys) = carnet(16);
-    let mut store = MemStore::new();
+    let mut left = MemStore::new();
+    let mut right = MemStore::new();
     let mut r = rng(16);
     let (mut a, mut da) = (Phone::new(11), Device::new(nb, keys.clone(), &mut r));
     let (mut b, mut db) = (Phone::new(22), Device::new(nb, keys.clone(), &mut r));
     for i in 0..4 {
         a.add(&mut da, &format!("a{i}"), "2026-11-08");
         b.add(&mut db, &format!("b{i}"), "2026-11-08");
-        sync(&mut da, &mut store, &mut a, &mut r).unwrap();
-        sync(&mut db, &mut store, &mut b, &mut r).unwrap();
-        // Chacun fait son instantané à son rythme : couvertures incomparables.
-        snapshot_and_truncate(&mut da, &mut store, &a, 0, 0, &mut r).unwrap();
-        snapshot_and_truncate(&mut db, &mut store, &b, 0, 0, &mut r).unwrap();
+        sync(&mut da, &mut left, &mut a, &mut r).unwrap();
+        sync(&mut db, &mut right, &mut b, &mut r).unwrap();
+        // Chaque appareil voit un journal complet, avec un ensemble de flux différent.
+        snapshot_and_truncate(&mut da, &mut left, &a, 0, 0, &mut r).unwrap();
+        snapshot_and_truncate(&mut db, &mut right, &b, 0, 0, &mut r).unwrap();
     }
+    let mut store = left;
+    store.files.extend(right.files);
     let (mut c, mut dc) = (Phone::new(33), Device::new(nb, keys.clone(), &mut r));
     let rep = sync(&mut dc, &mut store, &mut c, &mut r).unwrap();
+    assert_eq!(rep.snapshots_applied, 2);
     assert!(rep.gaps.is_empty(), "{:?}", rep.gaps);
     sync(&mut da, &mut store, &mut a, &mut r).unwrap();
     assert_eq!(c.texts(), a.texts());
