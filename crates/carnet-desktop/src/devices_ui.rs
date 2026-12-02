@@ -1,4 +1,6 @@
-use crate::{database_path, store::Store, sync};
+mod vault;
+
+use crate::{database_path, rotation, store::Store, sync};
 use anyhow::Result;
 use carnet_core::DeviceInfo;
 use carnet_sync::{device::hex, keys::Id};
@@ -21,6 +23,7 @@ struct Devices {
     activity: BTreeMap<String, i64>,
     status: String,
     busy: bool,
+    vault: vault::Vault,
     _observe: Subscription,
 }
 
@@ -66,12 +69,20 @@ fn open_window(
                 activity: BTreeMap::new(),
                 status: String::new(),
                 busy: false,
+                vault: vault::Vault::new(cx),
                 _observe: observer,
             }
         });
         if update_activity {
-            view.update(cx, |v, cx| v.refresh(w, cx));
+            view.update(cx, |v, cx| {
+                v.refresh(w, cx);
+                v.check_vault(w, cx);
+            });
         }
+        let weak = view.downgrade();
+        w.on_window_should_close(cx, move |_, cx| {
+            weak.upgrade().is_none_or(|v| !v.read(cx).vault.working)
+        });
         view
     })
 }
@@ -101,6 +112,7 @@ pub(crate) fn smoke(store: Entity<Store>, cx: &mut App) -> Result<()> {
         assert!(w.debug_a11y_tree_json().is_some_and(
             |tree| tree.contains("Nom de cet appareil") && tree.contains("Enregistrer le nom")
         ));
+        vault::smoke(&view, w, cx);
         w.remove_window();
     })?;
     Ok(())
@@ -219,6 +231,29 @@ impl Devices {
 impl Render for Devices {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         w.set_window_title("Appareils reliés · Carnet");
+        let root = div()
+            .id("appareils-relies")
+            .size_full()
+            .p_4()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .on_key_down(cx.listener(|v, key: &KeyDownEvent, w, cx| {
+                if key.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    if v.vault.form.is_some() {
+                        v.cancel_vault(w, cx);
+                    } else {
+                        w.remove_window();
+                    }
+                }
+            }));
+        if self.vault.form.is_some() {
+            return root.child(self.vault_form(cx));
+        }
         let id = hex(&self.identity.1);
         let mut devices = self.store.read(cx).book.devices(&hex(&self.identity.0));
         if !devices.iter().any(|device| device.id == id) {
@@ -235,22 +270,7 @@ impl Render for Devices {
                 self.row(device, local, cx)
             })
             .collect::<Vec<_>>();
-        div()
-            .id("appareils-relies")
-            .size_full()
-            .p_4()
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
-            .on_key_down(|key: &KeyDownEvent, w, cx| {
-                if key.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    w.remove_window();
-                }
-            })
+        root
             .child(
                 div()
                     .text_xl()
@@ -273,6 +293,7 @@ impl Render for Devices {
             .when(!self.status.is_empty(), |root| {
                 root.child(self.status.clone())
             })
+            .child(self.vault_controls(cx))
             .child(
                 Button::new("fermer-appareils")
                     .label("Fermer")

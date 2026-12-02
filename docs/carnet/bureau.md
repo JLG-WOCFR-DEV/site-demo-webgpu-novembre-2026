@@ -5,8 +5,8 @@ Depuis la racine du dépôt, `tools/desktop/macos.sh` construit et signe localem
 Pour la recette incrémentale P6, relier d'abord deux carnets de test au même relais, puis lancer un tour sur chaque
 base avec `cargo +1.99.0 run --locked -p carnet-desktop -- --sync-journal`. La commande utilise la base indiquée
 par `CARNET_DESKTOP_DB` ou la base habituelle. Les essais reproductibles du relais vérifient la reprise et les
-médias avec des bases temporaires via `npm run carnet:test:appareils`. La synchronisation de la fenêtre utilise
-le transport P13. [Protocole P6](sync.md)
+médias avec des bases temporaires via `npm run carnet:test:appareils`. La fenêtre utilise le journal P6
+après la bascule du carnet sur le relais. [Protocole P6](sync.md)
 
 ## Écrire et retrouver son carnet
 
@@ -40,6 +40,14 @@ appareil sur l’entrée standard, avec l’espace entre les deux groupes de chi
 renommer le bureau, change **Nom de cet appareil** et enregistre. `--sync-name` lit le nom sur l’entrée
 standard. Le nom est transmis au prochain échange et conservé lors d’une rotation des clés.
 
+Pour retirer les anciens accès à un carnet P6, ouvre **Appareils reliés… → Renouveler la clé…**. Saisis
+la clé de récupération et choisis une nouvelle phrase. Le renouvellement coupe les anciens accès de
+tous les appareils. Les copies locales déjà présentes restent lisibles. Donne la nouvelle phrase
+aux personnes qui doivent retrouver l’accès au carnet.
+Après une interruption, le panneau propose **Reprendre la rotation…** avec la clé de récupération. Sur
+un autre bureau, **Rouvrir le coffre…** accepte la nouvelle phrase ou la clé de récupération et
+reprend la synchronisation avec les écritures locales. [Rotation P6](sync.md#34-rotation-retrait-dun-appareil)
+
 ## Choix de la pile graphique
 
 GPUI Kit 0.9.1 de Longbridge fournit les champs de saisie, boutons, fenêtres et composants de tableau de gpui-component 0.9.1, ainsi que les rôles AccessKit. Le moteur publié est gpui-pre 0.3.12 (révision Zed `d2a4fb6ded7c470be25d1541281da3882495b65b`). Les trois crates sont sous Apache-2.0. Carnet utilise les versions épinglées dans Cargo.lock, sans correctif local de GPUI. Le thème lit les couleurs et les tailles de carnet-theme, générées depuis design/tokens.json. [GPUI Kit](https://github.com/longbridge/gpui-kit)
@@ -59,7 +67,14 @@ CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc cargo +1.99.0 b
 tar -cf - Cargo.toml Cargo.lock crates tools/desktop/Dockerfile | docker build -f tools/desktop/Dockerfile -
 ```
 
-Le test natif macOS ouvre deux fenêtres masquées avec une base temporaire, enregistre une tâche, édite l’humeur et dessine les deux vues. AppKit demande les éléments accessibles et le test vérifie les libellés de saisie et de cellule dans les arbres AccessKit. Le test SQLite vérifie une annulation, des écritures de deux connexions et le redémarrage après compactage. Le parcours croisé utilise le vrai moteur wasm, le binaire natif et deux bases temporaires. Il vérifie les identifiants, les doublons, les traits et leurs pressions, les octets d’une photo, l’import Markdown/iCalendar, l’intégrité du fichier et le chiffrement dans les deux sens.
+Le test natif macOS ouvre des fenêtres masquées avec une base temporaire, enregistre une tâche,
+édite l’humeur et dessine les deux vues. AppKit demande les éléments accessibles et le test vérifie
+les libellés de saisie, de cellule et des trois formulaires du coffre dans les arbres AccessKit.
+Il vérifie aussi le retour du focus après annulation. Le test SQLite vérifie une annulation, des
+écritures de deux connexions et le redémarrage après compactage. Le parcours croisé utilise le vrai
+moteur wasm, le binaire natif et deux bases temporaires. Il vérifie les identifiants, les doublons,
+les traits et leurs pressions, les octets d’une photo, l’import Markdown/iCalendar, l’intégrité du
+fichier et le chiffrement dans les deux sens.
 
 ### Recettes sur matériel
 

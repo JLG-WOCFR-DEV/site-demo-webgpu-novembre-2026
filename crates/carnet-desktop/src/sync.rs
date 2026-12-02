@@ -318,7 +318,7 @@ pub(crate) fn prepare_journal(s: &mut Store, l: &mut Link) -> Result<Option<usiz
         400 | 404 if !l.journal => return Ok(None),
         400 | 404 => anyhow::bail!("La migration vers le journal a disparu du relais"),
         403 if crate::rotation::discover(&base).is_ok_and(|r| r.version > l.data_key().version) => {
-            anyhow::bail!("La clé du carnet a changé. Rouvre le coffre avec --sync-unlock.")
+            anyhow::bail!("La clé du carnet a changé. Ouvre « Appareils reliés » pour vérifier l’état du coffre.")
         }
         status => anyhow::bail!("État de migration illisible ({status})"),
     }

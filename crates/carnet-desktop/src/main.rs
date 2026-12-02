@@ -63,19 +63,26 @@ fn main() -> Result<()> {
             op,
             "--sync-rotate" | "--sync-resume-rotation" | "--sync-unlock" | "--sync-unlock-recover"
         ) {
-            let mut secret = String::new();
+            use rotation::Operation;
+            let mut secret = zeroize::Zeroizing::new(String::new());
             std::io::stdin().read_line(&mut secret)?;
             let secret = secret.trim_end_matches(['\r', '\n']);
-            let path = database_path()?;
-            match op {
+            let mut phrase = zeroize::Zeroizing::new(String::new());
+            let operation = match op {
                 "--sync-rotate" => {
-                    let mut phrase = String::new();
                     std::io::stdin().read_line(&mut phrase)?;
-                    rotation::start(&path, secret, phrase.trim_end_matches(['\r', '\n']))?;
+                    Operation::Rotate {
+                        recovery: secret,
+                        phrase: phrase.trim_end_matches(['\r', '\n']),
+                    }
                 }
-                "--sync-resume-rotation" => rotation::resume(&path, secret)?,
-                _ => rotation::unlock(&path, secret, op == "--sync-unlock-recover")?,
-            }
+                "--sync-resume-rotation" => Operation::Resume { recovery: secret },
+                _ => Operation::Reopen {
+                    secret,
+                    recover: op == "--sync-unlock-recover",
+                },
+            };
+            rotation::apply(&database_path()?, None, operation)?;
             println!(
                 "Coffre courant ouvert. Relance la synchronisation pour envoyer les écritures locales."
             );

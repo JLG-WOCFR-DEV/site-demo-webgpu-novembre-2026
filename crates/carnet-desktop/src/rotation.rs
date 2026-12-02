@@ -37,6 +37,99 @@ enum Phase {
     Ready,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Action {
+    Rotate,
+    Resume,
+    Reopen,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Control {
+    pub(crate) action: Action,
+    pub(crate) identity: (Id, Id),
+    pub(crate) generation: String,
+}
+
+impl Control {
+    fn for_state(link: &Link, state: &Rotation, writable: bool) -> Option<Self> {
+        let current = link.data_key().version;
+        let action = if state.version > current {
+            if state.ready() {
+                Action::Reopen
+            } else {
+                Action::Resume
+            }
+        } else if link.journal && writable && state.ready() && state.version == current {
+            Action::Rotate
+        } else {
+            return None;
+        };
+        Some(Self {
+            action,
+            identity: (link.nb, link.device_id()),
+            generation: state.generation.clone(),
+        })
+    }
+
+    pub(crate) fn discover(link: &Link, writable: bool) -> Result<Option<Self>> {
+        Ok(Self::for_state(link, &discover(&link.base())?, writable))
+    }
+}
+
+pub(crate) enum Operation<'a> {
+    Rotate { recovery: &'a str, phrase: &'a str },
+    Resume { recovery: &'a str },
+    Reopen { secret: &'a str, recover: bool },
+}
+
+impl Operation<'_> {
+    fn action(&self) -> Action {
+        match self {
+            Self::Rotate { .. } => Action::Rotate,
+            Self::Resume { .. } => Action::Resume,
+            Self::Reopen { .. } => Action::Reopen,
+        }
+    }
+}
+
+pub(crate) fn apply(
+    path: &Path,
+    control: Option<&Control>,
+    operation: Operation<'_>,
+) -> Result<()> {
+    let _lock = sync_lock(path)?;
+    let mut store = Store::open(path)?;
+    let mut link = load(&store)?;
+    if let Some(expected) = control {
+        ensure!(
+            expected.identity == (link.nb, link.device_id()),
+            "Le carnet relié a changé."
+        );
+    }
+    let state = discover(&link.base())?;
+    if let Some(expected) = control {
+        ensure!(
+            expected.action == operation.action()
+                && Control::for_state(&link, &state, store.book.writable()).as_ref()
+                    == Some(expected),
+            "L’état du coffre a changé. Vérifie l’action proposée."
+        );
+    }
+    match operation {
+        Operation::Rotate { recovery, phrase } => start(path, store, link, state, recovery, phrase),
+        Operation::Resume { recovery } => complete(path, recovery, link, state),
+        Operation::Reopen { secret, recover } => {
+            ensure!(
+                state.ready(),
+                "La rotation est en cours. Reprends-la avec la clé de récupération."
+            );
+            let ring = open_keybox(&link.base(), &link.nb, &state, secret, recover)?.1;
+            install(&mut store, &mut link, &state, ring)
+        }
+    }
+}
+
 pub(crate) fn discover(base: &str) -> Result<Rotation> {
     let mut reply = http_with_status(false)
         .get(format!("{base}/rotation"))
@@ -233,17 +326,23 @@ fn complete(path: &Path, recovery: &str, mut link: Link, state: Rotation) -> Res
     Ok(())
 }
 
-pub fn start(path: &Path, recovery: &str, phrase: &str) -> Result<()> {
-    let _lock = sync_lock(path)?;
+fn start(
+    path: &Path,
+    mut store: Store,
+    mut link: Link,
+    state: Rotation,
+    recovery: &str,
+    phrase: &str,
+) -> Result<()> {
     ensure!(
         keys::phrase_bits(phrase) >= 60.,
         "Choisis une phrase secrète plus longue"
     );
-    let mut store = Store::open(path)?;
-    ensure!(store.book.writable(), "Le carnet demande une version plus récente de Carnet");
-    let mut link = load(&store)?;
+    ensure!(
+        store.book.writable(),
+        "Le carnet demande une version plus récente de Carnet"
+    );
     let base = link.base();
-    let state = discover(&base)?;
     ensure!(
         state.phase == Phase::Ready,
         "Reprends la rotation en cours avec --sync-resume-rotation"
@@ -266,7 +365,10 @@ pub fn start(path: &Path, recovery: &str, phrase: &str) -> Result<()> {
     );
     run_locked(store, link, false)?;
     let store = Store::open(path)?;
-    ensure!(store.book.writable(), "Le carnet demande une version plus récente de Carnet");
+    ensure!(
+        store.book.writable(),
+        "Le carnet demande une version plus récente de Carnet"
+    );
     let link = load(&store)?;
     let (next, box_token) = current.rotate(&ring, phrase, &code, None, &mut Random)?;
     let generation = format!("{:016x}", current.r#gen);
@@ -304,19 +406,79 @@ pub fn start(path: &Path, recovery: &str, phrase: &str) -> Result<()> {
     complete(path, recovery, link, pending)
 }
 
-pub fn resume(path: &Path, recovery: &str) -> Result<()> {
-    let _lock = sync_lock(path)?;
-    let link = load(&Store::open(path)?)?;
-    let state = discover(&link.base())?;
-    complete(path, recovery, link, state)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        thread,
+        time::Duration,
+    };
 
-pub fn unlock(path: &Path, secret: &str, recover: bool) -> Result<()> {
-    let _lock = sync_lock(path)?;
-    let mut store = Store::open(path)?;
-    let mut link = load(&store)?;
-    let base = link.base();
-    let state = discover(&base)?;
-    let ring = open_keybox(&base, &link.nb, &state, secret, recover)?.1;
-    install(&mut store, &mut link, &state, ring)
+    #[test]
+    fn a_stale_dialog_cannot_rotate_the_new_generation() -> Result<()> {
+        let relay = TcpListener::bind("127.0.0.1:0")?;
+        let data = tempfile::tempdir()?;
+        let path = data.path().join("test.sqlite3");
+        let store = Store::open(&path)?;
+        let link = json!({
+            "origin": format!("http://{}", relay.local_addr()?),
+            "nb": vec![0; 16], "root": vec![1; 32], "stream": vec![2; 16],
+            "journal": true, "fingerprint": "", "seen": {},
+        });
+        store.db.execute(
+            "INSERT INTO device_link VALUES (1, ?)",
+            [serde_json::to_vec(&link)?],
+        )?;
+        let link = load(&store)?;
+        let initial = Rotation {
+            generation: "0000000000000001".into(),
+            version: 1,
+            phase: Phase::Ready,
+            snapshot: None,
+        };
+        let control = Control::for_state(&link, &initial, true).unwrap();
+        let pending = Rotation {
+            generation: "0000000000000002".into(),
+            version: 2,
+            phase: Phase::Pending,
+            snapshot: None,
+        };
+        assert_eq!(
+            Control::for_state(&link, &pending, true).unwrap().action,
+            Action::Resume
+        );
+        assert!(Control::for_state(&link, &initial, false).is_none());
+        drop(store);
+
+        let worker = thread::spawn(move || {
+            let (mut client, _) = relay.accept().unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut first = String::new();
+            BufReader::new(&client).read_line(&mut first).unwrap();
+            let state = r#"{"generation":"0000000000000002","version":2,"phase":"ready","snapshot":"00000000000000000000000000000001/0000000000000001"}"#;
+            write!(client, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{state}", state.len()).unwrap();
+            first
+        });
+        let result = apply(
+            &path,
+            Some(&control),
+            Operation::Rotate {
+                recovery: "",
+                phrase: "",
+            },
+        );
+        let request = worker.join().unwrap();
+        assert!(request.starts_with("GET /sync/") && request.ends_with("/rotation HTTP/1.1\r\n"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("L’état du coffre a changé")
+        );
+        Ok(())
+    }
 }
