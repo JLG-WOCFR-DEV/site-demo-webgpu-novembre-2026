@@ -60,7 +60,12 @@ export type Suggestion = {
 export type DayMemory = { day: Day; yearsAgo: number; mood: number; weather?: WeatherDay | null; suggestions: Suggestion[] };
 export type DayView = { day: Day; memories: DayMemory[]; suggestionCount: number; lines: Line[]; departed: Line[]; suggestions: Suggestion[] };
 export type WeekView = { monday: Day; days: DayView[]; notes: Line[]; departedNotes: Line[] };
-export type CalendarDay = { day: Day; count: number; headline: string | null };
+export type CalendarDay = {
+  day: Day;
+  count: number;
+  headline: string | null;
+  previews: { entryId: string | null; time: string | null; text: string }[];
+};
 export type MonthView = { month: string; calendar: CalendarDay[]; lines: Line[]; departed: Line[]; suggestions: Suggestion[] };
 export type MonthActivity = {
   done: number; open: number; events: number; writtenDays: number;

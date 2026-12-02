@@ -97,6 +97,10 @@ let store: Store;
 let pages: Pages;
 let decor: Decor | null = null;
 let ctx: RenderCtx;
+const wideCalendar = matchMedia("(min-width: 601px)");
+wideCalendar.addEventListener("change", () => {
+  if (ctx?.view === "month" && choice(core, "mois.vue") === "auto") draw();
+});
 let sugIndex = new Map<string, Suggestion>();
 /** Ce que la coquille demande au rendu, quel qu'il soit. */
 type Renderer = { fold?(progress:number,anchor:number):void; engine: { readonly asleep: boolean } | null; wake(ms?: number): void; relayout?(): void; settings?: { paperLight: PaperLight } };
@@ -116,6 +120,7 @@ const updateBook = bindBook(
 function draw() {
   ctx.core = core;
   ctx.now = today();
+  ctx.wideCalendar = wideCalendar.matches;
   refreshPaperLight();
   ctx.theme = ctx.view === "year" ? null : themeFor(themeMonth(), monthTheme(core, themeMonth()));
   applyAppearance();
@@ -804,6 +809,11 @@ spread.addEventListener("click", (ev) => {
     draw();
     return;
   }
+  const calView = t.closest<HTMLElement>("[data-cal-view]")?.dataset.calView;
+  if (calView === "liste" || calView === "grille") {
+    act(() => core.setPref("mois.vue", calView));
+    return;
+  }
   const om = t.closest<HTMLElement>("[data-open-month]");
   if (om) {
     void openView("month", `${om.dataset.openMonth}-01`);
@@ -817,7 +827,14 @@ spread.addEventListener("click", (ev) => {
   }
   const open = t.closest<HTMLElement>("[data-open]");
   if (open) {
-    void openView(open.dataset.open === "week" ? "week" : "day", open.dataset.open === "week" ? ctx.cur : open.dataset.open!);
+    const day = open.dataset.open!;
+    const fromCalendarKeyboard = day !== "week" && ev.detail === 0 && !!open.closest(".cn-cal-log");
+    void openView(day === "week" ? "week" : "day", day === "week" ? ctx.cur : day).then(() => {
+      if (fromCalendarKeyboard && ctx.view === "day" && ctx.cur === day) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+      }
+    });
     return;
   }
   const g = t.closest<HTMLElement>("[data-gact]");
@@ -901,7 +918,7 @@ function dropTargetAt(x: number, y: number, id: string): DropTarget | null {
   const under = document.elementFromPoint(x, y) as HTMLElement | null;
   if (!under || !spread.contains(under)) return null;
   let t: DropTarget | null = null;
-  const cal = under.closest<HTMLElement>(".cn-cal-row");
+  const cal = under.closest<HTMLElement>(".cn-cal-row, .cn-cal-cell");
   const colItem = under.closest<HTMLElement>(".cn-cindex [data-col], button[data-col]");
   const block = under.closest<HTMLElement>("[data-block]");
   if (cal) {
@@ -1048,6 +1065,12 @@ async function openView(view: View, cur: Day) {
   const flyDay = view === "day" ? cur : ctx.cur;
   if (fromBlock && !reduced) {
     for (const e of core.dayView(flyDay, ctx.now, 0).lines) ctx.from.set(`e:${e.id}`, `e:${e.id}`);
+  }
+  if (view === "day" && ctx.view === "month" && !reduced) {
+    const selector = `.cn-cal-grid-day[data-open="${CSS.escape(cur)}"] [data-cal-entry]`;
+    for (const text of spread.querySelectorAll<HTMLElement>(selector)) {
+      ctx.from.set(`e:${text.dataset.calEntry}`, text.dataset.glMorphId!);
+    }
   }
   const toYear = view === "year" && ctx.view !== "year";
   ctx.view = view;
@@ -2414,7 +2437,10 @@ async function boot() {
     onPageWritesSettled: () => pages?.schedulePrune(),
   });
   store = opened.store;
-  pages = new Pages(store, (key) => decor?.refresh(key));
+  pages = new Pages(store, (key) => {
+    decor?.refresh(key);
+    if (ctx?.view === "month" && key.startsWith(`day:${monthOf(ctx.cur)}-`) && spread.querySelector(".cn-cal-grid")) draw();
+  });
   decor = new Decor(spread, {
     pages, today, toast, readOnly: () => readOnly,
     stampPlaced: () => sounds.play("stamp"),
@@ -2434,7 +2460,11 @@ async function boot() {
     pen: { get: () => decor!.penEverywhere, set: (on) => (decor!.penEverywhere = on) },
   });
   const route = readRoute(new URL(location.href), today());
-  ctx = { core, ...route, now: today(), from: new Map(), fresh: new Set(), signs: [], weather: d => weatherOf(d), questions: questionsOf };
+  ctx = {
+    core, ...route, now: today(), from: new Map(), fresh: new Set(), signs: [],
+    weather: d => weatherOf(d), questions: questionsOf,
+    calendarSticker: day => pages.cachedItems(`day:${day}`).find(item => item.type === "sticker"),
+  };
   let seeded = false;
   if (opened.empty) {
     let v0: string | null = null;

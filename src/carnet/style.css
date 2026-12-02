@@ -652,7 +652,22 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
 .cn-colpage {
   box-shadow: none;
 }
-/* Calendrier : une ligne par jour, comme le log mensuel du carnet papier. */
+.cn-cal > .cn-dhead {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .3rem .6rem;
+  height: auto;
+  min-height: var(--g);
+}
+.cn-cal-switch button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (pointer: coarse) {
+  .cn-cal-switch button { min-height: 44px; }
+}
+/* Présentation du log mensuel sur une ligne par jour. */
 .cn-cal-day {
   display: grid;
   width: 100%;
@@ -703,6 +718,81 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
   font: 11px / var(--g) var(--mono);
   color: var(--ink-soft);
   padding-left: 8px;
+}
+.cn-cal-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.cn-cal-grid th {
+  padding: .35rem 0;
+  font: 500 11px/1.2 var(--mono);
+  color: var(--ink-soft);
+  text-align: center;
+}
+.cn-cal-cell {
+  border: 1px solid var(--line);
+  vertical-align: top;
+  padding: 0;
+}
+.cn-cal-cell.is-weekend { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.cn-cal-cell.is-outside .cn-cal-grid-day { color: var(--ink-soft); }
+.cn-cal-grid-day {
+  display: flex;
+  flex-direction: column;
+  gap: .24rem;
+  width: 100%;
+  min-height: 5.2rem;
+  border: 0;
+  padding: .25rem clamp(2px, .34vw, 5px);
+  background: none;
+  text-align: start;
+  color: var(--ink);
+  cursor: pointer;
+}
+.cn-cal-grid-day:hover { background: var(--hover); }
+.cn-cal-grid-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.cn-cal-grid-date,
+.cn-cal-grid-icons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .14rem;
+}
+.cn-cal-grid-date { justify-content: space-between; width: 100%; }
+.cn-cal-grid-date b {
+  min-width: 1.4rem;
+  border-radius: 50%;
+  font: 600 14px/1.4rem var(--serif);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cn-cal-grid-day[aria-current="date"] b {
+  background: var(--wash);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cn-cal-grid-mood { width: .42rem; height: .42rem; border-radius: 50%; }
+.cn-cal-grid-weather svg,
+.cn-cal-grid-sticker svg { width: 16px; height: 16px; display: block; }
+.cn-cal-grid-sticker svg { width: 18px; height: 18px; }
+.cn-cal-previews { display: grid; width: 100%; gap: .18rem; }
+.cn-cal-preview { display: flex; min-width: 0; gap: .18rem; align-items: baseline; }
+.cn-cal-preview-time, .cn-cal-grid-more { color: var(--ink-soft); font: 500 10px/1.25 var(--mono); }
+.cn-cal-preview-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 13px/1.15 var(--serif);
+}
+.cn-cal-preview.is-pencil .cn-cal-preview-text { color: var(--pencil); font-style: italic; }
+@media (max-width: 600px) {
+  .cn-cal-grid-day { min-height: 4.25rem; }
+  .cn-cal-preview { display: grid; gap: 1px; }
 }
 /* Index des collections */
 .cn-col-row {
@@ -2263,7 +2353,7 @@ body.is-moving-entry #spread :is([data-block^="day:"], [data-block^="week:"], [d
   outline-offset: -3px;
   border-radius: 6px;
 }
-body.is-moving-entry #spread :is([data-block], .cn-cal-row, [data-col]).is-drop-target {
+body.is-moving-entry #spread :is([data-block], .cn-cal-row, .cn-cal-cell, [data-col]).is-drop-target {
   outline: 2px solid var(--accent);
   outline-offset: -3px;
   border-radius: 6px;

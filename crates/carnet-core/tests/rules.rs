@@ -400,6 +400,34 @@ fn week_and_month_views() {
     let m = nb.month_view(nov, today);
     assert_eq!(m.calendar.len(), 30);
     assert_eq!(m.calendar[13].headline.as_deref(), Some("Concert"));
+    let date = d("2026-11-14");
+    for (text, kind, time, priority) in [
+        ("Liste des courses", Kind::Note, None, false),
+        ("Rendez-vous", Kind::Event, Some("10:30"), false),
+        ("À faire avant tout", Kind::Task, None, true),
+    ] {
+        nb.add(
+            Place::day(date),
+            NewEntry {
+                kind: Some(kind),
+                text: text.into(),
+                time: time.map(str::to_owned),
+                priority,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    }
+    let with_previews = nb.month_view(nov, today);
+    let cell = &with_previews.calendar[13];
+    assert_eq!(cell.count, 4);
+    assert_eq!(cell.headline.as_deref(), Some("À faire avant tout"));
+    assert_eq!(
+        cell.previews.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(),
+        ["À faire avant tout", "Rendez-vous", "Concert"]
+    );
+    assert_eq!(cell.previews[1].time.as_deref(), Some("10:30"));
+    assert!(cell.previews.iter().all(|p| p.entry_id.is_some()));
     assert_eq!(m.suggestions.len(), 1);
     assert_eq!(m.suggestions[0].entry_id, left);
     nb.keep(&m.suggestions[0].key, today).unwrap();

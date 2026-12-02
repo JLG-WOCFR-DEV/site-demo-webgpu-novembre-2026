@@ -115,11 +115,13 @@ try {
   assert.ok(navigation.created >= photos);
   assert.ok(navigation.peak <= 2, `Pointe de ${navigation.peak} URL pour deux photos par jour`);
 
+  await page.locator('.cn-cal [data-cal-view="grille"]').tap();
+  await page.evaluate(() => window.__carnet.store.flush());
   const openMonthMs = [];
   for (let i = 0; i < 5; i++) {
     await page.goto(url("mois"), { waitUntil: "commit" });
     await page.waitForFunction(() => window.__carnet?.ctx.view === "month" &&
-      document.querySelectorAll(".cn-cal-row").length === 31 &&
+      document.querySelectorAll(".cn-cal-grid [data-in-month]").length === 31 &&
       document.querySelector(".cn-cal")?.textContent.includes("Note de référence"));
     openMonthMs.push(await page.evaluate(() => new Promise(resolve => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(Math.round(performance.now() * 10) / 10)));

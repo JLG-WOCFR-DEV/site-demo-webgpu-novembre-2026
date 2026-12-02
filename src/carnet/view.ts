@@ -23,7 +23,8 @@ import { blocs, commun, deplacement, nombreFr, pages } from "./textes.ts";
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
 import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
-import type { TrackerRow, CollectionView, Core, DayMemory, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
+import type { TrackerRow, CollectionView, Core, DayMemory, DayView, Line, MonthView, StickerItem, Suggestion, YearMonth } from "./core.ts";
+import { monthGrid } from "./month-grid.ts";
 import { moonIcon, moonPhase } from "./moon.ts";
 import { moodName, yearMode } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
@@ -57,6 +58,8 @@ export type RenderCtx = {
   theme?: Theme | null;
   /** Météo d'un jour (notée, ou prévue) ; absente si la météo n'est pas activée. */
   weather?: (day: Day) => { code: number; max: number; min: number; forecast: boolean } | null;
+  wideCalendar?: boolean;
+  calendarSticker?: (day: Day) => StickerItem | undefined;
 };
 
 const fWeek = new Intl.DateTimeFormat("fr-FR", { weekday: "long" });
@@ -601,11 +604,39 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
     sec = el("section", "cn-day cn-cal");
     const head = el("div", "cn-dhead");
     head.append(el("span", "cn-label", pages.calendrier));
-    const ol = el("ol", "cn-log cn-cal-log");
-    sec.append(head, ol);
+    const options = el("div", "cn-cal-switch cn-seg");
+    options.setAttribute("role", "group");
+    options.setAttribute("aria-label", pages.presentationCalendrier);
+    for (const [view, label] of [["liste", pages.calendrierListe], ["grille", pages.calendrierGrille]]) {
+      const button = el("button", undefined, label);
+      button.type = "button";
+      button.dataset.calView = view;
+      options.append(button);
+    }
+    head.append(options);
+    sec.append(head);
     host.append(sec);
   }
   sec.dataset.block = `cal:${mv.month}`;
+  const preference = choice(ctx.core, "mois.vue");
+  const view = preference === "auto" ? ctx.wideCalendar ? "grille" : "liste" : preference;
+  for (const button of sec.querySelectorAll<HTMLButtonElement>("[data-cal-view]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.calView === view));
+  }
+  const active = document.activeElement;
+  const focusDay = active instanceof HTMLButtonElement && sec.contains(active) ? active.dataset.open : undefined;
+  if (view === "grille") {
+    sec.querySelector(":scope > ol.cn-cal-log")?.remove();
+    monthGrid(sec, mv, ctx, focusDay ?? ctx.cur);
+    if (focusDay && !active?.isConnected) sec.querySelector<HTMLButtonElement>(`[data-open="${focusDay}"]`)?.focus();
+    return;
+  }
+  sec.querySelector(":scope > .cn-cal-grid")?.remove();
+  let list = sec.querySelector<HTMLOListElement>(":scope > ol.cn-cal-log");
+  if (!list) {
+    list = el("ol", "cn-log cn-cal-log");
+    sec.append(list);
+  }
   const specs: RowSpec[] = mv.calendar.map((c) => ({
     key: `c:${c.day}`,
     make: () => {
@@ -613,6 +644,7 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
       const b = el("button", "cn-cal-day");
       b.type = "button";
       b.dataset.open = c.day;
+      b.dataset.inMonth = "";
       const wd = el("span", "cn-cal-wd");
       const n = el("b");
       const date = el("span", "cn-cal-date");
@@ -633,6 +665,8 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
       const [date, headline, count] = [...b.children] as HTMLElement[];
       const [mark, t] = [...headline!.children] as HTMLElement[];
       li.classList.toggle("is-today", c.day === ctx.now);
+      if (c.day === ctx.now) b.setAttribute("aria-current", "date");
+      else b.removeAttribute("aria-current");
       li.classList.toggle("is-weekend", d.getDay() === 0 || d.getDay() === 6);
       date!.firstElementChild!.textContent = fWeekShort.format(d);
       date!.lastElementChild!.textContent = String(d.getDate());
@@ -642,7 +676,12 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
       count!.textContent = c.count > 1 ? `+${c.count - 1}` : "";
     },
   }));
-  syncList(sec.querySelector("ol")!, specs);
+  syncList(list, specs);
+  if (focusDay && !active?.isConnected) {
+    const next = list.querySelector<HTMLButtonElement>(`[data-open="${focusDay}"]`)
+      ?? list.querySelector<HTMLButtonElement>(`[data-open="${ctx.cur}"]`);
+    next?.focus();
+  }
 }
 
 /* ───── Année (future log) ───── */

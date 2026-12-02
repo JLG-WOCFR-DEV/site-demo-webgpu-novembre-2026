@@ -351,21 +351,22 @@ compteur `requestAnimationFrame`) : ≤ 2 images perdues sur ordinateur.
 
 ### L5 — Mois en grille, Année en couleur (1,5 session)
 
-**L5.1 Mois en grille** (`view.ts` `monthCalendar`, core `month_view` à étendre si besoin)
-- [ ] Préférence `mois.vue` : `grille` (défaut ≥ 601 px) ou `liste` (défaut téléphone ; l'actuelle).
-      Bascule dans l'en-tête de la section (deux boutons, comme « Activité / Humeur »).
-- [ ] Grille 7 colonnes, semaines en lignes, lundi d'abord ; `table` avec `caption`, en-têtes de colonne
-      (`scope="col"`), une cellule = un bouton « ouvrir le jour » + jusqu'à 3 lignes (heure + titre,
-      tronquées) + « +n ». Jours hors mois : estompés. Aujourd'hui : pastille de thème. Week-ends :
-      fond très léger.
-- [ ] Chaque cellule montre aussi : la pastille d'humeur (si notée), un pictogramme météo (si la météo
-      est activée — `ctx.weather`), le premier autocollant posé ce jour-là en vignette 18 px (lecture de
-      la page graphique `day:<jour>` si elle est déjà chargée ; ne pas déclencher 30 chargements —
-      à vérifier dans `pages.ts`).
-- [ ] Clavier : flèches entre les jours (grille ARIA simple : `tabindex` itinérant), Entrée ouvre.
-- [ ] Le texte des cellules : `data-gl-text` comme la liste actuelle (morphing vers le jour conservé).
-- [ ] Glisser une entrée de la page du mois sur une case = la dater (bonus ; hors champ si `move.ts` ne
-      s'y prête pas en moins d'une heure).
+**L5.1 Mois en grille**
+
+- [x] La grille s’affiche par défaut à partir de 601 px. Sur les écrans plus étroits, le calendrier
+      s’ouvre en liste. Les boutons **Liste** et **Grille** mémorisent le choix dans le carnet.
+- [x] Chaque semaine commence le lundi. Les cellules montrent jusqu’à trois entrées, leur heure et le
+      nombre d’entrées restantes. La pastille du thème repère aujourd’hui. Les jours voisins
+      complètent la semaine et s’ouvrent aussi.
+- [x] La cellule reprend l’humeur, la météo activée et le premier autocollant disponible en cache.
+      La grille ne charge aucune page journalière pour afficher ces vignettes.
+- [x] Une seule date reçoit la tabulation. Les flèches déplacent le focus et **Entrée** ouvre le jour.
+      Les aperçus passent par Presse et rejoignent la ligne correspondante quand elle s’affiche.
+- [x] Déposer une entrée de la page du mois sur une date la déplace vers ce jour.
+
+Le parcours local couvre février en 28 et 29 jours, le glisser-déposer, le clavier, axe (clair et
+sombre) et le retour hors ligne. Le banc du core sur un an mesure une médiane de 3,51 ms pour le mois
+sur Mac.
 
 **L5.2 Année en couleur** (`view.ts` `yearMonth`, `style.css`)
 - [ ] Chaque mois prend l'accent de **son** thème (L2) : nom du mois, cases d'activité (4 niveaux

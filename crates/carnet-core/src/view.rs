@@ -3,7 +3,7 @@
 //! Une entrée a une seule identité ; les vues la placent. Un jour quitté par migration montre la
 //! ligne « > » à partir de `trail` (le rituel du bullet journal), avec le texte vivant de l'entrée.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -86,6 +86,15 @@ pub struct CalendarDay {
     pub count: usize,
     /// La ligne à montrer dans le calendrier : priorité, sinon événement, sinon la première.
     pub headline: Option<String>,
+    pub previews: Vec<CalendarPreview>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarPreview {
+    pub entry_id: Option<String>,
+    pub time: Option<String>,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -348,7 +357,15 @@ impl Notebook {
             .into_iter()
             .filter(|r| r.every == Every::Calendar)
             .collect();
-        let hidden: std::collections::HashSet<_> = self.dismissed().into_iter().collect();
+        let hidden: HashSet<_> = self.dismissed().into_iter().collect();
+        let mut dated: HashMap<Day, Vec<Entry>> = HashMap::new();
+        for e in &live {
+            if let Some(day) = e.place.day.filter(|day| day.month() == m) {
+                if matches!(e.place.scope, Scope::Day | Scope::Month(_)) {
+                    dated.entry(day).or_default().push(e.clone());
+                }
+            }
+        }
         let calendar = (1..=m.days())
             .map(|i| {
                 let d = Day {
@@ -356,14 +373,7 @@ impl Notebook {
                     m: m.m,
                     d: i,
                 };
-                let mut those: Vec<Entry> = live
-                    .iter()
-                    .filter(|e| {
-                        e.place.day == Some(d)
-                            && matches!(e.place.scope, Scope::Day | Scope::Month(_))
-                    })
-                    .cloned()
-                    .collect();
+                let mut those = dated.remove(&d).unwrap_or_default();
                 sort_day(&mut those);
                 let pencil: Vec<_> = imported
                     .iter()
@@ -371,31 +381,43 @@ impl Notebook {
                     .flat_map(|r| r.suggestions(d))
                     .filter(|s| !hidden.contains(&s.key))
                     .collect();
-                let events = those
+                let mut ranked = those
                     .iter()
-                    .filter(|e| e.kind == Kind::Event)
-                    .map(|e| (&e.time, &e.text))
-                    .chain(pencil.iter().map(|s| (&s.time, &s.text)));
-                let headline = those
-                    .iter()
-                    .find(|e| e.priority)
-                    .map(|e| &e.text)
-                    .or_else(|| {
-                        events
-                            .min_by_key(|(time, _)| (time.is_none(), *time))
-                            .map(|(_, text)| text)
+                    .map(|e| {
+                        let rank = if e.priority {
+                            0
+                        } else if e.kind == Kind::Event {
+                            1
+                        } else {
+                            2
+                        };
+                        (rank, &e.time, &e.text, Some(&e.id))
                     })
-                    .or_else(|| those.first().map(|e| &e.text))
-                    .cloned();
+                    .chain(pencil.iter().map(|s| (1, &s.time, &s.text, None)))
+                    .collect::<Vec<_>>();
+                // L'ordre de la page tranche entre les priorités et les notes. Les rendez-vous
+                // au crayon et à l'encre se placent ensemble par heure.
+                ranked.sort_by_key(|(rank, time, ..)| {
+                    (*rank, *rank == 1 && time.is_none(), (*rank == 1).then_some(*time))
+                });
+                let previews: Vec<_> = ranked
+                    .into_iter()
+                    .take(3)
+                    .map(|(_, time, text, id)| CalendarPreview {
+                        entry_id: id.cloned(),
+                        time: time.clone(),
+                        text: text.clone(),
+                    })
+                    .collect();
                 CalendarDay {
                     day: d,
                     count: those.len() + pencil.len(),
-                    headline,
+                    headline: previews.first().map(|e| e.text.clone()),
+                    previews,
                 }
             })
             .collect();
         // Migration mensuelle : tâches ouvertes de la page du mois précédent.
-        let dismissed: std::collections::HashSet<String> = self.dismissed().into_iter().collect();
         let prev = m.prev();
         let mut carry: Vec<&Entry> = live
             .iter()
@@ -421,10 +443,9 @@ impl Notebook {
                 time: e.time.clone(),
                 from: e.place.clone(),
             })
-            .filter(|s| !dismissed.contains(&s.key))
+            .filter(|s| !hidden.contains(&s.key))
             .take(5)
             .collect();
-        let _ = today;
         MonthView {
             month: m,
             calendar,

@@ -62,8 +62,14 @@ export class Pages {
   }
 
   items(key: string): PageItem[] {
-    const o = this.open(key);
-    return o.status === "ready" ? (o.items ??= o.page.items()) : [];
+    this.open(key);
+    return this.cachedItems(key);
+  }
+
+  /** Aperçu d'une page déjà ouverte, sans lecture disque ni modification de l'ordre du cache. */
+  cachedItems(key: string): PageItem[] {
+    const o = this.docs.get(key);
+    return o?.status === "ready" ? (o.items ??= o.page.items()) : [];
   }
 
   isReady(key: string): boolean {
