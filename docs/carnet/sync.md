@@ -86,6 +86,21 @@ wrapped_prev = K_root_{v-1} chiffrée par K_root_v (trousseau)
   seule une phrase forte l'arrête. On le dit.
 - Aucun appareil ne garde la phrase, `KEK_pass`, la clé de récupération ni `KEK_recovery`.
 
+**Banc Argon2id.** Ouvre `carnet-banc.html?banc=argon2id` sur le Pixel 7, laisse l’onglet au premier plan sur
+secteur et lance **Mesurer Argon2id**. Le banc crée un coffre d’essai, puis répète cinq ouvertures par phrase
+avec le module WebAssembly de Carnet. Une ouverture réunit la dérivation du jeton et le déverrouillage local
+du coffre. Le relevé inclut les temps bruts des deux opérations, la première création et la capacité mémoire
+linéaire du module avant et après le calcul. Cette capacité décrit la mémoire du module WebAssembly, distincte
+de la mémoire totale du navigateur. **Copier les résultats** exporte le JSON, par téléchargement lorsque le
+presse-papiers est indisponible. Un worker mesure le coffre d’essai local avec son propre module WebAssembly.
+
+Sur Apple M4 avec Chrome en mode headless, la médiane des cinq ouvertures est de 207,8 ms. La capacité
+linéaire passe de 1,125 à 65,1875 Mio. Le parcours de contrôle exerce aussi le banc hors ligne en profil
+mobile simulé. Les temps et la mémoire du Pixel 7 physique restent à relever. [Relevé de contrôle](bench-argon2id.json)
+
+Pour reproduire le contrôle local sur ordinateur, lance `npm run build`, puis
+`npm run carnet:test:argon2id -- /tmp/carnet-argon2id.json`.
+
 ### 3.3 Feuille de récupération
 
 Imprimée à la création, recopiée en partie (deux groupes tirés au hasard) avant d'activer la synchro :
@@ -343,7 +358,7 @@ peut supprimer, pas détruire.
 | 12 | Instantanés incomparables, corps absent ou altéré, âge minimal, journal en avance, schéma récent | ✓ |
 | 13 | Médias : identifiant stable à la rotation | ✓ ; envoi, préchargement : avec l'hôte |
 | 14 | Stockage client : transaction, redémarrage, compaction et conflit de révision | ✓ IndexedDB et SQLite. Deux arrêts forcés de Chromium et verrou d'envoyeur partagé avec P13. |
-| 15 | Téléphone : Argon2id `p1` (temps, mémoire), coût d'un lot, réveils | à faire (banc) |
+| 15 | Téléphone : Argon2id `p1` (temps, mémoire), coût d'un lot, réveils | Banc Argon2id prêt et vérifié sur Mac. Mesures sur téléphone à relever. |
 | 16 | Transport bureau : échanges réels, verrou, réponse du PUT perdue, reprise du média | ✓ relais local, deux bases SQLite |
 | 17 | Transport web et bureau : notes, photos, accusé perdu et photo reçue après sa référence | ✓ relais local, Chromium et SQLite |
 | 18 | Migration P13 : autorisation, archive ancienne en vol, rechargement pendant l’import, note hors ligne, recul du relais | ✓ relais local, Chromium et SQLite |
@@ -472,4 +487,4 @@ Le relais conserve les identifiants des flux et leurs dates. Les noms voyagent d
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
-| Mesures | Lancer le banc Argon2id sur le téléphone de référence. |
+| Mesures | Relever le banc Argon2id sur le Pixel 7 physique de référence. |

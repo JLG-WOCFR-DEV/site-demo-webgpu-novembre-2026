@@ -39,6 +39,7 @@ export const journal_snapshots: (a: number) => [number, number];
 export const journal_stream: (a: number) => [number, number];
 export const journal_verifySnapshot: (a: number, b: number, c: number, d: number, e: number) => number;
 export const journal_withheld: (a: number) => number;
+export const kdfProfile: () => [number, number];
 export const openBackup: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const phraseBits: (a: number, b: number) => number;
 export const recoveryToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];

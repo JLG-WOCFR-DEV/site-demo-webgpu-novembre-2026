@@ -1,0 +1,63 @@
+{
+  "environment": {
+    "measuredAt": "2026-12-02T09:45:04.917Z",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "kernel": "27.0.0",
+    "cpu": "Apple M4",
+    "logicalCpus": 10,
+    "browser": "158.0.8127.89",
+    "headless": true
+  },
+  "device": "Appareil : écran 1 280×720 @1",
+  "rendu": null,
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "dpr": 1,
+  "screen": [
+    1280,
+    720
+  ],
+  "rows": [],
+  "argon2id": {
+    "profile": {
+      "id": 1,
+      "memoryKiB": 65536,
+      "passes": 3,
+      "lanes": 1
+    },
+    "wasmInitMs": 6,
+    "createMs": 118,
+    "joins": [
+      {
+        "tokenMs": 105.8,
+        "unlockMs": 106.3,
+        "totalMs": 212.1
+      },
+      {
+        "tokenMs": 103.9,
+        "unlockMs": 103.9,
+        "totalMs": 207.8
+      },
+      {
+        "tokenMs": 107.9,
+        "unlockMs": 104.1,
+        "totalMs": 212
+      },
+      {
+        "tokenMs": 104,
+        "unlockMs": 103.2,
+        "totalMs": 207.2
+      },
+      {
+        "tokenMs": 102.9,
+        "unlockMs": 103,
+        "totalMs": 205.9
+      }
+    ],
+    "wasmMemoryBytes": {
+      "initial": 1179648,
+      "afterCreate": 68354048,
+      "afterJoins": 68354048
+    }
+  }
+}

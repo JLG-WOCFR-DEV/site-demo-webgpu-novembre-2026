@@ -209,6 +209,16 @@ export const archives = {
 } as const;
 
 export const mesures = {
+  argon2EnCours: "Mesure Argon2id en cours…",
+  argon2Impossible: "Le navigateur n’a pas pu terminer le calcul du profil Argon2id.",
+  argon2OngletMasque: "Remets le banc au premier plan pour lancer ou reprendre la mesure.",
+  argon2TempsDepasse: "Le calcul a dépassé deux minutes. Le relevé n’a pas été enregistré.",
+  argon2Consignes: "Laisse cet onglet au premier plan, sur secteur. Le banc ouvre un coffre d’essai cinq fois avec le module de Carnet.",
+  argon2Profil: (id: number, mib: number, passes: number, lanes: number) => `P${id} · ${nombreFr(mib)} Mio · ${passes} passes · parallélisme ${lanes}`,
+  argon2Resume: (median: number, max: number) => `${nombreFr(median)} ms médian · ${nombreFr(max)} ms max.`,
+  argon2Creation: (ms: number) => `${nombreFr(ms)} ms`,
+  argon2Memoire: (before: number, after: number) => `${nombreFr(before)} → ${nombreFr(after)} Mio`,
+  resultatsTelecharges: "Relevé JSON téléchargé.",
   traitsGpu:"1 000 traits et autocollant", pliGpu:"Pli de la page", saisonGpu:"Particules de saison",
   gpuEnCours:"Mesure du papier en cours…",
   budgetPapier:(ms:number)=>`Envoi et lecture de la file au p95 · ${nombreFr(ms)} ms`,
@@ -221,7 +231,6 @@ export const mesures = {
   batterieTerminee: "Mesure de batterie terminée. Au pas de 1 %, refais-la si elle affiche 0.",
   batterieUsageSoutenu: "Batterie, usage soutenu",
   changerLesDraps: "Changer les draps",
-  copieRefuseeParLeNavigateur: "Copie refusée par le navigateur.",
   debrancher: "Débranche le téléphone : la mesure n’a de sens que sur batterie.",
   descriptionGpu: (adaptateur: string, mesure: string, ecran: string) => `WebGPU · ${adaptateur} · ${mesure} · ${ecran}`,
   echelle: (facteur: number) => `× ${nombreFr(facteur)}`,
@@ -1086,6 +1095,11 @@ export const guide = {
 } as const;
 
 export const pageBanc = {
+  argon2id: "Argon2id",
+  mesurerArgon2: "Mesurer Argon2id",
+  ouverturePhrase: "Rejoindre par phrase",
+  creationCoffre: "Première création du coffre",
+  memoireLineaire: "Mémoire linéaire WebAssembly",
   papierGpu:"Mesurer le papier WebGPU",
   actions: "Actions",
   appareilLecture: "Appareil : lecture…",

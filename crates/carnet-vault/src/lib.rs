@@ -61,6 +61,13 @@ fn array<const N: usize>(bytes: &[u8]) -> Result<[u8; N], JsError> {
     bytes.try_into().map_err(|_| err("longueur incorrecte"))
 }
 
+/// Identifiant, mémoire en Kio, passes et parallélisme du profil en production.
+#[wasm_bindgen(js_name = kdfProfile)]
+pub fn kdf_profile() -> Vec<u32> {
+    let profile = KDF_P1;
+    vec![u32::from(profile.id), profile.m_kib, profile.t, profile.p]
+}
+
 #[wasm_bindgen(js_name = createLink)]
 pub fn create_link(nb: &[u8], phrase: &str, random: &[u8]) -> Result<String, JsError> {
     if keys::phrase_bits(phrase) < 60. || random.len() < 256 {

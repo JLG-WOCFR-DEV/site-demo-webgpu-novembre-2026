@@ -48,6 +48,11 @@ export function isSealed(bytes: Uint8Array | number[]): boolean;
 export function joinToken(params: Uint8Array | number[], phrase: string): string;
 
 /**
+ * Identifiant, mémoire en Kio, passes et parallélisme du profil en production.
+ */
+export function kdfProfile(): Uint32Array;
+
+/**
  * Déchiffre ; erreur « phrase secrète … incorrecte » si la phrase est fausse ou le fichier abîmé.
  */
 export function openBackup(bytes: Uint8Array | number[], phrase: string): Uint8Array;
@@ -114,6 +119,7 @@ export interface InitOutput {
     readonly journal_stream: (a: number) => [number, number];
     readonly journal_verifySnapshot: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly journal_withheld: (a: number) => number;
+    readonly kdfProfile: () => [number, number];
     readonly openBackup: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly phraseBits: (a: number, b: number) => number;
     readonly recoveryToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];

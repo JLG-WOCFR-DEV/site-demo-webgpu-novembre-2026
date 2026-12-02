@@ -25,9 +25,14 @@ import { governorState } from "../gpu/governor.ts";
 import { setMotionLevel } from "../motion-scale.ts";
 import type { Presse } from "../presse/lib.ts";
 import type { PresseRs } from "../presse/rs-host.ts";
+import { measureArgon2id, type Argon2idReport } from "./vault-bench.ts";
 
 let paperReport: Awaited<ReturnType<typeof import("./paper-bench.ts").paperBench>> | undefined;
-const TS = new URLSearchParams(location.search).get("rendu") === "ts";
+let argon2id: Argon2idReport | undefined;
+let measuringArgon2id = false;
+const options = new URLSearchParams(location.search);
+const TS = options.get("rendu") === "ts";
+const vaultOnly = options.get("banc") === "argon2id";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const status = $("#status");
@@ -248,14 +253,67 @@ async function runBattery() {
   status.textContent = mesures.batterieTerminee;
 }
 
+async function runArgon2id() {
+  if (measuringArgon2id) return;
+  measuringArgon2id = true;
+  const panel = $("#argon2-results");
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  buttons.forEach(button => { button.disabled = true; });
+  panel.hidden = true;
+  argon2id = undefined;
+  status.textContent = mesures.argon2EnCours;
+  try {
+    argon2id = await measureArgon2id();
+    const { profile, joins, createMs, wasmMemoryBytes } = argon2id;
+    const times = joins.map(entry => entry.totalMs).sort((a, b) => a - b);
+    const mib = (bytes: number) => Math.round(bytes / (1024 * 1024) * 10) / 10;
+    $("#argon2-profile").textContent = mesures.argon2Profil(profile.id, profile.memoryKiB / 1024, profile.passes, profile.lanes);
+    $("#argon2-join").textContent = mesures.argon2Resume(times[Math.floor(times.length / 2)]!, times.at(-1)!);
+    $("#argon2-create").textContent = mesures.argon2Creation(createMs);
+    $("#argon2-memory").textContent = mesures.argon2Memoire(mib(wasmMemoryBytes.initial), mib(wasmMemoryBytes.afterJoins));
+    panel.hidden = false;
+    status.textContent = mesures.testsTermines;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : mesures.argon2Impossible;
+  } finally {
+    buttons.forEach(button => {
+      if (!button.hasAttribute("data-bench-graphics") || !p || p.engine) button.disabled = false;
+    });
+    measuringArgon2id = false;
+  }
+}
+
+function report() {
+  return {
+    device: $("#device").textContent,
+    rendu: vaultOnly ? null : TS ? "ts" : "rs",
+    ua: navigator.userAgent,
+    dpr: devicePixelRatio,
+    screen: [screen.width, screen.height],
+    governor: vaultOnly ? undefined : governorState(),
+    rows,
+    paper: paperReport,
+    argon2id,
+  };
+}
+
 $("#run-all").addEventListener("click", () => void runAll());
 $("#run-battery").addEventListener("click", () => void runBattery());
-$("#copy").addEventListener("click", () => {
-  const data = JSON.stringify({ device: $("#device").textContent, rendu: TS ? "ts" : "rs", ua: navigator.userAgent, dpr: devicePixelRatio, screen: [screen.width, screen.height], governor: governorState(), rows, paper: paperReport }, null, 2);
-  navigator.clipboard.writeText(data).then(
-    () => (status.textContent = mesures.resultatsCopies),
-    () => (status.textContent = mesures.copieRefuseeParLeNavigateur),
-  );
+$("#run-argon2").addEventListener("click", () => void runArgon2id());
+$("#copy").addEventListener("click", async () => {
+  const data = JSON.stringify(report(), null, 2);
+  try {
+    await navigator.clipboard.writeText(data);
+    status.textContent = mesures.resultatsCopies;
+  } catch {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    link.href = url;
+    link.download = "carnet-banc.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = mesures.resultatsTelecharges;
+  }
 });
 
 /* ───── Démarrage ───── */
@@ -268,55 +326,64 @@ async function describeDevice() {
   const name = info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" · ") : mesures.adaptateurInconnu;
   return mesures.descriptionGpu(name || mesures.adaptateurSansNom, a?.features.has("timestamp-query") ? mesures.tempsGpuMesures : mesures.tempsGpuNonExposes, base);
 }
-void describeDevice().then((d) => ($("#device").textContent = mesures.appareil(d)));
-setMotionLevel("normal");
-const started: Promise<Presse | PresseRs> = TS
-  ? import("../presse/lib.ts").then((m) => m.presse({ onDemand: true, effects: ["grain"], motion: "normal", onTimings: (t) => timings.push({ total: t.total, gpu: t.gpu }) }))
-  : import("../presse/rs-host.ts").then((m) => m.presseRs({ onDemand: true }));
-$("#rendu").textContent = TS ? mesures.renduMoteurTypescriptDePresseComparaison : mesures.renduPresseRsCeluiDeCarnet;
-void started.then((x) => {
-  p = x;
-  if (TS) pts = x as Presse;
-  if (!x.engine) {
-    status.textContent = mesures.renduDeSecours;
-    for (const b of document.querySelectorAll<HTMLButtonElement>("#run-all, #run-battery, #run-paper")) b.disabled = true;
-    return;
-  }
-  const button = $<HTMLButtonElement>("#run-paper");
-  button.hidden = TS;
-  button.onclick = async () => {
-    if (!("measurePaper" in x)) return;
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
-    buttons.forEach((b) => (b.disabled = true));
-    paperReport = undefined;
-    rows.length = 0;
-    tbody.replaceChildren();
-    status.textContent = mesures.gpuEnCours;
-    try {
-      const { paperBench } = await import("./paper-bench.ts");
-      paperReport = await paperBench(x);
-      for (const r of paperReport.results) {
-        show({
-          test: r.scene,
-          fps: r.fps,
-          p95: r.frameP95Ms,
-          jank: r.jankPercent,
-          gpu: r.gpuP95Ms,
-          scale: governorState().scale,
-          verdict: (r.gpuP95Ms ?? r.queueP95Ms) <= r.budgetMs ? mesures.tenu : mesures.tropLourd,
-          note: mesures.budgetPapier(r.queueP95Ms),
-        });
-      }
-      status.textContent = mesures.testsTermines;
-    } catch (error) {
-      status.textContent = String(error);
-    } finally {
-      buttons.forEach((b) => (b.disabled = false));
+(window as unknown as { __banc: object }).__banc = { runAll, rows, report, get presse() { return p; }, get paper() { return paperReport; } };
+
+if (vaultOnly) {
+  document.querySelectorAll<HTMLElement>("[data-bench-graphics]").forEach(element => { element.hidden = true; });
+  $("#instructions").textContent = mesures.argon2Consignes;
+  $("#device").textContent = mesures.appareil(mesures.ecran(screen.width, screen.height, devicePixelRatio));
+} else startGraphics();
+
+function startGraphics() {
+  void describeDevice().then((d) => ($("#device").textContent = mesures.appareil(d)));
+  setMotionLevel("normal");
+  const started: Promise<Presse | PresseRs> = TS
+    ? import("../presse/lib.ts").then((m) => m.presse({ onDemand: true, effects: ["grain"], motion: "normal", onTimings: (t) => timings.push({ total: t.total, gpu: t.gpu }) }))
+    : import("../presse/rs-host.ts").then((m) => m.presseRs({ onDemand: true }));
+  $("#rendu").textContent = TS ? mesures.renduMoteurTypescriptDePresseComparaison : mesures.renduPresseRsCeluiDeCarnet;
+  void started.then((x) => {
+    p = x;
+    if (TS) pts = x as Presse;
+    if (!x.engine) {
+      if (!measuringArgon2id && !argon2id) status.textContent = mesures.renduDeSecours;
+      for (const b of document.querySelectorAll<HTMLButtonElement>("#run-all, #run-battery, #run-paper")) b.disabled = true;
+      return;
     }
-  };
-  fillSource(20);
-  status.textContent = mesures.pret;
-  (window as unknown as { __banc: object }).__banc = { runAll, rows, presse: x, get paper() { return paperReport; } };
-});
+    const button = $<HTMLButtonElement>("#run-paper");
+    button.hidden = TS;
+    button.onclick = async () => {
+      if (!("measurePaper" in x)) return;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")];
+      buttons.forEach((b) => (b.disabled = true));
+      paperReport = undefined;
+      rows.length = 0;
+      tbody.replaceChildren();
+      status.textContent = mesures.gpuEnCours;
+      try {
+        const { paperBench } = await import("./paper-bench.ts");
+        paperReport = await paperBench(x);
+        for (const r of paperReport.results) {
+          show({
+            test: r.scene,
+            fps: r.fps,
+            p95: r.frameP95Ms,
+            jank: r.jankPercent,
+            gpu: r.gpuP95Ms,
+            scale: governorState().scale,
+            verdict: (r.gpuP95Ms ?? r.queueP95Ms) <= r.budgetMs ? mesures.tenu : mesures.tropLourd,
+            note: mesures.budgetPapier(r.queueP95Ms),
+          });
+        }
+        status.textContent = mesures.testsTermines;
+      } catch (error) {
+        status.textContent = String(error);
+      } finally {
+        buttons.forEach((b) => (b.disabled = false));
+      }
+    };
+    fillSource(20);
+    if (!measuringArgon2id && !argon2id) status.textContent = mesures.pret;
+  });
+}
 
 registerPwa();

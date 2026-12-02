@@ -14,21 +14,32 @@
     <header class="cn-bar">
       <div class="cn-brand"><b>{{pageBanc.banc}}</b><span>{{pageBanc.carnetAndroid}}</span></div>
       <nav class="cn-tools" aria-label="{{pageBanc.actions}}">
-        <button class="cn-btn" id="run-all" type="button">{{pageBanc.lancerLes6Tests}}</button>
-        <button class="cn-btn" id="run-paper" type="button">{{pageBanc.papierGpu}}</button>
-        <button class="cn-btn" id="run-battery" type="button">{{pageBanc.batterie2Min}}</button>
+        <button class="cn-btn" id="run-all" type="button" data-bench-graphics>{{pageBanc.lancerLes6Tests}}</button>
+        <button class="cn-btn" id="run-paper" type="button" data-bench-graphics>{{pageBanc.papierGpu}}</button>
+        <button class="cn-btn" id="run-battery" type="button" data-bench-graphics>{{pageBanc.batterie2Min}}</button>
+        <button class="cn-btn" id="run-argon2" type="button">{{pageBanc.mesurerArgon2}}</button>
         <button class="cn-btn" id="copy" type="button">{{pageBanc.copierLesResultats}}</button>
         <a class="cn-btn" href="./carnet.html">{{pageBanc.retourAuCarnet}}</a>
       </nav>
     </header>
 
-    <p class="bn-lede">
+    <p class="bn-lede" id="instructions">
       {{pageBanc.consignes}}
     </p>
     <p class="bn-device" id="device" data-gl-ignore>{{pageBanc.appareilLecture}}</p>
-    <p class="bn-device" id="rendu" data-gl-ignore>{{pageBanc.renduDemarrage}}</p>
+    <p class="bn-device" id="rendu" data-gl-ignore data-bench-graphics>{{pageBanc.renduDemarrage}}</p>
 
-    <div class="bn-table-wrap">
+    <section class="bn-argon" id="argon2-results" aria-labelledby="argon2-title" data-gl-ignore hidden>
+      <h1 id="argon2-title">{{pageBanc.argon2id}}</h1>
+      <p class="bn-argon-profile" id="argon2-profile"></p>
+      <dl>
+        <div><dt>{{pageBanc.ouverturePhrase}}</dt><dd id="argon2-join"></dd></div>
+        <div><dt>{{pageBanc.creationCoffre}}</dt><dd id="argon2-create"></dd></div>
+        <div><dt>{{pageBanc.memoireLineaire}}</dt><dd id="argon2-memory"></dd></div>
+      </dl>
+    </section>
+
+    <div class="bn-table-wrap" data-bench-graphics>
       <table class="bn-table" aria-describedby="device">
         <thead>
           <tr>
@@ -46,7 +57,7 @@
     </div>
     <p class="bn-status" id="status" role="status" aria-live="polite" data-gl-ignore></p>
 
-    <section class="bn-stage" aria-label="{{pageBanc.sceneDuTest}}">
+    <section class="bn-stage" aria-label="{{pageBanc.sceneDuTest}}" data-bench-graphics>
       <div class="bn-col">
         <p class="cn-label">{{pageBanc.jourDeDepart}}</p>
         <ol class="cn-log" id="src"></ol>

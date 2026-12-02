@@ -514,7 +514,9 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       et jonction au coffre courant après rotation. Le relais annule les invitations des anciennes générations.
 - [x] Appairage depuis l’application de bureau, dans les deux sens avec le navigateur. Les appareils comparent
       le code et récupèrent le trousseau courant, les notes et les photos après rotation.
-- [ ] Mesures Argon2id au banc
+- [x] Banc Argon2id P1 dans `carnet-banc.html?banc=argon2id`. Création du coffre, cinq ouvertures par phrase,
+      mémoire linéaire WebAssembly et export JSON. [Relevé de contrôle Mac](docs/carnet/bench-argon2id.json)
+- [ ] Mesures Argon2id P1 sur le Pixel 7 physique de référence
 - [x] Noms d’appareils dans `meta.devices` et dernière écriture dans Appareils reliés, sur le web et au bureau.
       Un changement de flux conserve le nom et l’historique de l’installation.
 - [x] `Page` vérifie son schéma. Les clients gardent en mémoire le plus haut schéma authentifié, même
