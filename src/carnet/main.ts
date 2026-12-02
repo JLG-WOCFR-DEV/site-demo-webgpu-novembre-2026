@@ -1,6 +1,7 @@
 import { seasonOf } from "./stickers.ts";
 import { revue, appareils, portage, repetitions } from "./textes.ts";
 import { rhythmLabel } from "./repeat.ts";
+import { bindQuietDesk } from "./quiet-desk.ts";
 import { bindBook } from "./book.ts";
 import { bindPaperTurn } from "./paper-turn.ts";
 import { syncDatabases } from "./database-ui.ts";
@@ -534,10 +535,18 @@ function keepSuggestion(s: Suggestion) {
   if (s.kind === "starter") return void keepStarter(s);
   if (s.kind === "prompt") return writePrompt(s);
   const day = spread.querySelector<HTMLElement>(`.cn-ghost[data-sug="${CSS.escape(s.key)}"]`)?.closest<HTMLElement>(".cn-day")?.dataset.day ?? ctx.now;
-  // Le crayon devient encre : les lettres de la ligne partent de la suggestion.
-  // Une répétition gardée est une ligne nouvelle : son identifiant n'existe qu'après l'écriture.
-  if (s.kind === "repeat") act(() => { ctx.from.set(`e:${core.keep(s.key, day)}`, `g:${s.key}`); });
-  else {
+  // Le crayon devient encre : le souvenir et la répétition créent une nouvelle ligne.
+  if (s.kind === "repeat" || s.kind === "yearAgo") {
+    const id = act(() => {
+      const kept = core.keep(s.key, day);
+      ctx.from.set(`e:${kept}`, `g:${s.key}`);
+      return kept;
+    });
+    if (s.kind === "yearAgo") {
+      if (id) spread.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] [data-act="edit"]`)?.focus();
+      return;
+    }
+  } else {
     ctx.from.set(`e:${s.entryId}`, `g:${s.key}`);
     act(() => core.keep(s.key, day));
   }
@@ -619,7 +628,15 @@ async function writeGratitude(s: Suggestion) {
   }
 }
 function dropSuggestion(s: Suggestion) {
+  const block = s.kind === "yearAgo"
+    ? spread.querySelector(`.cn-ghost[data-sug="${CSS.escape(s.key)}"]`)?.closest(".cn-day")
+    : null;
   act(() => core.dismiss(s.key));
+  if (block) {
+    (block.querySelector<HTMLElement>(".cn-memory[open] .cn-ghost") ??
+      block.querySelector<HTMLElement>(".cn-memory summary, :scope > .cn-form input"))?.focus({ preventScroll: true });
+    return;
+  }
   // Écarter passe cette occurrence ; la répétition elle-même s'arrête d'ici, sans passer par les Réglages.
   if (s.kind === "repeat") {
     const notebook = core;
@@ -632,7 +649,7 @@ function dropSuggestion(s: Suggestion) {
   else focusNextGhost();
 }
 function focusNextGhost() {
-  spread.querySelector<HTMLElement>(".cn-ghost")?.focus({ preventScroll: true });
+  spread.querySelector<HTMLElement>(".cn-ghost:not(.cn-memory:not([open]) .cn-ghost)")?.focus({ preventScroll: true });
 }
 
 let reviewPanel: { refresh(): void } | undefined;
@@ -1027,6 +1044,14 @@ const stopTurn = bindPaperTurn(
   step,
   () => Boolean(engine?.fold),
 );
+bindQuietDesk(pageMenu, $("#cn-desk-enter"), $("#cn-desk-exit"), spread, active => {
+  stopTurn();
+  if (active) {
+    decor?.toggleTray(false);
+    decor?.toggleDraw(false);
+  }
+  engine?.relayout?.();
+});
 $("#today").addEventListener("click", () => void openView(ctx.view, today()));
 for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]")) {
   b.addEventListener("click", () => void openView(b.dataset.view as View, ctx.cur));

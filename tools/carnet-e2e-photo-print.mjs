@@ -97,6 +97,7 @@ export async function testPhotoPrint(browser, url) {
       })).violations.map(v => v.id)), []);
     }
     await washi.press("Escape");
+    await page.locator('.cn-photo[data-mount="washi"]:focus').waitFor();
     assert.equal(await exact.evaluate(el => el === document.activeElement), true);
     await page.evaluate(() => window.__carnet.store.flushPages());
     await context.setOffline(true);

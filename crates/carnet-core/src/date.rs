@@ -97,7 +97,11 @@ impl Day {
     /// Règle produit : un 28 février d'une année non bissextile montre aussi le 29 février de
     /// l'année d'avant quand elle en avait un ; un 29 février montre le 28 février d'il y a un an.
     pub fn year_ago(self) -> Vec<Day> {
-        let py = self.y - 1;
+        self.years_ago(1)
+    }
+
+    pub fn years_ago(self, years: u8) -> Vec<Day> {
+        let py = self.y - i32::from(years);
         if self.m == 2 && self.d == 29 {
             return vec![Day { y: py, m: 2, d: 28 }];
         }

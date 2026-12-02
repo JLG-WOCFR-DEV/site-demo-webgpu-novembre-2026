@@ -91,7 +91,14 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
   [Avant](p15/tranche-avant.png), [sur ordinateur](p15/tranche-onglets.png), [sur téléphone](p15/onglets-mobile.png).
 - **B2 « Ce jour-là »** : suggestion `yearAgo` étendue à 2 et 3 ans, regroupée et repliée sous une seule
   ligne au crayon ; humeur et météo de ces jours en marge.
+  **Livré.** Une seule ligne repliée dans les vues Jour et Semaine ouvre les dates qui ont un souvenir.
+  Les entrées gardent leurs actions, et les jours qui contiennent uniquement une humeur ou une météo
+  restent consultables. Le 28 février retrouve le 29 d’une année bissextile dans la fenêtre de trois ans.
+  [Page avant](p15/ce-jour-la-avant.png), [marge ouverte](p15/ce-jour-la.png).
 - **B3 Bureau dégagé** : raccourci et entrée de menu ; interface masquée, Échap pour revenir.
+  **Livré.** Le menu de la page et Alt+Maj+J ouvrent le mode. Échap ou le bouton de sortie ramène
+  l’interface. Le plein écran natif est utilisé quand le navigateur l’autorise.
+  [Page avant](p15/bureau-avant.png), [bureau dégagé](p15/bureau-degage.png).
 
 ### Lot C — Matières (3 sessions) — **réservé à Neon, voir § 4**
 - **C1 Dorure** : matière `data-gl-mat="dorure"` (or, cuivre, argent) pour les titres de mois, les étoiles

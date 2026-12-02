@@ -38,7 +38,17 @@ impl Notebook {
 
     /// L'humeur d'un jour (0 : pas notée).
     pub fn mood(&self, day: Day) -> u8 {
-        self.moods(day, day).first().map(|m| m.1).unwrap_or(0)
+        let t = self.read_txn();
+        let Some(Out::YMap(all)) = self.meta_ref().get(&t, "moods") else {
+            return 0;
+        };
+        match all.get(&t, day.to_string().as_str()) {
+            Some(Out::Any(Any::Number(n))) => n
+                .as_f64()
+                .filter(|n| (1.0..=5.0).contains(n))
+                .unwrap_or(0.0) as u8,
+            _ => 0,
+        }
     }
 
     /// Les humeurs notées entre deux jours (inclus), dans l'ordre.

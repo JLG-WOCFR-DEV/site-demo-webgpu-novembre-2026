@@ -65,8 +65,28 @@ impl Notebook {
         })
     }
 
+    pub fn weather_on(&self, day: Day) -> Option<Weather> {
+        let t = self.read_txn();
+        let Out::YMap(all) = self.meta_ref().get(&t, "weather")? else {
+            return None;
+        };
+        let Out::Any(value) = all.get(&t, day.to_string().as_str())? else {
+            return None;
+        };
+        let (code, max, min) = read(&value)?;
+        Some(Weather {
+            day,
+            code,
+            max,
+            min,
+        })
+    }
+
     /// La météo notée entre deux jours (inclus).
     pub fn weather(&self, from: Day, to: Day) -> Vec<Weather> {
+        if from == to {
+            return self.weather_on(from).into_iter().collect();
+        }
         let t = self.read_txn();
         let Some(Out::YMap(all)) = self.meta_ref().get(&t, "weather") else {
             return Vec::new();

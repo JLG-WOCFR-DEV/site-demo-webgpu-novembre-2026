@@ -450,6 +450,8 @@ export const photos = {
 } as const;
 
 export const navigation = {
+  bureauDegage: "Bureau dégagé",
+  quitterBureauDegage: "Quitter le bureau dégagé",
   moisDeLAnnee: (annee: string) => `Mois de l’année ${annee}`,
   feuilleterAvant: "Feuilleter vers la page précédente",
   feuilleterApres: "Feuilleter vers la page suivante",
@@ -938,6 +940,11 @@ export const pages = {
   humeurDuJour: "Humeur du jour",
   humeurDuMois: (humeur: string, nombre: number) => `humeur : ${humeur} · ${nombreFr(nombre)} jour${pluriel(nombre)} noté${pluriel(nombre)}`,
   ilYAUnAn: "il y a un an",
+  ilYADesAns: (n: number) => `il y a ${nombreFr(n)} ans`,
+  ceJourLa: "Ce jour-là",
+  ceJourLaDates: (n: number) => `${nombreFr(n)} date${pluriel(n)}`,
+  ouvrirSouvenir: (date: string) => `Ouvrir le ${date}`,
+  humeurSouvenir: (humeur: string) => `Humeur : ${humeur}`,
   index: "Index",
   intentionDuMois: "Intention du mois…",
   intentionPour: (mois: string) => `Intention de ${mois}`,

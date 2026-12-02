@@ -228,14 +228,16 @@ fn year_ago_on_leap_days_and_dismiss() {
         )
         .unwrap();
     let v = nb.day_view(d("2025-02-28"), d("2025-02-28"), 5);
-    assert_eq!(v.suggestions.len(), 1);
-    assert_eq!(v.suggestions[0].kind, SuggestionKind::YearAgo);
-    assert_eq!(v.suggestions[0].entry_id, leap);
-    let note = nb.keep(&v.suggestions[0].key, d("2025-02-28")).unwrap();
+    assert_eq!(v.memories[0].suggestions.len(), 1);
+    assert_eq!(v.memories[0].suggestions[0].kind, SuggestionKind::YearAgo);
+    assert_eq!(v.memories[0].suggestions[0].entry_id, leap);
+    let note = nb
+        .keep(&v.memories[0].suggestions[0].key, d("2025-02-28"))
+        .unwrap();
     assert_eq!(nb.get(&note).unwrap().text, "Il y a un an : Neige");
     assert!(nb
         .day_view(d("2025-02-28"), d("2025-02-28"), 5)
-        .suggestions
+        .memories
         .is_empty());
     // Écartée sur un jour, toujours proposée sur un autre (la clé porte le jour).
     nb.add(
@@ -246,14 +248,70 @@ fn year_ago_on_leap_days_and_dismiss() {
         },
     )
     .unwrap();
-    let k = nb.day_view(d("2025-03-01"), d("2025-03-01"), 5).suggestions[0]
+    let k = nb.day_view(d("2025-03-01"), d("2025-03-01"), 5).memories[0].suggestions[0]
         .key
         .clone();
     nb.dismiss(&k).unwrap();
     assert!(nb
         .day_view(d("2025-03-01"), d("2025-03-01"), 5)
-        .suggestions
+        .memories
         .is_empty());
+}
+
+#[test]
+fn three_anniversaries_keep_notes_and_recorded_context_separate() {
+    let c = clock(0.0);
+    let mut nb = notebook(1, &c);
+    let target = d("2026-02-28");
+    let dates = ["2025-02-28", "2024-02-29", "2023-02-28", "2022-02-28"];
+    for when in dates {
+        nb.add(
+            Place::day(d(when)),
+            NewEntry {
+                text: when.into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    }
+    nb.add(Place::day(d("2024-02-28")), task("pas un souvenir"))
+        .unwrap();
+    nb.set_mood(d("2024-02-28"), 4).unwrap();
+    nb.set_weather(
+        carnet_core::Weather {
+            day: d("2024-02-28"),
+            code: 63,
+            min: 4.0,
+            max: 12.0,
+        },
+        target,
+    )
+    .unwrap();
+    let view = nb.day_view(target, target, 0);
+    assert_eq!(view.suggestion_count, 0);
+    assert_eq!(
+        view.memories
+            .iter()
+            .map(|m| (m.day.to_string(), m.years_ago))
+            .collect::<Vec<_>>(),
+        [
+            ("2025-02-28".into(), 1),
+            ("2024-02-28".into(), 2),
+            ("2024-02-29".into(), 2),
+            ("2023-02-28".into(), 3)
+        ]
+    );
+    let meteo = &view.memories[1];
+    assert!(meteo.suggestions.is_empty());
+    assert_eq!(meteo.mood, 4);
+    assert_eq!(meteo.weather.as_ref().unwrap().code, 63);
+    let key = &view.memories[2].suggestions[0].key;
+    let id = nb.keep(key, target).unwrap();
+    assert_eq!(nb.get(&id).unwrap().text, "Il y a 2 ans : 2024-02-29");
+    assert!(nb.keep(key, target).is_err());
+    let week = nb.week_view(target, target);
+    let near = week.days.iter().find(|day| day.day == target).unwrap();
+    assert_eq!(near.memories.len(), 3);
 }
 
 #[test]

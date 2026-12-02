@@ -395,7 +395,8 @@ impl Desk {
                 }),
             ));
         }
-        for suggestion in view.suggestions {
+        let memories = view.memories.into_iter().flat_map(|memory| memory.suggestions);
+        for suggestion in view.suggestions.into_iter().chain(memories) {
             let label = match &suggestion.time {
                 Some(t) => format!("○  {t} · {}", suggestion.text),
                 None => format!("○  {}", suggestion.text),

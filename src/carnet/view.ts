@@ -23,7 +23,7 @@ import { blocs, commun, deplacement, nombreFr, pages } from "./textes.ts";
 import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from "./bullet-key.ts";
 import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
-import type { TrackerRow, CollectionView, Core, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
+import type { TrackerRow, CollectionView, Core, DayMemory, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
 import { moodName, yearMode } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
 import { describe, skyIcon } from "./weather.ts";
@@ -289,7 +289,10 @@ function sourceOf(s: Suggestion, day: Day) {
   if (s.kind === "gratitude") return pages.sourceGratitude;
   if (s.kind === "starter") return pages.amorce;
   if (s.kind === "plan") return pages.prevuCeMois;
-  if (s.kind === "yearAgo") return pages.ilYAUnAn;
+  if (s.kind === "yearAgo") {
+    const years = Number(day.slice(0, 4)) - Number(s.from.day?.slice(0, 4));
+    return years > 1 ? pages.ilYADesAns(years) : pages.ilYAUnAn;
+  }
   if (s.kind === "monthCarry") return pages.moisDernier;
   const from = s.from.day;
   if (!from) return pages.reportee;
@@ -297,7 +300,7 @@ function sourceOf(s: Suggestion, day: Day) {
   return n === 1 ? pages.reporteeDhier : pages.reporteeDepuis(n);
 }
 
-function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
+function ghostSpec(s: Suggestion, day: Day, signs: Sign[], showSource = true): RowSpec {
   const key = `g:${s.key}`;
   const question = s.kind === "prompt" || s.kind === "gratitude";
   return {
@@ -314,7 +317,8 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       t.dataset.glText = "";
       t.dataset.glMorphId = key;
       t.dataset.glMat = "crayon";
-      body.append(t, el("span", "cn-src", sourceOf(s, day)));
+      body.append(t);
+      if (showSource) body.append(el("span", "cn-src", sourceOf(s, day)));
       const ops = el("span", "cn-gops");
       const k = el("button", "cn-gbtn cn-keep", question ? pages.ecrire : pages.garder);
       k.type = "button";
@@ -336,13 +340,93 @@ function ghostSpec(s: Suggestion, day: Day, signs: Sign[]): RowSpec {
       li.setAttribute("aria-label", question ? pages.commandesQuestion(sourceOf(s, day), s.text) : pages.commandesSuggestion(s.time ? `${s.time} · ${s.text}` : s.text));
       const src = li.querySelector(".cn-src")!;
       const source = sourceOf(s, day);
-      if (src.textContent !== source) src.textContent = source;
+      if (src && src.textContent !== source) src.textContent = source;
     },
   };
 }
 
 /* ───── Blocs ───── */
 const DAY_PREVIEW = 5;
+
+const memoryDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
+
+function dayMemories(sec: HTMLElement, v: DayView, signs: Sign[], sugIndex: Map<string, Suggestion>) {
+  let details = sec.querySelector<HTMLDetailsElement>(":scope > .cn-memory");
+  if (!v.memories.length) {
+    details?.remove();
+    return;
+  }
+  if (!details) {
+    details = el("details", "cn-memory");
+    const summary = el("summary", "cn-memory-label");
+    summary.append(el("span", "", pages.ceJourLa), el("span", "cn-memory-count"));
+    details.append(summary, el("div", "cn-memory-days"));
+    sec.querySelector(":scope > .cn-form")!.before(details);
+  }
+  const count = details.querySelector(".cn-memory-count")!;
+  const label = pages.ceJourLaDates(v.memories.length);
+  if (count.textContent !== label) count.textContent = label;
+  const panel = details;
+  const list = panel.querySelector<HTMLElement>(".cn-memory-days")!;
+  const populate = () => {
+    if (!panel.isConnected) return;
+    if (!panel.open) {
+      // Presse doit relire la page après le retrait des lignes du volet.
+      if (list.childElementCount) list.replaceChildren();
+      for (const memory of v.memories) {
+        for (const suggestion of memory.suggestions) sugIndex.delete(suggestion.key);
+      }
+      return;
+    }
+    const existing = new Map([...list.querySelectorAll<HTMLElement>("[data-memory-day]")].map(el => [el.dataset.memoryDay, el]));
+    v.memories.forEach((memory, i) => {
+      const row = existing.get(memory.day) ?? memoryGroup(memory);
+      existing.delete(memory.day);
+      if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+      const info = row.querySelector<HTMLElement>(".cn-memory-info")!;
+      const mood = memory.mood ? pages.humeurSouvenir(moodName(memory.mood)) : "";
+      const w = memory.weather;
+      const signature = JSON.stringify([mood, w]);
+      if (info.dataset.signature !== signature) {
+        info.dataset.signature = signature;
+        info.replaceChildren();
+        if (mood) info.append(el("span", "cn-memory-mood", mood));
+        if (w) {
+          const conditions = describe(w.code);
+          const badge = el("span", "cn-wx cn-memory-weather");
+          badge.dataset.glIgnore = "";
+          badge.setAttribute("role", "img");
+          badge.setAttribute("aria-label", pages.temperatures("", conditions.label, Math.round(w.max), Math.round(w.min)));
+          badge.innerHTML = `${skyIcon(conditions.sky)}<span>${Math.round(w.max)}° <small>${Math.round(w.min)}°</small></span>`;
+          info.append(badge);
+        }
+      }
+      const entries = row.querySelector<HTMLOListElement>("ol")!;
+      entries.hidden = !memory.suggestions.length;
+      for (const suggestion of memory.suggestions) sugIndex.set(suggestion.key, suggestion);
+      syncList(entries, memory.suggestions.map(s => ghostSpec(s, v.day, signs, false)));
+    });
+    for (const row of existing.values()) row.remove();
+  };
+  panel.ontoggle = populate;
+  populate();
+}
+
+function memoryGroup(memory: DayMemory) {
+  const section = el("div", "cn-memory-day");
+  section.dataset.memoryDay = memory.day;
+  const head = el("div", "cn-memory-head");
+  const date = memoryDate.format(parseDay(memory.day));
+  const open = el("button", "cn-link", date);
+  open.type = "button";
+  open.dataset.open = memory.day;
+  open.setAttribute("aria-label", pages.ouvrirSouvenir(date));
+  const age = memory.yearsAgo === 1 ? pages.ilYAUnAn : pages.ilYADesAns(memory.yearsAgo);
+  head.append(open, el("span", "cn-memory-age", age));
+  const info = el("div", "cn-memory-info");
+  section.append(head, info, el("ol", "cn-log"));
+  return section;
+}
 
 function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<string, Suggestion>, big = false) {
   const k = v.day;
@@ -451,8 +535,9 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
     });
   }
   syncList(sec.querySelector("ol")!, specs);
+  dayMemories(sec, v, ctx.signs, sugIndex);
   // Pages vides (P7-L1) : un jour à venir sans rien prend moins de place ; un jour passé le dit au crayon.
-  const empty = !specs.length;
+  const empty = !specs.length && !v.memories.length;
   sec.classList.toggle("is-empty", empty);
   sec.classList.toggle("is-past-empty", empty && !big && k < ctx.now);
   if (!big && empty && k < ctx.now) input.placeholder = pages.rienDeNote;

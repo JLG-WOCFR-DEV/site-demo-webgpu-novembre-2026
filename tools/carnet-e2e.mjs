@@ -12,6 +12,8 @@ import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
+import { testQuietDesk } from "./carnet-e2e-desk.mjs";
+import { testMemories } from "./carnet-e2e-memory.mjs";
 import { testBook } from "./carnet-e2e-book.mjs";
 import { testPhotoPrint } from "./carnet-e2e-photo-print.mjs";
 import { testStamps } from "./carnet-e2e-stamps.mjs";
@@ -1468,6 +1470,10 @@ await step("tampons : pose, date, rotation, retrait, annulation et reprise hors 
 await step("tirages : EXIF, date du fichier, fixation, déplacement et reprise hors ligne", () => testPhotoPrint(b, url));
 
 await step("tranche du carnet : douze onglets, gestes, mouvement réduit et reprise hors ligne", () => testBook(b, url));
+
+await step("Ce jour-là : trois ans, jour bissextile, humeur, météo et reprise hors ligne", () => testMemories(b, url));
+
+await step("bureau dégagé : plein écran, écriture, navigation clavier et sortie tactile", () => testQuietDesk(b, url));
 
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });

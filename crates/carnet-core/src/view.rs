@@ -3,11 +3,14 @@
 //! Une entrée a une seule identité ; les vues la placent. Un jour quitté par migration montre la
 //! ligne « > » à partir de `trail` (le rituel du bullet journal), avec le texte vivant de l'entrée.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 
 use crate::date::{Day, Month};
 use crate::notebook::{Entry, Error, Kind, NewEntry, Notebook, Place, Scope, State};
 use crate::recurrence::Every;
+use crate::weather::Weather;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,12 +51,23 @@ pub struct Suggestion {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DayMemory {
+    pub day: Day,
+    pub years_ago: u8,
+    pub mood: u8,
+    pub weather: Option<Weather>,
+    pub suggestions: Vec<Suggestion>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DayView {
     pub day: Day,
     pub suggestion_count: usize,
     pub lines: Vec<Line>,
     pub departed: Vec<Line>,
     pub suggestions: Vec<Suggestion>,
+    pub memories: Vec<DayMemory>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -154,8 +168,13 @@ impl Notebook {
             .collect()
     }
 
-    fn suggestions_for(&self, live: &[Entry], d: Day, today: Day) -> Vec<Suggestion> {
-        let dismissed: std::collections::HashSet<String> = self.dismissed().into_iter().collect();
+    fn suggestions_for(
+        &self,
+        live: &[Entry],
+        d: Day,
+        today: Day,
+        dismissed: &HashSet<String>,
+    ) -> Vec<Suggestion> {
         let mut out = Vec::new();
         let mk = |key: String, kind: SuggestionKind, e: &Entry| Suggestion {
             key,
@@ -219,19 +238,53 @@ impl Notebook {
                     .map(|e| mk(format!("carry:{}", e.id), SuggestionKind::Carry, e)),
             );
         }
-        // Il y a un an.
-        let ago = d.year_ago();
-        let mut olds: Vec<&Entry> = live
-            .iter()
-            .filter(|e| e.place.scope == Scope::Day && e.kind != Kind::Task)
-            .filter(|e| e.place.day.is_some_and(|x| ago.contains(&x)))
-            .collect();
-        olds.sort_by(|a, b| by_time(a, b));
-        out.extend(
-            olds.into_iter()
-                .map(|e| mk(format!("otd:{}:{d}", e.id), SuggestionKind::YearAgo, e)),
-        );
         out.retain(|s| !dismissed.contains(&s.key));
+        out
+    }
+
+    fn memories_for(
+        &self,
+        live: &[Entry],
+        d: Day,
+        today: Day,
+        dismissed: &HashSet<String>,
+    ) -> Vec<DayMemory> {
+        let mut out = Vec::new();
+        for years in 1..=3 {
+            for day in d.years_ago(years).into_iter().filter(|day| *day <= today) {
+                let mut entries: Vec<_> = live
+                    .iter()
+                    .filter(|e| e.place == Place::day(day) && e.kind != Kind::Task)
+                    .collect();
+                entries.sort_by(|a, b| by_time(a, b));
+                let suggestions = entries
+                    .into_iter()
+                    .filter_map(|e| {
+                        let key = format!("otd:{}:{d}", e.id);
+                        (!dismissed.contains(&key)).then(|| Suggestion {
+                            key,
+                            kind: SuggestionKind::YearAgo,
+                            entry_id: e.id.clone(),
+                            text: e.text.clone(),
+                            entry_kind: e.kind,
+                            time: e.time.clone(),
+                            from: e.place.clone(),
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                let mood = self.mood(day);
+                let weather = self.weather_on(day);
+                if mood != 0 || weather.is_some() || !suggestions.is_empty() {
+                    out.push(DayMemory {
+                        day,
+                        years_ago: years,
+                        mood,
+                        weather,
+                        suggestions,
+                    });
+                }
+            }
+        }
         out
     }
 
@@ -243,7 +296,8 @@ impl Notebook {
         let here = Place::day(d);
         let mut v: Vec<Entry> = live.iter().filter(|e| e.place == here).cloned().collect();
         sort_day(&mut v);
-        let mut suggestions = self.suggestions_for(live, d, today);
+        let dismissed = self.dismissed().into_iter().collect();
+        let mut suggestions = self.suggestions_for(live, d, today, &dismissed);
         let suggestion_count = suggestions.len();
         suggestions.truncate(limit);
         DayView {
@@ -252,6 +306,7 @@ impl Notebook {
             lines: v.iter().map(line).collect(),
             departed: departed(live, &here),
             suggestions,
+            memories: self.memories_for(live, d, today, &dismissed),
         }
     }
 
@@ -427,14 +482,38 @@ impl Notebook {
                 self.migrate(&id, Place::day(day))?;
                 id
             }
-            "otd" => self.add(
-                Place::day(day),
-                NewEntry {
-                    kind: Some(Kind::Note),
-                    text: format!("Il y a un an : {}", e.text),
-                    ..Default::default()
-                },
-            )?,
+            "otd" => {
+                let years = (1..=3).find(|years| {
+                    e.place.scope == Scope::Day
+                        && e.kind != Kind::Task
+                        && e.deleted_at.is_none()
+                        && e.place
+                            .day
+                            .is_some_and(|from| day.years_ago(*years).contains(&from))
+                });
+                let Some(years) =
+                    years.filter(|_| parts.next().is_some_and(|value| value.parse() == Ok(day)))
+                else {
+                    return Err(Error::Invalid("Souvenir indisponible".into()));
+                };
+                if self.is_dismissed(key) {
+                    return Err(Error::Invalid("Souvenir indisponible".into()));
+                }
+                let age = if years == 1 {
+                    "un an".to_string()
+                } else {
+                    format!("{years} ans")
+                };
+                self.add_occurrence(
+                    key,
+                    Place::day(day),
+                    NewEntry {
+                        kind: Some(Kind::Note),
+                        text: format!("Il y a {age} : {}", e.text),
+                        ..Default::default()
+                    },
+                )?
+            }
             "mcarry" => {
                 let m: Month = parts
                     .next()
