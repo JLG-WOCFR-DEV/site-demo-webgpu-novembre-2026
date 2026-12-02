@@ -88,19 +88,27 @@ export async function testPageTurn(browser, url) {
     await finished(page);
     assert.equal(await page.evaluate(() => window.__carnet.ctx.cur), "2032-05-11", "le geste annulé rend la feuille");
 
-    await touch("touchStart", x, y);
-    await touch("touchMove", x - 12, y - 64);
-    await touch("touchEnd");
-    assert.equal(await sheet(page).count(), 0, "le doigt peut défiler dans la page");
-    assert.equal(await page.evaluate(() => window.__carnet.ctx.cur), "2032-05-11");
-
-    const box = await block.locator("input").boundingBox();
+    const input = block.locator("input");
+    await input.scrollIntoViewIfNeeded();
+    const box = await input.boundingBox();
     const cursor = { x: box.x + box.width - 20, y: box.y + box.height / 2 };
+    await input.evaluate(el => document.addEventListener("pointerdown", ev => {
+      window.swipeStartedInInput = ev.target === el;
+    }, { capture: true, once: true }));
     await touch("touchStart", cursor.x, cursor.y);
     await touch("touchMove", cursor.x - 115, cursor.y);
     await touch("touchMove", cursor.x - 210, cursor.y);
     await touch("touchEnd");
+    assert.equal(await page.evaluate(() => window.swipeStartedInInput), true);
     assert.equal(await sheet(page).count(), 0, "la saisie garde le geste qui commence dans un champ");
+    assert.equal(await page.evaluate(() => window.__carnet.ctx.cur), "2032-05-11");
+
+    const after = await block.boundingBox();
+    const scrollY = after.y + 25;
+    await touch("touchStart", x, scrollY);
+    await touch("touchMove", x - 12, scrollY - 64);
+    await touch("touchEnd");
+    assert.equal(await sheet(page).count(), 0, "le doigt peut défiler dans la page");
     assert.equal(await page.evaluate(() => window.__carnet.ctx.cur), "2032-05-11");
   } finally { await phone.close(); }
 }
