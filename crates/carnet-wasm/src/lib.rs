@@ -701,6 +701,11 @@ impl CarnetPage {
         self.p.encode_state()
     }
 
+    #[wasm_bindgen(js_name = hasPending)]
+    pub fn has_pending(&self) -> bool {
+        self.p.has_pending()
+    }
+
     #[wasm_bindgen(js_name = isEmpty)]
     pub fn is_empty(&self) -> bool {
         self.p.is_empty()

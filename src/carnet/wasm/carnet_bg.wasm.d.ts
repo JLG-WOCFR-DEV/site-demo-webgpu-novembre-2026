@@ -96,6 +96,7 @@ export const carnetpage_addWashi: (a: number, b: number, c: number, d: number, e
 export const carnetpage_apply: (a: number, b: any) => [number, number];
 export const carnetpage_deleteItem: (a: number, b: number, c: number) => [number, number];
 export const carnetpage_encodeState: (a: number) => [number, number];
+export const carnetpage_hasPending: (a: number) => number;
 export const carnetpage_isEmpty: (a: number) => number;
 export const carnetpage_items: (a: number) => [number, number, number];
 export const carnetpage_media: (a: number) => [number, number];

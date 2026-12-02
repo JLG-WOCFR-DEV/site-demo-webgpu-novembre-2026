@@ -12,12 +12,11 @@ use anyhow::{Context, Result, bail, ensure};
 use carnet_core::{Notebook, Page};
 use carnet_sync::{
     Error,
-    codec::{Docs, decode_batch},
+    codec::Docs,
     device::{
         Ack, Device, JournalRead, Paths, Replica, hex, join_from_snapshots, read_metas, unhex,
         unseq,
     },
-    envelope::{self, Kind, ctx_stream},
     keys::{Id, RootKey},
     store::{MemStore, Put, Store as _},
 };
@@ -222,22 +221,11 @@ pub fn run(path: &Path) -> Result<(usize, usize)> {
             revision = save(&mut store, &revision, &dev, transferred)?;
             transferred = &[];
             let put = relay.put(&path, &bytes)?;
-            if let Put::Exists(existing) = &put
-                && existing != &bytes
+            if dev
+                .ack_verified(put, &mut Random)
+                .context("Conflit de journal illisible. Le lot reste en attente.")?
+                == Ack::Done
             {
-                // Une place indisponible ne prouve pas qu'un autre écrivain utilise ce flux.
-                let seq = dev.inflight.as_ref().context("Lot introuvable")?.seq;
-                let plain = envelope::open(
-                    &dev.keys,
-                    Kind::Entry,
-                    &dev.nb,
-                    &ctx_stream(&dev.stream, seq),
-                    existing,
-                )
-                .context("Entrée en conflit illisible. Le lot reste en attente.")?;
-                decode_batch(&plain)?;
-            }
-            if dev.ack(put, &mut Random) == Ack::Done {
                 sent += 1;
             }
             revision = save(&mut store, &revision, &dev, &[])?;

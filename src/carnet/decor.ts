@@ -218,6 +218,13 @@ export class Decor {
     this.placeTools();
   }
 
+  /** Une photo référencée peut arriver après sa page. */
+  mediaRestored(sha: string) {
+    for (const print of this.root.querySelectorAll<HTMLButtonElement>(`.cn-photo[data-sha="${CSS.escape(sha)}"]`)) {
+      if (!print.querySelector("img[src]")) this.loadPhoto(print, sha);
+    }
+  }
+
   private layer(block: HTMLElement) {
     let layer = block.querySelector<HTMLElement>(":scope > .cn-decor");
     if (!layer) {
@@ -342,6 +349,7 @@ export class Decor {
       print.className = "cn-sticker cn-photo";
       print.dataset.id = it.id;
       print.dataset.key = key;
+      print.dataset.sha = it.sha;
       print.addEventListener("click", ev => {
         this.select(key, it.id);
         if (ev.detail === 0) this.tools.querySelector<HTMLButtonElement>(".cn-photo-mount [aria-pressed=true]")?.focus();
@@ -362,14 +370,7 @@ export class Decor {
       mount.setAttribute("aria-hidden", "true");
       print.append(img, caption, mount);
       layer.append(print);
-      const element = print;
-      void mediaUrl(it.sha).then(url => {
-        if (url) img.src = url;
-        else {
-          element.classList.add("is-missing");
-          element.setAttribute("aria-label", dessin.manipulerPhoto(`${date.label}. ${photos.photoAbsente}`));
-        }
-      });
+      this.loadPhoto(print, it.sha);
     }
     const mount = it.washi ? "washi" : "coins";
     if (print.dataset.mount !== mount) {
@@ -385,6 +386,20 @@ export class Decor {
       --photo-x:${px(size.imageX)};--photo-y:${px(size.imageY)};--photo-w:${px(size.imgWidth)};--photo-h:${px(size.imgHeight)};
       --photo-caption:${px(size.captionY)};--photo-type:${px(9)}`;
     print.classList.toggle("is-selected", this.selected?.id === it.id);
+  }
+
+  private loadPhoto(print: HTMLButtonElement, sha: string) {
+    const img = print.querySelector("img")!;
+    void mediaUrl(sha).then(url => {
+      if (url) {
+        img.src = url;
+        print.classList.remove("is-missing");
+        print.setAttribute("aria-label", dessin.manipulerPhoto(print.title));
+      } else if (!img.hasAttribute("src")) {
+        print.classList.add("is-missing");
+        print.setAttribute("aria-label", dessin.manipulerPhoto(`${print.title}. ${photos.photoAbsente}`));
+      }
+    });
   }
 
   private syncStroke(ink: SVGSVGElement, it: StrokeItem, w: number) {

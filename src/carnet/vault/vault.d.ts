@@ -1,6 +1,31 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export class Journal {
+    free(): void;
+    [Symbol.dispose](): void;
+    acknowledge(created: boolean, bytes: Uint8Array | number[], random: Uint8Array | number[]): boolean;
+    confirm(pending: string): string;
+    covered(receipt: string): boolean;
+    encode(): Uint8Array;
+    hasOutgoing(): boolean;
+    mediaPath(sha: Uint8Array | number[]): string;
+    meta(path: string, bytes: Uint8Array | number[]): void;
+    constructor(nb: Uint8Array | number[], root: Uint8Array | number[], saved: Uint8Array | number[], random: Uint8Array | number[]);
+    newerSchema(schema: number): boolean;
+    openMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[]): Uint8Array;
+    plan(listing: string): string;
+    prepare(random: Uint8Array | number[]): Array<any>;
+    queue(doc: string, bytes: Uint8Array | number[]): void;
+    read(path: string, bytes: Uint8Array | number[]): Array<any>;
+    reconcile(own: string, random: Uint8Array | number[]): void;
+    sealMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[], random: Uint8Array | number[]): Uint8Array;
+    snapshot(path: string, bytes: Uint8Array | number[]): Array<any> | undefined;
+    snapshots(): string;
+    stream(): string;
+    withheld(): boolean;
+}
+
 export function createLink(nb: Uint8Array | number[], phrase: string, random: Uint8Array | number[]): string;
 
 export function dataToken(nb: Uint8Array | number[], root: Uint8Array | number[]): string;
@@ -34,16 +59,39 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_journal_free: (a: number, b: number) => void;
     readonly createLink: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly dataToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly isSealed: (a: number, b: number) => number;
     readonly joinToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly journal_acknowledge: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly journal_confirm: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly journal_covered: (a: number, b: number, c: number) => number;
+    readonly journal_encode: (a: number) => [number, number];
+    readonly journal_hasOutgoing: (a: number) => number;
+    readonly journal_mediaPath: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly journal_meta: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly journal_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly journal_newerSchema: (a: number, b: number) => number;
+    readonly journal_openMedia: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly journal_plan: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly journal_prepare: (a: number, b: number, c: number) => [number, number, number];
+    readonly journal_queue: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly journal_read: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly journal_reconcile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly journal_sealMedia: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly journal_snapshot: (a: number, b: number, c: number, d: number, e: number) => any;
+    readonly journal_snapshots: (a: number) => [number, number];
+    readonly journal_stream: (a: number) => [number, number];
+    readonly journal_withheld: (a: number) => number;
     readonly openBackup: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly phraseBits: (a: number, b: number) => number;
     readonly recoveryToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly sealBackup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly syncArchive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly unlockLink: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

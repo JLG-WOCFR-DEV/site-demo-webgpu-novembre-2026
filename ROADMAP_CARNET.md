@@ -497,10 +497,13 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       Deux arrêts forcés de Chromium, essais SQLite d'annulation et de reprise.
 - [x] Tour incrémental explicite sur le bureau sous le verrou P13. Reprise d'un envoi après perte de
       l'accusé, lecture du journal et rattrapage des médias vérifiés avec le relais local.
+- [x] Pilote WebAssembly relié aux transactions IndexedDB et au verrou d'envoi. Le mode d'essai `?sync=journal`
+      échange notes et photos avec le bureau. La CI locale vérifie le rechargement après perte de l'accusé
+      et l'affichage d'une photo arrivée après sa page.
 - [ ] **[produit]** Hébergement : relais Carnet (recommandé) ou stockage personnel à création conditionnelle ; quotas
       et modèle économique
-- [ ] Liaison wasm, hôte TypeScript (origine des mises à jour dans `Store`, verrou d'envoyeur, transactions `strict`,
-      file et attente persistées), relais, appairage X25519, interface, mesures Argon2id au banc
+- [ ] Migration depuis P13, rotation de bout en bout, publication et troncature des instantanés
+- [ ] Appairage X25519, interface, mesures Argon2id au banc
 - [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
 
 #### P4b — avancement

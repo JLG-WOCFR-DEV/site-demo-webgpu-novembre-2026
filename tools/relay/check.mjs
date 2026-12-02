@@ -309,6 +309,114 @@ try {
   }, { bytes: [...await readFile(recoveredFile)], photoSha });
   assert.deepEqual(verified, { notes: 1, photo: true });
   console.log("OK · journal P6 natif, accusé perdu, mêmes octets renvoyés, note reçue une seule fois et média réessayé.");
+
+  const mediaRoute = "**/sync/*/media/*";
+  await app.route(mediaRoute, route => route.request().method() === "GET"
+    ? route.fulfill({ status: 404 }) : route.continue());
+  await app.goto(origin + "/carnet.html?sync=journal");
+  await app.waitForFunction(() => window.__carnet?.core.all().some(e => e.text === "Une note transmise par le journal"));
+  const settleWeb = () => app.evaluate(() => navigator.locks.request("carnet:sync", () => {}));
+  await settleWeb();
+  const missingPhoto = await app.locator(".cn-photo.is-missing").first().elementHandle();
+  await missingPhoto.focus();
+  await app.unroute(mediaRoute);
+  const syncWeb = () => app.evaluate(async () => {
+    const { exchangeJournal } = await import("/src/carnet/device-sync.ts");
+    return exchangeJournal(window.__carnet.store);
+  });
+  await app.evaluate(() => window.dispatchEvent(new Event("online")));
+  await app.waitForFunction(async sha => {
+    const { getMedia } = await import("/src/carnet/media.ts");
+    return !!await getMedia(sha);
+  }, photoSha);
+  await app.waitForFunction(photo => {
+    const img = photo.querySelector("img");
+    return document.activeElement === photo && !photo.classList.contains("is-missing") && img?.naturalWidth > 0;
+  }, missingPhoto, { timeout: 5000 });
+  await settleWeb();
+  await receiver(["--sync-journal"]);
+  const photoFromWeb = resolve("public/carnet/icon-maskable-512.png");
+  const webPhoto = await app.evaluate(async bytes => {
+    const { prepare } = await import("/src/carnet/media.ts");
+    const { blob } = await prepare(new File([Uint8Array.from(bytes)], "photo.png", { type: "image/png" }));
+    const sha = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    return Array.from(new Uint8Array(sha), n => n.toString(16).padStart(2, "0")).join("");
+  }, [...await readFile(photoFromWeb)]);
+  await app.locator("#cn-photo-file").setInputFiles(photoFromWeb);
+  await app.waitForFunction(async sha => {
+    const { createPage } = await import("/src/carnet/core.ts");
+    const docs = new Map();
+    try {
+      for (const { doc, bytes } of await window.__carnet.store.syncDocuments()) {
+        if (doc === "notebook") continue;
+        if (!docs.has(doc)) docs.set(doc, createPage());
+        docs.get(doc).apply([bytes]);
+      }
+      return [...docs.values()].some(page => page.media().includes(sha));
+    } finally { for (const page of docs.values()) page.free(); }
+  }, webPhoto);
+  await app.evaluate(async () => {
+    const { core, ctx, store } = window.__carnet;
+    core.add({ scope: "day", day: ctx.now }, { text: "Web vers le bureau par le journal" });
+    store.commit();
+    await store.flush();
+  });
+  let loseWebAnswer = true;
+  const webAttempts = [];
+  const rollbackWeb = Promise.withResolvers();
+  await app.route("**/sync/*/log/**", async route => {
+    if (route.request().method() !== "PUT") return route.continue();
+    const response = await route.fetch();
+    const digest = createHash("sha256").update(route.request().postDataBuffer()).digest("hex");
+    webAttempts.push({ path: new URL(route.request().url()).pathname, status: response.status(), digest });
+    if (loseWebAnswer) await route.abort();
+    else {
+      await route.fulfill({ response });
+      rollbackWeb.resolve();
+    }
+  });
+  await assert.rejects(syncWeb());
+  assert.equal(webAttempts[0]?.status, 201);
+  loseWebAnswer = false;
+  await app.reload();
+  await app.waitForFunction(() => window.__carnet?.store);
+  await Promise.race([
+    rollbackWeb.promise,
+    settleWeb().then(() => { if (webAttempts.length < 2) throw Error("Le lot web doit repartir au rechargement"); }),
+  ]);
+  await settleWeb();
+  const original = webAttempts[0];
+  assert.deepEqual(webAttempts.filter(attempt => attempt.path === original.path), [original, { ...original, status: 412 }]);
+  const created = new Set(webAttempts.filter(attempt => attempt.status === 201).map(attempt => attempt.path)).size;
+  assert.ok((await receiver(["--sync-journal"])).startsWith(`0 lot(s) envoyé(s), ${created} lot(s) reçu(s)`));
+  assert.ok((await receiver(["--sync-journal"])).startsWith("0 lot(s) envoyé(s), 0 lot(s) reçu(s)"));
+  const webRecoveredFile = join(dir, "journal-web-vers-bureau.carnet");
+  await receiver(["--export", webRecoveredFile]);
+  const roundTrip = await app.evaluate(async ({ bytes, sha }) => {
+    const { restore } = await import("/src/carnet/backup.ts");
+    const { createCore, createPage } = await import("/src/carnet/core.ts");
+    const core = await createCore();
+    try {
+      const { pages, media } = await restore(core, Uint8Array.from(bytes));
+      const references = [];
+      for (const update of pages.values()) {
+        const page = createPage();
+        try {
+          page.apply([update]);
+          references.push(...page.media());
+        } finally { page.free(); }
+      }
+      return {
+        notes: core.all().filter(e => e.text === "Web vers le bureau par le journal").length,
+        photo: media.has(sha) && references.includes(sha),
+        media: [...media.keys()],
+        references,
+      };
+    } finally { core.free(); }
+  }, { bytes: [...await readFile(webRecoveredFile)], sha: webPhoto });
+  assert.equal(roundTrip.notes, 1);
+  assert.ok(roundTrip.photo, JSON.stringify({ webPhoto, media: roundTrip.media, references: roundTrip.references }));
+  console.log("OK · journal P6 web et bureau, notes et photos dans les deux sens, lot web réémis à l’identique après rechargement.");
   console.log(
     "OK · deux navigateurs, coupure, récupération sur le bureau, retour vers le web et partage isolé.",
   );

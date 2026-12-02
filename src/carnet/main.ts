@@ -1764,6 +1764,7 @@ const fHour = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-dig
 const sizeLabel = (n: number) => (n < 1024 * 1024 ? sauvegardes.kiloOctets(Math.max(1, Math.round(n / 1024))) : sauvegardes.megaOctets(n / 1024 / 1024));
 let exchanging = false;
 let syncStatus = "";
+const useJournalSync = new URLSearchParams(location.search).get("sync") === "journal";
 async function exchangeDevices(manual = false) {
   if (
     exchanging ||
@@ -1774,8 +1775,8 @@ async function exchangeDevices(manual = false) {
     return;
   exchanging = true;
   try {
-    const { exchange } = await import("./device-sync.ts");
-    const count = await exchange(
+    const { exchange, exchangeJournal } = await import("./device-sync.ts");
+    const count = useJournalSync ? await exchangeJournal(store, sha => decor?.mediaRestored(sha)) : await exchange(
       async () => {
         await store.flush();
         return makeBackup(true, true);

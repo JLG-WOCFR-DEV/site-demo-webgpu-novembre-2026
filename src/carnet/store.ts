@@ -22,21 +22,24 @@ export type SaveState = "idle" | "saving" | "saved" | "error";
 type Checkpoint = { state: Uint8Array; upTo: number; at: number };
 export type UpdateOrigin = "local" | "remote";
 export const REMOTE_UPDATE: UpdateOrigin = "remote";
-type Update = { doc: string; bytes: Uint8Array };
+export type JournalUpdate = { doc: string; bytes: Uint8Array };
+type Update = JournalUpdate;
 type SyncState = { revision: string; bytes: Uint8Array };
 type SyncCommit = {
-  expected: string | null;
-  bytes: Uint8Array;
   received?: readonly { id: string; updates: readonly Update[] }[];
   confirmed?: readonly string[];
   sent?: readonly number[];
-};
+} & (
+  | { expected: string | null; bytes: Uint8Array; bootstrap?: never }
+  | { expected: null; bootstrap: (documents: Update[]) => Uint8Array; bytes?: never }
+);
 
 const DB = "carnet";
 // 2 : pages graphiques (autocollants, traits), un document par bloc — P4b.
 // 3 : état, file locale et reçus non confirmés du protocole incrémental — P6.
 const VERSION = 3;
 const BOOK = "notebook";
+const DOC_TABLES = ["journal", "checkpoint", "pjournal", "pcheckpoint"];
 const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
 const COMPACT_AFTER = 400; // lignes de journal
 
@@ -343,11 +346,29 @@ export class Store {
     return { state: state ?? null, outgoing: state ? outgoing : [], pending };
   }
 
+  /** État et mises à jour brutes, dans l'ordre de reprise du carnet. */
+  async syncDocuments(tx = this.db.transaction(DOC_TABLES)): Promise<Update[]> {
+    const pages = tx.objectStore("pcheckpoint");
+    const [book, journal, pageKeys, checkpoints, pageJournal] = await Promise.all([
+      req<Checkpoint | undefined>(tx.objectStore("checkpoint").get("main")),
+      req<Uint8Array[]>(tx.objectStore("journal").getAll()),
+      req<IDBValidKey[]>(pages.getAllKeys()),
+      req<Uint8Array[]>(pages.getAll()),
+      req<{ doc: string; u: Uint8Array }[]>(tx.objectStore("pjournal").getAll()),
+    ]);
+    return [
+      ...(book ? [{ doc: BOOK, bytes: book.state }] : []),
+      ...journal.map(bytes => ({ doc: BOOK, bytes })),
+      ...checkpoints.map((bytes, i) => ({ doc: String(pageKeys[i]), bytes })),
+      ...pageJournal.map(({ doc, u }) => ({ doc, bytes: u })),
+    ];
+  }
+
   /** Persiste un tour P6 vérifié. Renvoie null si le stockage a changé depuis readSync. */
   async commitSync(change: SyncCommit): Promise<string | null> {
     const target = this.core;
     const generation = this.generation;
-    const tx = this.db.transaction(["journal", "pjournal", ...SYNC_TABLES], "readwrite", { durability: "strict" });
+    const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
     const finished = done(tx);
     void finished.catch(() => undefined);
     const state = tx.objectStore("sync_state");
@@ -360,6 +381,7 @@ export class Store {
         await finished;
         return null;
       }
+      const bytes = change.bootstrap ? change.bootstrap(await this.syncDocuments(tx)) : change.bytes;
       if (!current) tx.objectStore("sync_outbox").clear(); // Le premier échange part de l'état local complet.
       for (const batch of change.received ?? []) {
         if (await req(receipts.get(batch.id))) continue;
@@ -373,7 +395,7 @@ export class Store {
       for (const id of change.confirmed ?? []) receipts.delete(id);
       for (const id of change.sent ?? []) tx.objectStore("sync_outbox").delete(id);
       revision = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
-      state.put({ revision, bytes: change.bytes }, "main");
+      state.put({ revision, bytes }, "main");
       tx.commit?.();
       await finished;
     } catch (e) {
@@ -421,7 +443,7 @@ export class Store {
   async clear(core: Core): Promise<void> {
     this.generation++;
     this.pending = [];
-    const tables = ["journal", "checkpoint", "pjournal", "pcheckpoint", ...SYNC_TABLES];
+    const tables = [...DOC_TABLES, ...SYNC_TABLES];
     const tx = this.db.transaction(tables, "readwrite", { durability: "strict" });
     for (const n of tables) tx.objectStore(n).clear();
     await done(tx);

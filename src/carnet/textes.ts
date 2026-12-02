@@ -1186,6 +1186,13 @@ export const bases = {
 };
 
 export const appareils = {
+  journalCarnetIncomplet: "Le carnet local attend des mises à jour.",
+  journalConflitLocal: "L’état du journal a changé. Relance la synchronisation.",
+  journalEntreeAbsente: "Un lot du journal a disparu.",
+  journalHistoriqueIncomplet: "Des entrées attendues manquent sur le relais.",
+  journalMediaInvalide: "Un média du journal est illisible ou trop volumineux.",
+  journalReponse: "Réponse inattendue du relais pour le journal.",
+  journalTrou: "Le journal distant présente un trou.",
   deconnecterQuestion: "Déconnecter cet appareil et conserver sa copie locale ?",
   lienLecture: "Lien de lecture seule pour cette page",
   creerRelais: "Créer sur le relais",

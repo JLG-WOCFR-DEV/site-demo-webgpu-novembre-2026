@@ -118,7 +118,7 @@ pub struct Meta {
     pub bound: Option<(u32, Covers)>,
 }
 
-fn snapshot_rank(meta: &Meta) -> (u128, Id, u64) {
+pub fn snapshot_rank(meta: &Meta) -> (u128, Id, u64) {
     let total = meta.covers.values().map(|&n| u128::from(n)).sum();
     (total, meta.st, meta.n)
 }
@@ -275,6 +275,23 @@ impl Device {
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// Vérifier un conflit avant de changer de flux. Une réponse vide ou invalide laisse le lot en vol.
+    pub fn ack_verified(&mut self, put: Put, rng: &mut dyn Rng) -> Result<Ack, Error> {
+        if let (Put::Exists(existing), Some(f)) = (&put, &self.inflight) {
+            if existing != &f.env {
+                let plain = envelope::open(
+                    &self.keys,
+                    Kind::Entry,
+                    &self.nb,
+                    &ctx_stream(&self.stream, f.seq),
+                    existing,
+                )?;
+                decode_batch(&plain)?;
+            }
+        }
+        Ok(self.ack(put, rng))
     }
 
     /// Réponse du stockage à [`outgoing`](Self::outgoing).

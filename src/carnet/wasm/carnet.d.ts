@@ -186,6 +186,7 @@ export class CarnetPage {
     apply(updates: Array<any>): void;
     deleteItem(id: string): void;
     encodeState(): Uint8Array;
+    hasPending(): boolean;
     isEmpty(): boolean;
     items(): any;
     /**
@@ -305,6 +306,7 @@ export interface InitOutput {
     readonly carnetpage_apply: (a: number, b: any) => [number, number];
     readonly carnetpage_deleteItem: (a: number, b: number, c: number) => [number, number];
     readonly carnetpage_encodeState: (a: number) => [number, number];
+    readonly carnetpage_hasPending: (a: number) => number;
     readonly carnetpage_isEmpty: (a: number) => number;
     readonly carnetpage_items: (a: number) => [number, number, number];
     readonly carnetpage_media: (a: number) => [number, number];

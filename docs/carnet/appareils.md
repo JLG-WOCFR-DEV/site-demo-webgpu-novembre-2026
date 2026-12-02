@@ -41,8 +41,12 @@ Chaque appareil possède un flux aléatoire. Une publication crée une enveloppe
 
 Le coffre de première génération utilise Argon2id P1 et des clés distinctes pour le contenu, le relais et la récupération. Le relais conserve les vérificateurs des jetons, les enveloppes, leurs tailles et les horaires. La copie dans Claude reste une option séparée. **Chiffrer ou déverrouiller la copie** demande une phrase qui reste en mémoire pour la session.
 
-Ce transport convient à un relais personnel. La publication retransmet tout le carnet à chaque changement. Le protocole incrémental, l’appairage QR, le changement de phrase et la révocation cryptographique d’un appareil sont décrits dans [la spécification P6](sync.md). Les clients P13 utilisent la génération 1 du coffre. Une contre-revue et des mesures sur téléphone restent à effectuer avant une ouverture publique.
+Ce transport convient à un relais personnel. La publication retransmet tout le carnet à chaque changement. Le protocole incrémental, l’appairage QR, le changement de phrase et la révocation cryptographique d’un appareil sont décrits dans [la spécification P6](sync.md). Les clients P13 utilisent la génération 1 du coffre. Des mesures sur téléphone restent à effectuer avant une ouverture publique.
+
+## Essayer le journal incrémental
+
+Réserver un carnet de test déjà relié et effectuer une dernière synchronisation P13 sur chaque appareil. Dans le navigateur, ouvrir `carnet.html?sync=journal`. Sur le bureau, lancer `carnet-desktop --sync-journal` sur la base reliée. Effectuer les échanges suivants avec ces deux modes expérimentaux. P13 reste le transport par défaut. Les écritures dans les archives P13 et dans le journal P6 suivent des circuits indépendants pendant cet essai.
 
 ## CI locale
 
-Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et deux profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Les bases temporaires sont supprimées à la fin.
+Construire le binaire du bureau avec `cargo +1.99.0 build --locked -p carnet-desktop`, puis lancer `npm run carnet:test:appareils`. Le parcours démarre un vrai relais temporaire et deux profils Chrome sans fenêtre visible. Il vérifie la fusion après coupure, les données de base, les traits et photos, l’accès refusé sans jeton, la récupération par le binaire natif et la lecture d’une seule page depuis un troisième profil. Il teste aussi les échanges P6 web et bureau, le renvoi du même lot après un accusé perdu et l'affichage d'une photo arrivée après sa page. Les bases temporaires sont supprimées à la fin.

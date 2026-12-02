@@ -1659,6 +1659,13 @@ export class CarnetPage {
     /**
      * @returns {boolean}
      */
+    hasPending() {
+        const ret = wasm.carnetpage_hasPending(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
     isEmpty() {
         const ret = wasm.carnetpage_isEmpty(this.__wbg_ptr);
         return ret !== 0;

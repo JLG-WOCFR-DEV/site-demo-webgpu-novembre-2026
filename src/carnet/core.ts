@@ -214,6 +214,7 @@ export interface PageCore {
   apply(updates: Uint8Array[]): void;
   takeUpdates(): Uint8Array[];
   encodeState(): Uint8Array;
+  hasPending(): boolean;
   isEmpty(): boolean;
   addSticker(sticker: string, tint: string, x: number, y: number, w: number, rot: number, scale: number): string;
   addStroke(tool: string, color: string, width: number, x: number, y: number, w: number, points: Float32Array): string;

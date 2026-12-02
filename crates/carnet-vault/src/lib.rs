@@ -8,6 +8,8 @@ use carnet_sync::keys::Rng;
 use carnet_sync::vault;
 use wasm_bindgen::prelude::*;
 
+mod journal;
+
 struct Given<'a>(&'a [u8], usize);
 impl Rng for Given<'_> {
     fn fill(&mut self, out: &mut [u8]) {

@@ -1,5 +1,7 @@
 import { loadVault } from "./vault-ui.ts";
 import type { Manifest } from "./backup.ts";
+import type { Store } from "./store.ts";
+import { appareils } from "./textes.ts";
 
 const storageKey = "carnet.sync.v1";
 const generation = "0000000000000001";
@@ -34,6 +36,7 @@ async function request(
   token?: string,
   method = "GET",
   body?: Uint8Array | string,
+  allowedStatus?: number,
 ) {
   if (!/^[a-f0-9]{32}$/.test(id)) throw Error("Code du carnet incorrect.");
   const headers: Record<string, string> = {};
@@ -51,7 +54,7 @@ async function request(
       signal: AbortSignal.timeout(30000),
     },
   );
-  if (!r.ok)
+  if (!r.ok && r.status !== allowedStatus)
     throw Error(
       r.status === 403
         ? "Accès au relais refusé."
@@ -134,7 +137,7 @@ async function list(id: string, prefix: string, token: string) {
       if (
         typeof n !== "string" ||
         !new RegExp(
-          prefix === "archive/" ? "^[a-f0-9]{32}$" : "^[a-f0-9]{16}$",
+          ["archive/", "log/", "meta/", "media/"].includes(prefix) ? "^[a-f0-9]{32}$" : "^[a-f0-9]{16}$",
         ).test(n) ||
         n <= (names.at(-1) || "")
       )
@@ -143,6 +146,29 @@ async function list(id: string, prefix: string, token: string) {
     }
     if (page.length < 256) return names;
   }
+}
+export async function exchangeJournal(store: Store, onMedia?: (sha: string) => void) {
+  return lock(async () => {
+    const config = current();
+    if (!config) return 0;
+    const { runJournal } = await import("./journal-sync.ts");
+    const v = await loadVault();
+    const nb = bytes(config.id), root = bytes(config.root);
+    const token = v.dataToken(nb, root);
+    return runJournal(store, {
+      list: prefix => list(config.id, prefix, token),
+      get: async path => {
+        const reply = await request(config.id, path, token, "GET", undefined, 404);
+        return reply.status === 404 ? null : new Uint8Array(await reply.arrayBuffer());
+      },
+      put: async (path, body) => {
+        const reply = await request(config.id, path, token, "PUT", body, 412);
+        if (reply.status === 201) return null;
+        if (reply.status !== 412) throw Error(appareils.journalReponse);
+        return new Uint8Array(await reply.arrayBuffer());
+      },
+    }, state => new v.Journal(nb, root, state, random(32)), onMedia);
+  });
 }
 type Capture = () => Promise<{ bytes: Uint8Array; manifest: Manifest }>;
 const fingerprint = (m: Manifest) =>

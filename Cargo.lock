@@ -916,6 +916,7 @@ name = "carnet-vault"
 version = "0.1.0"
 dependencies = [
  "carnet-sync",
+ "js-sys",
  "serde_json",
  "wasm-bindgen",
 ]
