@@ -17,6 +17,7 @@
     "carnet:relais": "node tools/relay/server.mjs",
     "carnet:test:appareils": "node tools/relay/check.mjs",
     "carnet:test:argon2id": "node tools/carnet-e2e-argon2id.mjs",
+    "carnet:test:photos": "node tools/carnet-e2e-photos.mjs",
     "carnet:e2e": "node tools/carnet-e2e.mjs",
     "test": "node tools/tokens.mjs --check && node --experimental-strip-types --import ./tools/node-raw.mjs --test 'src/**/*.test.ts'",
     "images": "python3 tools/images.py",

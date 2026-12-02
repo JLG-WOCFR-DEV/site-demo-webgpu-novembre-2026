@@ -30,7 +30,7 @@ import { announce, createAutoScroll } from "@ui-sdk/core";
 import { arrowGroup } from "./arrows.ts";
 import type { PageItem, PhotoItem, StampItem, StickerItem, StrokeItem, WashiItem } from "./core.ts";
 import { InkHistory, inverse, lassoPick, MultiTap, recognize, straight, type InkOp, type Pt, type ShapeKind } from "./ink.ts";
-import { mediaUrl, type Prepared } from "./media.ts";
+import { bindMediaImage, type Prepared } from "./media.ts";
 import { photoMountSvg, photoPrintCaption, photoPrintSize } from "./photo-print.ts";
 import type { Pages } from "./pages.ts";
 import { ensureDieFilter, GROUPS, paletteStyle, SEASONS, seasonOf, stickerById, STICKERS, stickerSvg, type Season, type StickerGroup } from "./stickers.ts";
@@ -390,15 +390,9 @@ export class Decor {
 
   private loadPhoto(print: HTMLButtonElement, sha: string) {
     const img = print.querySelector("img")!;
-    void mediaUrl(sha).then(url => {
-      if (url) {
-        img.src = url;
-        print.classList.remove("is-missing");
-        print.setAttribute("aria-label", dessin.manipulerPhoto(print.title));
-      } else if (!img.hasAttribute("src")) {
-        print.classList.add("is-missing");
-        print.setAttribute("aria-label", dessin.manipulerPhoto(`${print.title}. ${photos.photoAbsente}`));
-      }
+    bindMediaImage(img, sha, available => {
+      print.classList.toggle("is-missing", !available);
+      print.setAttribute("aria-label", dessin.manipulerPhoto(available ? print.title : `${print.title}. ${photos.photoAbsente}`));
     });
   }
 

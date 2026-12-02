@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { chromium, devices } from "playwright";
+import { preview } from "vite";
+
+const month = "2031-03";
+const where = day => `${month}-${String(day).padStart(2, "0")}`;
+const photos = 50;
+const entries = 300;
+const site = await preview({ configFile: false, preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+const base = `http://127.0.0.1:${site.httpServer.address().port}/carnet.html`;
+const url = (view, day = 1) => `${base}?vue=${view}&date=${where(day)}`;
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+  });
+  const context = await browser.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  await context.addInitScript(() => {
+    const active = new Map(), create = URL.createObjectURL, revoke = URL.revokeObjectURL;
+    let peak = 0, created = 0, released = 0, bytes = 0, peakFileBytes = 0;
+    URL.createObjectURL = function (file) {
+      const url = create.call(this, file);
+      if (file instanceof File && /^[a-f0-9]{64}$/.test(file.name)) {
+        active.set(url, file.size);
+        created++;
+        bytes += file.size;
+        peak = Math.max(peak, active.size);
+        peakFileBytes = Math.max(peakFileBytes, bytes);
+      }
+      return url;
+    };
+    URL.revokeObjectURL = function (url) {
+      if (active.has(url)) {
+        bytes -= active.get(url);
+        active.delete(url);
+        released++;
+      }
+      revoke.call(this, url);
+    };
+    window.photoUrls = () => ({ active: active.size, peak, created, released, peakFileBytes });
+  });
+  const page = await context.newPage();
+  await page.goto(url("jour"));
+  await page.waitForFunction(() => window.__carnet?.decor && navigator.serviceWorker.controller);
+  await page.click("#cn-reset");
+  await page.locator("#cn-toast", { hasText: "Carnet vidé. Page blanche." }).waitFor();
+  const fixture = await seed(page);
+
+  // Même document pour vérifier la fin de vie des URL. Les déplacements passent par la navigation.
+  await context.setOffline(true);
+  await page.reload();
+  const images = page.locator(".cn-photo img");
+  await waitForPhotos(page, 3);
+  assert.equal(await images.evaluateAll(nodes => new Set(nodes.map(img => img.src)).size), 2);
+  const pictureBlock = page.locator('.cn-row[data-block-type="image"] .cn-block-detail img[src]');
+  await pictureBlock.waitFor();
+  const blockUrl = await pictureBlock.getAttribute("src");
+  assert.ok(await images.evaluateAll((nodes, source) => nodes.some(img => img.src === source), blockUrl));
+  assert.equal(await page.evaluate(() => window.photoUrls().active), 2);
+  for (let day = 2; day <= 25; day++) {
+    await page.click("#next");
+    await page.waitForFunction(date => window.__carnet.ctx.cur === date, where(day));
+    await waitForPhotos(page, 2);
+    assert.equal(await page.evaluate(() => window.photoUrls().active), 2);
+  }
+  await page.click("#prev");
+  await waitForPhotos(page, 2);
+  // Aller-retour dans la même tâche pendant que les fichiers du jour sont encore en lecture.
+  await page.evaluate(() => {
+    const next = document.querySelector("#next"), previous = document.querySelector("#prev");
+    next.click();
+    previous.click();
+  });
+  await waitForPhotos(page, 2);
+  await page.locator('button[data-view="month"]').filter({ visible: true }).first().click();
+  await page.waitForFunction(() => window.__carnet.ctx.view === "month" && window.photoUrls().active === 0);
+  const navigation = await page.evaluate(() => window.photoUrls());
+  assert.equal(navigation.created, navigation.released);
+  assert.ok(navigation.created >= photos);
+  assert.ok(navigation.peak <= 2, `Pointe de ${navigation.peak} URL pour deux photos par jour`);
+
+  await page.tap("#cn-more-open");
+  await page.tap('#cn-more [data-proxy="cn-settings-open"]');
+  await page.evaluate(() => { window.print = () => { window.didPrint = true; }; });
+  await page.fill("#cn-print-period", month);
+  await page.click("#cn-print-month");
+  await page.waitForFunction(() => window.didPrint);
+  assert.equal(await page.locator('.cn-print-month img[src^="data:"]').count(), 25);
+  assert.equal(await page.locator('.cn-print-month img[src^="blob:"]').evaluate(img => img.naturalWidth), 1600);
+  assert.equal(await page.evaluate(() => window.photoUrls().active), 1);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.waitForFunction(() => !document.querySelector(".cn-print-month") && window.photoUrls().active === 0);
+
+  const openMonthMs = [];
+  for (let i = 0; i < 5; i++) {
+    await page.goto(url("mois"), { waitUntil: "commit" });
+    await page.waitForFunction(() => window.__carnet?.ctx.view === "month" &&
+      document.querySelectorAll(".cn-cal-row").length === 31 &&
+      document.querySelector(".cn-cal")?.textContent.includes("Note de référence"));
+    openMonthMs.push(await page.evaluate(() => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(Math.round(performance.now() * 10) / 10)));
+    })));
+  }
+  const report = {
+    format: "carnet-photos/1",
+    at: new Date().toISOString(),
+    environment: { browser: browser.version(), host: process.platform, arch: process.arch, profile: "Pixel 7 simulé", headless: true, offline: true },
+    fixture: { month, entries, photos, prints: photos + 1, dimensions: [1600, 1067], encodedBytes: fixture.bytes },
+    navigation,
+    openMonthMs,
+  };
+  if (process.argv[2]) await writeFile(process.argv[2], JSON.stringify(report, null, 2) + "\n");
+  console.log(`OK · ${photos} photos, ${navigation.peak} URL en navigation, aucune après sortie ou impression, mois hors ligne ${openMonthMs.join(" / ")} ms.`);
+} finally {
+  await browser?.close();
+  await site.close();
+}
+
+async function waitForPhotos(page, count) {
+  await page.waitForFunction(expected => {
+    const images = [...document.querySelectorAll(".cn-photo img")];
+    return images.length === expected && images.every(img => img.complete && img.naturalWidth === 1600);
+  }, count);
+}
+
+function seed(page) {
+  return page.evaluate(async ({ month, entries, photos }) => {
+    const { core, store, decor } = window.__carnet;
+    const day = index => `${month}-${String(index + 1).padStart(2, "0")}`;
+    const first = core.add({ scope: "day", day: day(0) }, { kind: "note", text: "Note de référence 1" });
+    for (let i = 1; i < entries; i++) {
+      core.add({ scope: "day", day: day(i % 30) }, { kind: "note", text: `Note de référence ${i + 1}` });
+    }
+    store.commit();
+    await store.flush();
+    const media = await (await navigator.storage.getDirectory()).getDirectoryHandle("media", { create: true });
+    const canvas = new OffscreenCanvas(1600, 1067);
+    const g = canvas.getContext("2d");
+    let bytes = 0;
+    for (let i = 0; i < photos; i++) {
+      const gradient = g.createLinearGradient(0, 0, 1600, 1067);
+      gradient.addColorStop(0, `hsl(${i * 7} 55% 40%)`);
+      gradient.addColorStop(1, "#e5d8a4");
+      g.fillStyle = gradient;
+      g.fillRect(0, 0, 1600, 1067);
+      g.fillStyle = "#fff";
+      g.font = "120px sans-serif";
+      g.fillText(String(i + 1), 180, 680);
+      const blob = await canvas.convertToBlob({ type: "image/webp", quality: 0.84 });
+      const raw = await blob.arrayBuffer();
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+      const sha = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
+      const file = await media.getFileHandle(sha, { create: true });
+      const sink = await file.createWritable();
+      await sink.write(raw);
+      await sink.close();
+      bytes += raw.byteLength;
+      const date = day(Math.floor(i / 2));
+      const photo = { ratio: 1600 / 1067, approx: false, day: date };
+      await decor.pastePhoto(`day:${date}`, sha, photo);
+      if (i === 0) {
+        await decor.pastePhoto(`day:${date}`, sha, photo);
+        core.setBlockType(first, "image");
+        core.setBlockOption(first, "image", sha);
+        store.commit();
+        await store.flush();
+      }
+    }
+    await store.flushPages();
+    return { bytes };
+  }, { month, entries, photos });
+}

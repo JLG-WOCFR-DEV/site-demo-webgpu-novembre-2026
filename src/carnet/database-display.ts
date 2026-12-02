@@ -25,7 +25,7 @@ import {
   type DbResult,
   type Cell,
 } from "./database-types.ts";
-import { mediaUrl } from "./media.ts";
+import { bindMediaImage } from "./media.ts";
 import { paletteStyle, stickerById, stickerSvg } from "./stickers.ts";
 
 export type Surface = {
@@ -445,9 +445,7 @@ export function paintSurface(host: HTMLElement, s: Surface) {
             const img = el("img");
             img.alt = "";
             b.prepend(img);
-            void mediaUrl(image).then((url) => {
-              if (url) img.src = url;
-            });
+            bindMediaImage(img, image);
           } else if (typeof icon === "string" && stickerById.has(icon)) {
             const art = el("span", "db-sticker");
             art.style.cssText = paletteStyle("ete");

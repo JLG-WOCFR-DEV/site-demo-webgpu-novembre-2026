@@ -1,6 +1,6 @@
 import type { PageItem } from "./core.ts";
 import { strokePath } from "./decor.ts";
-import { mediaUrl } from "./media.ts";
+import { mediaFile } from "./media.ts";
 import { PHOTO_INK, PHOTO_PAPER, photoMountSvg, photoPrintCaption, photoPrintSize } from "./photo-print.ts";
 import { photos } from "./textes.ts";
 import { STAMP_WIDTH, STAMP_HEIGHT, stampSvg } from "./stamp.ts";
@@ -67,11 +67,8 @@ export async function sharedArt(items: PageItem[]) {
       }
       ctx.drawImage(img, -width / 2, -height / 2, width, height);
     } else if (item.type === "photo") {
-      const url = await mediaUrl(item.sha);
-      if (!url) throw Error(photos.photoIndisponible);
-      const img = new Image();
-      img.src = url;
-      await img.decode();
+      const file = await mediaFile(item.sha);
+      if (!file) throw Error(photos.photoIndisponible);
       const overlay = new Image();
       overlay.src = "data:image/svg+xml," + encodeURIComponent(photoMountSvg(item, "print-mount"));
       await overlay.decode();
@@ -81,7 +78,9 @@ export async function sharedArt(items: PageItem[]) {
       ctx.translate(-size.width / 2, -size.height / 2);
       ctx.fillStyle = PHOTO_PAPER;
       ctx.fillRect(0, 0, size.width, size.height);
-      ctx.drawImage(img, size.imageX, size.imageY, size.imgWidth, size.imgHeight);
+      const bitmap = await createImageBitmap(file);
+      try { ctx.drawImage(bitmap, size.imageX, size.imageY, size.imgWidth, size.imgHeight); }
+      finally { bitmap.close(); }
       ctx.fillStyle = PHOTO_INK;
       ctx.font = "500 9px monospace";
       ctx.textAlign = "center";

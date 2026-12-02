@@ -1,6 +1,6 @@
 import { portage } from "./textes.ts";
 import { type Core, type Entry } from "./core.ts";
-import { mediaUrl } from "./media.ts";
+import { holdMediaUrl } from "./media.ts";
 import { today } from "./model.ts";
 
 export function dueTasks(entries: Entry[], now: number, since: number) {
@@ -98,6 +98,8 @@ export function reminders(
   setInterval(check, 15000);
   check();
 }
+let cleanPrint: (() => void) | undefined;
+
 export async function printMonth(
   core: Core,
   month: string,
@@ -106,6 +108,13 @@ export async function printMonth(
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw Error(portage.choisirMois);
   const root = document.createElement("article");
   root.className = "cn-print-month";
+  const leases: ReturnType<typeof holdMediaUrl>[] = [];
+  const clean = () => {
+    root.remove();
+    for (const media of leases) media.release();
+    window.removeEventListener("afterprint", clean);
+    if (cleanPrint === clean) cleanPrint = undefined;
+  };
   const section = (tag: string, text: string, host: HTMLElement = root) => {
     const e = document.createElement(tag);
     e.textContent = text;
@@ -134,38 +143,48 @@ export async function printMonth(
   const printLine = async (entry: Entry, host: HTMLElement) => {
     section("p", line(entry), host);
     if (entry.options?.image) {
-      const url = await mediaUrl(entry.options.image);
-      if (url) {
-        const img = new Image();
-        img.alt = portage.photo;
-        img.src = url;
-        await img.decode();
-        host.append(img);
+      const media = holdMediaUrl(entry.options.image);
+      leases.push(media);
+      const url = await media.url;
+      if (!url) {
+        media.release();
+        return;
       }
+      const img = new Image();
+      img.alt = portage.photo;
+      img.src = url;
+      await img.decode();
+      host.append(img);
     }
   };
   const monthly = core.monthView(month, today());
   const dated = core
     .all()
     .filter((e) => !e.deletedAt && e.place.day?.startsWith(month + "-"));
-  for (const entry of monthly.lines.filter((e) => !e.place.day))
-    await printLine(entry, root);
-  await draw("month:" + month, root);
-  for (const day of monthly.calendar) {
-    const block = document.createElement("section");
-    const date = new Date(day.day + "T12:00");
-    section(
-      "h2",
-      date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" }),
-      block,
-    );
-    for (const entry of dated.filter((e) => e.place.day === day.day))
-      await printLine(entry, block);
-    await draw("day:" + day.day, block);
-    if (block.childElementCount > 1) root.append(block);
+  try {
+    for (const entry of monthly.lines.filter((e) => !e.place.day))
+      await printLine(entry, root);
+    await draw("month:" + month, root);
+    for (const day of monthly.calendar) {
+      const block = document.createElement("section");
+      const date = new Date(day.day + "T12:00");
+      section(
+        "h2",
+        date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" }),
+        block,
+      );
+      for (const entry of dated.filter((e) => e.place.day === day.day))
+        await printLine(entry, block);
+      await draw("day:" + day.day, block);
+      if (block.childElementCount > 1) root.append(block);
+    }
+    cleanPrint?.();
+    cleanPrint = clean;
+    document.body.append(root);
+    window.addEventListener("afterprint", clean, { once: true });
+    window.print();
+  } catch (error) {
+    clean();
+    throw error;
   }
-  document.querySelector(".cn-print-month")?.remove();
-  document.body.append(root);
-  window.addEventListener("afterprint", () => root.remove(), { once: true });
-  window.print();
 }

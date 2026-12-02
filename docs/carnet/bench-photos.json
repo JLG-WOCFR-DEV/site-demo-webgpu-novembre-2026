@@ -1,0 +1,37 @@
+{
+  "format": "carnet-photos/1",
+  "at": "2026-12-02T10:30:44.755Z",
+  "environment": {
+    "browser": "158.0.8127.89",
+    "host": "darwin",
+    "arch": "arm64",
+    "profile": "Pixel 7 simulé",
+    "headless": true,
+    "offline": true
+  },
+  "fixture": {
+    "month": "2031-03",
+    "entries": 300,
+    "photos": 50,
+    "prints": 51,
+    "dimensions": [
+      1600,
+      1067
+    ],
+    "encodedBytes": 473046
+  },
+  "navigation": {
+    "active": 0,
+    "peak": 2,
+    "created": 52,
+    "released": 52,
+    "peakFileBytes": 23818
+  },
+  "openMonthMs": [
+    147.8,
+    374.5,
+    230.8,
+    214.4,
+    240.4
+  ]
+}

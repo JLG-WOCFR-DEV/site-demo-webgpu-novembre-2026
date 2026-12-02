@@ -541,6 +541,9 @@ Faite avant P3b (choix du 8 novembre : les enrichissements passent par les vues 
 - [~] TWA : manifeste (id, raccourcis `?vue=`), `android/twa-manifest.json`, `.well-known/assetlinks.json` modèles,
       marche à suivre `docs/carnet/twa.md`. **Bloqué par l'hébergement HTTPS** (domaine à la racine, à choisir)
 - [ ] Recette TalkBack et clavier sur le téléphone : autocollants, dessin, photos, trackers, météo
+- [x] Recette locale avec 50 photos. Les tirages et les blocs partagent l’URL d’un même fichier.
+      La dernière vue qui l’utilise libère l’URL. Le relevé inclut l’ouverture hors ligne d’un mois chargé.
+      [Relevé de contrôle](docs/carnet/bench-photos.json)
 - [ ] Mesures sur le téléphone : mémoire avec 50 photos, temps d'ouverture d'un mois chargé
 
 #### P5 — avancement
@@ -590,6 +593,13 @@ Trois choses distinctes :
 
 Appareil de référence : l'Android milieu de gamme de P1. Carnet de référence : un an synthétique (≈ 3 000 entrées,
 50 pages graphiques, 200 photos).
+
+Pour la recette locale des photos, exécuter `npm run build` puis
+`npm run carnet:test:photos -- /tmp/carnet-photos.json`. Le parcours crée 300 entrées et 50 fichiers
+WebP répartis sur 25 jours dans un profil temporaire. Il feuillette les 25 jours et mesure cinq
+ouvertures hors ligne du mois. La durée va du début de la navigation à deux images après l’affichage
+des lignes du calendrier. Le relevé compte les URL de photos encore enregistrées et la taille encodée
+des fichiers correspondants. La mémoire totale du navigateur se mesure sur l’appareil de référence.
 
 | Mesure | Définition | Cible provisoire (à calibrer en P1) |
 |---|---|---|

@@ -74,25 +74,90 @@ export async function putMedia(blob: Blob): Promise<string> {
   return sha;
 }
 
-const urls = new Map<string, string>();
-/** URL affichable d'une photo, ou null si le fichier manque. */
-export async function mediaUrl(sha: string): Promise<string | null> {
-  const known = urls.get(sha);
-  if (known) return known;
+export async function mediaFile(sha: string): Promise<File | null> {
   try {
-    const f = await (await (await dir()).getFileHandle(sha)).getFile();
-    const u = URL.createObjectURL(f);
-    urls.set(sha, u);
-    return u;
+    return await (await (await dir()).getFileHandle(sha)).getFile();
   } catch {
     return null;
   }
 }
 
+type PhotoUrl = { users: number; ready: Promise<string | null>; url?: string };
+const photoUrls = new Map<string, PhotoUrl>();
+
+/** Une lecture par SHA, partagée tant qu'au moins un usage garde l'URL. */
+export function holdMediaUrl(sha: string) {
+  let photo = photoUrls.get(sha);
+  if (!photo) {
+    const loading: PhotoUrl = {
+      users: 0,
+      ready: mediaFile(sha).then(file => {
+        if (!file || loading.users === 0) return null;
+        loading.url = URL.createObjectURL(file);
+        return loading.url;
+      }).catch(() => null),
+    };
+    photoUrls.set(sha, loading);
+    photo = loading;
+  }
+  const held = photo;
+  held.users++;
+  let released = false;
+  return {
+    url: held.ready,
+    release() {
+      if (released) return;
+      released = true;
+      if (--held.users === 0) {
+        photoUrls.delete(sha);
+        if (held.url) URL.revokeObjectURL(held.url);
+      }
+    },
+  };
+}
+
+const bound = new Map<HTMLImageElement, ReturnType<typeof holdMediaUrl>>();
+let removal: MutationObserver | undefined;
+
+function unbind(img: HTMLImageElement) {
+  bound.get(img)?.release();
+  bound.delete(img);
+  img.removeAttribute("src");
+  if (!bound.size) removal?.disconnect();
+}
+
+/** Charge une image montée dans la vue, et la libère si la vue la retire. */
+export function bindMediaImage(img: HTMLImageElement, sha: string, shown?: (available: boolean) => void) {
+  const held = holdMediaUrl(sha);
+  bound.get(img)?.release();
+  if (!bound.size) {
+    removal ??= new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.removedNodes) {
+          if (!(node instanceof Element) || node.isConnected) continue;
+          if (node instanceof HTMLImageElement && bound.has(node)) unbind(node);
+          for (const img of node.querySelectorAll("img")) {
+            if (bound.has(img)) unbind(img);
+          }
+        }
+      }
+    });
+    removal.observe(document.body, { childList: true, subtree: true });
+  }
+  bound.set(img, held);
+  void held.url.then(url => {
+    if (bound.get(img) !== held) return;
+    if (!img.isConnected) return unbind(img);
+    if (url) img.src = url;
+    else unbind(img);
+    shown?.(url !== null);
+  });
+}
+
 export async function getMedia(sha: string): Promise<Uint8Array | null> {
   try {
-    const f = await (await (await dir()).getFileHandle(sha)).getFile();
-    return new Uint8Array(await f.arrayBuffer());
+    const file = await mediaFile(sha);
+    return file && new Uint8Array(await file.arrayBuffer());
   } catch {
     return null;
   }

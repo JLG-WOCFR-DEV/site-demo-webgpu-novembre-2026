@@ -4,7 +4,7 @@ import { blockTypes, highlights } from "./block-text.ts";
 import { el } from "./dom.ts";
 import type { BlockType, Core, Every, Line } from "./core.ts";
 import { repeatChoices } from "./repeat.ts";
-import { mediaUrl, prepare, putMedia } from "./media.ts";
+import { bindMediaImage, prepare, putMedia } from "./media.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { today } from "./model.ts";
 
@@ -51,9 +51,7 @@ export function paintBlock(row: HTMLElement, body: HTMLElement, e: Line, core: C
     const img = el("img");
     img.alt = e.text;
     detail.append(img);
-    void mediaUrl(e.options.image).then((url) => {
-      if (url) img.src = url;
-    });
+    bindMediaImage(img, e.options.image);
   } else if (e.block === "table") {
     const table = el("table");
     for (const line of e.text.split("\n")) {
