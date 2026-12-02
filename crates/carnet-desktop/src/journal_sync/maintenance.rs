@@ -9,7 +9,8 @@ use carnet_sync::{
     codec::Covers,
     device::{
         Device, Meta, SNAPSHOT_BYTES, SNAPSHOT_DELAY_MS, SNAPSHOT_ENTRIES, SNAPSHOT_MIN_AGE_MS,
-        dominates, hex, plan_truncation, snapshot_rank, verify_snapshot_documents,
+        dominates, hex, journal_tips, plan_truncation, snapshot_ranges, snapshot_rank,
+        verify_snapshot_documents,
     },
     keys::Id,
     store::Put,
@@ -33,13 +34,7 @@ fn request(relay: &Relay, operation: &Value) -> Result<ureq::http::Response<ureq
 }
 
 fn threshold(relay: &Relay, listed: &Covers, baseline: &Covers) -> Result<bool> {
-    let ranges: Vec<_> = listed
-        .iter()
-        .filter_map(|(id, seq)| {
-            let after = baseline.get(id).copied().unwrap_or(0);
-            (*seq > after).then(|| (hex(id), format!("{after:016x}")))
-        })
-        .collect();
+    let ranges = snapshot_ranges(listed, baseline);
     let mut total = Stats {
         entries: 0,
         bytes: 0,
@@ -166,10 +161,7 @@ pub(super) fn run(
     }
     let now = chrono::Utc::now().timestamp_millis().max(0) as u64;
     let listing = relay.streams("log/")?;
-    let listed: Covers = listing
-        .iter()
-        .filter_map(|(st, seqs)| seqs.last().map(|n| (*st, *n)))
-        .collect();
+    let listed = journal_tips(&listing);
     if !dominates(&dev.covers(), &listed) {
         ensure!(
             !force,
@@ -223,13 +215,8 @@ pub(super) fn run(
         );
         return Ok(());
     };
-    // Un profil cloné ou restauré peut avoir un numéro local derrière les corps déjà déposés.
     let prefix = format!("snap/{}/", hex(&dev.stream));
-    if let Some(&last) = relay.sequences(&prefix)?.last()
-        && last >= dev.next_snap
-    {
-        dev.next_snap = last.checked_add(1).context("Flux d'instantanés complet")?;
-    }
+    dev.reconcile_snapshot_number(relay.sequences(&prefix)?.last().copied())?;
     let packet = dev.verified_snapshot(&docs, schema, now, &mut Random)?;
     ensure!(
         packet

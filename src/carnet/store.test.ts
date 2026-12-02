@@ -8,7 +8,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCore, createPage, dayPlace, type Core } from "./core.ts";
-import { openDb, Store } from "./store.ts";
+import { openDb, Store, type SnapshotPacket } from "./store.ts";
 
 const wasm = readFileSync(new URL("./wasm/carnet_bg.wasm", import.meta.url));
 const core = () => createCore(wasm);
@@ -208,6 +208,34 @@ describe("store", () => {
     assert.equal(await two.commitSync({ ...change, expected: next, bytes: Uint8Array.of(4) }), null);
     one.close();
     two.close();
+  });
+
+  test("P6 fige le numéro et l’instantané ensemble après vidage de la file", async () => {
+    const name = fresh();
+    const a = await core(), b = await core();
+    const one = (await Store.open(a, { name, broadcast: false })).store;
+    const two = (await Store.open(b, { name, broadcast: false })).store;
+    try {
+      const expected = await one.commitSync({ expected: null, bytes: Uint8Array.of(1) });
+      assert.ok(expected);
+      assert.equal(await one.commitSnapshot(expected, { deadline: 100 }), expected);
+      b.add(dayPlace("2026-11-07"), { text: "Saisie de l’autre onglet" });
+      two.commit();
+      await two.flush();
+      const draft: SnapshotPacket = [["snap/flux/1", Uint8Array.of(2)], ["meta/flux/1", Uint8Array.of(3)]];
+      assert.equal(await one.commitSnapshot(expected, { draft }, Uint8Array.of(2)), null);
+      const { outgoing } = await one.readSync();
+      const ready = await one.commitSync({ expected, bytes: Uint8Array.of(1), sent: outgoing.map(u => u.id) });
+      assert.ok(ready);
+      assert.deepEqual(await one.readSnapshot(ready), { deadline: 100 });
+      await assert.rejects(one.commitSnapshot(ready, { draft: (() => undefined) as unknown as SnapshotPacket }, Uint8Array.of(2)));
+      assert.deepEqual((await two.readSync()).state, { revision: ready, bytes: Uint8Array.of(1) });
+      const frozen = await one.commitSnapshot(ready, { draft }, Uint8Array.of(2));
+      assert.ok(frozen);
+      assert.deepEqual(await two.readSnapshot(frozen), { draft });
+      assert.deepEqual((await two.readSync()).state, { revision: frozen, bytes: Uint8Array.of(2) });
+      assert.equal(await two.commitSnapshot(ready, {}), null);
+    } finally { one.close(); two.close(); }
   });
 
   test("l’ouverture P6 reprend le carnet d’une base IndexedDB v2", async () => {

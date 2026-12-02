@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { relay } from "./server.mjs";
+import { checkWebSnapshots } from "./check-web-snapshots.mjs";
 
 const dir = await mkdtemp(join(tmpdir(), "carnet-p13-")),
   secret = randomBytes(32).toString("hex");
@@ -179,6 +180,7 @@ try {
         },
         (e, s) => (e ? rej(e) : res(s)),
       );
+      child.stdin.on("error", error => { if (error.code !== "EPIPE") rej(error); });
       child.stdin.end(input);
     });
   await native(["--sync-recover", backend, id], recovery + "\n");
@@ -647,6 +649,7 @@ try {
   await receiver(["--sync"]);
   assert.equal(await metasCount(), beforeThreshold + 1);
   console.log("OK · instantanés P6, seuil automatique, corps réémis à l’identique, troncature à deux preuves, reprise web avec note et photo.");
+  await checkWebSnapshots(browser, origin, backend, secret);
   console.log(
     "OK · deux navigateurs, coupure, récupération sur le bureau, retour vers le web et partage isolé.",
   );

@@ -23,6 +23,23 @@ pub const SNAPSHOT_ENTRIES: u64 = 256;
 pub const SNAPSHOT_BYTES: u64 = 1024 * 1024;
 pub const SNAPSHOT_DELAY_MS: u64 = 10 * 60 * 1000;
 
+pub fn journal_tips(listing: &[(Id, Vec<u64>)]) -> Covers {
+    listing
+        .iter()
+        .filter_map(|(stream, seqs)| seqs.iter().max().map(|n| (*stream, *n)))
+        .collect()
+}
+
+pub fn snapshot_ranges(listed: &Covers, baseline: &Covers) -> Vec<(String, String)> {
+    listed
+        .iter()
+        .filter_map(|(id, seq)| {
+            let after = baseline.get(id).copied().unwrap_or(0);
+            (*seq > after).then(|| (hex(id), seq_name(after)))
+        })
+        .collect()
+}
+
 /* ───── Noms canoniques (hexadécimal minuscule, longueur fixe ; le reste est ignoré) ───── */
 
 pub fn hex(id: &[u8]) -> String {
@@ -414,6 +431,16 @@ impl Device {
     }
 
     /* ───── Instantanés (§ 6) ───── */
+
+    /// Un profil cloné ou restauré peut être derrière les corps déjà déposés.
+    pub fn reconcile_snapshot_number(&mut self, latest: Option<u64>) -> Result<(), Error> {
+        if let Some(last) = latest.filter(|&last| last >= self.next_snap) {
+            self.next_snap = last
+                .checked_add(1)
+                .ok_or(Error::Format("flux d'instantanés complet"))?;
+        }
+        Ok(())
+    }
 
     /// Un instantané : corps (`snap/…`) puis fiche (`meta/…`), à écrire **dans cet ordre**, en création seule.
     /// `docs` : l'état complet de **chaque** document connu, vides compris.

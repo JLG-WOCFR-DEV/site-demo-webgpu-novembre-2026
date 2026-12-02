@@ -344,7 +344,7 @@ peut supprimer, pas détruire.
 | 16 | Transport bureau : échanges réels, verrou, réponse du PUT perdue, reprise du média | ✓ relais local, deux bases SQLite |
 | 17 | Transport web et bureau : notes, photos, accusé perdu et photo reçue après sa référence | ✓ relais local, Chromium et SQLite |
 | 18 | Migration P13 : autorisation, archive ancienne en vol, rechargement pendant l’import, note hors ligne, recul du relais | ✓ relais local, Chromium et SQLite |
-| 19 | Publication et troncature : seuil, perte d’accusé, âge des preuves, retrait atomique et reprise depuis le navigateur | ✓ relais local, Chromium et SQLite |
+| 19 | Publication et troncature : seuil, perte d’accusé, âge des preuves, retrait atomique et reprise | ✓ relais local, entretien depuis le bureau et depuis le navigateur seul |
 
 ## 12. Questions restantes
 
@@ -420,14 +420,14 @@ l’import ajoute les mises à jour P13 à sa file existante. Chaque reçu d’i
 transaction que ses mises à jour et leur mise en file. Les photos sont vérifiées avant de valider le reçu.
 Un appareil qui a vu la barrière demande à la retrouver lors des échanges suivants.
 
-Le bureau prépare un instantané à partir de 256 lots ou 1 Mio depuis le dernier instantané vérifié. Au prochain
-tour après un délai aléatoire de dix minutes au plus, il vérifie à nouveau le seuil. Il recharge chaque document,
-y compris les pages vides qui portent des suppressions, et vérifie que l’état réencodé est reproductible.
-Le numéro, le corps et la fiche chiffrés sont enregistrés dans la même transaction SQLite avant le premier envoi.
-Une réponse perdue fait renvoyer les mêmes octets. `--sync-snapshot` demande une publication immédiate à un
-bureau dont le journal est à jour.
+Le bureau et le navigateur préparent un instantané à partir de 256 lots ou 1 Mio depuis le dernier instantané
+vérifié. Au prochain tour après un délai aléatoire de dix minutes au plus, ils vérifient à nouveau le seuil. Ils
+rechargent chaque document, y compris les pages vides qui portent des suppressions, et vérifient que l’état
+réencodé est reproductible. Le numéro, le corps et la fiche chiffrés sont enregistrés dans la même transaction
+SQLite ou IndexedDB avant le premier envoi. Une réponse perdue fait renvoyer les mêmes octets.
+`--sync-snapshot` demande une publication immédiate à un bureau dont le journal est à jour.
 
-Le relais retire corps, fiches et lots dans une transaction qui compare les preuves encore présentes. Le bureau
+Le relais retire corps, fiches et lots dans une transaction qui compare les preuves encore présentes. Le client
 vérifie ces preuves et retient deux instantanés âgés d’au moins sept jours. Le relais garde la dernière entrée
 visible de chaque flux. Les contenus retirés rejoignent la corbeille pendant trente jours et leurs numéros
 restent réservés ensuite. Un nouvel appareil web ou bureau repart d’un instantané encore vérifiable.
@@ -435,6 +435,5 @@ restent réservés ensuite. Un nouvel appareil web ou bureau repart d’un insta
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Rotation de bout en bout | Le relais doit couper l'ancien jeton avant le tirage final, puis la publication doit reprendre après une interruption. Un appareil légitime en retard doit se recaler sur l'instantané sous la nouvelle clé et renvoyer sa différence locale. Le pilote Rust ne fait pas cet échange. |
-| Entretien depuis le navigateur | Le navigateur vérifie et reprend les instantanés. La publication automatique et la troncature depuis un carnet web seul restent à raccorder. |
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
 | Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |

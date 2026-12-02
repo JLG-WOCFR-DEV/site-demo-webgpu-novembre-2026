@@ -1192,6 +1192,8 @@ export const appareils = {
   journalConflitLocal: "L’état du journal a changé. Relance la synchronisation.",
   journalEntreeAbsente: "Un lot du journal a disparu.",
   journalHistoriqueIncomplet: "Des entrées attendues manquent sur le relais.",
+  journalInstantaneConflit: "Ce numéro d’instantané est déjà pris. Relance la synchronisation.",
+  journalInstantaneTaille: "L’instantané dépasse la taille maximale du relais.",
   journalMediaInvalide: "Un média du journal est illisible ou trop volumineux.",
   journalReponse: "Réponse inattendue du relais pour le journal.",
   journalTrou: "Le journal distant présente un trou.",

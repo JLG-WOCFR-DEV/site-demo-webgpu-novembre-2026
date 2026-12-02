@@ -25,6 +25,8 @@ export const REMOTE_UPDATE: UpdateOrigin = "remote";
 export type JournalUpdate = { doc: string; bytes: Uint8Array };
 type Update = JournalUpdate;
 type SyncState = { revision: string; bytes: Uint8Array };
+export type SnapshotPacket = [[string, Uint8Array], [string, Uint8Array]];
+export type SnapshotMaintenance = { deadline?: number; baseline?: string; draft?: SnapshotPacket };
 type SyncCommit = {
   received?: readonly { id: string; updates: readonly Update[] }[];
   confirmed?: readonly string[];
@@ -43,6 +45,9 @@ const DOC_TABLES = ["journal", "checkpoint", "pjournal", "pcheckpoint"];
 const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
 const COMPACT_AFTER = 400; // lignes de journal
 
+const pendingReceipt = (id: string) => id !== "transport" && !id.startsWith("archive/");
+const syncRevision = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
+
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((res, rej) => {
     r.onsuccess = () => res(r.result);
@@ -55,6 +60,14 @@ function done(tx: IDBTransaction): Promise<void> {
     tx.onerror = () => rej(tx.error);
     tx.onabort = () => rej(tx.error ?? new Error(stockage.transactionAnnulee));
   });
+}
+
+async function snapshotClean(tx: IDBTransaction) {
+  const [outgoing, receipts] = await Promise.all([
+    req(tx.objectStore("sync_outbox").count()),
+    req(tx.objectStore("sync_received").getAllKeys()) as Promise<string[]>,
+  ]);
+  return outgoing === 0 && !receipts.some(pendingReceipt);
 }
 
 /** La base a été ouverte par une version plus récente de Carnet (autre onglet déjà mis à jour). */
@@ -343,7 +356,43 @@ export class Store {
       req(tx.objectStore("sync_outbox").getAll()) as Promise<(Update & { id: number })[]>,
       req(tx.objectStore("sync_received").getAllKeys()) as Promise<string[]>,
     ]);
-    return { state: state ?? null, outgoing: state ? outgoing : [], pending: pending.filter(id => id !== "transport" && !id.startsWith("archive/")) };
+    return { state: state ?? null, outgoing: state ? outgoing : [], pending: pending.filter(pendingReceipt) };
+  }
+
+  async readSnapshot(expected: string): Promise<SnapshotMaintenance | null> {
+    const tx = this.db.transaction(SYNC_TABLES);
+    const state = tx.objectStore("sync_state");
+    const [journal, snapshot, clean] = await Promise.all([
+      req<SyncState | undefined>(state.get("main")),
+      req<SnapshotMaintenance | undefined>(state.get("snapshot")),
+      snapshotClean(tx),
+    ]);
+    return journal?.revision === expected && clean ? snapshot ?? {} : null;
+  }
+
+  /** Une réservation écrit les deux enveloppes et le numéro du prochain instantané ensemble. */
+  async commitSnapshot(expected: string, snapshot: SnapshotMaintenance, bytes?: Uint8Array): Promise<string | null> {
+    const tx = this.db.transaction(SYNC_TABLES, "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    try {
+      const state = tx.objectStore("sync_state");
+      const current = await req<SyncState | undefined>(state.get("main"));
+      if (current?.revision !== expected || (bytes && !(await snapshotClean(tx)))) {
+        await finished;
+        return null;
+      }
+      const revision = bytes ? syncRevision() : expected;
+      if (bytes) state.put({ revision, bytes }, "main");
+      state.put(snapshot, "snapshot");
+      tx.commit?.();
+      await finished;
+      return revision;
+    } catch (e) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await finished.catch(() => undefined);
+      throw e;
+    }
   }
 
   async migrationReceipts(): Promise<Set<string>> {
@@ -433,7 +482,7 @@ export class Store {
       }
       for (const id of change.confirmed ?? []) receipts.delete(id);
       for (const id of change.sent ?? []) tx.objectStore("sync_outbox").delete(id);
-      revision = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
+      revision = syncRevision();
       state.put({ revision, bytes }, "main");
       tx.commit?.();
       await finished;

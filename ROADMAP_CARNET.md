@@ -506,7 +506,8 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       bureau reprennent leur import après une interruption, puis utilisent le journal lors des échanges normaux.
 - [x] Instantanés du bureau avec seuil, délai, vérification des documents et reprise de publication. Retrait
       atomique sur le relais à deux preuves anciennes. Récupération du texte et du décor depuis le navigateur.
-- [ ] Entretien des instantanés depuis le navigateur et rotation de bout en bout
+- [x] Publication, reprise après rechargement et retrait depuis un carnet utilisé uniquement sur le web.
+- [ ] Rotation de bout en bout
 - [ ] Appairage X25519, interface, mesures Argon2id au banc
 - [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
 

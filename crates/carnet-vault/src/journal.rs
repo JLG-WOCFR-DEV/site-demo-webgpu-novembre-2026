@@ -2,8 +2,9 @@ use crate::{array, err, Given};
 use carnet_sync::{
     codec::{Covers, Docs},
     device::{
-        dominates, hex, snapshot_rank, unhex, unseq, verify_snapshot_documents, Ack, Device,
-        JournalRead, Meta,
+        dominates, hex, journal_tips, plan_truncation, snapshot_ranges, snapshot_rank, unhex,
+        unseq, verify_snapshot_documents, Ack, Device, JournalRead, Meta, SNAPSHOT_BYTES,
+        SNAPSHOT_DELAY_MS, SNAPSHOT_ENTRIES, SNAPSHOT_MIN_AGE_MS,
     },
     envelope::{self, Kind},
     keys::{media_id, Id, RootKey},
@@ -11,7 +12,10 @@ use carnet_sync::{
 };
 use js_sys::{Array, Uint8Array};
 use serde_json::json;
-use std::{cmp::Reverse, collections::BTreeMap};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+};
 use wasm_bindgen::prelude::*;
 
 fn entropy(bytes: &[u8]) -> Result<Given<'_>, JsError> {
@@ -37,6 +41,20 @@ fn sequence(input: &str) -> Result<Vec<u64>, JsError> {
     names
         .into_iter()
         .map(|name| unseq(&name).ok_or_else(|| err("numéro de journal invalide")))
+        .collect()
+}
+
+fn log_listing(input: &str) -> Result<Vec<(Id, Vec<u64>)>, JsError> {
+    let map: BTreeMap<String, Vec<String>> = serde_json::from_str(input).map_err(err)?;
+    map.into_iter()
+        .map(|(stream, seqs)| {
+            let id = unhex(&stream).ok_or_else(|| err("flux invalide"))?;
+            let seqs = seqs
+                .iter()
+                .map(|seq| unseq(seq).ok_or_else(|| err("numéro invalide")))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok((id, seqs))
+        })
         .collect()
 }
 
@@ -140,22 +158,8 @@ impl Journal {
     }
 
     pub fn plan(&mut self, listing: &str) -> Result<String, JsError> {
-        let map: BTreeMap<String, Vec<String>> = serde_json::from_str(listing).map_err(err)?;
-        let listing = map
-            .into_iter()
-            .map(|(stream, seqs)| {
-                let id = unhex(&stream).ok_or_else(|| err("flux invalide"))?;
-                let seqs = seqs
-                    .into_iter()
-                    .map(|seq| unseq(&seq).ok_or_else(|| err("numéro invalide")))
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok((id, seqs))
-            })
-            .collect::<Result<Vec<_>, JsError>>()?;
-        self.listed = listing
-            .iter()
-            .map(|(st, seqs)| (*st, seqs.iter().max().copied().unwrap_or(0)))
-            .collect();
+        let listing = log_listing(listing)?;
+        self.listed = journal_tips(&listing);
         let plan = self.device.plan(&listing);
         let covers = self.device.covers();
         let rotation = self
@@ -236,6 +240,90 @@ impl Journal {
         verify_snapshot_documents(&docs).ok()?;
         self.device.adopt(&meta.covers);
         Some(docs_array(docs))
+    }
+
+    #[wasm_bindgen(js_name = snapshotPolicy)]
+    pub fn snapshot_policy(&self) -> String {
+        json!({"entries": SNAPSHOT_ENTRIES, "bytes": SNAPSHOT_BYTES, "delay": SNAPSHOT_DELAY_MS})
+            .to_string()
+    }
+
+    #[wasm_bindgen(js_name = snapshotReady)]
+    pub fn snapshot_ready(&self, listing: &str) -> Result<bool, JsError> {
+        Ok(!self.device.has_outgoing()
+            && !self.withheld
+            && self.device.check_outgoing_key().is_ok()
+            && dominates(&self.device.covers(), &journal_tips(&log_listing(listing)?)))
+    }
+
+    #[wasm_bindgen(js_name = snapshotRanges)]
+    pub fn snapshot_ranges(
+        &self,
+        listing: &str,
+        baseline: Option<String>,
+    ) -> Result<String, JsError> {
+        let empty = Covers::new();
+        let base = baseline
+            .as_ref()
+            .and_then(|path| self.metas.get(path))
+            .map_or(&empty, |m| &m.covers);
+        Ok(json!(snapshot_ranges(&journal_tips(&log_listing(listing)?), base)).to_string())
+    }
+
+    #[wasm_bindgen(js_name = verifySnapshot)]
+    pub fn verify_snapshot(&self, path: &str, bytes: &[u8]) -> bool {
+        self.metas.get(path).is_some_and(|meta| {
+            self.device
+                .open_body(meta, bytes)
+                .and_then(|docs| verify_snapshot_documents(&docs))
+                .is_ok()
+        })
+    }
+
+    #[wasm_bindgen(js_name = snapshotTruncation)]
+    pub fn snapshot_truncation(
+        &self,
+        listing: &str,
+        now: u64,
+        verified: Option<String>,
+    ) -> Result<String, JsError> {
+        let verified: Option<BTreeSet<String>> = verified
+            .map(|s| serde_json::from_str(&s))
+            .transpose()
+            .map_err(err)?;
+        let eligible: Vec<_> = self
+            .metas
+            .iter()
+            .filter(|(path, meta)| {
+                now.checked_sub(meta.created_ms)
+                    .is_some_and(|age| age >= SNAPSHOT_MIN_AGE_MS)
+                    && verified.as_ref().is_none_or(|paths| paths.contains(*path))
+            })
+            .collect();
+        let verify: Vec<_> = eligible.iter().map(|(path, _)| path).collect();
+        let plan = plan_truncation(
+            eligible.iter().map(|(_, m)| (*m).clone()).collect(),
+            &log_listing(listing)?,
+            now,
+            SNAPSHOT_MIN_AGE_MS,
+        );
+        let address =
+            |kind: &str, (stream, n): (Id, u64)| format!("{kind}/{}/{n:016x}", hex(&stream));
+        Ok(json!({
+            "verify": verify,
+            "keep": plan.witnesses.into_iter().map(|p| address("meta", p)).collect::<Vec<_>>(),
+            "remove": plan.snapshots.into_iter().map(|p| address("meta", p))
+                .chain(plan.logs.into_iter().map(|p| address("log", p))).collect::<Vec<_>>(),
+        })
+        .to_string())
+    }
+
+    #[wasm_bindgen(js_name = reserveSnapshotAfter)]
+    pub fn reserve_snapshot_after(&mut self, last: Option<String>) -> Result<(), JsError> {
+        let last = last
+            .map(|name| unseq(&name).ok_or_else(|| err("numéro d'instantané invalide")))
+            .transpose()?;
+        self.device.reconcile_snapshot_number(last).map_err(err)
     }
 
     #[wasm_bindgen(js_name = snapshotPacket)]

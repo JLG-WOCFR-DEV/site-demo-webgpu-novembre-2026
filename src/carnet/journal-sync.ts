@@ -1,16 +1,11 @@
 import { createCore, createPage, type Core, type PageCore } from "./core.ts";
 import { restore } from "./backup.ts";
 import { getMedia, mediaAvailable, restoreMedia } from "./media.ts";
+import { maintainJournal, sameBytes, type JournalRelay } from "./journal-maintenance.ts";
 import type { JournalUpdate, Store } from "./store.ts";
 import { appareils } from "./textes.ts";
 import type { Journal } from "./vault/vault.js";
 
-type Relay = {
-  list(prefix: string): Promise<string[]>;
-  get(path: string): Promise<Uint8Array | null>;
-  /** null signifie créé, des octets signifient que la place était déjà prise. */
-  put(path: string, bytes: Uint8Array): Promise<Uint8Array | null>;
-};
 type Plan = { paths: string[]; gaps: boolean; snapshots: boolean };
 type Batch = { id: string; updates: JournalUpdate[] };
 const BOOK = "notebook";
@@ -65,9 +60,14 @@ class StagedBook {
 
   seed(journal: Journal) {
     if (!this.core.writable() || this.pending().length) throw Error(appareils.journalCarnetIncomplet);
-    journal.queue(BOOK, this.core.encodeState());
-    for (const [doc, page] of this.pages) journal.queue(doc, page.encodeState());
+    for (const [doc, bytes] of this.states()) journal.queue(doc, bytes);
     return journal.encode();
+  }
+
+  states(): [string, Uint8Array][] {
+    const docs: [string, Uint8Array][] = [[BOOK, this.core.encodeState()]];
+    for (const [doc, page] of this.pages) docs.push([doc, page.encodeState()]);
+    return docs;
   }
 
   references() {
@@ -83,7 +83,7 @@ class StagedBook {
   }
 }
 
-async function media(relay: Relay, journal: Journal, hashes: string[], upload: boolean, onMedia?: (sha: string) => void) {
+async function media(relay: JournalRelay, journal: Journal, hashes: string[], upload: boolean, onMedia?: (sha: string) => void) {
   if (!hashes.length || !mediaAvailable()) return;
   const available = new Set(await relay.list("media/"));
   let firstError: unknown;
@@ -117,15 +117,11 @@ async function media(relay: Relay, journal: Journal, hashes: string[], upload: b
   if (firstError) throw firstError;
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array) {
-  return a.length === b.length && a.every((byte, i) => byte === b[i]);
-}
-
 function updates(pairs: [string, Uint8Array][]): JournalUpdate[] {
   return pairs.map(([doc, bytes]) => ({ doc, bytes }));
 }
 
-async function groups(relay: Relay, prefix: string) {
+async function groups(relay: JournalRelay, prefix: string) {
   const listing: Record<string, string[]> = {};
   for (const stream of await relay.list(prefix)) listing[stream] = await relay.list(prefix + stream + "/");
   return listing;
@@ -133,7 +129,7 @@ async function groups(relay: Relay, prefix: string) {
 
 /** Un tour complet sur un carnet lié. L'appelant tient le verrou d'envoyeur. */
 export async function runJournal(
-  store: Store, relay: Relay, open: (bytes: Uint8Array) => Journal, onMedia?: (sha: string) => void,
+  store: Store, relay: JournalRelay, open: (bytes: Uint8Array) => Journal, onMedia?: (sha: string) => void,
 ): Promise<number> {
   await store.flush();
   await store.flushPages();
@@ -194,7 +190,8 @@ export async function runJournal(
       }
     }
 
-    const listing = JSON.stringify(await groups(relay, "log/"));
+    const logs = async () => JSON.stringify(await groups(relay, "log/"));
+    const listing = await logs();
     let plan = JSON.parse(journal.plan(listing)) as Plan;
     const accepted: Batch[] = [];
     const confirmed: string[] = [];
@@ -238,6 +235,16 @@ export async function runJournal(
     try { await media(relay, journal, stage.references(), false, onMedia); } catch (error) { problem ??= error; }
     if (journal.withheld()) problem ??= Error(appareils.journalHistoriqueIncomplet);
     if (problem) throw problem;
+    if (writable && stage.core.writable() && !stage.pending().length) {
+      await maintainJournal(store, relay, journal, revision, logs, async () => {
+        const fresh = new StagedBook(await createCore());
+        try {
+          fresh.apply(await store.syncDocuments());
+          if (!fresh.core.writable() || fresh.pending().length) return null;
+          return { schema: fresh.core.schema(), states: fresh.states() };
+        } finally { fresh.free(); }
+      });
+    }
     const previous = new Set(saved.pending);
     return accepted.filter(batch => !previous.has(batch.id)).length;
   } finally {

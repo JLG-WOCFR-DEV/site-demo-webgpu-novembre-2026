@@ -193,6 +193,7 @@ async function exchangeJournalLocked({ link, vault, nb, root, token }: Session, 
       if (reply.status !== 412) throw Error(appareils.journalReponse);
       return new Uint8Array(await reply.arrayBuffer());
     },
+    maintain: operation => request(link.id, "maintenance", token, "POST", JSON.stringify(operation), [400, 404, 409]),
   }, state => new vault.Journal(nb, root, state, random(32)), onMedia);
 }
 

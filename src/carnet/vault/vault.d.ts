@@ -19,11 +19,17 @@ export class Journal {
     queue(doc: string, bytes: Uint8Array | number[]): void;
     read(path: string, bytes: Uint8Array | number[]): Array<any>;
     reconcile(own: string, random: Uint8Array | number[]): void;
+    reserveSnapshotAfter(last?: string | null): void;
     sealMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[], random: Uint8Array | number[]): Uint8Array;
     snapshotPacket(states: Array<any>, schema: number, now: bigint, random: Uint8Array | number[]): Array<any>;
+    snapshotPolicy(): string;
+    snapshotRanges(listing: string, baseline?: string | null): string;
+    snapshotReady(listing: string): boolean;
+    snapshotTruncation(listing: string, now: bigint, verified?: string | null): string;
     snapshot(path: string, bytes: Uint8Array | number[]): Array<any> | undefined;
     snapshots(): string;
     stream(): string;
+    verifySnapshot(path: string, bytes: Uint8Array | number[]): boolean;
     withheld(): boolean;
 }
 
@@ -80,11 +86,17 @@ export interface InitOutput {
     readonly journal_queue: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly journal_read: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly journal_reconcile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly journal_reserveSnapshotAfter: (a: number, b: number, c: number) => [number, number];
     readonly journal_sealMedia: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly journal_snapshot: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly journal_snapshotPacket: (a: number, b: any, c: number, d: bigint, e: number, f: number) => [number, number, number];
+    readonly journal_snapshotPolicy: (a: number) => [number, number];
+    readonly journal_snapshotRanges: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly journal_snapshotReady: (a: number, b: number, c: number) => [number, number, number];
+    readonly journal_snapshotTruncation: (a: number, b: number, c: number, d: bigint, e: number, f: number) => [number, number, number, number];
     readonly journal_snapshots: (a: number) => [number, number];
     readonly journal_stream: (a: number) => [number, number];
+    readonly journal_verifySnapshot: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly journal_withheld: (a: number) => number;
     readonly openBackup: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly phraseBits: (a: number, b: number) => number;
