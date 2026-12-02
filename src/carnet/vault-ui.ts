@@ -229,7 +229,7 @@ function vaultDialog(anchor: HTMLElement, action: VaultAction): Promise<boolean>
     footer.append(cancel, submit);
     form.append(status, footer);
     dialog.append(title, intro, form);
-    let recover = !reopening, busy = false, opened = false;
+    let recover = !reopening, busy = false, finished = false;
     const applyMethod = () => {
       name.textContent = recover ? appareils.rotationCle : appareils.rotationNouvellePhrase;
       switchMethod.textContent = recover ? appareils.rotationUtiliserPhrase : appareils.rotationUtiliserCle;
@@ -245,7 +245,7 @@ function vaultDialog(anchor: HTMLElement, action: VaultAction): Promise<boolean>
       input.focus({ preventScroll: true });
     };
     applyMethod();
-    cancel.addEventListener("click", () => dialog.close());
+    cancel.addEventListener("click", () => finish(false));
     for (const input of fields) input.addEventListener("input", clearError);
     switchMethod.addEventListener("click", () => {
       recover = !recover;
@@ -254,13 +254,20 @@ function vaultDialog(anchor: HTMLElement, action: VaultAction): Promise<boolean>
       applyMethod();
       field.focus({ preventScroll: true });
     });
-    dialog.addEventListener("cancel", ev => { if (busy) ev.preventDefault(); });
-    dialog.addEventListener("close", () => {
+    dialog.addEventListener("cancel", ev => {
+      ev.preventDefault();
+      if (!busy) finish(false);
+    });
+    dialog.addEventListener("close", () => finish(false), { once: true });
+    function finish(opened: boolean) {
+      if (finished) return;
+      finished = true;
       for (const input of fields) input.value = "";
+      dialog.close();
       dialog.remove();
       anchor.focus({ preventScroll: true });
       resolve(opened);
-    }, { once: true });
+    }
     form.addEventListener("submit", async ev => {
       ev.preventDefault();
       if (busy) return;
@@ -278,8 +285,7 @@ function vaultDialog(anchor: HTMLElement, action: VaultAction): Promise<boolean>
         if (phrase && next && (await phraseBits(next)) < 60) return invalid(phrase, chiffrement.phraseFaible);
         if (action.kind === "reopen") await action.verify(secret, recover);
         else await action.verify(secret, next);
-        opened = true;
-        dialog.close();
+        finish(true);
       } catch (e) {
         invalid(field, e instanceof Error ? e.message : String(e));
       } finally {
