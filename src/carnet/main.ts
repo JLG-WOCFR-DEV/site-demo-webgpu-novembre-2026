@@ -1,5 +1,5 @@
 import { seasonOf } from "./stickers.ts";
-import { revue, appareils, portage, repetitions } from "./textes.ts";
+import { revue, appareils, portage, repetitions, stockage } from "./textes.ts";
 import { rhythmLabel } from "./repeat.ts";
 import { bindQuietDesk } from "./quiet-desk.ts";
 import { bindBook } from "./book.ts";
@@ -52,7 +52,7 @@ import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { addDays, dayKey, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
 import { LOCAL_UPDATE, REMOTE_UPDATE, Store, type SaveState } from "./store.ts";
-import { backup, backupName, restore, unzip, zip } from "./backup.ts";
+import { backupFromState, backupName, restore, unzip, zip } from "./backup.ts";
 import { folderAvailable, folderPermission, forgetFolder, pickFolder, savedFolder, writeToFolder } from "./folder.ts";
 import { ageLabel, lastExport, listVersions, markExported, prune, readVersion, safetyName, shouldNudge, VERSION_EVERY_MS, versionName, versionsAvailable, writeVersion, type VersionInfo } from "./versions.ts";
 import { markdownBlock } from "./block-text.ts";
@@ -1492,10 +1492,8 @@ function openSearch(anchor: HTMLElement) {
 $("#cn-search").addEventListener("click", (ev) => openSearch(ev.currentTarget as HTMLElement));
 
 /* ───── Sauvegardes (D10 : locales seulement) ───── */
-function referencedMedia(pageDocuments: Iterable<{ media(): string[] }>) {
-  const refs = new Set<string>();
-  for (const p of pageDocuments) for (const sha of p.media()) refs.add(sha);
-  for (const { options } of core.all()) {
+function referencedMedia(entries: Entry[], refs: Set<string>) {
+  for (const { options } of entries) {
     if (options?.image) refs.add(options.image);
     if (options?.cover?.startsWith("photo:")) refs.add(options.cover.slice(6));
   }
@@ -1503,18 +1501,24 @@ function referencedMedia(pageDocuments: Iterable<{ media(): string[] }>) {
 }
 /** Le carnet complet au format `.carnet` ; avec les photos pour un export, sans pour une version (elles restent dans l'OPFS). */
 async function makeBackup(withMedia: boolean, requireMedia = false) {
+  const target = core;
   await store.flush().catch(() => undefined);
   await store.flushPages();
-  const all = await pages.all();
+  const saved = await pages.snapshot(withMedia);
+  if (target !== core) throw Error(stockage.pageChangee);
+  const state = target.encodeState();
+  const entries = target.all();
   const media = new Map<string, Uint8Array>();
   if (withMedia) {
-    for (const sha of referencedMedia(all.values())) {
+    for (const sha of referencedMedia(entries, saved.media)) {
       const b = await getMedia(sha);
       if (b) media.set(sha, b);
       else if(requireMedia) throw Error("Une photo du carnet manque sur cet appareil.");
     }
   }
-  return backup(core, all, media);
+  const archive = await backupFromState(state, entries.length, saved.pages, media);
+  if (target !== core) throw Error(stockage.pageChangee);
+  return archive;
 }
 /** Empreinte du contenu (pas de la date) : une version ne se réécrit que si le carnet a changé. */
 const contentHash = (m: { files: Record<string, { sha256: string }> }) =>
@@ -1665,12 +1669,17 @@ function mobileTools() {
   const month = $<HTMLInputElement>("#cn-print-period");
   month.value = monthOf(ctx.cur);
   $("#cn-print-month").onclick = async () => {
+    const target = core, period = month.value;
     try {
       await store.flushPages();
-      const docs = await pages.all();
+      const saved = new Set(await store.pageKeys());
       const { printMonth } = await import("./mobile-tools.ts");
       const { sharedArt } = await import("./shared-art.ts");
-      await printMonth(core, month.value, (key) => sharedArt(docs.get(key)?.items() || []));
+      if (target !== core) throw Error(stockage.pageChangee);
+      await printMonth(target, period, async key => {
+        if (target !== core) throw Error(stockage.pageChangee);
+        return saved.has(key) ? sharedArt(await pages.readItems(key)) : "";
+      });
     } catch (e) {
       toast(String(e));
     }
@@ -1916,6 +1925,7 @@ async function openBackupPanel(anchor: HTMLElement) {
       return;
     }
     if (action === "share") {
+      const target = core, day = ctx.cur;
       const collection = ctx.view === "collections" ? ctx.col : null;
       const title = collection
         ? core.collections().find((p) => p.id === collection)?.name || "Page"
@@ -1930,12 +1940,12 @@ async function openBackupPanel(anchor: HTMLElement) {
           e.text,
       );
       await store.flushPages();
-      const page = (await pages.all()).get(
-        collection ? "collection:" + collection : "day:" + ctx.cur,
-      );
-      const art = page
-        ? await (await import("./shared-art.ts")).sharedArt(page.items())
+      if (target !== core) throw Error(stockage.pageChangee);
+      const items = await pages.readItems(collection ? "collection:" + collection : "day:" + day);
+      const art = items.length
+        ? await (await import("./shared-art.ts")).sharedArt(items)
         : "";
+      if (target !== core) throw Error(stockage.pageChangee);
       const url = await d.sharePage(title, lines, art, store);
       prompt(appareils.lienLecture, url);
       return;
@@ -2427,7 +2437,10 @@ async function boot() {
   if (mediaAvailable()) {
     setTimeout(async () => {
       try {
-        const r = await sweep(referencedMedia((await pages.all()).values()));
+        const target = core, saved = await pages.savedMedia();
+        if (target !== core) return;
+        const r = await sweep(referencedMedia(target.all(), saved));
+        if (target !== core) return;
         (window as unknown as { __carnetMedia: object }).__carnetMedia = r;
         if (r.missing.length) console.warn(`[carnet] ${r.missing.length} photo(s) référencée(s) sans fichier`);
       } catch (e) {
@@ -2450,7 +2463,7 @@ async function boot() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) void autoVersion();
   });
-  (window as unknown as { __carnet: object }).__carnet = { get core() { return core; }, get store() { return store; }, ctx, get presse() { return engine; }, get decor() { return decor; }, autoVersion, replaceWith };
+  (window as unknown as { __carnet: object }).__carnet = { get core() { return core; }, get store() { return store; }, ctx, get presse() { return engine; }, get decor() { return decor; }, get pageCacheSize() { return pages.cacheSize; }, autoVersion, replaceWith };
 }
 
 bindSoundSetting();

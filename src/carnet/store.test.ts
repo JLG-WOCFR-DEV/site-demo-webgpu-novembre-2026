@@ -29,6 +29,36 @@ async function countRows(name: string, table: string) {
 }
 
 describe("store", () => {
+  test("les lectures de fond gardent seulement les pages ouvertes dans le cache", async () => {
+    const book = await core();
+    const { store } = await Store.open(book, { name: fresh(), broadcast: false });
+    const pages = new Pages(store, () => undefined);
+    const days = ["day:2031-03-01", "day:2031-03-02"];
+    const source = createPage(), photo = "a".repeat(64);
+    try {
+      source.addPhoto(photo, 1, false, 1, 1, 200, 0, 1);
+      const state = source.encodeState();
+      for (const key of days) await store.appendPage(key, [state, state]);
+      assert.deepEqual(await store.pageKeys(), days);
+      assert.equal((await pages.readItems(days[0]!)).length, 1);
+      assert.deepEqual([...await pages.savedMedia()], [photo]);
+      assert.equal(pages.cacheSize, 0);
+
+      await pages.ready(days[0]!);
+      const snapshot = await pages.snapshot(true);
+      assert.deepEqual([...snapshot.pages.keys()], days);
+      assert.deepEqual([...snapshot.media], [photo]);
+      assert.equal(pages.cacheSize, 1);
+      assert.deepEqual([...await pages.savedMedia()], [photo]);
+
+      const reading = pages.readItems(days[1]!);
+      const opening = pages.ready(days[1]!);
+      pages.reset(store);
+      await Promise.all([assert.rejects(reading, /page a changé/), assert.rejects(opening, /page a changé/)]);
+      assert.equal(pages.cacheSize, 0);
+    } finally { pages.reset(store); source.free(); store.close(); book.free(); }
+  });
+
   test("la page attend sa lecture et une fiche future bloque les autres onglets sans bloquer la réception", async () => {
     const name = fresh(), one = await core(), two = await core();
     const a = (await Store.open(one, { name, broadcast: false })).store;

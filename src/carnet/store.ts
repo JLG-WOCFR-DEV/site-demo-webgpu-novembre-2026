@@ -663,9 +663,14 @@ export class Store {
   /** Toutes les pages qui ont quelque chose d'enregistré. */
   async pageKeys(): Promise<string[]> {
     const tx = this.db.transaction(["pcheckpoint", "pjournal"], "readonly");
-    const a = (await req(tx.objectStore("pcheckpoint").getAllKeys())) as string[];
-    const docs = await req(tx.objectStore("pjournal").getAll() as IDBRequest<{ doc: string }[]>);
-    return [...new Set([...a, ...docs.map((d) => d.doc)])].sort();
+    const keys = new Set((await req(tx.objectStore("pcheckpoint").getAllKeys())) as string[]);
+    // L'index fournit la clé de document sans cloner les mises à jour du journal.
+    const scan = tx.objectStore("pjournal").index("doc").openKeyCursor(null, "nextunique");
+    for (let cursor = await req(scan); cursor; cursor = await req(scan)) {
+      keys.add(String(cursor.key));
+      cursor.continue();
+    }
+    return [...keys].sort();
   }
 
   async flushPages(): Promise<void> {

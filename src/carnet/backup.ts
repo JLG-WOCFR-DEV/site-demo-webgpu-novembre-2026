@@ -159,9 +159,14 @@ async function sha256(b: Uint8Array) {
 
 /* ───── Sauvegarde ───── */
 export async function backup(core: Core, pages: Map<string, PageCore> = new Map(), media: Map<string, Uint8Array> = new Map(), app = "carnet-p4b"): Promise<{ bytes: Uint8Array; manifest: Manifest }> {
-  const doc = core.encodeState();
+  const savedPages = new Map([...pages].filter(([, p]) => !p.isEmpty()).map(([key, p]) => [key, p.encodeState()]));
+  return backupFromState(core.encodeState(), core.all().length, savedPages, media, app);
+}
+
+/** Assemble la sauvegarde à partir d'instantanés déjà détachés de leur document Wasm. */
+export async function backupFromState(doc: Uint8Array, entries: number, pages: Map<string, Uint8Array>, media: Map<string, Uint8Array>, app = "carnet-p4b"): Promise<{ bytes: Uint8Array; manifest: Manifest }> {
   const extra = [
-    ...[...pages].filter(([, p]) => !p.isEmpty()).map(([key, p]) => ({ name: pageFile(key), data: p.encodeState() })),
+    ...[...pages].map(([key, data]) => ({ name: pageFile(key), data })),
     ...[...media].map(([sha, data]) => ({ name: `media/${sha}`, data })),
   ];
   const manifest: Manifest = {
@@ -169,7 +174,7 @@ export async function backup(core: Core, pages: Map<string, PageCore> = new Map(
     version: FORMAT_VERSION,
     createdAt: new Date().toISOString(),
     app,
-    entries: core.all().length,
+    entries,
     files: { "notebook.yrs": { size: doc.length, sha256: await sha256(doc) } },
   };
   for (const f of extra) manifest.files[f.name] = { size: f.data.length, sha256: await sha256(f.data) };

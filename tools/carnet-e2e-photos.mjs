@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { chromium, devices } from "playwright";
 import { preview } from "vite";
 
@@ -80,18 +80,6 @@ try {
   assert.ok(navigation.created >= photos);
   assert.ok(navigation.peak <= 2, `Pointe de ${navigation.peak} URL pour deux photos par jour`);
 
-  await page.tap("#cn-more-open");
-  await page.tap('#cn-more [data-proxy="cn-settings-open"]');
-  await page.evaluate(() => { window.print = () => { window.didPrint = true; }; });
-  await page.fill("#cn-print-period", month);
-  await page.click("#cn-print-month");
-  await page.waitForFunction(() => window.didPrint);
-  assert.equal(await page.locator('.cn-print-month img[src^="data:"]').count(), 25);
-  assert.equal(await page.locator('.cn-print-month img[src^="blob:"]').evaluate(img => img.naturalWidth), 1600);
-  assert.equal(await page.evaluate(() => window.photoUrls().active), 1);
-  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
-  await page.waitForFunction(() => !document.querySelector(".cn-print-month") && window.photoUrls().active === 0);
-
   const openMonthMs = [];
   for (let i = 0; i < 5; i++) {
     await page.goto(url("mois"), { waitUntil: "commit" });
@@ -102,16 +90,57 @@ try {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(Math.round(performance.now() * 10) / 10)));
     })));
   }
+  const cached = () => page.evaluate(() => window.__carnet.pageCacheSize);
+  const atOpen = await cached();
+  const savedPages = await page.evaluate(async () => (await window.__carnet.store.pageKeys()).length);
+  assert.equal(savedPages, 25);
+  assert.ok(atOpen <= 3);
+  await page.waitForFunction(expected => window.__carnetMedia?.files === expected, photos);
+  const afterSweep = await cached();
+  assert.equal(afterSweep, atOpen);
+  assert.equal(await page.evaluate(() => window.__carnetMedia.missing.length), 0);
+  await page.evaluate(async () => {
+    await navigator.locks.request("carnet:versions", () => {});
+    await window.__carnet.autoVersion();
+  });
+  const afterVersion = await cached();
+  assert.equal(afterVersion, atOpen);
+
+  await page.tap("#cn-more-open");
+  await page.tap('#cn-more [data-proxy="cn-settings-open"]');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { value: () => false });
+    window.print = () => { window.didPrint = true; };
+  });
+  const [backup] = await Promise.all([page.waitForEvent("download"), page.click("#cn-backup")]);
+  const zip = (await readFile(await backup.path())).toString("latin1");
+  assert.equal(new Set(zip.match(/pages\/day%3A2031-03-\d{2}\.yrs/g)).size, savedPages);
+  assert.equal(new Set(zip.match(/media\/[a-f0-9]{64}/g)).size, photos);
+  const afterExport = await cached();
+  assert.equal(afterExport, atOpen);
+
+  await page.fill("#cn-print-period", month);
+  await page.click("#cn-print-month");
+  await page.waitForFunction(() => window.didPrint);
+  assert.equal(await page.locator('.cn-print-month img[src^="data:"]').count(), savedPages);
+  assert.equal(await page.locator('.cn-print-month img[src^="blob:"]').evaluate(img => img.naturalWidth), 1600);
+  assert.equal(await page.evaluate(() => window.photoUrls().active), 1);
+  const afterPrint = await cached();
+  assert.equal(afterPrint, atOpen);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.waitForFunction(() => !document.querySelector(".cn-print-month") && window.photoUrls().active === 0);
+
   const report = {
-    format: "carnet-photos/1",
+    format: "carnet-photos/2",
     at: new Date().toISOString(),
     environment: { browser: browser.version(), host: process.platform, arch: process.arch, profile: "Pixel 7 simulé", headless: true, offline: true },
     fixture: { month, entries, photos, prints: photos + 1, dimensions: [1600, 1067], encodedBytes: fixture.bytes },
     navigation,
+    pageCache: { savedPages, atOpen, afterSweep, afterVersion, afterExport, afterPrint },
     openMonthMs,
   };
   if (process.argv[2]) await writeFile(process.argv[2], JSON.stringify(report, null, 2) + "\n");
-  console.log(`OK · ${photos} photos, ${navigation.peak} URL en navigation, aucune après sortie ou impression, mois hors ligne ${openMonthMs.join(" / ")} ms.`);
+  console.log(`OK · ${photos} photos, ${navigation.peak} URL en navigation, aucune après sortie ou impression, ${atOpen}/${savedPages} pages en cache, mois hors ligne ${openMonthMs.join(" / ")} ms.`);
 } finally {
   await browser?.close();
   await site.close();
