@@ -43,6 +43,7 @@ import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, reopenVault, rotateVault, sealBackup } from "./vault-ui.ts";
+import type { RotationControl } from "./device-sync.ts";
 import { createTemplatedCollection } from "./templates.ts";
 import { setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
@@ -1815,6 +1816,20 @@ async function exchangeDevices(manual = false) {
     if (reopen) reopen.hidden = !vaultLocked;
   }
 }
+async function manageVault(anchor: HTMLElement, control: RotationControl) {
+  if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
+  const d = await import("./device-sync.ts");
+  const action = control.action;
+  const done = action === "reopen"
+    ? await reopenVault(anchor, (secret, recovery) => d.reopenDevice(store, control, secret, recovery))
+    : await rotateVault(anchor, action, (recovery, phrase) => d.manageRotation(store, control, recovery, phrase));
+  if (done) {
+    vaultLocked = false;
+    await exchangeDevices(true);
+  }
+  return done;
+}
+
 async function openDevicePairing(anchor: HTMLElement, mode: "offer" | "claim", link?: string) {
   if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
   const { pairingDialog } = await import("./pairing-ui.ts");
@@ -1869,6 +1884,7 @@ async function openBackupPanel(anchor: HTMLElement) {
     })();
   });
   panel.append(first, sealed);
+  let vaultControl: RotationControl | null = null;
   const devices = async (action: string) => {
     close();
     if (action === "now") return exchangeDevices(true);
@@ -1885,22 +1901,19 @@ async function openBackupPanel(anchor: HTMLElement) {
     if (action === "devices") {
       const identity = d.linkedDevice();
       if (!identity) throw Error(appareils.relierDabord);
-      (await import("./devices-ui.ts")).openDevices(anchor, store, core, identity, () => exchangeDevices());
+      (await import("./devices-ui.ts")).openDevices(anchor, store, core, identity, {
+        sync: () => exchangeDevices(), manageVault,
+      });
       return;
     }
     if (action === "offer" || action === "claim") return openDevicePairing(anchor, action);
-    if (action === "reopen") {
-      const book = d.linkedId();
-      if (!book) throw Error(appareils.relierDabord);
-      if (!(await reopenVault(anchor, (secret, recovery) => d.reopenDevice(store, book, secret, recovery)))) return;
-      vaultLocked = false;
-    }
-    if (action === "rotate" || action === "resume") {
-      const book = d.linkedId();
-      if (!book) throw Error(appareils.relierDabord);
-      if (!(await rotateVault(anchor, action, (recovery, phrase) => d.manageRotation(store, book, recovery, phrase)))) return;
-      vaultLocked = false;
-      toast(appareils.rotationTerminee);
+    if (action === "reopen" || action === "rotate" || action === "resume") {
+      const identity = d.linkedDevice();
+      if (!identity) throw Error(appareils.relierDabord);
+      const offer = vaultControl ?? await d.rotationControl(store, identity);
+      if (offer?.action !== action) throw Error(appareils.rotationEtatModifie);
+      await manageVault(anchor, offer);
+      return;
     }
     if (action === "share") {
       const collection = ctx.view === "collections" ? ctx.col : null;
@@ -2064,9 +2077,11 @@ async function openBackupPanel(anchor: HTMLElement) {
   if (rotationButton && !readOnly && !isSample()) {
     const button = rotationButton;
     void import("./device-sync.ts").then(async d => {
-      const book = d.linkedId();
-      const action = book && await d.rotationAction(store, book);
-      if (!action || !panel.isConnected || d.linkedId() !== book) return;
+      const identity = d.linkedDevice();
+      const offer = identity && await d.rotationControl(store, identity);
+      if (!offer || !panel.isConnected) return;
+      vaultControl = offer;
+      const { action } = offer;
       if (action === "reopen") {
         const reopen = panel.querySelector<HTMLElement>("#cn-reopen-vault")!;
         reopen.hidden = false;

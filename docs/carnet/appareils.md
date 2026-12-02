@@ -57,13 +57,13 @@ Le navigateur et le bureau publient des instantanés chiffrés quand le journal 
 
 ## Renouveler la clé du carnet
 
-Sur un carnet déjà basculé vers P6, ouvrir **Sauvegardes → Renouveler la clé** dans un navigateur relié. Saisir la clé de récupération et choisir une nouvelle phrase. **Couper les anciens accès** lance le renouvellement. Après une coupure, **Reprendre la rotation** permet de finir avec la clé de récupération.
+Sur un carnet déjà basculé vers P6, ouvrir **Sauvegardes → Appareils reliés → Retirer un appareil…** dans le navigateur. Saisir la clé de récupération et choisir une nouvelle phrase. **Couper les anciens accès** lance le renouvellement. Tous les anciens accès sont coupés et les copies locales déjà présentes restent lisibles. Dans **Appareils reliés**, **Reprendre la rotation** permet de finir avec la clé de récupération après une interruption.
 
-Sur le bureau, lancer `carnet-desktop --sync-rotate` depuis un appareil relié. Fournir sur l’entrée standard la clé de récupération, puis la nouvelle phrase sur une deuxième ligne. Le relais compare les dernières écritures avant de couper les anciens accès. Une fois la coupure effective, il attend la publication du nouvel instantané.
+Le bureau propose les mêmes actions dans **Appareils reliés**. En ligne de commande, lancer `carnet-desktop --sync-rotate` et fournir sur l’entrée standard la clé de récupération, puis la nouvelle phrase sur une deuxième ligne. Le relais compare les dernières écritures avant de couper les anciens accès. Une fois la coupure effective, il attend la publication du nouvel instantané.
 
 Après une interruption, lancer `carnet-desktop --sync-resume-rotation` avec la clé de récupération sur l’entrée standard. Les autres bureaux rouvrent le coffre avec `carnet-desktop --sync-unlock` et la nouvelle phrase, puis synchronisent normalement. `--sync-unlock-recover` accepte la clé de récupération.
 
-Dans le navigateur, ouvrir **Sauvegardes → Rouvrir le coffre** après l’annonce d’un changement de clé. Saisir la nouvelle phrase ou choisir **Utiliser la clé de récupération**. Carnet vérifie l’instantané, fusionne les écritures hors ligne et reprend la synchronisation dans un nouveau flux. Un navigateur neuf peut rejoindre directement le carnet avec le code et la nouvelle phrase.
+Pour retrouver l’accès après un changement de clé, choisir **Rouvrir le coffre** dans **Appareils reliés**. Saisir la nouvelle phrase ou choisir **Utiliser la clé de récupération**. Carnet vérifie l’instantané, fusionne les écritures hors ligne et reprend la synchronisation dans un nouveau flux. Un navigateur neuf peut rejoindre directement le carnet avec le code et la nouvelle phrase.
 
 ## CI locale
 

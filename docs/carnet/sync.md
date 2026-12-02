@@ -466,8 +466,9 @@ La génération, l’état de publication et l’adresse du dernier instantané 
 coffre courant vérifie l’instantané, puis enregistre ensemble les nouvelles clés, les documents fusionnés et leur
 différence à envoyer dans un nouveau flux. Ce recalage est transactionnel sur le bureau et dans le navigateur.
 Les médias gardent leur identifiant et restent lisibles avec le trousseau.
-Sur le bureau, **Appareils reliés** propose le renouvellement, la reprise ou la réouverture selon l’état
-du relais. La confirmation vérifie à nouveau la génération du coffre et l’identité du carnet sous le verrou local.
+Dans le navigateur et sur le bureau, **Appareils reliés** propose le renouvellement, la reprise ou la
+réouverture selon l’état du relais. La confirmation vérifie à nouveau la génération du coffre et
+l’identité du carnet sous le verrou local.
 
 Dans Sauvegardes, le navigateur déjà relié crée une invitation valable cinq minutes. Le QR et le lien
 transmettent l’identifiant du carnet, celui de la boîte aux lettres, un jeton d’invitation et la clé publique

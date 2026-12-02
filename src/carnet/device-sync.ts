@@ -46,15 +46,19 @@ export function linkedDevice() {
 }
 export type LinkedDevice = NonNullable<ReturnType<typeof linkedDevice>>;
 
+function matchesDevice(link: Link | null, identity: LinkedDevice): link is Link {
+  return link?.id === identity.book && (link.device ?? link.stream) === identity.id;
+}
+
 export async function renameLinkedDevice(store: Store, identity: LinkedDevice, name: string) {
   return lock(async () => {
-    const active = linkedDevice();
-    if (active?.book !== identity.book || active.id !== identity.id) throw Error(appareils.rotationLienModifie);
+    if (!matchesDevice(current(), identity)) throw Error(appareils.rotationLienModifie);
     store.renameDevice(identity.book, identity.id, name);
     await store.flush();
   });
 }
 export type RotationAction = "rotate" | "resume" | "reopen";
+export type RotationControl = { action: RotationAction; identity: LinkedDevice; generation: string };
 const lock = <T>(fn: () => Promise<T>) =>
   navigator.locks.request("carnet:sync", fn);
 async function request(
@@ -256,11 +260,13 @@ export async function joinPairedDevice(id: string, offered: PairingVersion, chai
   });
 }
 
-export async function reopenDevice(store: Store, book: string, secret: string, recover: boolean) {
+export async function reopenDevice(store: Store, control: RotationControl, secret: string, recover: boolean) {
   return lock(async () => {
     const link = current();
-    if (link?.id !== book) throw Error(appareils.rotationLienModifie);
-    const v = await loadVault(), rotation = await rotationStatus(link.id);
+    if (!matchesDevice(link, control.identity)) throw Error(appareils.rotationLienModifie);
+    const rotation = await rotationStatus(link.id);
+    requireRotationControl(control, "reopen", link, rotation, await localKeyVersion(store, link.id));
+    const v = await loadVault();
     const chain = await openKeyring(v, link.id, rotation, secret, recover);
     await installKeyring(store, link, rotation, v, chain);
   });
@@ -371,13 +377,25 @@ function journalReader(id: string, token: string) {
   };
 }
 
-export async function rotationAction(store: Store, book: string): Promise<RotationAction | null> {
-  const link = current();
-  if (link?.id !== book) return null;
-  const state = await rotationStatus(book);
-  const version = ((await store.rotationKeys(book))?.length ?? 32) / 32;
+const localKeyVersion = async (store: Store, book: string) => ((await store.rotationKeys(book))?.length ?? 32) / 32;
+
+function rotationAction(link: Link, state: Rotation, version: number): RotationAction | null {
   if (state.version > version) return state.phase === "pending" ? "resume" : "reopen";
   return link.journal && state.phase === "ready" && state.version === version ? "rotate" : null;
+}
+
+export async function rotationControl(store: Store, identity: LinkedDevice): Promise<RotationControl | null> {
+  const link = current();
+  if (!matchesDevice(link, identity)) throw Error(appareils.rotationLienModifie);
+  const state = await rotationStatus(link.id);
+  const action = rotationAction(link, state, await localKeyVersion(store, link.id));
+  if (!matchesDevice(current(), identity)) throw Error(appareils.rotationLienModifie);
+  return action ? { action, identity, generation: state.generation } : null;
+}
+
+function requireRotationControl(control: RotationControl, action: RotationAction, link: Link, state: Rotation, version: number) {
+  if (control.action !== action || control.generation !== state.generation || rotationAction(link, state, version) !== action)
+    throw Error(appareils.rotationEtatModifie);
 }
 
 type RotationProposal = { generation: string; version: number; keybox: string; expected: string; data: string; box: string; params: string };
@@ -417,21 +435,21 @@ function sameChain(previous: Uint8Array, chain: Uint8Array) {
   return start >= 0 && previous.every((value, i) => value === chain[start + i]);
 }
 
-export async function manageRotation(store: Store, book: string, recovery: string, phrase?: string) {
+export async function manageRotation(store: Store, control: RotationControl, recovery: string, phrase?: string) {
   return lock(async () => {
     const link = current();
-    if (link?.id !== book) throw Error(appareils.rotationLienModifie);
+    if (!matchesDevice(link, control.identity)) throw Error(appareils.rotationLienModifie);
+    const book = link.id;
     const ctx = await session(link, store);
     const { nb, vault, version } = ctx;
     const state = await rotationStatus(book);
+    requireRotationControl(control, phrase === undefined ? "resume" : "rotate", link, state, version);
+    store.requireWritable();
     const admin = vault.recoveryToken(nb, recovery);
     if (phrase === undefined) {
-      if (state.version === 1) throw Error(appareils.rotationAucune);
       await completeRotation(store, ctx, state, admin, recovery);
       return;
     }
-    if (state.phase !== "ready") throw Error(appareils.rotationReessayer);
-    if (state.version !== version) throw new JournalUnlockRequired(false);
     const raw = await journalReader(book, admin).get(`keybox/${state.generation}`);
     if (!raw) throw Error(appareils.journalReponse);
     const proposal = JSON.parse(await computeVault(["rotateKeybox",

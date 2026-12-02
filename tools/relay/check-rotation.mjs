@@ -25,6 +25,12 @@ async function openBackups(page) {
   await page.click("#cn-versions");
 }
 
+async function openDevices(page) {
+  await openBackups(page);
+  await page.getByRole("button", { name: "Appareils reliés", exact: true }).click();
+  return page.getByRole("dialog", { name: "Appareils reliés", exact: true });
+}
+
 export async function checkRotation(browser, origin, backend, provision, dir, native) {
   const page = await browser.newPage();
   let web, freshWeb, pairedWeb;
@@ -218,8 +224,8 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     await dialog.waitFor({ state: "hidden" });
     await web.waitForFunction(() => document.activeElement?.id === "cn-versions" && !document.querySelector("#cn-settings").hidden);
 
-    await openBackups(web);
-    await web.locator("#cn-reopen-vault").click();
+    const lockedDevices = await openDevices(web);
+    await lockedDevices.getByRole("button", { name: "Rouvrir le coffre", exact: true }).click();
     dialog = web.getByRole("dialog", { name: "Rouvrir le coffre", exact: true });
     field = dialog.getByLabel("Nouvelle phrase du carnet");
     await field.fill(phrase);
@@ -247,6 +253,8 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     await dialog.getByLabel("Clé de récupération", { exact: true }).fill(recovery);
     await dialog.getByRole("button", { name: "Rouvrir le coffre", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
+    await lockedDevices.getByText("Le coffre du carnet est ouvert.", { exact: true }).waitFor();
+    await lockedDevices.getByRole("button", { name: "Fermer", exact: true }).click();
     await syncWeb(web);
     assert.equal(await web.evaluate(async id => (await window.__carnet.store.rotationKeys(id)).length, id), 96);
     // Le trousseau et la différence restent disponibles après un redémarrage du navigateur.
@@ -272,9 +280,7 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.deepEqual(verifiedWeb, { titles: ["Note web restée dans la file", "Note web restée dans le lot figé"], photos: true });
     console.log("OK · coffre P6 rouvert dans le navigateur, rejet d’un corps altéré, notes et photos conservées après deux rotations.");
 
-    await openBackups(freshWeb);
-    await freshWeb.getByRole("button", { name: "Appareils reliés", exact: true }).click();
-    const devices = freshWeb.getByRole("dialog", { name: "Appareils reliés", exact: true });
+    const devices = await openDevices(freshWeb);
     const nameField = devices.getByLabel("Nom de cet appareil");
     assert.ok(await nameField.evaluate(node => document.activeElement === node));
     const desktop = devices.getByRole("listitem").filter({ hasText: "Poste d’écriture" });
@@ -309,9 +315,22 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
       method: "POST", headers: { Authorization: `Bearer ${obsolete.capability}` },
       body: JSON.stringify({ peer: randomBytes(32).toString("hex"), pickup: randomBytes(32).toString("hex") }),
     });
-    await openBackups(freshWeb);
-    await freshWeb.getByRole("button", { name: "Renouveler la clé", exact: true }).click();
+    const action = `**/sync/${id}/rotation`;
+    const unreachable = route => route.abort();
+    await freshWeb.route(action, unreachable);
+    const access = await openDevices(freshWeb);
+    const retry = access.getByRole("button", { name: "Vérifier l’état du coffre", exact: true });
+    await retry.waitFor();
+    await freshWeb.unroute(action, unreachable);
+    await retry.click();
+    const remove = access.getByRole("button", { name: "Retirer un appareil…", exact: true });
+    await access.getByText("Le renouvellement coupe les anciens accès de tous les appareils.", { exact: true }).waitFor();
+    await remove.click();
     const rotate = freshWeb.getByRole("dialog", { name: "Renouveler la clé", exact: true });
+    await rotate.getByLabel("Clé de récupération", { exact: true }).press("Escape");
+    await rotate.waitFor({ state: "hidden" });
+    await freshWeb.waitForFunction(() => document.activeElement?.textContent === "Retirer un appareil…");
+    await remove.press("Enter");
     await rotate.getByLabel("Clé de récupération", { exact: true }).fill(recovery);
     await rotate.getByLabel("Nouvelle phrase du carnet", { exact: true }).fill(webPhrase);
     const confirmField = rotate.getByLabel("Confirme ta phrase secrète", { exact: true });
@@ -322,7 +341,16 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.equal((await status()).version, 3);
     await confirmField.fill(webPhrase);
 
-    const action = `**/sync/${id}/rotation`;
+    const checkStale = route => {
+      assert.equal(route.request().method(), "GET", "un formulaire périmé ne peut pas écrire");
+      return route.fulfill({ json: { version: 4, generation: "0000000000000004", phase: "pending", snapshot: null } });
+    };
+    await freshWeb.route(action, checkStale);
+    await revoke.click();
+    await rotate.getByRole("status").getByText(/L’état du coffre a changé/).waitFor();
+    assert.equal((await status()).version, 3);
+    await freshWeb.unroute(action, checkStale);
+
     await freshWeb.route(action, async route => {
       if (route.request().method() !== "POST") return route.continue();
       const accepted = await route.fetch();
@@ -330,7 +358,7 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
       await route.abort();
     });
     await revoke.click();
-    await rotate.getByRole("status").getByText(/Rouvre Sauvegardes/).waitFor();
+    await rotate.getByRole("status").getByText(/vérifier l’état de la rotation/).waitFor();
     assert.deepEqual(await status(), { version: 4, generation: "0000000000000004", phase: "pending", snapshot: null });
     assert.equal((await obsoleteClaim()).status, 409);
     assert.equal((await fetch(`${publicBase}?prefix=log%2F`, { headers: { Authorization: `Bearer ${retiredWebToken}` } })).status, 403);
@@ -338,12 +366,14 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
 
     await freshWeb.reload();
     await freshWeb.waitForFunction(() => window.__carnet?.store);
-    await openBackups(freshWeb);
-    await freshWeb.getByRole("button", { name: "Reprendre la rotation", exact: true }).click();
+    const interrupted = await openDevices(freshWeb);
+    await interrupted.getByRole("button", { name: "Reprendre la rotation", exact: true }).click();
     const resume = freshWeb.getByRole("dialog", { name: "Reprendre la rotation", exact: true });
     await resume.getByLabel("Clé de récupération", { exact: true }).fill(recovery);
     await resume.getByRole("button", { name: "Reprendre la rotation", exact: true }).click();
     await resume.waitFor({ state: "hidden" });
+    await interrupted.getByText("La clé du carnet a été renouvelée.", { exact: true }).waitFor();
+    await interrupted.getByRole("button", { name: "Fermer", exact: true }).click();
     const fourth = await status();
     assert.equal(fourth.version, 4);
     assert.equal(fourth.phase, "ready");
@@ -392,7 +422,7 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.deepEqual(notes.directory.find(device => device.name === "Poste d’écriture").streams.map(s => s.version).sort(), [3, 4]);
     assert.deepEqual(notes.directory.find(device => device.id === namedBefore.id), named[0]);
     console.log("OK · noms web et bureau synchronisés, dates privées, nom conservé après rotation et aucun envoi à vide.");
-    console.log("OK · retrait depuis Sauvegardes, ancien accès refusé, reprise après rechargement et instantané web vérifié par le bureau.");
+    console.log("OK · Appareils reliés, retour du focus, formulaire périmé refusé, accès coupés et reprise après coupure.");
     await checkDesktopPairing(browser, freshWeb, dir, native, fourth.version, "Note web restée dans la file", webPhoto);
   } finally {
     await web?.close();

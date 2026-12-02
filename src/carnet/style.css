@@ -823,6 +823,9 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
 .cn-device-list li { padding-block: .6rem; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
 .cn-device-detail { display: block; color: var(--ink-soft); }
 .cn-device-status:empty { margin: 0; }
+.cn-device-access { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+.cn-device-access p { margin-block: 0 .5rem; }
+.cn-device-access p:empty { margin: 0; }
 .cn-pair-qr {
   display: block;
   width: min(100%, 16rem);
