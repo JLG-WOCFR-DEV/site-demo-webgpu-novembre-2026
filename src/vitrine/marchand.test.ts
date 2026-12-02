@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRODUITS, type ProduitVitrine } from "./donnees.ts";
+import { prixCatalogue, prixVariante, PRODUITS, type ProduitVitrine } from "./donnees.ts";
+import { totalCentimes, type EtatPanier } from "../presse/panier.ts";
 import { rechercheCatalogue, selectionCollection, stockVariante } from "./marchand-collection.ts";
 import { calculCommande, margeVariante } from "./marchand-panier.ts";
 
@@ -22,6 +23,28 @@ test("les conditions du panier se calculent en centimes après la remise", () =>
   assert.equal(calculCommande(5000,{ ...options, livraison:"relais" }).total,5300);
   assert.equal(calculCommande(20000,{ ...options, livraison:"express" }).total,21200);
   assert.equal(calculCommande(0,{ ...options, cadeau:true }).total,0);
+});
+
+test("le panier utilise le prix de chaque référence, avec le prix produit pour les variantes sans tarif", () => {
+  const p: ProduitVitrine = {
+    ...PRODUITS[0]!, prix: 30.15, variantes: [
+      { id: "bleu-s", taille: "S", couleur: "Bleu", stock: 3, prix: 28.75 },
+      { id: "bleu-m", taille: "M", couleur: "Bleu", stock: 3, prix: 46.99 },
+      { id: "bleu-l", taille: "L", couleur: "Bleu", stock: 3 },
+    ],
+  };
+  const etat: EtatPanier = { lignes: [
+    { id: p.id, taille: "M", couleur: "Bleu", qte: 2 },
+    { id: p.id, taille: "L", couleur: "Bleu", qte: 1 },
+  ], favoris: [] };
+  assert.equal(prixCatalogue(p), 28.75);
+  assert.equal(prixVariante(p, "L", "Bleu"), 30.15);
+  assert.equal(prixVariante({ ...p, variantes: undefined }, "L", "Bleu"), 30.15);
+  const montant = totalCentimes(etat, (_id, l) => prixVariante(p, l.taille, l.couleur));
+  assert.equal(montant, 12413);
+  assert.deepEqual(calculCommande(montant, { remise: true, cadeau: false, livraison: "standard" }), {
+    articles: 11172, remise: 1241, livraison: 600, cadeau: 0, total: 11772,
+  });
 });
 
 test("les résultats utilisent exclusivement les pièces du catalogue actif", () => {

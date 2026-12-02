@@ -3,7 +3,7 @@
  * est une fonction pure `réglages → texte HTML`, testable sous Node, réutilisée telle quelle par l'export autonome.
  */
 import type { Photo } from "../boutique/catalogue.ts";
-import { aDetoure, cheminDetoure, cheminPhoto, formaterMontant, PHOTOTHEQUE, type ProduitVitrine } from "./donnees.ts";
+import { aDetoure, cheminDetoure, cheminPhoto, formaterMontant, PHOTOTHEQUE, prixCatalogue, type ProduitVitrine } from "./donnees.ts";
 import type { Contexte } from "./types.ts";
 
 const ECH: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -76,10 +76,11 @@ export function imgPhoto(cle: string, ctx: Contexte, o: Omit<OptionsImage, "alt"
 }
 
 /** Un prix (et le prix barré), au format de la devise ; `data-v-prix` permet de le réécrire au changement de devise. */
-export function prix(p: ProduitVitrine, ctx: Contexte, barre = true): string {
-  const actuel = `<span class="v-prix${p.prixAvant ? " v-prix--remise" : ""}" data-v-prix="${p.prix}">${e(formaterMontant(p.prix, ctx.devise))}</span>`;
-  if (!p.prixAvant || !barre) return actuel;
-  return `${actuel} <s class="v-prix-avant"><span class="v-cache">Prix initial : </span><span data-v-prix="${p.prixAvant}">${e(formaterMontant(p.prixAvant, ctx.devise))}</span></s>`;
+export function prix(p: ProduitVitrine, ctx: Contexte, barre = true, montant = prixCatalogue(p)): string {
+  const prixAvant = montant === p.prix ? p.prixAvant : undefined;
+  const actuel = `<span class="v-prix${prixAvant ? " v-prix--remise" : ""}" data-v-prix="${montant}">${e(formaterMontant(montant, ctx.devise))}</span>`;
+  if (!prixAvant || !barre) return actuel;
+  return `${actuel} <s class="v-prix-avant"><span class="v-cache">Prix initial : </span><span data-v-prix="${prixAvant}">${e(formaterMontant(prixAvant, ctx.devise))}</span></s>`;
 }
 
 /** Un bouton ou un lien stylé selon les jetons (`.v-btn`) ; `secondaire` : la variante discrète. */

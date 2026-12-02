@@ -84,9 +84,9 @@ export function basculerFavori(e: EtatPanier, id: string): EtatPanier {
 
 export const nombreArticles = (e: EtatPanier) => e.lignes.reduce((n, l) => n + l.qte, 0);
 
-/** Total en centimes ; une pièce sans prix connu compte pour 0. */
-export function totalCentimes(e: EtatPanier, prix: (id: string) => number | undefined): number {
-  return e.lignes.reduce((t, l) => t + Math.round((prix(l.id) ?? 0) * 100) * l.qte, 0);
+/** Total en centimes ; le tarif peut dépendre de la variante. Une pièce sans prix connu compte pour 0. */
+export function totalCentimes(e: EtatPanier, prix: (id: string, ligne: Ligne) => number | undefined): number {
+  return e.lignes.reduce((t, l) => t + Math.round((prix(l.id, l) ?? 0) * 100) * l.qte, 0);
 }
 
 const FORMAT = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });

@@ -118,14 +118,15 @@ export function mountPagesNav(base = "./") {
     dock.dataset.menuOrganique = "dock";
     dock.dataset.goo = "";
     dock.dataset.gooFixe = "";
-    dock.dataset.gooOuvert = "";
     dock.dataset.gooFill = "#231e19";
     dock.dataset.gooFusion = "14";
     const studio = document.createElement("a");
     studio.href = base + "experiences.html#studio";
     studio.textContent = "Studio";
+    studio.dataset.gooX = "12";
     const palette = document.createElement("button");
     palette.type = "button";
+    palette.dataset.gooX = "24";
     palette.textContent = "⌕";
     palette.setAttribute("aria-label", `Rechercher (${touchesPalette()})`);
     palette.addEventListener("click", () => void ouvrirPalette(palette));

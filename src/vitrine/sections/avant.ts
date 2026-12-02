@@ -6,7 +6,7 @@ import type { Champ } from "../schema.ts";
 import type { Contexte, DefinitionSection, Section } from "../types.ts";
 import { attrs, bouton, cls, e, img, imgPhoto, prix } from "../html.ts";
 import { icone } from "../icones.ts";
-import { collection as collectionDe, formaterMontant, PRODUITS, produit, type ProduitVitrine } from "../donnees.ts";
+import { collection as collectionDe, formaterMontant, prixCatalogue, PRODUITS, produit, type ProduitVitrine } from "../donnees.ts";
 import { avecCommuns, champCollection, enveloppe, idTitre, image, inter, lienDe, photoOu, r, teteSection, texte } from "./communs.ts";
 import { carrousel } from "./produits.ts";
 
@@ -253,7 +253,7 @@ export function formulaireAchat(p: ProduitVitrine, idBase: string, ctx: Contexte
   return `<form class="v-achat" data-v-achat="${e(p.id)}" novalidate>
 ${p.couleurs.length > 1 ? `<fieldset class="v-achat-couleurs"><legend>Couleur : <span data-v-couleur-nom>${e(p.couleurs[0]!.nom)}</span></legend>${p.couleurs.map((c, i) => `<label class="v-pastille v-pastille--choix" style="--c:${e(c.hex)}" title="${e(c.nom)}"><input type="radio" name="couleur" value="${e(c.nom)}"${i === 0 ? " checked" : ""}><span class="v-cache">${e(c.nom)}</span></label>`).join("")}</fieldset>` : `<input type="hidden" name="couleur" value="${e(p.couleurs[0]?.nom ?? "")}">`}
 ${unique ? `<input type="hidden" name="taille" value="${e(p.tailles[0]!)}"><p class="v-achat-unique">Taille unique</p>` : `<fieldset class="v-achat-tailles"><legend>Taille</legend><div class="v-tailles">${p.tailles.map((t) => `<label class="v-taille"><input type="radio" name="taille" value="${e(t)}"><span>${e(t)}</span></label>`).join("")}</div></fieldset>`}
-<button type="submit" class="v-btn v-btn--large">Ajouter au panier · <span data-v-prix="${p.prix}">${e(formaterMontant(p.prix, ctx.devise))}</span></button>
+<button type="submit" class="v-btn v-btn--large">Ajouter au panier · <span data-v-prix="${prixCatalogue(p)}">${e(formaterMontant(prixCatalogue(p), ctx.devise))}</span></button>
 <p class="v-achat-message" role="status" id="${idBase}-m"></p></form>`;
 }
 
@@ -263,7 +263,7 @@ function rendrePhare(s: Section, ctx: Contexte): string {
   const titre = (g.titre as string) || p.nom;
   const media = g.image ? imgPhoto(photoOu(g.image), ctx, { sizes: "(max-width: 700px) 100vw, 50vw", classe: "v-phare-img" }) : img(p.photo, ctx, { url: p.photoUrl, alt: `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`, sizes: "(max-width: 700px) 100vw, 50vw", classe: "v-phare-img", cadrage: p.cadrage });
   const texteP = (g.texte as string) || p.description;
-  const infos = `<div class="v-phare-texte">${g.etiquette ? `<p class="v-etiquette">${e(g.etiquette)}</p>` : ""}<h2 class="v-titre v-titre--grand" id="${idTitre(s)}">${e(titre)}</h2><p class="v-phare-prix">${prix(p, ctx)}</p><p class="v-phare-desc">${e(texteP)}</p><p class="v-phare-matiere">${icone("feuille", 16)} ${e(p.matiere)}</p>${g.achat ? formulaireAchat(p, `v-a-${s.id}`, ctx) : bouton("Voir la pièce", ctx.lienProduit(p))}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a></div>`;
+  const infos = `<div class="v-phare-texte">${g.etiquette ? `<p class="v-etiquette">${e(g.etiquette)}</p>` : ""}<h2 class="v-titre v-titre--grand" id="${idTitre(s)}">${e(titre)}</h2><p class="v-phare-prix" data-v-prix-choix>${prix(p, ctx)}</p><p class="v-phare-desc">${e(texteP)}</p><p class="v-phare-matiere">${icone("feuille", 16)} ${e(p.matiere)}</p>${g.achat ? formulaireAchat(p, `v-a-${s.id}`, ctx) : bouton("Voir la pièce", ctx.lienProduit(p))}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a></div>`;
   return enveloppe(s, `<div class="v-conteneur v-phare-grille${s.variante === "classique" && g.cote === "droite" ? " v-phare-grille--inverse" : ""}"><div class="v-phare-media">${media}</div>${infos}</div>`, { titre: true });
 }
 

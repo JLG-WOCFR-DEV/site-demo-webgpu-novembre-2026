@@ -18,7 +18,7 @@ export const LIBELLES_BADGES: Record<Badge, string> = { nouveau: "Nouveau", "bie
 
 export type IdMatiere = "coton" | "lin" | "laine" | "denim" | "argent";
 
-export type VarianteVitrine = { id: string; taille: string; couleur: string; stock: number; photoUrl?: string };
+export type VarianteVitrine = { id: string; taille: string; couleur: string; stock: number; photoUrl?: string; prix?: number };
 
 export interface ProduitVitrine {
   photoUrl?: string;
@@ -27,7 +27,7 @@ export interface ProduitVitrine {
   nom: string;
   categorie: IdCategorie;
   nomCategorie: string;
-  /** Prix en euros (le prix payé). */
+  /** Prix de référence en euros, utilisé pour toute variante sans tarif. */
   prix: number;
   /** Prix d'avant la remise (prix barré), s'il y en a une. */
   prixAvant?: number;
@@ -47,6 +47,15 @@ export interface ProduitVitrine {
   /** Note moyenne sur 5 (au dixième) et nombre d'avis. */
   note: number;
   avis: number;
+}
+
+/** Le tarif le plus bas des variantes, pour la collection et avant le choix. */
+export function prixCatalogue(p: ProduitVitrine): number {
+  return p.variantes?.length ? Math.min(...p.variantes.map(v => v.prix ?? p.prix)) : p.prix;
+}
+
+export function prixVariante(p: ProduitVitrine, taille: string, couleur: string): number {
+  return p.variantes?.find(v => v.taille === taille && v.couleur === couleur)?.prix ?? p.prix;
 }
 
 /** Empreinte FNV-1a, pour dériver des valeurs fictives stables d'un id. */

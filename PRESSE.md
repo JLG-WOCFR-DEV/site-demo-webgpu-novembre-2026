@@ -65,7 +65,7 @@ calme ; compteurs dans `__presse.moteur().cadence`).
 | `data-transition` (suite) | `section[data-diapo-slide]` | Dix transitions à deux images de plus, d'après les idées de Taleframe (réécrites), chacune avec sa durée conseillée (`SLIDE_TRANSITION_DUREES`, 0,42 à 0,9 s, sauf `data-transition-dur`) : `zoom` (on fonce dans l'image, coupe dans le flou sous un éclair), `tranches` (bandes horizontales qui sortent en cascade), `parasite` (coup numérique rouge/cyan, coupe franche), `pile` (la page recule comme une carte qui passe dessous), `foyer` (mise au point qui s'en va : l'alternative chic au fondu), `bascule` (la page tombe en arrière en perspective), `prisme` (verre à facettes qui disperse), `sable` (grains soufflés), `rayons` (balayage de lumière), `marbrure` (veines d'encre). |
 | `data-lightbox` | conteneur | **Visionneuse** (`src/presse/lightbox.ts`, d'après ramka) : chaque `img` du groupe s'ouvre en grand (`data-full`, ou le `href` d'un `<a>` qui l'entoure, sinon l'image elle-même ; légende : `data-caption` ou `figcaption`). La vignette vole jusqu'à sa place (recadrage `object-fit: cover` compris) et y revient ; fond = la photo floue (mipmap lointain), assombrie et vignettée ; coins et ombre en champ de distance. Gestes : glisser de côté (image suivante, élastique aux bords), vers le bas ou molette (fermer), double-clic / pincement / Ctrl + molette (zoom au pointeur, 1–6×), déplacement avec inertie. Clavier : ← → Début Fin, Échap, + − 0, flèches (image zoomée) ; dialogue modal, focus piégé et rendu ; mouvement réduit : sans vol. Sans WebGPU, mêmes gestes sur des `<img>`. Chargée seulement si la page en contient une. `openLightbox(groupe, index)` pour l'ouvrir par script. |
 | `data-vague` | conteneur | **La vague entre deux vues** (`src/presse/vague.ts`, d'après Distortion Waves) : des `[data-vague-vue]` superposées (une seule visible) ; un contrôle `[data-vague-vers="suivante|retour|rang"]` lance la vague depuis l'endroit pressé : l'écran se tend vers la source, puis la vague emporte l'ancienne vue (lentille, franges de couleur, liseré, filet, étincelles) ; `retour` la referme sur sa source. `data-vague-type` : `verticale`, `horizontale`, `centre` ; `data-vague-palette` : `coloree`, `verte`, `ocean`, `couchant`, `mono` ; `data-vague-duree` (s). Rendue par le moteur (style `vague` de `src/gpu/slide-transition.ts`, bornée au rectangle arrondi du conteneur) ; sans moteur ou en mouvement réduit : fondu. Dans un diaporama : `data-transition="vague"` sur la diapo (avec `data-vague-type`, `data-vague-palette`). `vague(el).aller(rang, { source })`, événement `vague:change`. |
-| `data-menu-organique` | conteneur ou `details` | `dock`, `radial`, `tiroir`. Le dock regroupe des commandes directement accessibles ; il peut porter `data-goo` et ses enfants `data-verre`. Pour les deux autres, utiliser un `details` avec un `summary` et une liste de liens. Le tiroir propose aussi un geste vertical sur son résumé. Échap ferme les listes ouvertes, le clavier conserve les commandes HTML. Exemples dans [Vitrine et démos](experiences.html#menu-organique). |
+| `data-menu-organique` | conteneur ou `details` | `dock`, `radial`, `tiroir`. Le dock regroupe des commandes directement accessibles ; il peut porter `data-goo` et ses enfants `data-verre`. Pour les deux autres, utiliser un `details` avec un `summary` et une liste de liens. Le radial dispose trois choix en éventail sur écran étroit. Le tiroir résiste progressivement au geste vertical sur son résumé, puis revient au relâchement. Le dock peut écarter ses commandes au survol. Échap ferme les listes ouvertes, le clavier conserve les commandes HTML. Exemples dans [Vitrine et démos](experiences.html#menu-organique). |
 | `data-presse-ambiance` | `html` | `luxe-verre`, `organique`, `editorial`, `studio`. Associe des jetons Variations, un aspect Presse, une transition, un niveau de mouvement et, pour les deux premières, le moteur optique avec encre adaptative sur les surfaces de verre existantes. Les attributs écrits par l’auteur ont priorité. |
 | `data-goo` | conteneur | **Goo** (`src/presse/goo.ts`, d'après liquid-gooey) : ses `[data-goo-item]` (16 au plus) sont réunis en une seule pâte par un champ de distance et un minimum lissé, dessinés par un canvas WebGPU sous le contenu, qui reste net ; quand deux pièces s'écartent, un pont s'étire puis casse. `data-goo-ouvert` : chaque pièce va à son `data-goo-x/y` par un ressort (`data-goo-ressort` : `rebond`, `vif`, `doux` ; `data-goo-delai` ms) ; le premier item (ou `[data-goo-bascule]`) bascule, Échap ferme, pièces fermées inertes. `data-goo-fill`, `data-goo-fusion` (px), `data-goo-ombre`, `data-goo-relief`, `data-goo-suit` (la pièce suit le pointeur), `data-goo-fixe` (piloté par script). `goo(el).ouvrir() / fermer() / basculer()`, événement `goo:change`. Sans WebGPU : mêmes ressorts, sans fusion. Exemples : `goo.html`. |
 | `data-goo-duree`, `data-goo-courbe` | `[data-goo-item]` ou `data-goo` | Trajet minuté au lieu du ressort : durée en ms (« 400 », « 0,4s » ; 520 si seule la courbe est donnée), courbe comme `data-anim-ease` (défaut `out`) ; la pièce l'emporte sur le conteneur ; mouvement réduit : posé. |
@@ -1088,10 +1088,45 @@ ancres, `sticky`), des effets qui ne survivent pas au mouvement réduit.
 L’onglet Style de Vitrine accepte un fichier Variations et un catalogue JSON ou CSV. Les colonnes minimales
 sont `id`, `nom`, `prix` (en euros) et `stock`. Les champs `tailles` et `couleurs` d’un CSV séparent leurs
 valeurs par `|`. Un produit JSON peut contenir des `variantes` avec `id`, `taille`, `couleur`, `stock` et
-`photoUrl` HTTPS. Le connecteur Storefront lit jusqu’à 25 produits et 12 variantes par produit sur un domaine
-public `myshopify.com`. Le prix publié correspond au prix minimum par produit et la disponibilité est indicative.
-Le panier et la confirmation de commande simulent le parcours.
+`photoUrl` HTTPS. Chaque variante peut préciser un `prix` en euros. Sans prix déclaré, elle hérite du prix du produit.
+Le connecteur Storefront lit le prix de chaque variante et rattache les options supplémentaires au libellé de taille.
+Il parcourt le catalogue d’un domaine `myshopify.com` jusqu’à 500
+produits et 100 variantes par produit. Au-delà, l’import signale la limite et conserve le catalogue en cours.
+La devise source doit être l’euro. La disponibilité Shopify est indicative. Le panier et la confirmation de
+commande simulent le parcours.
 
-Depuis un projet qui consomme le dépôt avec Vite, les entrées sont `pli/core`, `pli/verre`, `pli/goo` et
-`pli/vitrine`. Elles exposent les modules TypeScript et leurs feuilles CSS. Servez les ressources du moteur
-(depuis `public/`) avec le site consommateur.
+## Intégrer le paquet dans un autre projet Vite
+
+Dans ce dépôt, `npm pack` crée l’archive privée `pli-0.1.0.tgz`. Installez cette archive dans le projet
+consommateur avec `npm install /chemin/vers/pli-0.1.0.tgz`. Les sous-exports `pli/core`, `pli/verre`, `pli/goo`,
+`pli/vitrine` et `pli/vitrine/catalogue` fournissent les modules TypeScript, leurs dépendances et leurs styles.
+
+```ts
+import { presse } from "pli/core";
+import { monter, documentDe, prereglage } from "pli/vitrine";
+
+const maison = prereglage("maison")!;
+monter(document.querySelector<HTMLElement>("#boutique")!, documentDe(maison.plan, maison.jetons, maison.id));
+await presse({ effects: [] });
+```
+
+L’archive contient aussi les ressources sous `public/` (atlas, modèles, images de démonstration). Dans un projet
+de test, Vite peut servir ce dossier directement. Si le site a déjà son propre dossier public, copiez les ressources
+utilisées aux mêmes chemins relatifs.
+
+```js
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { defineConfig } from "vite";
+
+const require = createRequire(import.meta.url);
+export default defineConfig({
+  base: "./",
+  publicDir: join(dirname(require.resolve("pli/package.json")), "public"),
+});
+```
+
+Pour vérifier les types dans le projet consommateur, ajoutez `vite/client` et `@webgpu/types` aux types chargés par
+son `tsconfig.json`. Utilisez `moduleResolution: "bundler"`, `allowImportingTsExtensions: true` et `noEmit: true`.
+Le rendu HTML reste lisible quand WebGPU est indisponible. La commande `npm run -s presse -- doctor index.html`
+s’exécute depuis le dépôt Presse.

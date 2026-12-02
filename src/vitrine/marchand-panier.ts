@@ -1,5 +1,5 @@
-import { cleLigne, QTE_MAX, totalCentimes, type EtatPanier, type Magasin } from "../presse/panier.ts";
-import { TAUX, type Devise, type ProduitVitrine } from "./donnees.ts";
+import { cleLigne, QTE_MAX, totalCentimes, type EtatPanier, type Ligne, type Magasin } from "../presse/panier.ts";
+import { prixCatalogue, prixVariante, TAUX, type Devise, type ProduitVitrine } from "./donnees.ts";
 import { e, img } from "./html.ts";
 import { icone } from "./icones.ts";
 import { stockVariante } from "./marchand-collection.ts";
@@ -28,11 +28,15 @@ export function parcoursPanier(
   ctx: Contexte, magasin: Magasin, ps: readonly ProduitVitrine[], rafraichir: () => void,
 ) {
   const produits = new Map(ps.map(p => [p.id, p]));
-  const prixDe = (id: string) => produits.get(id)?.prix;
+  const prixDe = (id: string, ligne: Ligne) => {
+    const p = produits.get(id);
+    return p && prixVariante(p, ligne.taille, ligne.couleur);
+  };
   let options = optionsInitiales();
   let etape: "panier" | "livraison" | "verification" | "confirmee" = "panier";
   let confirmation = "";
   let messageRemise = "";
+  let noteCadeau = "";
   const montant = (centimes: number, devise: Devise = ctx.devise) => new Intl.NumberFormat("fr-FR", {
     style: "currency", currency: devise, minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(Math.round(centimes * TAUX[devise]) / 100);
@@ -58,6 +62,7 @@ export function parcoursPanier(
       const livraison = etape === "livraison";
       return `<section class="vm-commande"><p class="v-surtitre">Paiement simulé · ${livraison ? "1" : "2"} sur 2</p><h2 tabindex="-1" data-vm-etape>${livraison ? "Livraison" : "Vérifier la commande"}</h2>
       ${livraison ? choisirLivraison : `<p>${etat.lignes.map(l => `${l.qte} × ${e(produits.get(l.id)?.nom)}, ${e(l.taille)} · ${e(l.couleur)}`).join("<br>")}</p>`}${recap}
+      ${!livraison && options.cadeau && noteCadeau.trim() ? `<div><h3>Message cadeau</h3><p class="vm-message-cadeau">${e(noteCadeau.trim())}</p></div>` : ""}
       <p>Cette simulation ne demande aucune coordonnée bancaire.</p><button class="v-btn" type="button" data-vm-etape-suivante>${livraison ? "Continuer" : "Confirmer le paiement simulé"}</button><button type="button" class="v-lien-discret" data-vm-etape-precedente>Retour</button></section>`;
     }
     const lignes = etat.lignes.map(l => {
@@ -67,18 +72,19 @@ export function parcoursPanier(
       return `<li class="v-panier-ligne" data-cle="${e(cle)}">${img(p.photo,ctx,{ alt:"", sizes:"64px",cadrage:p.cadrage,url:p.variantes?.find(v=>v.taille===l.taille && v.couleur===l.couleur)?.photoUrl ?? p.photoUrl })}
       <div><p><strong>${e(p.nom)}</strong></p><p class="v-carte-variante">${e(l.couleur)} · ${e(l.taille)}</p><div class="v-panier-qte" role="group" aria-label="Quantité de ${e(p.nom)}">
       <button type="button" data-action="moins" aria-label="Retirer un">${icone("moins",16)}</button><output>${l.qte}</output><button type="button" data-action="plus" aria-label="Ajouter un"${margeVariante(etat,p,l.taille,l.couleur) ? "" : " disabled"}>${icone("plus",16)}</button></div></div>
-      <div><p>${e(montant(Math.round(p.prix*100)*l.qte))}</p><button type="button" class="v-lien-discret" data-action="retirer" aria-label="Retirer ${e(p.nom)} du panier">Retirer</button></div></li>`;
+      <div><p>${e(montant(Math.round(prixVariante(p,l.taille,l.couleur)*100)*l.qte))}</p><button type="button" class="v-lien-discret" data-action="retirer" aria-label="Retirer ${e(p.nom)} du panier">Retirer</button></div></li>`;
     }).join("");
     const accessoire = ps.find(p => ["echarpes","bijoux"].includes(p.categorie) && p.stock && !etat.lignes.some(l => l.id === p.id));
     return `<div class="v-panier-livraison"><p>${reste ? `Plus que <strong>${e(montant(reste))}</strong> pour la livraison standard offerte.` : "La livraison standard est offerte."}</p><progress max="${SEUIL_LIVRAISON*100}" value="${Math.min(calcul.articles,SEUIL_LIVRAISON*100)}" aria-label="Livraison standard offerte"></progress></div>
     <ul class="v-panier-lignes">${lignes}</ul>
     <div class="vm-conditions">${choisirLivraison}<label><input type="checkbox" data-vm-cadeau ${options.cadeau ? "checked" : ""}> Emballage cadeau · ${e(montant(400))}</label>
+    ${options.cadeau ? `<label class="vm-note-cadeau">Message cadeau (facultatif)<textarea data-vm-note-cadeau maxlength="240" rows="3">${e(noteCadeau)}</textarea></label>` : ""}
     <form data-vm-remise><label>Code de remise <input name="remise" value="${options.remise ? "BIENVENUE10" : ""}" placeholder="BIENVENUE10"></label><button type="submit">${options.remise ? "Retirer" : "Appliquer"}</button></form>
     <p role="status">${e(messageRemise)}</p></div>${recap}
     ${depassement ? '<p role="status">Une quantité dépasse le stock actuel. Réduisez-la ou retirez la pièce avant de commander.</p>' : ''}
     <button class="v-btn v-btn--large" type="button" data-v-commander data-v-focus${depassement ? " disabled" : ""}>Commander</button>
     ${pleinePage ? "" : '<a href="#panier" class="v-lien-tout">Voir la page panier</a>'}
-    ${accessoire ? `<aside class="vm-accessoire"><span>À associer</span><a href="${e(ctx.lienProduit(accessoire))}">${e(accessoire.nom)} · ${e(montant(Math.round(accessoire.prix*100)))}</a></aside>` : ""}`;
+    ${accessoire ? `<aside class="vm-accessoire"><span>À associer</span><a href="${e(ctx.lienProduit(accessoire))}">${e(accessoire.nom)} · ${e(montant(Math.round(prixCatalogue(accessoire)*100)))}</a></aside>` : ""}`;
   }
   function armer(portee: HTMLElement) {
     const apres = (selecteur: string) => { rafraichir(); portee.querySelector<HTMLElement>(selecteur)?.focus({preventScroll:true}); };
@@ -86,6 +92,8 @@ export function parcoursPanier(
     if (mode) mode.onchange = () => { options.livraison = mode.value as Mode; apres("[data-vm-livraison]"); };
     const cadeau = portee.querySelector<HTMLInputElement>("[data-vm-cadeau]");
     if (cadeau) cadeau.onchange = () => { options.cadeau = cadeau.checked; apres("[data-vm-cadeau]"); };
+    const note = portee.querySelector<HTMLTextAreaElement>("[data-vm-note-cadeau]");
+    if (note) note.oninput = () => { noteCadeau = note.value; };
     const remise = portee.querySelector<HTMLFormElement>("form[data-vm-remise]");
     if (remise) remise.onsubmit = ev => {
       ev.preventDefault();
@@ -110,7 +118,7 @@ export function parcoursPanier(
       confirmation = `Montant simulé : ${montant(calculCommande(totalCentimes(magasin.etat(),prixDe),options).total)}.`;
       etape = "confirmee";
       magasin.vider();
-      options = optionsInitiales(); messageRemise = "";
+      options = optionsInitiales(); messageRemise = ""; noteCadeau = "";
     });
   }
   return { html, armer, recommencer: () => { etape = "panier"; } };

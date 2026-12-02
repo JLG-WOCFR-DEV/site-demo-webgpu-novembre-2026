@@ -58,7 +58,33 @@
   gap: .28rem;
   padding-block: .2rem;
 }
-[data-menu-organique="radial"] > ul > :nth-child(even) { margin-top: .55rem }
+/* Un éventail compact pour deux ou trois destinations. Les listes longues se replient à la ligne. */
+[data-menu-organique="radial"]:has(> ul > li:nth-child(2)):not(:has(> ul > li:nth-child(4))) {
+  display: grid;
+  justify-items: center;
+  width: min(16rem, 100%);
+}
+[data-menu-organique="radial"][open] > ul:has(> li:nth-child(2)):not(:has(> li:nth-child(4))) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
+  gap: .25rem;
+  margin-top: .25rem;
+  border: 0;
+}
+[data-menu-organique="radial"] > ul:has(> li:last-child:nth-child(3)) > li:nth-child(2) {
+  margin-top: 2.6rem;
+}
+[data-menu-organique="radial"] > ul > li { min-width: 0; max-width: 100% }
+[data-menu-organique="radial"] > ul > li > a {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  align-items: center;
+}
 [data-menu-organique="tiroir"] > ul { display: grid; gap: .25rem; max-width: 18rem }
 [data-menu-organique] > ul a {
   display: inline-flex;

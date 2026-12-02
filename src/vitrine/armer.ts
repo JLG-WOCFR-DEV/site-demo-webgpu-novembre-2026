@@ -17,7 +17,7 @@
 import { creerFocusItinerant, creerPopup, type Popup } from "../presse/comportements/index.ts";
 import { mouvementReduit } from "../presse/comportements/commun.ts";
 import { creerMagasin, formaterCentimes, initPanier, nombreArticles, type Magasin } from "../presse/panier.ts";
-import { COLLECTIONS, formaterMontant, IDS_PRODUITS, PAYS, PRODUITS, sansAccents, type Devise, type ProduitVitrine } from "./donnees.ts";
+import { COLLECTIONS, formaterMontant, IDS_PRODUITS, PAYS, prixCatalogue, prixVariante, PRODUITS, sansAccents, type Devise, type ProduitVitrine } from "./donnees.ts";
 import { armerCollection, armerFiche, htmlCollection, htmlFiche, rechercheCatalogue, selectionCollection, stockVariante, type EtatCollection } from "./marchand-collection.ts";
 import { ouvrirAvecVol } from "./marchand-vol.ts";
 import { margeVariante, parcoursPanier } from "./marchand-panier.ts";
@@ -209,7 +209,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     if (o.ouvrirProduit) return o.ouvrirProduit(id, declencheur);
     const couleur = declencheur?.closest<HTMLElement>(".v-carte")?.dataset.vCouleur;
     panneau.corps.innerHTML = `${img(p.photo, ctx, { alt: `${p.nom}, ${p.couleurs[0]?.nom ?? ""}`, sizes: "480px", url: p.photoUrl, classe: "v-panneau-img", cadrage: p.cadrage, chargement: "eager" })}
-<p class="v-panneau-nom">${e(p.nom)}</p><p class="v-phare-prix">${prix(p, ctx)}</p>${p.stock <= 5 ? `<p class="v-stock v-stock--bas"><span class="v-stock-point" aria-hidden="true"></span>Plus que ${p.stock} en stock</p>` : ""}
+<p class="v-panneau-nom">${e(p.nom)}</p><p class="v-phare-prix" data-v-prix-choix>${prix(p, ctx)}</p>${p.stock <= 5 ? `<p class="v-stock v-stock--bas"><span class="v-stock-point" aria-hidden="true"></span>Plus que ${p.stock} en stock</p>` : ""}
 <p class="v-phare-desc">${e(p.description)}</p><p class="v-phare-matiere">${icone("feuille", 16)} ${e(p.matiere)}</p>${formulaireAchat(p, "v-apercu", ctx)}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}">Voir la fiche complète</a>`;
     if (couleur) {
       const r = panneau.corps.querySelector<HTMLInputElement>(`input[name="couleur"][value="${CSS.escape(couleur)}"]`);
@@ -276,7 +276,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
   }
   function armerAchat(portee: ParentNode, source: string): Nettoyage {
     const formes = [...portee.querySelectorAll<HTMLFormElement>("form[data-v-achat]")];
-    function adapterStock(f: HTMLFormElement) {
+    function actualiserAchat(f: HTMLFormElement) {
       const p = produit(f.dataset.vAchat!);
       if (!p) return;
       const d = new FormData(f);
@@ -287,9 +287,21 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
         if (r.checked && r.disabled) { r.checked = false; taille = ""; }
       }
       const n = taille ? stockVariante(p,taille,couleur) : p.tailles.reduce((s,t) => s + stockVariante(p,t,couleur),0);
-      f.querySelector<HTMLButtonElement>("[type=submit]")!.disabled = !n;
+      const soumettre = f.querySelector<HTMLButtonElement>("[type=submit]")!;
+      soumettre.disabled = !n;
       const disponible = f.parentElement?.querySelector("[data-vm-stock]");
       if (disponible) disponible.textContent = n ? `${n} pièce${n > 1 ? "s" : ""} disponible${n > 1 ? "s" : ""}${taille ? " dans cette taille" : " dans ce coloris"}.` : "Épuisé dans ce coloris.";
+      if (!p.variantes?.some(v => v.prix !== undefined)) return;
+      const montant = taille ? prixVariante(p, taille, couleur) : prixCatalogue(p);
+      const affichage = f.parentElement?.querySelector<HTMLElement>("[data-v-prix-choix]");
+      if (affichage && affichage.querySelector<HTMLElement>("[data-v-prix]")?.dataset.vPrix !== String(montant)) {
+        affichage.innerHTML = prix(p, ctx, true, montant);
+      }
+      for (const prixSimple of [soumettre.querySelector<HTMLElement>("[data-v-prix]"), portee.querySelector<HTMLElement>("[data-vm-prix-collant]")]) {
+        if (!prixSimple) continue;
+        prixSimple.dataset.vPrix = String(montant);
+        prixSimple.textContent = formaterMontant(montant, devise);
+      }
     }
     const surEnvoi = (ev: SubmitEvent) => {
       ev.preventDefault();
@@ -308,13 +320,13 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       f.removeAttribute("data-erreur");
       msg.removeAttribute("data-erreur");
       msg.textContent = ajouter(f.dataset.vAchat!, taille, couleur, source) ? "Ajouté au panier." : "Quantité disponible atteinte pour cette variante.";
-      adapterStock(f);
+      actualiserAchat(f);
     };
     const surChange = (ev: Event) => {
       const t = ev.target as HTMLInputElement;
       const f = t.form;
       if (!f) return;
-      adapterStock(f);
+      actualiserAchat(f);
       if (t.name === "couleur") {
         const n = f.querySelector<HTMLElement>("[data-v-couleur-nom]");
         if (n) n.textContent = t.value;
@@ -327,7 +339,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       }
     };
     for (const f of formes) {
-      adapterStock(f);
+      actualiserAchat(f);
       f.addEventListener("submit", surEnvoi);
       f.addEventListener("change", surChange);
     }
@@ -356,7 +368,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     const p = produit(id);
     if (!p) return;
     memoriserVu(id, ids);
-    bulle.el.innerHTML = `<div class="v-rapide-tete">${img(p.photo, ctx, { alt: "", sizes: "56px", url: p.photoUrl, cadrage: p.cadrage })}<div><p class="v-rapide-nom">${e(p.nom)}</p><p>${prix(p, ctx)}</p></div><button type="button" class="v-rapide-fermer" data-v-fermer aria-label="Fermer">${icone("fermer", 18)}</button></div>${formulaireAchat(p, "v-rapide", ctx)}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a>`;
+    bulle.el.innerHTML = `<div class="v-rapide-tete">${img(p.photo, ctx, { alt: "", sizes: "56px", url: p.photoUrl, cadrage: p.cadrage })}<div><p class="v-rapide-nom">${e(p.nom)}</p><p data-v-prix-choix>${prix(p, ctx)}</p></div><button type="button" class="v-rapide-fermer" data-v-fermer aria-label="Fermer">${icone("fermer", 18)}</button></div>${formulaireAchat(p, "v-rapide", ctx)}<a class="v-lien-tout" href="${e(ctx.lienProduit(p))}" data-v-apercu="${e(p.id)}">Tous les détails<span aria-hidden="true"> →</span></a>`;
     bulle.el.setAttribute("aria-label", `Achat rapide : ${p.nom}`);
     const couleur = declencheur.closest<HTMLElement>(".v-carte")?.dataset.vCouleur;
     if (couleur) {
@@ -675,7 +687,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
         if (liens.length) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">${titre}</li>` + liens.slice(0,3).map(c => `<li class="v-option" role="option" id="v-opt-c-${e(c.id)}" aria-selected="false" data-collection="${e(c.id)}"><span>${surligner(c.nom,q)}</span></li>`).join("");
       }
       if (r.suggestions.length) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">${q ? "Suggestions" : "Recherches fréquentes"}</li>` + r.suggestions.map((s, i) => `<li class="v-option v-option-suggestion" role="option" id="v-opt-s${i}" aria-selected="false" data-suggestion="${e(s)}"><span>${surligner(s, q)}</span></li>`).join("");
-      if (q) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">Produits</li>` + (r.produits.length ? r.produits.map((p, i) => `<li class="v-option" role="option" id="v-opt-p${i}" aria-selected="false" data-produit="${e(p.id)}">${img(p.photo,ctx,{ alt:"", sizes:"48px", detouree: !p.photoUrl, url:p.photoUrl })}<span><span class="v-option-nom">${surligner(p.nom, q)}</span><span>${e(p.nomCategorie)} · <span data-v-prix="${p.prix}">${e(formaterMontant(p.prix, devise))}</span></span></span></li>`).join("") : `<li class="v-recherche-vide" role="presentation">Aucun produit pour « ${e(q)} ». Essayez « lin » ou « argent ».</li>`);
+      if (q) html += `<li class="v-recherche-groupe v-surtitre" role="presentation">Produits</li>` + (r.produits.length ? r.produits.map((p, i) => `<li class="v-option" role="option" id="v-opt-p${i}" aria-selected="false" data-produit="${e(p.id)}">${img(p.photo,ctx,{ alt:"", sizes:"48px", detouree: !p.photoUrl, url:p.photoUrl })}<span><span class="v-option-nom">${surligner(p.nom, q)}</span><span>${e(p.nomCategorie)} · <span data-v-prix="${prixCatalogue(p)}">${e(formaterMontant(prixCatalogue(p), devise))}</span></span></span></li>`).join("") : `<li class="v-recherche-vide" role="presentation">Aucun produit pour « ${e(q)} ». Essayez « lin » ou « argent ».</li>`);
       liste.innerHTML = html;
       actif = -1;
       champ.setAttribute("aria-expanded", String(options().length > 0));

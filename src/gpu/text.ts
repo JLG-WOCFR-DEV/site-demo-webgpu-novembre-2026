@@ -1,3 +1,4 @@
+/// <reference path="../types.d.ts" />
 import TinySDF from "@mapbox/tiny-sdf";
 import { clockNow } from "./recorder.ts";
 import { placeGlyph, ShelfPacker, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";

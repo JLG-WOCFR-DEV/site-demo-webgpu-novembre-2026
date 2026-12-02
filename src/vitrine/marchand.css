@@ -79,3 +79,17 @@
 .vm-zoom > button { z-index: 1; }
 ::view-transition-group(vitrine-piece) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.23,1,.32,1); }
 .vm-onde { position: fixed; z-index: 40; pointer-events: none; width: 360px; height: 360px; margin: -180px; border-radius: 50%; mask-image: radial-gradient(circle,transparent 58%,black 64%,transparent 71%); }
+
+
+.vm-conditions .vm-note-cadeau { display: grid; align-items: start; gap: .45rem }
+.vm-note-cadeau textarea {
+  width: 100%;
+  resize: vertical;
+  padding: .6rem .75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--v-papier);
+  border: 1px solid var(--v-filet);
+  border-radius: var(--v-rayon-petit);
+}
+.vm-message-cadeau { white-space: pre-wrap; overflow-wrap: anywhere }

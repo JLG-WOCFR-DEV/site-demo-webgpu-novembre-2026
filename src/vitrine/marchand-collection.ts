@@ -1,4 +1,4 @@
-import { aDetoure, collection, empreinte, formaterMontant, sansAccents, type ProduitVitrine } from "./donnees.ts";
+import { aDetoure, collection, empreinte, formaterMontant, prixCatalogue, sansAccents, type ProduitVitrine } from "./donnees.ts";
 import { COTES_GABARIT, LIBELLES_COTES, pieceParId } from "../boutique/catalogue.ts";
 import { collectionImportee, e, img, prix } from "./html.ts";
 import { icone } from "./icones.ts";
@@ -48,7 +48,7 @@ function groupe(nom: string, cle: string, valeurs: string[], couleurs?: Map<stri
 export function htmlCollection(ctx: Contexte, ps: readonly ProduitVitrine[], id: string, requete?: string) {
   const titre = requete === undefined ? collection(id).nom : `Résultats pour « ${requete} »`;
   const couleurs = new Map(ps.flatMap(p => p.couleurs.map(c => [c.nom,c.hex] as const)));
-  const plafond = Math.max(1,...ps.map(p => Math.ceil(p.prix)));
+  const plafond = Math.max(1,...ps.map(p => Math.ceil(prixCatalogue(p))));
   return `${fil(ctx, titre)}<h1 class="v-titre" tabindex="-1">${e(titre)}</h1>
   <div class="vm-outils"><details class="vm-filtres"><summary>Filtrer ${icone("reglages", 16)}</summary>
   <form data-vm-facettes class="vm-facettes">${groupe("Taille", "taille", ps.flatMap(p => [...p.tailles]))}
@@ -118,13 +118,14 @@ export function armerCollection(el: HTMLElement, ps: readonly ProduitVitrine[], 
     const tailles = choix("taille"), couleurs = choix("couleur"), matieres = choix("matiere");
     const visibles = ps.filter(p => {
       if (matieres.length && !matieres.includes(p.idMatiere)) return false;
-      if (d.get("minimum") && p.prix < Number(d.get("minimum"))) return false;
-      if (d.get("maximum") && p.prix > Number(d.get("maximum"))) return false;
+      const tarif = prixCatalogue(p);
+      if (d.get("minimum") && tarif < Number(d.get("minimum"))) return false;
+      if (d.get("maximum") && tarif > Number(d.get("maximum"))) return false;
       return p.tailles.some(t => (!tailles.length || tailles.includes(t)) && p.couleurs.some(c =>
         (!couleurs.length || couleurs.includes(c.nom)) && (!d.has("stock") || stockVariante(p, t, c.nom) > 0)));
     });
-    if (tri.value === "croissant") visibles.sort((a,b) => a.prix-b.prix);
-    if (tri.value === "decroissant") visibles.sort((a,b) => b.prix-a.prix);
+    if (tri.value === "croissant") visibles.sort((a,b) => prixCatalogue(a)-prixCatalogue(b));
+    if (tri.value === "decroissant") visibles.sort((a,b) => prixCatalogue(b)-prixCatalogue(a));
     if (tri.value === "nom") visibles.sort((a,b) => a.nom.localeCompare(b.nom,"fr"));
     if (tri.value === "avis") visibles.sort((a,b) => b.note-a.note);
     liste.replaceChildren(...visibles.map(p => noeuds.get(p.id)!));
@@ -184,10 +185,10 @@ export function htmlFiche(ctx: Contexte, p: ProduitVitrine, catalogue: readonly 
   <div class="vm-galerie"><button type="button" class="vm-photo" aria-label="Agrandir la photographie" data-vm-zoom>${images.map((x,i) => `<span ${i ? "hidden" : ""}>${x}</span>`).join("")}<i aria-hidden="true">${icone("recherche",20)}</i></button>
   <div class="vm-vues" role="group" aria-label="Photographies">${vues.map((v,i) => `<button type="button" data-vm-vue="${i}" aria-pressed="${i===0}">${e(v.nom)}</button>`).join("")}</div>
   <dialog class="vm-zoom" aria-label="Photographie agrandie"><button type="button" class="v-btn" data-vm-fermer-zoom>Fermer</button><div></div></dialog></div>
-  <div class="vm-fiche-texte"><p class="v-surtitre">${e(p.nomCategorie)}</p><h1 class="v-titre" tabindex="-1">${e(p.nom)}</h1><p class="v-phare-prix">${prix(p,ctx)}</p><p>${e(p.description)}</p><p class="v-phare-matiere">${e(p.matiere)}</p>
+  <div class="vm-fiche-texte"><p class="v-surtitre">${e(p.nomCategorie)}</p><h1 class="v-titre" tabindex="-1">${e(p.nom)}</h1><p class="v-phare-prix" data-v-prix-choix>${prix(p,ctx)}</p><p>${e(p.description)}</p><p class="v-phare-matiere">${e(p.matiere)}</p>
   ${formulaireAchat(p,"vm-fiche",ctx)}<p data-vm-stock role="status"></p><details class="vm-guide"><summary>Guide des tailles</summary>${guide(p,!!ctx.catalogue)}</details></div></div>
   ${associes.length ? `<section class="vm-associes"><h2 class="v-titre">Porter avec</h2><ul class="v-grille vm-grille">${cartes(associes,ctx)}</ul></section>` : ""}
-  <aside class="v-achat-collant vm-achat-collant" aria-label="Achat de la pièce"><div><strong>${e(p.nom)}</strong><span data-v-prix="${p.prix}">${e(formaterMontant(p.prix,ctx.devise))}</span></div><button type="button" class="v-btn" data-vm-acheter>Choisir ma taille</button></aside>`;
+  <aside class="v-achat-collant vm-achat-collant" aria-label="Achat de la pièce"><div><strong>${e(p.nom)}</strong><span data-vm-prix-collant data-v-prix="${prixCatalogue(p)}">${e(formaterMontant(prixCatalogue(p),ctx.devise))}</span></div><button type="button" class="v-btn" data-vm-acheter>Choisir ma taille</button></aside>`;
 }
 
 export function armerFiche(el: HTMLElement, p: ProduitVitrine) {

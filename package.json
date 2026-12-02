@@ -1,16 +1,15 @@
 {
   "name": "pli",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": {
-    "presse": "tools/presse/cli.mjs"
-  },
   "exports": {
     "./core": "./src/presse/index.ts",
     "./verre": "./src/presse/verre.ts",
     "./goo": "./src/presse/goo.ts",
-    "./vitrine": "./src/vitrine/page.ts",
-    "./vitrine/catalogue": "./src/vitrine/source-catalogue.ts"
+    "./vitrine": "./src/vitrine/public.ts",
+    "./vitrine/catalogue": "./src/vitrine/source-catalogue.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8080",
@@ -37,15 +36,8 @@
     "gpu:verifier": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/gpu-verifier.mjs"
   },
   "devDependencies": {
-    "@fontsource-variable/archivo": "^5.3.0",
-    "@fontsource-variable/bodoni-moda": "^5.3.0",
-    "@fontsource/cormorant-garamond": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/rubik-wet-paint": "^5.3.0",
-    "@mapbox/tiny-sdf": "^2.3.0",
     "@types/node": "^26.6.6",
-    "@webgpu/types": "^0.1.74",
-    "meshoptimizer": "^1.3.0",
     "node-html-parser": "^9.0.7",
     "pixelmatch": "^8.0.0",
     "playwright": "1.62",
@@ -55,7 +47,27 @@
     "webgpu": "^0.6.2"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/bodoni-moda": "^5.3.0",
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@mapbox/tiny-sdf": "^2.3.0",
     "@paper-design/shaders": "0.0.82",
+    "@webgpu/types": "^0.1.74",
+    "meshoptimizer": "^1.3.0",
     "webm-muxer": "^5.1.4"
-  }
+  },
+  "files": [
+    "src/",
+    "!src/**/*.test.ts",
+    "public/boutique/",
+    "public/img/",
+    "public/models/",
+    "public/msdf/",
+    "public/plates/",
+    "public/sdf/",
+    "public/vitrine/",
+    "PRESSE.md",
+    "licenses/"
+  ]
 }
