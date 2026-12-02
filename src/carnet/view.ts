@@ -1,4 +1,4 @@
-import { TRACKERS_DB, MOODS_DB, systemBases,systemBase } from "./database-types.ts";
+import { TRACKERS_DB, systemBases,systemBase } from "./database-types.ts";
 /**
  * Carnet — la vue. Le DOM est la vérité que Presse relit et repeint : le texte
  * des entrées porte data-gl-text, le GPU l'imprime à l'encre.
@@ -26,12 +26,13 @@ import { el } from "./dom.ts";
 import type { TrackerRow, CollectionView, Core, DayMemory, DayView, Line, MonthView, StickerItem, Suggestion, YearMonth } from "./core.ts";
 import { monthGrid } from "./month-grid.ts";
 import { moonIcon, moonPhase } from "./moon.ts";
-import { moodName, yearMode } from "./mood.ts";
+import { moodName } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
 import { describe, skyIcon } from "./weather.ts";
 import { rhythmLabel } from "./repeat.ts";
 import { collectionStarters, templateOf, templates } from "./templates.ts";
 import { headerSvg, THEMES, type Theme } from "./themes.ts";
+import { paintYearPixels, paintYearTheme, yearControls, yearPixels, type YearMode } from "./year-pixels.ts";
 
 export type View = "week" | "day" | "month" | "year" | "collections";
 export type RenderCtx = {
@@ -687,26 +688,8 @@ function monthCalendar(host: HTMLElement, mv: MonthView, ctx: RenderCtx) {
 /* ───── Année (future log) ───── */
 const fMonthName = new Intl.DateTimeFormat("fr-FR", { month: "long" });
 const YEAR_LINES = 6;
-/** Activité ou humeur : ce que montrent les cases des jours. */
-function yearModeBar(host: HTMLElement) {
-  let bar = host.querySelector<HTMLElement>(":scope > .cn-ymode");
-  if (!bar) {
-    bar = el("div", "cn-ymode cn-seg");
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", pages.casesDesJours);
-    for (const [m, label] of [["activite", pages.activite], ["humeur", pages.humeur]] as const) {
-      const b = el("button", "", label);
-      b.type = "button";
-      b.dataset.ymode = m;
-      bar.append(b);
-    }
-    host.prepend(bar);
-  }
-  for (const b of bar.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(b.dataset.ymode === yearMode()));
-}
-
 /** Un mois de l'année : son nom (ouvre le mois), l'activité de ses jours, sa page (rendez-vous, tâches), une ligne pour y écrire. */
-function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
+function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx, mode: YearMode) {
   let sec = host.querySelector<HTMLElement>(`:scope > .cn-ymonth[data-month="${ym.month}"]`);
   if (!sec) {
     sec = el("section", "cn-day cn-ymonth");
@@ -717,10 +700,11 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
     nm.dataset.openMonth = ym.month;
     const stats = el("span", "cn-ystats");
     stats.dataset.glIgnore = "";
-    head.append(nm, stats);
-    const heat = el("div", "cn-heat");
-    heat.setAttribute("aria-hidden", "true");
+    const motif = el("span", "cn-year-motif");
+    head.append(nm, motif, stats);
+    const pixels = yearPixels(ym, ctx.now);
     const ol = el("ol", "cn-log cn-ylog");
+    const empty = el("p", "cn-year-empty", pages.rienEncore);
     const more = el("button", "cn-ymore");
     more.type = "button";
     more.dataset.openMonth = ym.month;
@@ -734,13 +718,13 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
     i.id = `in-y-${ym.month}`;
     i.setAttribute("aria-label", pages.saisirDansMois(fMonthName.format(parseDay(`${ym.month}-01`))));
     f.append(pr, i);
-    sec.append(head, heat, ol, more, f);
+    sec.append(head, pixels, ol, empty, more, f);
     host.append(sec);
   }
   const first = parseDay(`${ym.month}-01`);
-  sec.classList.toggle("is-past", ym.past);
   sec.classList.toggle("is-current", ym.current);
-  const [head, heat, ol, more, form] = [...sec.children] as HTMLElement[];
+  paintYearTheme(sec, ctx.core, ym.month);
+  const [head, pixels, ol, empty, more, form] = [...sec.children] as HTMLElement[];
   const name = cap(fMonthName.format(first));
   const nm = head!.firstElementChild as HTMLElement;
   if (nm.textContent !== name) nm.textContent = name;
@@ -749,25 +733,13 @@ function yearMonth(host: HTMLElement, ym: YearMonth, ctx: RenderCtx) {
   const noted = ym.moods.filter((m) => m > 0);
   const avg = noted.length ? Math.round(noted.reduce((a, b) => a + b, 0) / noted.length) : 0;
   (head!.lastElementChild as HTMLElement).textContent =
-    yearMode() === "humeur"
+    mode === "humeur"
       ? noted.length
         ? pages.humeurDuMois(moodName(avg).toLowerCase(), noted.length)
         : ""
       : [total ? pages.nombreEntrees(total) : "", ym.open ? pages.tachesAFaire(ym.open) : ""].filter(Boolean).join(" · ");
-  // Activité : une case par jour, alignée sur le lundi ; plus foncée quand le jour est plus rempli.
-  const offset = (first.getDay() + 6) % 7;
-  const want = offset + ym.days.length;
-  if (heat!.childElementCount !== want) {
-    heat!.replaceChildren(...Array.from({ length: want }, (_, k) => el("span", k < offset ? "cn-heat-pad" : "cn-heat-day")));
-  }
-  const byMood = yearMode() === "humeur";
-  heat!.classList.toggle("is-mood", byMood);
-  ym.days.forEach((n, k) => {
-    const c = heat!.children[offset + k] as HTMLElement;
-    c.dataset.level = String(n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3);
-    c.dataset.mood = String(ym.moods[k] ?? 0);
-    c.classList.toggle("is-today", `${ym.month}-${String(k + 1).padStart(2, "0")}` === ctx.now);
-  });
+  paintYearPixels(pixels!, ym, mode, ctx.now);
+  empty!.hidden = !!(total || noted.length || ym.lines.length);
   const shown = ym.lines.slice(0, YEAR_LINES);
   syncList(
     ol!,
@@ -1129,6 +1101,10 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
   if (root.dataset.page !== page) {
     left.replaceChildren();
     right.replaceChildren();
+    if (ctx.view !== "year") {
+      root.querySelector(":scope > .cn-ymode")?.remove();
+      root.querySelector(":scope > .cn-year-key")?.remove();
+    }
     root.dataset.page = page;
   }
   if (ctx.view === "week") {
@@ -1152,11 +1128,8 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
     monthSummary(right, mv, ctx, trackers);
   } else if (ctx.view === "year") {
     const yv = ctx.core.yearView(Number(ctx.cur.slice(0, 4)), ctx.now);
-    yearModeBar(left);
-    yv.months.forEach((m, i) => {
-      const moods=ctx.core.dbQuery(MOODS_DB,{},m.month,0,31).rows.map(r=>Number(r.values.mood??0));
-      yearMonth(i<6?left:right,{...m,moods},ctx);
-    });
+    const mode = yearControls(root, ctx.core, yv.months);
+    yv.months.forEach((m, i) => yearMonth(i < 6 ? left : right, m, ctx, mode));
   } else {
     const cols = ctx.core.collections();
     if (ctx.col !== KEY_PAGE && !systemBase(ctx.col??"") && !cols.some(c => c.id === ctx.col)) ctx.col = cols[0]?.id ?? KEY_PAGE;

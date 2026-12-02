@@ -939,6 +939,13 @@ export const versions = {
 
 export const pages = {
   activite: "Activité",
+  anneeAuto: "Automatique",
+  anneeLegende: (mode: string) => `Légende ${mode.toLowerCase()}`,
+  degresActivite: ["Aucune entrée", "1 entrée", "2 à 3 entrées", "4 entrées et plus"],
+  joursDuMois: (mois: string) => `Jours de ${mois}`,
+  jourSansHumeur: "Humeur non notée",
+  humeurDate: (humeur: string) => `Humeur ${humeur}`,
+  rienEncore: "Rien encore",
   aideCollections: "Une collection rassemble ce qui ne dépend pas d’un jour : livres, films et séries, recettes, idées. Crée-la dans l’index.",
   ajouterUneLigne: "ajouter une ligne",
   ajouterUneNote: "ajouter une note",

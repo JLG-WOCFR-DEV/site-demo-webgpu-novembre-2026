@@ -13,20 +13,3 @@ export const MOODS = [
 ] as const;
 
 export const moodName = (l: number) => MOODS.find((m) => m.level === l)?.name ?? "";
-
-const KEY = "carnet.annee";
-/** Ce que montre la vue Année : l'activité de chaque jour, ou son humeur. */
-export function yearMode(): "activite" | "humeur" {
-  try {
-    return localStorage.getItem(KEY) === "humeur" ? "humeur" : "activite";
-  } catch {
-    return "activite";
-  }
-}
-export function setYearMode(m: "activite" | "humeur") {
-  try {
-    localStorage.setItem(KEY, m);
-  } catch {
-    /* rien */
-  }
-}

@@ -1560,11 +1560,15 @@ body > .cn-wxpanel.cn-wxpanel.cn-wxpanel {
   column-gap: calc(var(--g) * 0.8);
 }
 .cn-ymonth {
+  --year-accent: light-dark(var(--year-light, var(--accent)), var(--year-dark, var(--accent)));
+  min-width: 0;
   min-height: calc(var(--g) * 7);
   box-shadow: inset 0 -1px 0 var(--line);
 }
 .cn-ymonth .cn-dhead {
+  align-items: center;
   flex-wrap: wrap;
+  gap: 0 .45rem;
 }
 /* Téléphone : un mois qui a des lignes prend toute la largeur (sinon chaque ligne se casse en trois). */
 @media (max-width: 600px) {
@@ -1572,48 +1576,117 @@ body > .cn-wxpanel.cn-wxpanel.cn-wxpanel {
     grid-column: 1 / -1;
   }
 }
+@media (max-width: 360px) {
+  .cn-spread[data-view="year"] .cn-page { grid-template-columns: minmax(0, 1fr); }
+}
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 861px) {
+    .cn-spread[data-view="year"] { grid-template-rows: auto repeat(3, auto) auto; }
+    .cn-spread[data-view="year"] .cn-page { grid-row: 2 / span 3; grid-template-rows: subgrid; }
+    .cn-spread[data-view="year"] .cn-left { grid-column: 1; }
+    .cn-spread[data-view="year"] .cn-right { grid-column: 2; }
+    .cn-spread[data-view="year"] .cn-ymode { grid-row: 1; }
+    .cn-spread[data-view="year"] .cn-year-key { grid-row: 5; }
+  }
+}
 .cn-ymonth .cn-form input::placeholder {
   color: transparent;
 }
-.cn-ymonth.is-past {
-  opacity: 0.72;
+.cn-ymonth .cn-dname {
+  color: var(--year-accent);
 }
 .cn-ymonth.is-current .cn-dname {
-  color: var(--accent);
+  font-weight: 700;
+}
+.cn-year-motif .cn-cover-art {
+  width: 3.2rem;
+  height: 1.1rem;
+}
+.cn-year-empty {
+  margin: .4rem 0 0;
+  color: var(--ink-soft);
+  font: italic 15px/1.35 var(--serif);
 }
 .cn-ystats {
   margin-left: auto;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font: 11px var(--mono);
   color: var(--ink-soft);
 }
 /* Activité du mois : sept colonnes, du lundi au dimanche, la teinte suit le nombre d'entrées. */
+.cn-year-pixels { position: relative; width: min(100%, 11.7rem); margin-block: .2rem .4rem; }
 .cn-heat {
   display: grid;
-  grid-template-columns: repeat(7, 9px);
-  gap: 3px;
-  margin: 2px 0 6px calc(var(--g) * 0.4);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
 }
-.cn-heat > span {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
+@media (prefers-reduced-motion: no-preference) {
+  .cn-heat { animation: cn-year-fill 220ms var(--month-delay) ease-out both; }
+  /* Le focus reste visible pendant la vague, sans relancer l'animation à sa sortie. */
+  .cn-heat:focus-within { opacity: 1 !important; }
 }
+@keyframes cn-year-fill { from { opacity: 0; } }
 .cn-heat-day {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+.cn-heat-day:hover { background: var(--hover); }
+.cn-heat-day:focus-visible { outline: 2px solid var(--year-accent); outline-offset: -2px; }
+.cn-heat-day::after, .cn-year-swatch::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
   background: var(--line);
 }
-.cn-heat-day[data-level="1"] {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+.is-today.cn-heat-day::after { outline: 1px solid var(--year-accent); outline-offset: 2px; }
+:is(.cn-heat, .cn-year-key):not(.is-mood) [data-level="0"]::after {
+  background: color-mix(in srgb, var(--year-accent, var(--accent)) 14%, transparent);
 }
-.cn-heat-day[data-level="2"] {
-  background: color-mix(in srgb, var(--accent) 65%, transparent);
+:is(.cn-heat, .cn-year-key):not(.is-mood) [data-level="1"]::after {
+  background: color-mix(in srgb, var(--year-accent, var(--accent)) 35%, transparent);
 }
-.cn-heat-day[data-level="3"] {
-  background: var(--accent);
+:is(.cn-heat, .cn-year-key):not(.is-mood) [data-level="2"]::after {
+  background: color-mix(in srgb, var(--year-accent, var(--accent)) 65%, transparent);
 }
-.cn-heat-day.is-today {
-  outline: 1.5px solid var(--ink);
-  outline-offset: 1px;
+:is(.cn-heat, .cn-year-key):not(.is-mood) [data-level="3"]::after {
+  background: var(--year-accent, var(--accent));
+}
+.cn-year-tip {
+  position: absolute;
+  z-index: 4;
+  inset: 100% auto auto 0;
+  padding: .35rem .5rem;
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 12px/1.35 var(--mono);
+}
+.cn-year-key {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: .65rem calc(var(--g) * 1.2);
+  border-block-start: 1px solid var(--line);
+  color: var(--ink-soft);
+  font: 12px/1.4 var(--mono);
+}
+.cn-year-key li { display: flex; align-items: center; gap: .4rem; }
+.cn-year-swatch { display: grid; }
+@media (forced-colors: active) {
+  .cn-heat-day::after, .cn-year-swatch::after { border: 1px solid ButtonText; }
 }
 .cn-yrow .cn-time {
   font-variant-numeric: tabular-nums;
@@ -1790,17 +1863,18 @@ body > .cn-wxpanel.cn-wxpanel.cn-wxpanel {
 .cn-mood-choice[aria-pressed="true"] {
   font-weight: 600;
 }
-/* Année en pixels : en mode « humeur », chaque case prend la couleur de son jour. */
-.cn-heat.is-mood .cn-heat-day { background: var(--line); }
-.cn-heat.is-mood .cn-heat-day[data-mood="1"] { background: var(--mood-1); }
-.cn-heat.is-mood .cn-heat-day[data-mood="2"] { background: var(--mood-2); }
-.cn-heat.is-mood .cn-heat-day[data-mood="3"] { background: var(--mood-3); }
-.cn-heat.is-mood .cn-heat-day[data-mood="4"] { background: var(--mood-4); }
-.cn-heat.is-mood .cn-heat-day[data-mood="5"] { background: var(--mood-5); }
+:is(.cn-heat, .cn-year-key).is-mood [data-mood="1"]::after { background: var(--mood-1); }
+:is(.cn-heat, .cn-year-key).is-mood [data-mood="2"]::after { background: var(--mood-2); }
+:is(.cn-heat, .cn-year-key).is-mood [data-mood="3"]::after { background: var(--mood-3); }
+:is(.cn-heat, .cn-year-key).is-mood [data-mood="4"]::after { background: var(--mood-4); }
+:is(.cn-heat, .cn-year-key).is-mood [data-mood="5"]::after { background: var(--mood-5); }
 .cn-ymode {
   grid-column: 1 / -1;
   justify-self: start;
-  margin: 4px 0 8px;
+  margin: .6rem calc(var(--g) * 1.2) 0;
+}
+@media (pointer: coarse) {
+  .cn-ymode button { min-height: 44px; }
 }
 
 /* ───── P7-L1 : la coquille (Réglages, barre basse du téléphone, « + », bandeau, pages vides) ───── */

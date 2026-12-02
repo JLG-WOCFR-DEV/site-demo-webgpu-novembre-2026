@@ -369,15 +369,16 @@ sombre) et le retour hors ligne. Le banc du core sur un an mesure une médiane d
 sur Mac.
 
 **L5.2 Année en couleur** (`view.ts` `yearMonth`, `style.css`)
-- [ ] Chaque mois prend l'accent de **son** thème (L2) : nom du mois, cases d'activité (4 niveaux
-      d'intensité de cet accent), petit motif d'en-tête en vignette (le `corner` du thème).
-- [ ] Mode Humeur par défaut dès que ≥ 7 jours sont notés dans l'année (`annee.vue` sinon).
-- [ ] Mois vides : une ligne au crayon « rien encore » au lieu d'un grand blanc ; la hauteur des mois
-      s'égalise par rangée.
-- [ ] Légende sous la grille (les 5 humeurs, ou les 4 niveaux d'activité), nommée pour les lecteurs
-      d'écran.
-- [ ] Survol / focus d'une case : infobulle « mardi 10 novembre : 4 entrées, humeur Bien ».
-- [ ] Animation d'entrée : les cases se colorent en vague, mois par mois (≤ 600 ms au total).
+- [x] Le titre et les cases d’activité suivent le thème de chaque mois. Une vignette reprend son
+      motif. Le choix « Aucun » laisse le mois sans motif.
+- [x] Le mode **Automatique** passe à l’humeur à partir de sept dates renseignées dans l’année
+      affichée. Les choix explicites se conservent dans le carnet avec `annee.vue`.
+- [x] Les mois vides indiquent « Rien encore ». Les mois d’une même rangée s’alignent.
+- [x] La légende nomme les quatre niveaux d’activité ou les cinq humeurs et les jours sans humeur.
+- [x] Survole une date ou place le focus dessus pour lire le nombre d’entrées et l’humeur notée.
+      Les flèches parcourent les jours du mois et **Entrée** ouvre le jour.
+- [x] Les cases apparaissent par mois en 572 ms au total. Avec le mouvement réduit, elles
+      s’affichent immédiatement.
 
 **Tests** : e2e (grille : 28 à 31 cases du mois, navigation au clavier, ouvrir un jour ; bascule liste
 conservée après rechargement ; téléphone sans débordement dans les deux modes) ; axe sur la grille ;

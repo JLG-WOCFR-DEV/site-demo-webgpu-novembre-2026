@@ -12,6 +12,7 @@ import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks, testLineHighlight } from "./carnet-e2e-blocs.mjs";
 import { testMonthGrid } from "./carnet-e2e-month-grid.mjs";
+import { testYearPixels } from "./carnet-e2e-year-pixels.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
 import { testDaylight } from "./carnet-e2e-daylight.mjs";
 import { testQuietDesk } from "./carnet-e2e-desk.mjs";
@@ -1656,6 +1657,7 @@ await step("manuel : composants, erreurs, contraste renforcé et texte à 200 %"
 await step("blocs : clavier, imbrication, deux onglets, annuler, collage riche et reprise", () => testBlocks(b, url));
 await step("surlignage : clavier, contraste, deux onglets et reprise hors ligne", () => testLineHighlight(b, url));
 await step("calendrier du mois : grille, clavier, glisser, reprise hors ligne et téléphone", () => testMonthGrid(b, url));
+await step("année en couleur : thèmes, légende, clavier, mouvement réduit et reprise hors ligne", () => testYearPixels(b, url));
 await step("agenda chargé : ouvrir le compteur, déplier la journée, garder et écarter hors ligne", () => testDenseAgenda(b, url));
 await step("répétitions : régler, retrouver au crayon, garder, écarter, arrêter, Réglages", () => testRepeats(b, url));
 await step("pages, liens, historique, recherche et modèles hors ligne", () => testPages(b, url));

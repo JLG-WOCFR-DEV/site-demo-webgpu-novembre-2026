@@ -41,7 +41,7 @@ import { setMotionLevel } from "../motion-scale.ts";
 import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./light.ts";
 import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
-import { MOODS, setYearMode } from "./mood.ts";
+import { MOODS } from "./mood.ts";
 import { askPhrase, isSealed, openBackup, reopenVault, rotateVault, sealBackup } from "./vault-ui.ts";
 import type { RotationControl } from "./device-sync.ts";
 import { createTemplatedCollection } from "./templates.ts";
@@ -803,10 +803,9 @@ spread.addEventListener("click", (ev) => {
   }
   const md = t.closest<HTMLElement>("[data-mood]");
   if (md?.classList.contains("cn-mood")) return void openMoodPicker(md, md.dataset.mood!);
-  const ym = t.closest<HTMLElement>("[data-ymode]");
-  if (ym) {
-    setYearMode(ym.dataset.ymode === "humeur" ? "humeur" : "activite");
-    draw();
+  const ym = t.closest<HTMLElement>("[data-ymode]")?.dataset.ymode;
+  if (ym === "auto" || ym === "humeur" || ym === "activite") {
+    act(() => core.setPref("annee.vue", ym));
     return;
   }
   const calView = t.closest<HTMLElement>("[data-cal-view]")?.dataset.calView;
@@ -828,7 +827,7 @@ spread.addEventListener("click", (ev) => {
   const open = t.closest<HTMLElement>("[data-open]");
   if (open) {
     const day = open.dataset.open!;
-    const fromCalendarKeyboard = day !== "week" && ev.detail === 0 && !!open.closest(".cn-cal-log");
+    const fromCalendarKeyboard = day !== "week" && ev.detail === 0 && !!open.closest(".cn-cal-log, .cn-year-pixels");
     void openView(day === "week" ? "week" : "day", day === "week" ? ctx.cur : day).then(() => {
       if (fromCalendarKeyboard && ctx.view === "day" && ctx.cur === day) {
         title.tabIndex = -1;
@@ -1128,6 +1127,9 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-view]"
 document.addEventListener("keydown", (ev) => {
   const t = ev.target as HTMLElement;
   if (t instanceof Element && t.closest(".cn-move-dialog[open]")) return;
+  if (ev.key === "Escape") {
+    for (const tip of spread.querySelectorAll<HTMLElement>(".cn-year-tip:not([hidden])")) tip.hidden = true;
+  }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k" && !ev.altKey) {
     ev.preventDefault();
     if (core) openSearch($("#cn-search"));
