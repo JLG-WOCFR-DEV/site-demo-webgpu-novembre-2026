@@ -389,7 +389,9 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   };
 
   let busy = false;
+  let arrivee: (() => void) | null = null;
   const go = async (i: number, atEnd = false) => {
+    arrivee = null;
     const k = Math.max(0, Math.min(n - 1, i));
     if (k === cur && !atEnd) return;
     const target = slides[k]!;
@@ -409,12 +411,26 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
           rect: { x: b.left * dpr, y: b.top * dpr, w: b.width * dpr, h: b.height * dpr },
         };
       }
-      await Promise.race([eng.slideTransition(target.overlay, target.dur * slow, opts), new Promise((r) => setTimeout(r, 160))]);
-      busy = false;
+      const terminer = () => {
+        arrivee = null;
+        render(k, atEnd);
+      };
+      arrivee = terminer;
+      try {
+        await Promise.race([eng.slideTransition(target.overlay, target.dur * slow, opts), new Promise((r) => setTimeout(r, 160))]);
+      } catch {
+        // Si la capture échoue, la présentation continue en HTML.
+      } finally {
+        busy = false;
+      }
+      if (arrivee === terminer) terminer();
+      return;
     }
     render(k, atEnd);
   };
   const next = () => {
+    // Un nouvel appui s'applique à la diapo demandée, même si sa capture attend encore le GPU.
+    arrivee?.();
     const s = slides[cur]!;
     if (step < s.steps.length) {
       s.steps[step]!.tl.play();
@@ -426,6 +442,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     // Dernière diapo : rien ne s'affiche devant le public (la vue présentateur indique « Fin »).
   };
   const prev = () => {
+    arrivee?.();
     const s = slides[cur]!;
     if (step > 0) {
       step--;
@@ -630,6 +647,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   addEventListener("diapo:etat", (e) => {
     const { i, step: k } = (e as CustomEvent<{ i: number; step: number }>).detail;
     if (!slides[i]) return;
+    arrivee = null;
     render(i, false, true);
     const s = slides[i]!;
     step = Math.max(0, Math.min(s.steps.length, k));

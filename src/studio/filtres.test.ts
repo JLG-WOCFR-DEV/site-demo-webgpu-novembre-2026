@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EFFETS, USAGES } from "../registre/effets.ts";
+import { categoriesPli } from "../sampler-pli.ts";
 import { ecrireFiltres, filtrer, FILTRES_VIDES, lireFiltres } from "./filtres.ts";
 
 test("filtres : sans filtre, tout le registre ; chaque effet a un résumé", () => {
@@ -36,6 +37,17 @@ test("filtres : adresse — écrire puis relire, valeurs inconnues écartées", 
   assert.deepEqual(lireFiltres(url.search), f);
   assert.equal(ecrireFiltres(FILTRES_VIDES, url.href).href, adresse.replace("&q=ancien", ""));
   assert.deepEqual(lireFiltres("?usage=constructor&categorie=nimporte&rendu=Vulkan&statut=x&studio=oui"), FILTRES_VIDES);
+});
+
+test("filtres : les spécimens PLI se retrouvent par le nom du groupe affiché sur leur carte", () => {
+  const groupe = categoriesPli().find((bloc) => bloc.id === "chaine")!;
+  const specimens = groupe.samples.map((item) => ({
+    id: `pli-${item.id}`, nom: item.label, resume: item.text, groupe: groupe.name,
+    categorie: "matiere" as const, usages: ["matiere"] as const,
+    rendu: "DOM + WebGPU" as const, statut: "essai" as const, attributs: [],
+  }));
+  assert.deepEqual(filtrer(specimens, { ...FILTRES_VIDES, q: "chaine de rendu" }), specimens);
+  assert.deepEqual(filtrer(specimens, { ...FILTRES_VIDES, q: "chaîne de rendu", statut: "stable" }), []);
 });
 
 test("Studio : le filtre des effets réglables correspond aux champs réels des fiches", async () => {

@@ -1,6 +1,6 @@
 /**
  * Studio — les filtres du Sampler Presse : catégorie, rendu, statut, « réglable dans le Studio », recherche plein
- * texte (nom, identifiant, résumé, attributs ; sans accents ni casse). Pur (filtres.test.ts) ; l'état vit dans la
+ * texte (nom, identifiant, résumé, attributs et groupe PLI ; sans accents ni casse). Pur (filtres.test.ts) ; l'état vit dans la
  * requête de l'adresse (`?categorie=texte&rendu=DOM&q=ruban`), relue par `lireFiltres`.
  */
 import { motsDuCatalogue, USAGES, type Categorie, type Manifeste, type Rendu, type Statut, type Usage } from "../registre/effets.ts";
@@ -20,7 +20,7 @@ export const sansAccents = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-type Filtrable = Pick<Manifeste, "id" | "nom" | "categorie" | "rendu" | "statut" | "resume" | "attributs" | "usages" | "accesStudio" | "moteurOptionnel" | "repliWebGPU">;
+type Filtrable = Pick<Manifeste, "id" | "nom" | "categorie" | "rendu" | "statut" | "resume" | "attributs" | "usages" | "accesStudio" | "moteurOptionnel" | "repliWebGPU"> & { groupe?: string };
 
 export function correspondAuRendu(e: Filtrable, rendu: Filtres["rendu"]): boolean {
   if (rendu === "repli") return !!e.repliWebGPU;
@@ -35,7 +35,7 @@ export function correspond(e: Filtrable, f: Filtres): boolean {
   if (f.studio && e.accesStudio !== "réglages") return false;
   const mots = sansAccents(f.q).split(/\s+/).filter(Boolean);
   if (!mots.length) return true;
-  const texte = sansAccents([e.id, e.nom, e.resume, e.categorie, ...motsDuCatalogue(e), ...e.attributs].join(" "));
+  const texte = sansAccents([e.id, e.nom, e.resume, e.categorie, e.groupe, ...motsDuCatalogue(e), ...e.attributs].join(" "));
   return mots.every((m) => texte.includes(m));
 }
 
