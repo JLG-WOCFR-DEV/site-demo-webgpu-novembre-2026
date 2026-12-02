@@ -1484,7 +1484,7 @@ await step("fonds et encres : aperçu, contraste en clair et sombre, reprise hor
   } finally { await c.close(); }
 });
 
-await step("titres dessinés : cinq décors, même tracé en jour et semaine, reprise hors ligne", async () => {
+await step("titres dessinés : extrémités fixes, accent lisible et même tracé hors ligne", async () => {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   try {
     const q = await c.newPage();
@@ -1492,6 +1492,8 @@ await step("titres dessinés : cinq décors, même tracé en jour et semaine, re
     await q.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
     await q.locator("button[data-view=week]").first().click();
     const day = q.locator(".cn-day[data-day] .cn-dname").first();
+    const todayMark = q.locator(".cn-day.is-today .cn-dname .cn-title-mark path");
+    const mark = day.locator(".cn-title-mark");
     const path = day.locator(".cn-title-mark path");
     eq(await path.count(), 0, "style sobre à l’ouverture");
     const dayName = await day.getAttribute("aria-label");
@@ -1500,13 +1502,51 @@ await step("titres dessinés : cinq décors, même tracé en jour et semaine, re
     const paths = [];
     for (const style of ["banniere", "cadre", "pastille", "souligne", "etiquette"]) {
       await select.selectOption(style);
-      paths.push(await path.getAttribute("d"));
       eq(await day.getAttribute("aria-label"), dayName, "nom accessible du jour");
       eq(await day.locator("svg[aria-hidden=true]").count(), 1, "un seul décor par titre");
       eq(await day.locator("b svg").count(), Number(style === "pastille"), "pastille autour du numéro");
       eq(await q.locator(".cn-dhead > .cn-label svg").count(), 1, "décor des notes de semaine");
+      const { ratio, round } = await mark.evaluate(async (svg, sizeFixed) => {
+        const label = svg.closest(".cn-dname");
+        if (sizeFixed) {
+          const box = svg.getBoundingClientRect();
+          return { round: box.width === box.height };
+        }
+        const scale = [];
+        for (const width of [104, 200]) {
+          label.style.inlineSize = `${width}px`;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          scale.push(svg.getScreenCTM().a);
+        }
+        label.style.removeProperty("inline-size");
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return { ratio: scale[1] / scale[0] };
+      }, style === "pastille");
+      if (style === "pastille") ok(round, "la pastille reste circulaire");
+      else ok(Math.abs(ratio - 1) < 0.01, `le motif ${style} s'étire latéralement : ${ratio}`);
+      paths.push(await path.getAttribute("d"));
     }
     eq(new Set(paths).size, 5, "cinq silhouettes");
+    for (const colorScheme of ["light", "dark"]) {
+      await q.emulateMedia({ colorScheme });
+      const contrast = await todayMark.evaluate(path => {
+        const light = value => {
+          const [red, green, blue] = value.match(/[\d.]+/g).slice(0, 3).map(value => {
+            const s = Number(value) / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        };
+        const ink = light(getComputedStyle(path.closest(".cn-dname").querySelector("b")).color);
+        const paper = light(getComputedStyle(path).fill);
+        return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+      });
+      ok(contrast >= 4.5, `contraste du numéro sur l'accent ${colorScheme} : ${contrast.toFixed(2)}`);
+    }
+    await q.emulateMedia({ forcedColors: "active" });
+    eq(await mark.evaluate(svg => getComputedStyle(svg).display), "none", "décor retiré en contraste forcé");
+    eq(await todayMark.evaluate(path => getComputedStyle(path.closest(".cn-dname")).textDecorationLine), "underline", "jour courant en contraste forcé");
+    await q.emulateMedia({ forcedColors: "none" });
     await q.click("#cn-settings-close");
     await day.click();
     eq(await path.getAttribute("d"), paths.at(-1), "tracé conservé en vue Jour");
@@ -1514,6 +1554,9 @@ await step("titres dessinés : cinq décors, même tracé en jour et semaine, re
     await c.setOffline(true);
     await q.reload();
     eq(await path.getAttribute("d"), paths.at(-1), "tracé conservé hors ligne");
+    await q.setViewportSize({ width: 375, height: 812 });
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "titres contenus sur petit écran");
+    await q.setViewportSize({ width: 1280, height: 900 });
     await openSettings(q);
     await select.selectOption("sobre");
     eq(await path.count(), 0, "retrait du décor");

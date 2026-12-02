@@ -237,17 +237,14 @@ dans `main.ts`).
 
 ### L3 — Titres dessinés, surlignage, washi (1,5 session)
 
-**L3.1 Styles de titres** (`view.ts` en-têtes de jour `.cn-dhead` et libellés de section, `style.css`)
-- [ ] Préférence `titres` : `sobre` (actuel, défaut), `banniere` (ruban à deux pointes derrière le nom
-      du jour), `cadre` (rectangle à coins arrondis tracé à la main), `souligne` (double trait ondulé),
-      `pastille` (numéro du jour dans un rond plein couleur thème), `etiquette` (étiquette à œillet).
-- [ ] Chaque style = un SVG de fond étirable (`preserveAspectRatio="none"` pour le corps, extrémités
-      fixes) placé **derrière** le libellé du jour, en couleurs de thème. Le libellé du jour est du DOM
-      (pas `data-gl-text` — à vérifier dans `dayBlock`) : un fond opaque derrière lui est donc permis,
-      tant qu'il ne recouvre aucune ligne d'entrée.
-- [ ] Irrégularité stable par jour (même graine FNV que `strike()` dans `view.ts`) : deux jours n'ont
-      pas exactement le même tracé.
-- [ ] Aujourd'hui : le style choisi, en accent plein ; les autres jours, au trait.
+**L3.1 Styles de titres** (`title-marks.ts`, `style.css`)
+- [x] **Réglages → Apparence → Décor des titres** propose Sobre, Bannière, Cadre, Souligné, Pastille
+      et Étiquette pour les en-têtes de jour et de section.
+- [x] Les SVG de l'accent du mois se placent derrière le texte. Les pointes, les coins et l'œillet
+      gardent leur largeur quand le libellé s'allonge. La pastille garde sa forme autour du numéro.
+- [x] Le tracé se déduit de la même graine FNV que `strike()` et se retrouve hors ligne.
+- [x] Le décor d'aujourd'hui prend l'accent plein selon la forme. Les autres jours sont au trait.
+      En contraste forcé, le jour courant se distingue par le soulignement.
 
 **L3.2 Surligner une ligne** (core + coquille)
 - [x] Le champ `hl` de l’entrée conserve la couleur de 1 à 5. Les anciennes lignes et les lignes

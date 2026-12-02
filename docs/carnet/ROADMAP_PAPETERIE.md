@@ -49,8 +49,9 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
 - **A1 Titres dessinés** (L3.1) : rendre la préférence `titres` (bannière, cadre, souligné, pastille,
   étiquette) sur les en-têtes de jour et de section. SVG inline, variation stable par jour.
   **Livré le 2 décembre.** Le choix se trouve dans Réglages → Apparence → Décor des titres.
-  Le parcours vérifie les cinq silhouettes, le retour au style sobre et le même tracé en vues Jour
-  et Semaine après réouverture hors ligne. Captures du même jour en [style sobre](p15/sobre.png)
+  Le parcours vérifie les cinq silhouettes, la largeur fixe des extrémités, le contraste de
+  l'accent et le même tracé en vues Jour et Semaine après réouverture hors ligne.
+  Captures du même jour en [style sobre](p15/sobre.png)
   et en [bannière](p15/banniere.png).
 - **A2 Washi** (L3.3) : objet de page `washi` (deux points, motif, teinte), glisser de A à B, déchirure
   tirée de l'identifiant, fusion `multiply`.

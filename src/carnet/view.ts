@@ -16,7 +16,8 @@ import { TRACKERS_DB, systemBases,systemBase } from "./database-types.ts";
  * suggestion gardée, vol entre les vues) reçoit une fois data-gl-morph-from :
  * ses lettres partent de la source.
  */
-import { choice, type Choice } from "./prefs.ts";
+import { choice } from "./prefs.ts";
+import { titleMarks } from "./title-marks.ts";
 import { highlights, richFragment } from "./block-text.ts";
 import { paintBlock } from "./block-actions.ts";
 import { blocs, commun, deplacement, nombreFr, pages } from "./textes.ts";
@@ -125,36 +126,6 @@ function inkSeed(id: string) {
   let h = 2166136261;
   for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return h;
-}
-
-function decorateTitle(label: HTMLElement, style: Choice<"titres">, key: string) {
-  const number = label.querySelector("b");
-  const host = style === "pastille" && number ? number : label;
-  const signature = style + key;
-  if (label.dataset.titleMark === signature) return;
-  label.querySelector(".cn-title-mark")?.remove();
-  delete label.dataset.titleMark;
-  if (style === "sobre") return;
-  label.dataset.titleMark = signature;
-  const bend = 2 + (inkSeed(key) % 31) / 10;
-  const paths = {
-    banniere: `M1 3 Q50 ${bend} 99 2 L94 12 L99 22 Q45 ${25-bend} 1 22 L6 12 Z`,
-    cadre: `M6 3 Q48 ${bend-2} 94 3 Q99 3 98 8 L98 18 Q98 22 93 22 Q50 ${25-bend} 6 22 Q2 22 2 17 L2 8 Q2 3 6 3 Z`,
-    souligne: `M2 19 Q32 ${14+bend} 63 19 T98 18 M8 22 Q50 ${19+bend} 88 21`,
-    pastille: `M50 1 C108 1 115 ${20+bend} 51 23 C-12 24 -13 2 50 1 Z`,
-    etiquette: `M2 12 L11 3 Q55 ${bend} 98 3 L98 22 L11 22 Z M9 12 a1 1 0 1 0 2 0 a1 1 0 1 0 -2 0`,
-  };
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "cn-title-mark");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("viewBox", "0 0 100 24");
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", paths[style]);
-  path.setAttribute("vector-effect", "non-scaling-stroke");
-  svg.append(path);
-  host.prepend(svg);
 }
 
 function strike(id: string) {
@@ -1168,9 +1139,7 @@ export function render(root: HTMLElement, ctx: RenderCtx): Map<string, Suggestio
   }
   const titleStyle = choice(ctx.core, "titres");
   root.dataset.titres = titleStyle;
-  for (const label of root.querySelectorAll<HTMLElement>(".cn-day[data-day] .cn-dname, .cn-dhead > .cn-label")) {
-    decorateTitle(label, titleStyle, label.closest<HTMLElement>("[data-day]")?.dataset.day ?? page);
-  }
+  titleMarks(root, titleStyle, page, inkSeed);
   ctx.from.clear();
   ctx.fresh?.clear();
   return sugIndex;

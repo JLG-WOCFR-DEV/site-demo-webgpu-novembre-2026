@@ -3085,12 +3085,13 @@ body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan
   fill: none;
   pointer-events: none;
 }
-:is([data-titres="banniere"], [data-titres="cadre"], [data-titres="etiquette"]) .is-today .cn-dname,
+:is([data-titres="banniere"], [data-titres="cadre"], [data-titres="etiquette"]) .is-today [data-title-mark],
 :is([data-titres="banniere"], [data-titres="cadre"], [data-titres="etiquette"], [data-titres="pastille"]) .is-today .cn-dname b {
   color: var(--paper);
 }
 .is-today .cn-title-mark { fill: currentColor; }
 [data-titres="souligne"] .cn-title-mark { fill: none; }
+[data-titres="etiquette"] [data-title-mark] { padding-inline-start: 1.35em; }
 [data-titres="pastille"] .cn-dname[data-title-mark] { padding-inline: 4px; }
 [data-titres="pastille"] .cn-dname b {
   display: inline-grid;
@@ -3098,6 +3099,24 @@ body:not(.is-drawing,.is-placing) #spread:not(:has(.db-host)) { touch-action:pan
   position: relative;
   isolation: isolate;
   min-width: 1.4em;
+}
+[data-titres="pastille"] .cn-dname b > .cn-title-mark {
+  inset: 50% auto auto 50%;
+  width: min(1.3em, var(--g));
+  height: min(1.3em, var(--g));
+  transform: translate(-50%, -50%);
+}
+[data-titres="pastille"] .cn-label[data-title-mark] { padding-inline-start: 1.35em; }
+[data-titres="pastille"] .cn-label > .cn-title-mark {
+  inset: 50% auto auto .22em;
+  width: .68em;
+  height: .68em;
+  transform: translateY(-50%);
+}
+@media (forced-colors: active) {
+  .cn-title-mark { display: none; }
+  #spread .is-today [data-title-mark], #spread .is-today .cn-dname b { color: ButtonText; }
+  #spread .is-today .cn-dname { text-decoration: underline; }
 }
 
 /* Ruban translucide. Les bords et la répétition du motif sont dans le SVG. */

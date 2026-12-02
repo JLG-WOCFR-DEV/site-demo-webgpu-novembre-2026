@@ -442,6 +442,7 @@ L8 fonds et encres, L9 écriture manuscrite et couverture.
       Réglages ; exemple décoré ; jours vides allégés ; douze thèmes du mois (accent lisible vérifié, page de garde
       dessinée à la plume, intention du mois, bordure de marge). e2e 25 étapes ; JS gzip 57,3 Ko.
 
+- [x] **Titres dessinés L3.1**. Cinq décors avec extrémités à largeur fixe et accent du mois lisible.
 - [x] **Tour de page L4.1**. Feuilletage à la reliure, balayage et fondu entre les vues.
       Zéro image perdue sur les trois tours du banc local. Voir la [planche](docs/carnet/feuilletage-l41.webp).
 - [x] **Ouverture L4.7**. Au premier rendu, les blocs remontent de 8 px en 420 ms au plus. On peut
