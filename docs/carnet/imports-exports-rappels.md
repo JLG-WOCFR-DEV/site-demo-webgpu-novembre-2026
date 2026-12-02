@@ -5,11 +5,13 @@ Ouvre **Plus → Réglages → Importer des documents**. Sur ordinateur, les mê
 | Source | À sélectionner | Résultat dans Carnet |
 | --- | --- | --- |
 | Notion | L’export « Markdown et CSV » en ZIP | Une page par document et une base par CSV. Les colonnes deviennent des propriétés texte, ce qui conserve les zéros initiaux. |
-| Obsidian ou Markdown | Le dossier, son ZIP ou des fichiers Markdown | Pages et sous-pages. Les liens entre pages du lot sont reconnus, y compris les liens Obsidian dont le nom désigne une seule page. |
+| Obsidian ou Markdown | Le dossier, son ZIP ou des fichiers Markdown | Pages et sous-pages. Les liens relatifs et les liens Obsidian retrouvent leurs cibles entre plusieurs lots. |
 | Apple Notes | Des notes exportées en HTML | Les paragraphes, titres et mises en forme compatibles sont convertis en blocs. |
 | Day One ou Journal | Un JSON contenant un tableau ou une liste `entries` | Chaque note rejoint son jour d’origine selon `creationDate` ou `date`. Le texte peut venir de `text`, `body` ou `content`. |
 
 Le rapport indique le résultat par fichier. Les documents identiques sont reconnus à leur chemin et à leur contenu, y compris si tu relances l’import depuis un autre onglet. Les notes deviennent visibles après confirmation de l’enregistrement local. Si l’écriture échoue, sélectionne de nouveau le fichier pour reprendre. Les pièces jointes de ces exports sont signalées comme ignorées. La sélection est limitée à 64 Mio après décompression.
+
+Les nouveaux imports conservent le chemin de chaque page, même si tu la renommes dans Carnet. Quand une page parente arrive dans un autre lot, ses sous-pages en attente la rejoignent. Une page déjà placée sous un autre parent y reste. Un lien dont la cible manque garde son texte et devient cliquable à l’import de cette cible. Si plusieurs pages portent le même nom, indique leur chemin pour les distinguer.
 
 **Exporter les pages en Markdown et CSV** produit un ZIP lisible dans un éditeur ou un tableur. Pour retrouver aussi les dessins, les photos et les réglages du carnet, utilise la sauvegarde complète **Exporter**. Pour un PDF, choisis le mois, touche **Imprimer le mois ou enregistrer un PDF**, puis sélectionne l’enregistrement en PDF dans le dialogue d’impression.
 

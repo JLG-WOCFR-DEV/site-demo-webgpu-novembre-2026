@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium, devices } from "playwright";
 import { preview } from "vite";
+import { zip } from "../src/carnet/backup.ts";
 
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 let browser;
@@ -195,9 +196,38 @@ try {
   );
   await checkEncryptedBackup(page);
   console.log("ok   coffre hors ligne · secours après échec d’écriture, refus de la mauvaise phrase, restauration et rendu pendant Argon2id");
+  await checkSplitImport(page, origin);
 } finally {
   await browser?.close();
   await server.close();
+}
+
+async function checkSplitImport(page, origin) {
+  const importFile = async (name, body) => {
+    await page.locator("#cn-doc-files").setInputFiles({
+      name: "Dossier.zip", mimeType: "application/zip",
+      buffer: Buffer.from(zip([{ name, data: Buffer.from(body) }])),
+    });
+    await page.waitForFunction(path => document.querySelector("#cn-import-report").textContent.includes(path + " · 1 ligne"), name);
+  };
+  const parentPath = "Atelier de reprise.md";
+  const childPath = "Atelier de reprise/Lecture du soir.md";
+  await importFile(childPath, "[Retour à l’atelier](../Atelier%20de%20reprise.md)");
+  assert.match(await page.locator("#cn-import-report").textContent(), /1 lien en attente/);
+  await page.reload();
+  await page.waitForFunction(() => window.__carnet?.core);
+  await importFile(parentPath, "Bienvenue à l’atelier");
+  const { child, parent } = await page.evaluate(() => {
+    const pages = window.__carnet.core.collections();
+    return { child: pages.find(p => p.name === "Lecture du soir"), parent: pages.find(p => p.name === "Atelier de reprise") };
+  });
+  assert.equal(child.parent, parent.id);
+  await page.goto(origin + "/carnet.html?page=" + child.id);
+  const link = page.locator(".cn-colpage .cn-text a[data-block-page]");
+  assert.equal(await link.getAttribute("data-block-page"), parent.id);
+  await link.click();
+  await page.locator(".cn-colpage .cn-text", { hasText: "Bienvenue à l’atelier" }).waitFor();
+  console.log("ok   dossier hors ligne par lots · parent et lien retrouvés après réouverture");
 }
 
 async function checkImportWrites(page, context, origin) {

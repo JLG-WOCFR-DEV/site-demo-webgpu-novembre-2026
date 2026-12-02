@@ -1346,8 +1346,10 @@ export const appareils = {
 export const portage = {
   formatIgnore: (chemin:string) => chemin + " · format ignoré",
   dejaImporte: (chemin:string) => chemin + " · déjà importé",
-  lignesImportees: (chemin:string, n:number, ignores:number) =>
-    chemin+" · "+n+(n>1?" lignes":" ligne")+(ignores?" · "+ignores+" entrée(s) ou lien(s) ignorés":""),
+  lignesImportees: (chemin:string, n:number, ignores:number, enAttente:number) =>
+    chemin+" · "+n+(n>1?" lignes":" ligne")
+    +(ignores?" · "+ignores+(ignores>1?" entrées ignorées":" entrée ignorée"):"")
+    +(enAttente?" · "+enAttente+(enAttente>1?" liens en attente":" lien en attente"):""),
   decor:"Décor et photos",
   archiveGrande:"Archive trop volumineuse.",
   selectionGrande:"La sélection dépasse 64 Mio.",

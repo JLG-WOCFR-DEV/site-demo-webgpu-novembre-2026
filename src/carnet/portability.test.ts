@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createCore } from "./core.ts";
 import { planImport, markdownArchive } from "./portability.ts";
@@ -114,4 +115,62 @@ test("P14 · archive Notion, liens Obsidian, HTML, journal JSON et réimportatio
   } finally {
     core.free();
   }
+});
+
+const bundle = (files: Record<string, string>) => new File([
+  zip(Object.entries(files).map(([name, text]) => ({ name, data: new TextEncoder().encode(text) }))) as BlobPart,
+], "carnet-en-lots.zip");
+
+test("P14 · un import en plusieurs lots retrouve le bon chemin après réouverture et renommage", async () => {
+  const wasm = await readFile(new URL("./wasm/carnet_bg.wasm", import.meta.url));
+  const first = await createCore(wasm), reopened = await createCore(wasm);
+  const add = async (core: typeof first, files: Record<string, string>) => {
+    const plan = await planImport(core, [bundle(files)]);
+    core.apply([plan.update]);
+  };
+  const line = (core: typeof first, text: string) => core.all().find(entry => entry.text.includes(text))!;
+  const marks = (core: typeof first, text: string) => line(core, text).spans?.flatMap(span => span.marks.page ? [span.marks.page] : []) ?? [];
+  const pageOf = (core: typeof first, text: string) => line(core, text).place.scope.slice("collection:".length);
+  try {
+    const legacy = first.createCollection("Archive ancienne");
+    first.add({ scope: "collection:" + legacy, day: null }, { text: "Document déjà présent" });
+    first.dismiss("import:" + createHash("sha256").update("Archive ancienne.md\0Document déjà présent").digest("hex"));
+    await add(first, {
+      "Atlas/Lecture.md": [
+        "Lecture dans Atlas", "[Retour](../Atlas.md#Index)", "[[Atlas|Aller à l'atlas]]",
+        "[[Atlas|Lien choisi dans Carnet]]", "`[Exemple](../Atlas.md)`",
+      ].join("\n"),
+      "Autre/Lecture.md": "Lecture ailleurs",
+    });
+    const atlasReading = pageOf(first, "Lecture dans Atlas"), otherReading = pageOf(first, "Lecture ailleurs");
+    assert.deepEqual(marks(first, "Retour"), []);
+    assert.equal(first.collections().find(page => page.id === atlasReading)!.parent, undefined);
+    first.renameCollection(atlasReading, "Lecture renommée");
+    const manual = first.createCollection("Classement manuel");
+    first.movePage(otherReading, manual, null);
+    const ownLink = line(first, "Lien choisi dans Carnet");
+    first.formatText(ownLink.id, 0, ownLink.text.length, "page", manual);
+    reopened.apply([first.encodeState()]);
+
+    await add(reopened, {
+      "Atlas.md": "Le dossier Atlas\n[Relire](Atlas/Lecture.md)\n[[Autre/Lecture|Lecture ailleurs]]",
+      "Autre.md": "Le dossier Autre",
+      "Atlas/Annexe.md": "Une annexe",
+      "Index.md": "Sans chemin [[Lecture]]\n[[Archive ancienne|Revoir l'archive]]",
+      "Archive ancienne.md": "Document déjà présent",
+    });
+    const atlas = pageOf(reopened, "Le dossier Atlas");
+    assert.equal(reopened.collections().find(page => page.id === atlasReading)!.parent, atlas);
+    assert.equal(reopened.collections().find(page => page.id === otherReading)!.parent, manual);
+    assert.equal(reopened.collections().find(page => page.id === pageOf(reopened, "Une annexe"))!.parent, atlas);
+    assert.deepEqual(marks(reopened, "Retour"), [atlas], "le lien Markdown en attente retrouve sa cible");
+    assert.deepEqual(marks(reopened, "Aller à l'atlas"), [atlas], "le lien Obsidian en attente retrouve sa cible");
+    assert.deepEqual(marks(reopened, "Lien choisi dans Carnet"), [manual], "un lien choisi dans Carnet garde sa cible");
+    assert.deepEqual(marks(reopened, "Relire"), [atlasReading], "le lien suit le chemin d'origine malgré le renommage");
+    assert.deepEqual(marks(reopened, "Autre/Lecture"), [otherReading], "le chemin exact distingue les homonymes");
+    assert.deepEqual(marks(reopened, "Sans chemin"), [], "un nom ambigu reste sans cible");
+    assert.deepEqual(marks(reopened, "Exemple"), [], "le code littéral reste en code");
+    assert.deepEqual(marks(reopened, "Revoir l'archive"), [legacy]);
+    assert.equal(reopened.collections().filter(page => page.name === "Archive ancienne").length, 1);
+  } finally { first.free(); reopened.free(); }
 });

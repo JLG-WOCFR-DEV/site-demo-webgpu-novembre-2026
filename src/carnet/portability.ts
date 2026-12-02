@@ -11,12 +11,10 @@ import {
 import { importRows } from "./wasm/carnet.js";
 import { unzip, zip } from "./backup.ts";
 import { databaseId, titleField } from "./database-types.ts";
+import { documentTitle, importLinks } from "./import-links.ts";
 
 const enc = new TextEncoder(),
   limit = 64 * 1024 * 1024;
-const stem = (p: string) => p.replace(/\.[^/.]+$/, "");
-const label = (p: string) =>
-  stem(p.split("/").pop()!).replace(/ [0-9a-f]{32}$/i, "");
 const clean = (s: string) =>
   s
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
@@ -28,16 +26,6 @@ const hashText = async (s: string) =>
     new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))),
     (v) => v.toString(16).padStart(2, "0"),
   ).join("");
-function localPath(base: string, ref: string) {
-  const parts: string[] = [];
-  for (const p of (base ? base + "/" : "").concat(ref).split("/")) {
-    if (p === "..") {
-      if (!parts.length) return "";
-      parts.pop();
-    } else if (p && p !== ".") parts.push(p);
-  }
-  return parts.join("/");
-}
 export async function planImport(core: Core, files: File[]) {
   const snapshot = core.encodeState();
   const sources: Source[] = [],
@@ -86,9 +74,7 @@ export async function planImport(core: Core, files: File[]) {
   try {
     stage.apply([snapshot]);
     const before = stage.stateVector();
-    const existing = stage.collections();
-    const pages = new Map<string, string>(),
-      byName = new Map<string, string[]>();
+    const links = importLinks(stage, stage.collections());
     for (const src of sources) {
       const fingerprint = await hashText(src.path + "\0" + src.body);
       const marker = "import:" + fingerprint;
@@ -98,18 +84,16 @@ export async function planImport(core: Core, files: File[]) {
       }
       stage.dismiss(marker);
       if (!/\.json$/i.test(src.path)) {
-        src.page = stage.createCollection(label(src.path));
-        pages.set(stem(src.path), src.page);
-        const name = label(src.path);
-        byName.set(name, [...(byName.get(name) || []), src.page]);
+        src.page = stage.createCollection(documentTitle(src.path));
+        links.add(src.page, src.path);
       } else src.page = "";
     }
-    for (const p of existing)
-      byName.set(p.name, [...(byName.get(p.name) || []), p.id]);
+    links.reconnect();
     for (const src of sources) {
       if (src.page === undefined) continue;
       let count = 0,
-        ignored = 0;
+        ignored = 0,
+        waiting = 0;
       if (src.page === "") {
         for (const [date, body, uuid] of src.rows!) {
           const day = date?.slice(0, 10);
@@ -134,11 +118,7 @@ export async function planImport(core: Core, files: File[]) {
           count++;
         }
       } else {
-        const id = src.page,
-          place = collectionPlace(id),
-          dir = src.path.split("/").slice(0, -1).join("/");
-        const parent = pages.get(dir);
-        if (parent && parent !== id) stage.movePage(id, parent, null);
+        const id = src.page, place = collectionPlace(id);
         if (src.rows) {
           stage.enableDatabase(id);
           const headers = src.rows[0]!;
@@ -167,55 +147,20 @@ export async function planImport(core: Core, files: File[]) {
             count++;
           }
         } else {
-          // Notion exporte ses liens de pages comme des chemins Markdown relatifs.
           const html = /\.html?$/i.test(src.path);
-          const source = html
-            ? src.body
-            : src.body.replace(
-                /(?<!!)\[([^\]]+)\]\(([^()]+?\.(?:md|csv))(?:#[^)]*)?\)/gi,
-                (all, name, path) => {
-                  let decoded: string;
-                  try {
-                    decoded = decodeURIComponent(path);
-                  } catch {
-                    return all;
-                  }
-                  const key = localPath(dir, stem(decoded));
-                  return pages.has(key) ? "[[" + key + "|" + name + "]]" : all;
-                },
-              );
-          for (const b of stage.readClipboard(source, html)) {
+          for (const b of stage.readClipboard(src.body, html)) {
             if (!b.text && b.block !== "divider") continue;
             const entry = stage.add(place, { kind: "note", text: b.text });
             if (b.block) stage.setBlockType(entry, b.block);
             for (const span of b.spans || [])
               for (const [k, v] of Object.entries(span.marks))
                 stage.formatText(entry, span.start, span.len, k as MarkType, v);
-            if (b.block !== "code")
-              for (const m of b.text.matchAll(
-                /\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g,
-              )) {
-                const ref = m[1]!.replace(/\.md$/i, ""),
-                  options = byName.get(ref);
-                const target =
-                  pages.get(localPath(dir, ref)) ||
-                  pages.get(ref) ||
-                  (options?.length === 1 ? options[0] : null);
-                if (target)
-                  stage.formatText(
-                    entry,
-                    m.index!,
-                    m[0].length,
-                    "page",
-                    target,
-                  );
-                else ignored++;
-              }
+            if (b.block !== "code") waiting += links.mark(entry, id, b.text, b.spans);
             count++;
           }
         }
       }
-      report.push(portage.lignesImportees(src.path, count, ignored));
+      report.push(portage.lignesImportees(src.path, count, ignored, waiting));
     }
     return { update: stage.diff(before), report };
   } finally {
