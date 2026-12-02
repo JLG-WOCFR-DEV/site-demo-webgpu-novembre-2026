@@ -15,6 +15,7 @@ pub mod notebook;
 pub mod page;
 mod prefs;
 mod recurrence;
+mod schema;
 mod tracker;
 pub mod view;
 mod weather;

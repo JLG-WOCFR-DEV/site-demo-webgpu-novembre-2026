@@ -13,7 +13,7 @@
  * stockées ou compressées (deflate, via DecompressionStream).
  */
 import { archives, portage } from "./textes.ts";
-import type { Core, PageCore } from "./core.ts";
+import { createPage, type Core, type PageCore } from "./core.ts";
 
 export const FORMAT = "carnet";
 export const FORMAT_VERSION = 3;
@@ -199,16 +199,26 @@ export async function restore(core: Core, bytes: Uint8Array): Promise<{ manifest
     if (!data) throw new Error(archives.fichierManquant(name));
     if (data.length !== f.size || (await sha256(data)) !== f.sha256) throw new Error(archives.empreinteInvalide(name));
   }
-  const update = files.get("notebook.yrs")!;
-  core.apply([update]);
   const pages = new Map<string, Uint8Array>();
   const media = new Map<string, Uint8Array>();
+  let version = 0;
   for (const name of Object.keys(m.files)) {
     const k = name.match(/^pages\/(.+)\.yrs$/);
-    if (k) pages.set(decodeURIComponent(k[1]!), files.get(name)!);
+    if (k) {
+      const state = files.get(name)!;
+      const page = createPage();
+      try {
+        page.apply([state]);
+        version = Math.max(version, page.schema());
+      } finally { page.free(); }
+      pages.set(decodeURIComponent(k[1]!), state);
+    }
     const md = name.match(/^media\/([0-9a-f]{64})$/);
     if (md) media.set(md[1]!, files.get(name)!);
   }
+  const update = files.get("notebook.yrs")!;
+  core.apply([update]);
+  if (version > core.supportedSchema()) core.observeSchema(version);
   return { manifest: m, update, pages, media };
 }
 

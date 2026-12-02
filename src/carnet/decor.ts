@@ -654,11 +654,12 @@ export class Decor {
       this.clearTargets();
       if (!block) return this.h.toast(dessin.ciblesDePose);
       const r = block.getBoundingClientRect();
-      const id = this.place(block, sticker, this.season, e.clientX - r.left, e.clientY - r.top);
-      if (id) {
-        this.focusSticker(block.dataset.block!, id);
-        announce(dessin.poseTerminee);
-      }
+      void this.place(block, sticker, this.season, e.clientX - r.left, e.clientY - r.top).then(id => {
+        if (id) {
+          this.focusSticker(block.dataset.block!, id);
+          announce(dessin.poseTerminee);
+        }
+      });
     };
     const stop = () => {
       clearTimeout(hold);
@@ -758,13 +759,13 @@ export class Decor {
   }
 
   /** Pose au clavier : sur le bloc qui avait le focus, sinon aujourd'hui, sinon le premier bloc. */
-  private placeDefault(sticker: string) {
+  private async placeDefault(sticker: string) {
     if (this.h.readOnly()) return this.h.toast(this.h.readOnly()!);
     const block = this.focusedBlock();
     if (!block) return this.h.toast(dessin.aucuneCible);
     const w = block.clientWidth;
     const n = this.h.pages.items(block.dataset.block!).length;
-    const id = this.place(block, sticker, this.season, w - 48 - (n % 4) * 18, 30 + (n % 3) * 14, false);
+    const id = await this.place(block, sticker, this.season, w - 48 - (n % 4) * 18, 30 + (n % 3) * 14, false);
     if (id) this.focusSticker(block.dataset.block!, id);
   }
 
@@ -792,10 +793,11 @@ export class Decor {
     this.placeStamp(block, model, this.season, block.clientWidth - 57 - n % 3 * 16, 29 + n % 3 * 12);
   }
 
-  private placeStamp(block: HTMLElement, model: StampModel, tint: Season, x: number, y: number) {
+  private async placeStamp(block: HTMLElement, model: StampModel, tint: Season, x: number, y: number) {
     if (!this.guard()) return;
     const key = block.dataset.block!;
     try {
+      await this.h.pages.ready(key);
       const id = this.h.pages.mutate(key, p => p.addStamp(model, tint, this.stampValue(model, key), x, y, block.clientWidth, -5, 1));
       this.select(key, id);
       this.refresh(key);
@@ -840,10 +842,11 @@ export class Decor {
     }));
   }
 
-  private placeWashi(block: HTMLElement, tape: { pattern: string; tint: Season }, segment: ReturnType<typeof washiSegment>) {
+  private async placeWashi(block: HTMLElement, tape: { pattern: string; tint: Season }, segment: ReturnType<typeof washiSegment>) {
     if (!this.guard()) return;
     const key = block.dataset.block!;
     try {
+      await this.h.pages.ready(key);
       const id = this.h.pages.mutate(key, p => p.addWashi(tape.pattern, tape.tint, segment.x, segment.y, block.clientWidth, segment.length, segment.rot, 1));
       this.freshWashi = id;
       this.select(key, id);
@@ -909,10 +912,11 @@ export class Decor {
     addEventListener("blur", clear, options);
   }
 
-  private place(block: HTMLElement, sticker: string, tint: Season, x: number, y: number, jitter = true): string | null {
+  private async place(block: HTMLElement, sticker: string, tint: Season, x: number, y: number, jitter = true): Promise<string | null> {
     const key = block.dataset.block!;
     const rot = jitter ? Math.round((Math.random() - 0.5) * 16) : -4;
     try {
+      await this.h.pages.ready(key);
       const id = this.h.pages.mutate(key, (p) => p.addSticker(sticker, tint, x, y, block.clientWidth, rot, 1));
       this.selected = { key, id };
       this.refresh(key);
@@ -931,7 +935,8 @@ export class Decor {
    * Colle une photo sur la page d'un bloc (pas forcément affiché : une photo du 5 va au 5). Position
    * par défaut : en haut à droite, en cascade avec les photos déjà là.
    */
-  pastePhoto(key: string, sha: string, photo: Omit<Prepared, "blob">) {
+  async pastePhoto(key: string, sha: string, photo: Omit<Prepared, "blob">) {
+    await this.h.pages.ready(key);
     const block = this.root.querySelector<HTMLElement>(`[data-block="${CSS.escape(key)}"]`);
     const w = block?.clientWidth || 540;
     const n = this.h.pages.items(key).filter((i) => i.type === "photo").length;
@@ -1335,7 +1340,7 @@ export class Decor {
       finish();
     };
     this.liveAbort = abort;
-    const stop = this.follow(ev, add, (e) => {
+    const stop = this.follow(ev, add, async (e) => {
       finish();
       if (e.type === "pointercancel") return;
       // Une tape du stylet hors du mode Dessin reste une tape (ouvrir une ligne, cocher…).
@@ -1351,6 +1356,7 @@ export class Decor {
       const flat = new Float32Array(pts.flat());
       let id = "";
       try {
+        await this.h.pages.ready(key);
         id = this.h.pages.mutate(key, (p) => p.addStroke(tool, color, width, ox, oy, block.clientWidth, flat));
       } catch (err) {
         return this.h.toast(err instanceof Error ? err.message : String(err));
@@ -1710,8 +1716,7 @@ export class Decor {
           this.disarm();
           if (item.type === "stamp") this.placeStamp(block, item.id, item.tint, x, y);
           else {
-            const id = this.place(block, item.id, item.tint, x, y);
-            if (id) this.focusSticker(block.dataset.block!, id);
+            void this.place(block, item.id, item.tint, x, y).then(id => { if (id) this.focusSticker(block.dataset.block!, id); });
           }
           return;
         }
@@ -1854,7 +1859,7 @@ export class Decor {
       st.classList.add("is-dragging");
       this.tools.hidden = true;
     };
-    const end = (e: PointerEvent) => {
+    const end = async (e: PointerEvent) => {
       if (e.pointerId !== ev.pointerId) return;
       st.removeEventListener("pointermove", move);
       st.removeEventListener("pointerup", end);
@@ -1881,6 +1886,12 @@ export class Decor {
       const y = preserveAnchor ? srcRect.top + it.anchor.y * s + e.clientY - y0 - r.top : e.clientY - r.top;
       const to = block.dataset.block!;
       if (to !== from && it.type === "stamp" && it.model === "mois-range") return this.refresh(from);
+      try {
+        await Promise.all([this.h.pages.ready(from), this.h.pages.ready(to)]);
+      } catch (e) {
+        this.h.toast(e instanceof Error ? e.message : String(e));
+        return this.refresh(from);
+      }
       if (to === from) {
         const scale = preserveAnchor ? s : 1;
         this.h.pages.mutate(to, (p) => p.moveItem(id, x / scale, y / scale, preserveAnchor ? it.anchor.w : block.clientWidth));
@@ -1890,13 +1901,17 @@ export class Decor {
         // Changer de bloc, c'est changer de page : retiré ici, reposé là, même dessin.
         // Même taille à l'écran : l'échelle se rapporte à la largeur du nouveau bloc.
         const scale = it.scale * s;
-        const nid = this.h.pages.mutate(to, (p) => {
-          if (it.type === "washi") return p.addWashi(it.pattern, it.tint, x / s, y / s, block.clientWidth / s, it.length, it.rot, it.scale, it.tear);
-          if (it.type === "stamp") return p.addStamp(it.model, it.tint, it.value, x / s, y / s, block.clientWidth / s, it.rot, it.scale, it.seed);
-          if (it.type === "photo") return p.addPhoto(it.sha, it.ratio, it.approx, x / s, y / s, block.clientWidth / s, it.rot, it.scale, it.takenDay ?? undefined, it.washi);
-          return p.addSticker(it.sticker, it.tint, x, y, block.clientWidth, it.rot, scale);
+        const nid = this.h.pages.mutateTogether([from, to], (source, p) => {
+          let placed: string;
+          switch (it.type) {
+            case "washi": placed = p!.addWashi(it.pattern, it.tint, x / s, y / s, block.clientWidth / s, it.length, it.rot, it.scale, it.tear); break;
+            case "stamp": placed = p!.addStamp(it.model, it.tint, it.value, x / s, y / s, block.clientWidth / s, it.rot, it.scale, it.seed); break;
+            case "photo": placed = p!.addPhoto(it.sha, it.ratio, it.approx, x / s, y / s, block.clientWidth / s, it.rot, it.scale, it.takenDay ?? undefined, it.washi); break;
+            case "sticker": placed = p!.addSticker(it.sticker, it.tint, x, y, block.clientWidth, it.rot, scale); break;
+          }
+          source!.deleteItem(id);
+          return placed;
         });
-        this.h.pages.mutate(from, (p) => p.deleteItem(id));
         this.refresh(from);
         this.refresh(to);
         this.select(to, nid);

@@ -167,7 +167,7 @@ pub(crate) fn install(
     verify_snapshot_documents(&docs)?;
     device.adopt(&meta.covers);
     link.adopt_keys(&device.keys);
-    store.install_rotation(device, &docs, &serde_json::to_vec(link)?)
+    store.install_rotation(device, &docs, &serde_json::to_vec(link)?, meta.schema)
 }
 
 fn rotation_packet(
@@ -240,6 +240,7 @@ pub fn start(path: &Path, recovery: &str, phrase: &str) -> Result<()> {
         "Choisis une phrase secrète plus longue"
     );
     let mut store = Store::open(path)?;
+    ensure!(store.book.writable(), "Le carnet demande une version plus récente de Carnet");
     let mut link = load(&store)?;
     let base = link.base();
     let state = discover(&base)?;
@@ -264,7 +265,9 @@ pub fn start(path: &Path, recovery: &str, phrase: &str) -> Result<()> {
         "Bascule d’abord ce carnet vers P6 avec --sync-migrate"
     );
     run_locked(store, link, false)?;
-    let link = load(&Store::open(path)?)?;
+    let store = Store::open(path)?;
+    ensure!(store.book.writable(), "Le carnet demande une version plus récente de Carnet");
+    let link = load(&store)?;
     let (next, box_token) = current.rotate(&ring, phrase, &code, None, &mut Random)?;
     let generation = format!("{:016x}", current.r#gen);
     // Vérifier la lisibilité et la taille avant de retirer l'ancien accès. Le relais compare les

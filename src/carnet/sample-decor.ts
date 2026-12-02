@@ -34,12 +34,13 @@ function heart(r: number): number[] {
   return out;
 }
 
-export function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
+export async function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
   const season = seasonOf(now);
   const [s1, s2] = BY_SEASON[season];
   const block = root.querySelector<HTMLElement>(`[data-block="day:${now}"]`);
   if (!block) return;
   const key = `day:${now}`;
+  await pages.ready(key);
   const w = block.clientWidth || 600;
   const br = block.getBoundingClientRect();
   const rel = (el: Element) => {
@@ -81,5 +82,6 @@ export function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
   const yb = root.querySelector<HTMLElement>(`[data-block="day:${addDays(now, -1)}"]`);
   if (!yb) return;
   const at = nameSpot(yb);
+  await pages.ready(`day:${addDays(now, -1)}`);
   pages.mutate(`day:${addDays(now, -1)}`, (p) => p.addSticker(s2, season, at.x, at.y, yb.clientWidth || w, 9, 0.66));
 }

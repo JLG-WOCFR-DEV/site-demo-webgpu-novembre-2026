@@ -146,7 +146,7 @@ impl Devices {
                 v.busy = false;
                 let result = result.and_then(|()| {
                     v.store.update(cx, |s, cx| {
-                        s.edit(|_| Ok(()))?;
+                        s.refresh()?;
                         cx.notify();
                         Ok(())
                     })
@@ -161,7 +161,7 @@ impl Devices {
                             if task.await.is_ok() {
                                 let _ = this.update_in(cx, |v, w, cx| {
                                     v.store.update(cx, |s, cx| {
-                                        let _ = s.edit(|_| Ok(()));
+                                        let _ = s.refresh();
                                         cx.notify();
                                     });
                                     v.refresh(w, cx);

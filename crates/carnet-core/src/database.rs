@@ -136,7 +136,7 @@ fn uid(s: &str) -> bool {
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 fn stamp(meta: &MapRef, t: &mut yrs::TransactionMut) {
-    meta.insert(t, "schema", 3.0);
+    crate::schema::stamp(meta, t, 3);
 }
 impl Notebook {
     pub fn migrate_databases(&mut self) -> Result<(), Error> {

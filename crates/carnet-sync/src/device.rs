@@ -523,12 +523,16 @@ impl Device {
             return Err(Error::Format("flux d'instantanés complet"));
         }
         // Yrs réunit certaines structures adjacentes au chargement.
-        let canonical = reload_snapshot_documents(docs, true)?;
+        let (canonical, observed) = reload_snapshot_documents(docs, true)?;
+        let schema = schema.max(observed);
+        if schema > carnet_core::SCHEMA {
+            return Err(Error::Unsupported("schéma d’instantané plus récent"));
+        }
         let pair = self.snapshot(&canonical, schema, now_ms, bound, rng);
         let stream = self.stream;
         let meta = self.open_meta(&stream, self.next_snap - 1, &pair[1].1)?;
         let decoded = self.open_body(&meta, &pair[0].1)?;
-        if decoded != canonical || reload_snapshot_documents(&decoded, true)? != canonical {
+        if decoded != canonical || reload_snapshot_documents(&decoded, true)?.0 != canonical {
             return Err(Error::Format("instantané non conforme à l'état local"));
         }
         Ok(pair)
@@ -782,7 +786,7 @@ pub fn rotation_delta(base: &Docs, merged: &Docs) -> Result<Docs, Error> {
     Ok(out)
 }
 
-fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<Docs, Error> {
+fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<(Docs, u32), Error> {
     struct Replay;
     impl carnet_core::Env for Replay {
         fn now_ms(&mut self) -> f64 {
@@ -794,6 +798,7 @@ fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<Docs, Error>
     }
     let mut keys = BTreeSet::new();
     let mut canonical = Vec::new();
+    let mut schema = 0;
     for (doc, bytes) in docs {
         if doc.is_empty() || doc.len() > u16::MAX as usize || !keys.insert(doc.as_str()) {
             return Err(Error::Format("clé de document d'instantané invalide"));
@@ -802,10 +807,12 @@ fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<Docs, Error>
         let (pending, reencoded) = if doc == "notebook" {
             let mut book = carnet_core::Notebook::new(0, Box::new(Replay));
             book.apply_update(bytes).map_err(err)?;
+            schema = schema.max(book.schema());
             (book.has_pending(), reencode.then(|| book.encode_state()))
         } else {
             let mut page = carnet_core::Page::new(0, Box::new(Replay));
             page.apply_update(bytes).map_err(err)?;
+            schema = schema.max(page.schema());
             (page.has_pending(), reencode.then(|| page.encode_state()))
         };
         if pending {
@@ -818,7 +825,7 @@ fn reload_snapshot_documents(docs: &Docs, reencode: bool) -> Result<Docs, Error>
     if !keys.contains("notebook") {
         return Err(Error::Format("document du carnet absent de l'instantané"));
     }
-    Ok(canonical)
+    Ok((canonical, schema))
 }
 
 /* ───── Pilote synchrone (tests, outils) ───── */

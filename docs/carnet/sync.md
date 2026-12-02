@@ -318,8 +318,11 @@ peut supprimer, pas détruire.
 ## 10. Versions
 
 - Formats d'enveloppe, de charge, de fiche, de coffre, profil Argon2id : numérotés ; inconnu → on s'arrête.
-- Un appareil dont le schéma est inférieur au schéma observé lit, mais ne produit ni instantané ni troncature, et
-  le core refuse ses écritures (y compris dans les pages : `Page` doit vérifier le schéma, à faire dans carnet-core).
+- Un appareil dont le schéma est inférieur au schéma observé reste en lecture seule. Le web et le bureau gardent
+  le plus haut schéma observé dans leurs stockages, même quand une fiche authentifiée précède son corps. Ils
+  reçoivent les lots et les médias et suspendent envois, instantanés et troncature. Le cœur vérifie aussi le schéma
+  de chaque page. Les documents anciens sans marqueur restent modifiables. Chaque nouvelle version utilise un
+  marqueur CRDT distinct pour que deux écritures concurrentes conservent le schéma le plus récent.
 - Clés de documents inconnues : conservées, transmises, incluses dans les instantanés.
 
 ## 11. Plan de tests
@@ -385,7 +388,7 @@ wasm, hôte TypeScript (transactions IndexedDB, verrou, file d'origine locale), 
 | 16 | Feuille de récupération sans `nb` ni adresse | important | code du carnet, adresse, QR (§ 3.3) |
 | 17 | Appareil volé : prise du relais, effacement | important | `T_admin` depuis la récupération, suppressions douces (§ 8.3, § 8.4) |
 | 18 | QR portant `K_root` | important | appairage éphémère X25519 + code court (§ 9) |
-| 19 | Versions de schéma | important | pas d'instantané ni de troncature si schéma dépassé ; clés inconnues gardées ; `Page` à durcir (§ 10) |
+| 19 | Versions de schéma | important | lecture seule durable, pas de publication ni de troncature, pages protégées et clés inconnues conservées (§ 10) |
 | 20 | Métadonnées sous-estimées | important | § 1 réécrit ; préchargement des médias (§ 7) |
 | 21 | Phrase et profils | mineur | `p1` seul, phrase proposée, refus sous 60 bits (§ 3.2) |
 | 22 | Format d'instantané mal découpé | mineur | fiche séparée ; noms d'appareils dans le CRDT ; délai aléatoire (§ 6.1, § 9) |
@@ -469,4 +472,4 @@ Le relais conserve les identifiants des flux et leurs dates. Les noms voyagent d
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
-| Schéma et mesures | Contrôler le schéma des pages et lancer le banc Argon2id sur le téléphone de référence. |
+| Mesures | Lancer le banc Argon2id sur le téléphone de référence. |

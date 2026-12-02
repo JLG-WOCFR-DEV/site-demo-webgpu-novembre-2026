@@ -10,7 +10,7 @@ use crate::{
     sync::{fetch, http_with_status, load, names, sync_lock},
 };
 use anyhow::{Context, Result, bail, ensure};
-use carnet_core::{Notebook, Page};
+use carnet_core::{Notebook, Page, SCHEMA};
 use carnet_sync::{
     Error,
     codec::Docs,
@@ -112,6 +112,10 @@ impl<'a> Staged<'a> {
             updates: Vec::new(),
         })
     }
+
+    fn schema(&self) -> u32 {
+        self.pages.values().map(Page::schema).max().unwrap_or_default().max(self.book.schema())
+    }
 }
 
 impl Replica for Staged<'_> {
@@ -211,7 +215,8 @@ pub(crate) fn run_locked(
         }
     }
     let metas = read_metas(&mut dev, &snapshots);
-    let writable = store.book.writable() && metas.iter().all(|m| m.schema <= store.book.schema());
+    store.observe_schema(metas.iter().map(|m| m.schema).max().unwrap_or_default())?;
+    let writable = store.book.writable();
     let register = |store: &mut Store, device: &Device| -> Result<bool> {
         if !link.journal {
             return Ok(false);
@@ -356,6 +361,7 @@ pub(crate) fn run_locked(
             .into_iter()
             .map(|(st, seq)| format!("{}/{seq:016x}", hex(&st))),
     );
+    let observed = staged.schema();
     drop(staged);
     let received = accepted
         .iter()
@@ -363,13 +369,13 @@ pub(crate) fn run_locked(
         .count();
     if !accepted.is_empty() || (sent == 0 && dev.encode() != state.bytes) {
         store
-            .commit_sync(SyncCommit {
+            .commit_sync_schema(SyncCommit {
                 expected: Some(&revision),
                 bytes: &dev.encode(),
                 received: &accepted,
                 confirmed: &confirmed,
                 sent: &[],
-            })?
+            }, observed)?
             .context("L'état du journal a changé")?;
     }
     let download = media::pull(&relay, &dev, &store.db);
@@ -463,11 +469,12 @@ pub(crate) fn read_rotation_base(
     }
     reading.confirm(&mut device, |doc| staged.has_pending(doc));
     ensure!(
-        staged.book.writable()
+        staged.schema() <= SCHEMA
+            && metas.iter().all(|meta| meta.schema <= SCHEMA)
             && !staged.book.has_pending()
             && !staged.pages.values().any(Page::has_pending)
             && dominates(&device.covers(), &tips),
         "Le journal figé est incomplet ou utilise un schéma plus récent"
     );
-    Ok((device, staged.book.schema(), staged.states()))
+    Ok((device, staged.schema(), staged.states()))
 }

@@ -1,5 +1,5 @@
 use crate::store::{
-    BOOK, Store, append, checkpoint, fresh_book, fresh_page, load_book, load_page, queue_local,
+    BOOK, Store, append, checkpoint, fresh_book, fresh_page, load_book, load_page, queue_local, remember_schema,
 };
 use anyhow::{Context, Result, ensure};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
@@ -96,8 +96,9 @@ impl Store {
             return Ok(());
         }
         let mut book = load_book(&tx)?;
-        ensure!(book.writable(), "Carnet local de version plus récente");
+        ensure!(book.writable() || !local || receipt.is_some(), "Carnet local de version plus récente");
         let mut book_update = None;
+        let mut outgoing = Vec::new();
         for (name, meta) in m.files {
             ensure!(meta.size <= FILE_LIMIT, "Fichier trop volumineux : {name}");
             let bytes = read_file(&mut zip, &name, meta.size)?;
@@ -109,12 +110,12 @@ impl Store {
                 let mut incoming = fresh_book();
                 incoming.apply_update(&bytes)?;
                 ensure!(
-                    incoming.writable() && !incoming.has_pending(),
+                    !incoming.has_pending(),
                     "Document incompatible ou incomplet"
                 );
                 book.apply_update(&bytes)?;
                 if local {
-                    queue_local(&tx, BOOK, std::slice::from_ref(&bytes))?;
+                    outgoing.push((BOOK.to_owned(), bytes.clone()));
                 }
                 book_update = Some(bytes);
             } else if let Some(encoded) = name
@@ -127,8 +128,9 @@ impl Store {
                 ensure!(!incoming.has_pending(), "Page incomplète");
                 let mut page = load_page(&tx, &key)?;
                 page.apply_update(&bytes)?;
+                book.observe_schema(page.schema());
                 if local {
-                    queue_local(&tx, &key, std::slice::from_ref(&bytes))?;
+                    outgoing.push((key.clone(), bytes.clone()));
                 }
                 if page.has_pending() {
                     append(&tx, &key, &bytes)?;
@@ -145,7 +147,11 @@ impl Store {
                 anyhow::bail!("Fichier inattendu : {name}");
             }
         }
-        book.migrate_databases()?;
+        remember_schema(&tx, book.schema())?;
+        if book.writable() {
+            for (key, bytes) in outgoing { queue_local(&tx, &key, &[bytes])?; }
+            book.migrate_databases()?;
+        }
         let migrated = book.take_updates();
         queue_local(&tx, BOOK, &migrated)?;
         if book.has_pending() {

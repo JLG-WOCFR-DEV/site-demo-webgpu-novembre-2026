@@ -244,6 +244,7 @@ pub struct Notebook {
     doc: Doc,
     entries: MapRef,
     meta: MapRef,
+    observed_schema: u32,
     pub(crate) devices: MapRef,
     env: Box<dyn Env>,
     outbox: Vec<Vec<u8>>,
@@ -482,6 +483,7 @@ impl Notebook {
             doc,
             entries,
             meta,
+            observed_schema: 0,
             devices,
             env,
             outbox: Vec::new(),
@@ -529,7 +531,9 @@ impl Notebook {
         if missing && !self.deferred.iter().any(|raw| raw.as_slice() == bytes) {
             self.deferred.push(bytes.to_vec());
         }
-        self.retry_deferred()
+        self.retry_deferred()?;
+        self.observed_schema = self.schema();
+        Ok(())
     }
 
     fn retry_deferred(&mut self) -> Result<(), Error> {
@@ -598,16 +602,13 @@ impl Notebook {
         origin: Option<&str>,
         f: impl FnOnce(&mut TransactionMut, &MapRef, &MapRef) -> Result<R, Error>,
     ) -> Result<R, Error> {
+        let version = self.schema();
+        if version > SCHEMA { return Err(Error::NewerSchema(version)); }
         let (entries, meta) = (self.entries.clone(), self.meta.clone());
         let mut txn = match origin {
             Some(o) => self.doc.transact_mut_with(o),
             None => self.doc.transact_mut(),
         };
-        if let Some(n) = get_num(&meta, &txn, "schema").map(|n| n as u32) {
-            if n > SCHEMA {
-                return Err(Error::NewerSchema(n));
-            }
-        }
         let r = f(&mut txn, &entries, &meta);
         let update = txn.encode_update_v1();
         drop(txn);
@@ -943,7 +944,7 @@ impl Notebook {
             return Ok(());
         }
         self.write(|txn, _, meta| {
-            meta.insert(txn, "schema", 1.0);
+            crate::schema::stamp(meta, txn, 1);
             Ok(())
         })
     }
@@ -952,7 +953,7 @@ impl Notebook {
     #[doc(hidden)]
     pub fn force_schema_for_tests(&mut self, n: u32) {
         let mut txn = self.doc.transact_mut();
-        self.meta.insert(&mut txn, "schema", n as f64);
+        crate::schema::stamp(&self.meta, &mut txn, n);
         drop(txn);
     }
 
@@ -976,7 +977,12 @@ impl Notebook {
     /// Schéma qui a écrit ce carnet (0 : avant le marquage).
     pub fn schema(&self) -> u32 {
         let t = self.doc.transact();
-        get_num(&self.meta, &t, "schema").map_or(0, |n| n as u32)
+        self.observed_schema.max(crate::schema::version(&self.meta, &t))
+    }
+
+    /// Connaissance locale reçue d’une fiche authentifiée ou d’une autre page du carnet.
+    pub fn observe_schema(&mut self, version: u32) {
+        self.observed_schema = self.observed_schema.max(version);
     }
 
     /// Ce code peut-il modifier ce carnet ?

@@ -240,7 +240,12 @@ impl Journal {
 
     #[wasm_bindgen(js_name = newerSchema)]
     pub fn newer_schema(&self, schema: u32) -> bool {
-        self.metas.values().any(|m| m.schema > schema)
+        self.observed_schema() > schema
+    }
+
+    #[wasm_bindgen(js_name = observedSchema)]
+    pub fn observed_schema(&self) -> u32 {
+        self.metas.values().map(|m| m.schema).max().unwrap_or_default()
     }
 
     pub fn snapshots(&self) -> String {
@@ -347,6 +352,7 @@ impl Journal {
         let docs = self.device.open_body(&meta, body).map_err(err)?;
         verify_snapshot_documents(&docs).map_err(err)?;
         self.device.adopt(&meta.covers);
+        self.metas.insert(format!("snap/{path}"), meta);
         Ok(docs_array(docs))
     }
 

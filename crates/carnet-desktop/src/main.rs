@@ -212,7 +212,13 @@ fn main() -> Result<()> {
                         continue;
                     }
                     let result = executor.spawn(async { sync::run(&database_path()?) }).await;
-                    if !matches!(result, Ok(0)) {
+                    let received = !matches!(result, Ok(0));
+                    // Une fiche peut rendre le carnet non modifiable sans apporter de document.
+                    notebook.update(cx, |s, cx| {
+                        let changed = if received { s.refresh().is_ok() } else { s.refresh_schema().unwrap_or(false) };
+                        if changed { cx.notify(); }
+                    });
+                    if received {
                         let message = match result {
                             Ok(n) => format!("Synchronisé · {n} version(s) distante(s) reçue(s)"),
                             Err(e) => format!("Synchronisation en attente · {e}"),
@@ -220,12 +226,6 @@ fn main() -> Result<()> {
                         let _ = primary.update(cx, |v, cx| {
                             v.message = message;
                             cx.notify();
-                        });
-                        // Un autre flux peut avoir été fusionné avant une coupure du réseau.
-                        notebook.update(cx, |s, cx| {
-                            if s.edit(|_| Ok(())).is_ok() {
-                                cx.notify();
-                            }
                         });
                     }
                 }

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use carnet_core::{Env, Notebook, Page};
+use carnet_core::{Env, Notebook, Page, SCHEMA};
 use carnet_sync::{
     codec::Docs,
     device::{Device, hex, rotation_delta},
@@ -45,10 +45,11 @@ fn snapshot_ready(db: &Connection) -> Result<bool> {
 
 fn complete_documents(db: &Connection) -> Result<Option<(u32, Docs)>> {
     let book = load_book(db)?;
-    if !book.writable() || book.has_pending() {
+    if book.has_pending() {
         return Ok(None);
     }
     let mut docs = vec![("notebook".into(), book.encode_state())];
+    let mut schema = book.schema();
     let mut pages = db.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?;
     for key in pages.query_map([BOOK], |r| r.get::<_, String>(0))? {
         let key = key?;
@@ -56,9 +57,21 @@ fn complete_documents(db: &Connection) -> Result<Option<(u32, Docs)>> {
         if page.has_pending() {
             return Ok(None);
         }
+        schema = schema.max(page.schema());
         docs.push((journal_doc(&key)?.into_owned(), page.encode_state()));
     }
-    Ok(Some((book.schema(), docs)))
+    Ok(Some((schema, docs)))
+}
+
+pub(crate) fn remember_schema(db: &Connection, version: u32) -> Result<()> {
+    if version > SCHEMA {
+        db.execute("INSERT INTO carnet_schema VALUES(1,?) ON CONFLICT(id) DO UPDATE SET version=max(version,excluded.version)", [version])?;
+    }
+    Ok(())
+}
+
+fn remembered_schema(db: &Connection) -> Result<u32> {
+    Ok(db.query_row("SELECT version FROM carnet_schema WHERE id=1", [], |r| r.get(0)).optional()?.unwrap_or_default())
 }
 
 struct Clock;
@@ -95,6 +108,7 @@ pub fn load_book(db: &Connection) -> Result<Notebook> {
 fn read_book_as(db: &Connection, client: u64) -> Result<Notebook> {
     let mut book = Notebook::new(client, Box::new(Clock));
     replay(db, BOOK, |b| book.apply_update(b))?;
+    book.observe_schema(remembered_schema(db)?);
     ensure!(
         !book.has_pending() || sync_enabled(db)?,
         "Journal incomplet"
@@ -174,11 +188,24 @@ pub struct Store {
     pub book: Notebook,
 }
 impl Store {
+    pub(crate) fn refresh(&mut self) -> Result<()> {
+        self.book = read_book_as(&self.db, self.client)?;
+        Ok(())
+    }
+
+    pub(crate) fn refresh_schema(&mut self) -> Result<bool> {
+        let version = remembered_schema(&self.db)?;
+        let changed = version > self.book.schema();
+        self.book.observe_schema(version);
+        Ok(changed)
+    }
+
     pub fn open(path: &Path) -> Result<Self> {
         let db = Connection::open(path)?;
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
             CREATE TABLE IF NOT EXISTS journal(seq INTEGER PRIMARY KEY,doc TEXT NOT NULL,bytes BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS carnet_schema(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS device_link(id INTEGER PRIMARY KEY,state BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS sync_state(id INTEGER PRIMARY KEY CHECK(id=1),revision TEXT NOT NULL,bytes BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS sync_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,doc TEXT NOT NULL,bytes BLOB NOT NULL);
@@ -227,11 +254,18 @@ impl Store {
             "Ce carnet a été écrit par une version plus récente"
         );
         let mut page = read_page_as(&tx, key, self.client)?;
+        page.require_writable()?;
         f(&mut page, &tx)?;
         persist(&tx, key, page.take_updates(), || {
             (!page.has_pending()).then(|| page.encode_state())
         })?;
         tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn observe_schema(&mut self, version: u32) -> Result<()> {
+        remember_schema(&self.db, version)?;
+        if version > SCHEMA { self.book.observe_schema(version); }
         Ok(())
     }
 
@@ -333,7 +367,7 @@ impl Store {
         if !snapshot_ready(&tx)? {
             return Ok(None);
         }
-        complete_documents(&tx)
+        Ok(complete_documents(&tx)?.filter(|(schema, _)| *schema <= SCHEMA))
     }
 
     /// La base de rotation, le nouveau flux et sa différence sont durables ensemble.
@@ -342,6 +376,7 @@ impl Store {
         mut device: Device,
         base: &Docs,
         link: &[u8],
+        schema: u32,
     ) -> Result<()> {
         let tx = self
             .db
@@ -355,8 +390,9 @@ impl Store {
                 append(&tx, &crate::archive::page_name(doc), bytes)?;
             }
         }
-        let (_, merged) = complete_documents(&tx)?
+        let (version, merged) = complete_documents(&tx)?
             .context("La copie locale attend des mises à jour absentes de la base de rotation")?;
+        remember_schema(&tx, schema.max(version))?;
         for (doc, diff) in rotation_delta(base, &merged)? {
             device.queue(&doc, diff);
         }
@@ -409,22 +445,21 @@ impl Store {
             !sync_enabled(&tx)?,
             "Synchronisation incrémentale déjà préparée"
         );
-        let book = load_book(&tx)?;
-        ensure!(book.writable(), "Carnet local de version plus récente");
-        device.queue("notebook", book.encode_state());
-        let mut stmt = tx.prepare("SELECT DISTINCT doc FROM journal WHERE doc!=? ORDER BY doc")?;
-        for key in stmt.query_map([BOOK], |r| r.get::<_, String>(0))? {
-            let key = key?;
-            device.queue(&journal_doc(&key)?, load_page(&tx, &key)?.encode_state());
-        }
-        drop(stmt);
+        let (schema, docs) = complete_documents(&tx)?.context("La copie locale attend des mises à jour")?;
+        for (doc, bytes) in docs { device.queue(&doc, bytes); }
+        remember_schema(&tx, schema)?;
         write_sync_state(&tx, &device.encode())?;
         tx.commit()?;
+        if schema > SCHEMA { self.book.observe_schema(schema); }
         Ok(())
     }
 
     /// Applique un tour déjà vérifié. None indique que la révision lue a changé.
     pub fn commit_sync(&mut self, change: SyncCommit<'_>) -> Result<Option<String>> {
+        self.commit_sync_schema(change, 0)
+    }
+
+    pub(crate) fn commit_sync_schema(&mut self, change: SyncCommit<'_>, schema: u32) -> Result<Option<String>> {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -437,6 +472,7 @@ impl Store {
             return Ok(None);
         }
         let revision = write_sync_state(&tx, change.bytes)?;
+        remember_schema(&tx, schema)?;
         let mut book_changed = false;
         for (id, updates) in change.received {
             if tx.execute("INSERT OR IGNORE INTO sync_received VALUES(?)", [id])? == 0 {
@@ -464,6 +500,7 @@ impl Store {
         if let Some(book) = book {
             self.book = book;
         }
+        if schema > SCHEMA { self.book.observe_schema(schema); }
         Ok(Some(revision))
     }
 }
@@ -481,6 +518,26 @@ fn write_sync_state(db: &Connection, bytes: &[u8]) -> Result<String> {
 mod tests {
     use super::*;
     use carnet_core::{NewEntry, Place};
+
+    #[test]
+    fn fiche_future_suspend_les_editions_apres_reouverture() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("carnet.sqlite3");
+        let mut store = Store::open(&path)?;
+        let key = crate::archive::page_name("day:2026-12-01");
+        store.edit_page(&key, |page, _| {
+            page.add_sticker("pomme", "", carnet_core::Anchor { x: 1., y: 1., w: 200. }, 0., 1.)?;
+            Ok(())
+        })?;
+        store.observe_schema(SCHEMA + 1)?;
+        drop(store);
+        let mut reader = Store::open(&path)?;
+        assert_eq!(reader.book.schema(), SCHEMA + 1);
+        assert_eq!(load_page(&reader.db, &key)?.items().len(), 1);
+        assert!(reader.edit_page(&key, |_, _| panic!("écriture en lecture seule")).is_err());
+        assert!(reader.edit::<()>(|_| panic!("écriture en lecture seule")).is_err());
+        Ok(())
+    }
 
     #[test]
     fn p6_retient_les_dependances_et_la_file_a_la_reouverture() -> Result<()> {

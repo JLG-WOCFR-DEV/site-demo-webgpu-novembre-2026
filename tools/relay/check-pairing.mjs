@@ -124,11 +124,13 @@ export async function checkPairing(browser, origin, backend, provision, dbPath) 
 
     const cancelled = await openInvitation(owner);
     const revoked = invitationFields(cancelled.url);
-    const deleted = owner.waitForResponse(r => r.url().endsWith(revoked.path) && r.request().method() === "DELETE");
-    await owner.keyboard.press("Escape");
+    const [deleted] = await Promise.all([
+      owner.waitForResponse(r => r.url().endsWith(revoked.path) && r.request().method() === "DELETE"),
+      owner.keyboard.press("Escape"),
+    ]);
     await cancelled.dialog.waitFor({ state: "hidden" });
-    assert.ok(await owner.locator("#cn-versions").evaluate(node => document.activeElement === node));
-    assert.equal((await deleted).status(), 204);
+    await owner.waitForFunction(() => document.activeElement?.id === "cn-versions");
+    assert.equal(deleted.status(), 204);
 
     const expired = await openInvitation(owner);
     const old = invitationFields(expired.url);

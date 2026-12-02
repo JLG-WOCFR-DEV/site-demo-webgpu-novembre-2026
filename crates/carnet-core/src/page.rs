@@ -23,7 +23,8 @@ use yrs::{
 
 use crate::date::Day;
 use crate::id::Ulid;
-use crate::notebook::{Env, Error};
+use crate::notebook::{Env, Error, SCHEMA};
+use crate::schema;
 
 /// Où un objet est posé dans son bloc.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, serde::Deserialize)]
@@ -137,6 +138,8 @@ impl Item {
 pub struct Page {
     doc: Doc,
     items: MapRef,
+    meta: MapRef,
+    observed_schema: u32,
     env: Box<dyn Env>,
     outbox: Vec<Vec<u8>>,
     deferred: Vec<Vec<u8>>,
@@ -252,9 +255,12 @@ impl Page {
         );
         let doc = Doc::with_options(o);
         let items = doc.get_or_insert_map("items");
+        let meta = doc.get_or_insert_map("meta");
         Page {
             doc,
             items,
+            meta,
+            observed_schema: 0,
             env,
             outbox: Vec::new(),
             deferred: Vec::new(),
@@ -265,15 +271,29 @@ impl Page {
         &mut self,
         f: impl FnOnce(&mut TransactionMut, &MapRef) -> Result<R, Error>,
     ) -> Result<R, Error> {
+        let version = self.require_writable()?;
         let items = self.items.clone();
         let mut txn = self.doc.transact_mut();
         let r = f(&mut txn, &items);
-        let update = txn.encode_update_v1();
-        drop(txn);
+        let mut update = txn.encode_update_v1();
         if update.len() > 2 {
+            if r.is_ok() && version < SCHEMA {
+                schema::stamp(&self.meta, &mut txn, SCHEMA);
+                update = txn.encode_update_v1();
+            }
             self.outbox.push(update);
         }
         r
+    }
+
+    pub fn schema(&self) -> u32 {
+        self.observed_schema.max(schema::version(&self.meta, &self.doc.transact()))
+    }
+
+    pub fn require_writable(&self) -> Result<u32, Error> {
+        let version = self.schema();
+        if version > SCHEMA { return Err(Error::NewerSchema(version)); }
+        Ok(version)
     }
 
     fn item_map<T: ReadTxn>(items: &MapRef, t: &T, id: &str) -> Result<MapRef, Error> {
@@ -329,6 +349,7 @@ impl Page {
                 self.deferred.clear();
             }
         }
+        self.observed_schema = self.schema();
         Ok(())
     }
 
@@ -452,6 +473,7 @@ impl Page {
 
     /// Une même page de calendrier n'a qu'un sceau, même après fusion ou retrait.
     pub fn seal_month(&mut self, month: &str, tint: &str) -> Result<bool, Error> {
+        self.require_writable()?;
         let bytes = month.as_bytes();
         if bytes.len() != 7
             || bytes[4] != b'-'
@@ -704,6 +726,40 @@ impl Page {
     /// Le document a-t-il jamais reçu un objet ? (une page vide n'est pas enregistrée)
     pub fn is_empty(&self) -> bool {
         let t = self.doc.transact();
-        self.items.len(&t) == 0
+        self.items.len(&t) == 0 && schema::version(&self.meta, &t) == 0
+    }
+}
+
+#[cfg(test)]
+mod schema_tests {
+    use super::*;
+
+    struct Clock(u128);
+    impl Env for Clock {
+        fn now_ms(&mut self) -> f64 { 1000. }
+        fn random(&mut self) -> u128 { self.0 += 1; self.0 }
+    }
+
+    #[test]
+    fn page_future_lisible_mais_non_modifiable_apres_fusion() {
+        let mut old = Page::new(1, Box::new(Clock(0)));
+        let mut future = Page::new(2, Box::new(Clock(100)));
+        assert_eq!(old.schema(), 0);
+        let at = Anchor { x: 1., y: 1., w: 200. };
+        let id = future.add_sticker("pomme", "", at, 0., 1.).unwrap();
+        old.add_sticker("poire", "", at, 0., 1.).unwrap();
+        assert_eq!(old.schema(), SCHEMA);
+        old.take_updates();
+        schema::stamp(&future.meta, &mut future.doc.transact_mut(), SCHEMA + 1);
+        old.apply_update(&future.encode_state()).unwrap();
+        assert_eq!(old.items().len(), 2);
+        assert_eq!(old.schema(), SCHEMA + 1);
+        let before = old.encode_state();
+        assert!(matches!(old.move_item(&id, at), Err(Error::NewerSchema(_))));
+        assert!(matches!(old.delete_item(&id), Err(Error::NewerSchema(_))));
+        assert!(matches!(old.add_sticker("pomme", "", at, 0., 1.), Err(Error::NewerSchema(_))));
+        assert!(matches!(old.seal_month("2026-12", ""), Err(Error::NewerSchema(_))));
+        assert!(old.take_updates().is_empty());
+        assert_eq!(old.encode_state(), before);
     }
 }

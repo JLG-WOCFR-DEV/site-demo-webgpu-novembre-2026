@@ -621,6 +621,11 @@ impl Carnet {
         self.nb.schema()
     }
 
+    #[wasm_bindgen(js_name = observeSchema)]
+    pub fn observe_schema(&mut self, version: u32) {
+        self.nb.observe_schema(version);
+    }
+
     #[wasm_bindgen(js_name = supportedSchema)]
     pub fn supported_schema(&self) -> u32 {
         carnet_core::SCHEMA
@@ -686,6 +691,9 @@ pub struct CarnetPage {
 
 #[wasm_bindgen]
 impl CarnetPage {
+    pub fn schema(&self) -> u32 {
+        self.p.schema()
+    }
     #[wasm_bindgen(constructor)]
     pub fn new() -> CarnetPage {
         let id = random_bytes(8);

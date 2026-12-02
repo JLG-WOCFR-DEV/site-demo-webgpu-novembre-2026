@@ -358,7 +358,7 @@ impl Pairing {
                     let _ = this.update_in(cx, |v, _, cx| match result {
                         Ok(sync_result) => {
                             let refresh = v.store.update(cx, |store, cx| {
-                                let result = store.edit(|_| Ok(()));
+                                let result = store.refresh();
                                 cx.notify();
                                 result
                             });

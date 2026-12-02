@@ -82,6 +82,7 @@ export class Carnet {
     moveBlock(id: string, parent?: string | null, before?: string | null): void;
     movePage(id: string, parent?: string | null, before?: string | null): void;
     constructor();
+    observeSchema(version: number): void;
     /**
      * Une préférence du carnet, si elle est posée.
      */
@@ -199,6 +200,7 @@ export class CarnetPage {
     moveItem(id: string, x: number, y: number, w: number): void;
     constructor();
     restoreItem(id: string): void;
+    schema(): number;
     sealMonth(month: string, tint: string): boolean;
     setPhotoWashi(id: string, washi: boolean): void;
     takeUpdates(): Array<any>;
@@ -261,6 +263,7 @@ export interface InitOutput {
     readonly carnet_moveBlock: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_movePage: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly carnet_new: () => number;
+    readonly carnet_observeSchema: (a: number, b: number) => void;
     readonly carnet_pref: (a: number, b: number, c: number) => [number, number];
     readonly carnet_prefs: (a: number) => [number, number, number];
     readonly carnet_purge: (a: number) => [number, number, number];
@@ -319,6 +322,7 @@ export interface InitOutput {
     readonly carnetpage_moveItem: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly carnetpage_new: () => number;
     readonly carnetpage_restoreItem: (a: number, b: number, c: number) => [number, number];
+    readonly carnetpage_schema: (a: number) => number;
     readonly carnetpage_sealMonth: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly carnetpage_setPhotoWashi: (a: number, b: number, c: number, d: number) => [number, number];
     readonly carnetpage_takeUpdates: (a: number) => any;

@@ -517,7 +517,8 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [ ] Mesures Argon2id au banc
 - [x] Noms d’appareils dans `meta.devices` et dernière écriture dans Appareils reliés, sur le web et au bureau.
       Un changement de flux conserve le nom et l’historique de l’installation.
-- [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec)
+- [x] `Page` vérifie son schéma. Les clients gardent en mémoire le plus haut schéma authentifié, même
+      sans le corps d’un instantané. Le navigateur et le bureau continuent la lecture après rechargement.
 
 #### P4b — avancement
 

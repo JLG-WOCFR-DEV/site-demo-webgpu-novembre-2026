@@ -202,6 +202,13 @@ export class Journal {
         return ret !== 0;
     }
     /**
+     * @returns {number}
+     */
+    observedSchema() {
+        const ret = wasm.journal_observedSchema(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
      * @param {Uint8Array | number[]} sha
      * @param {Uint8Array | number[]} bytes
      * @returns {Uint8Array}

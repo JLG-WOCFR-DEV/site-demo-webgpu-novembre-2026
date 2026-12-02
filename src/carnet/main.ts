@@ -50,7 +50,7 @@ import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts"
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type MarkType, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { addDays, dayKey, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
-import { REMOTE_UPDATE, Store, type SaveState } from "./store.ts";
+import { LOCAL_UPDATE, REMOTE_UPDATE, Store, type SaveState } from "./store.ts";
 import { backup, backupName, restore, unzip, zip } from "./backup.ts";
 import { folderAvailable, folderPermission, forgetFolder, pickFolder, savedFolder, writeToFolder } from "./folder.ts";
 import { ageLabel, lastExport, listVersions, markExported, prune, readVersion, safetyName, shouldNudge, VERSION_EVERY_MS, versionName, versionsAvailable, writeVersion, type VersionInfo } from "./versions.ts";
@@ -1099,11 +1099,7 @@ async function freshCore(sample: boolean) {
 /** Le décor du carnet d'exemple : posé d'après la page dessinée, une fois (P7-L1). */
 function decorateSample() {
   if (ctx.view !== "week") return;
-  try {
-    seedDecor(spread, pages, today());
-  } catch (e) {
-    console.warn("[carnet] décor d'exemple", e);
-  }
+  void seedDecor(spread, pages, today()).catch(e => console.warn("[carnet] décor d’exemple", e));
 }
 $("#cn-reset").addEventListener("click", () => {
   void freshCore(false).then(() => toast(carnet.carnetVide));
@@ -1135,7 +1131,7 @@ $<HTMLInputElement>("#cn-photo-file").addEventListener("change", async (ev) => {
       const day = p.day ?? today();
       // Fichier écrit et confirmé d'abord ; la référence ensuite (§ 3.3).
       const sha = await putMedia(p.blob);
-      decor!.pastePhoto(`day:${day}`, sha, p);
+      await decor!.pastePhoto(`day:${day}`, sha, p);
       byDay.set(day, (byDay.get(day) ?? 0) + 1);
       if (!p.day) unknown++;
       else if (p.approx) approx++;
@@ -1744,9 +1740,10 @@ async function replaceWith(bytes: Uint8Array, label: string, message?: string) {
   pages.reset(store);
   setSample(false);
   if (mediaAvailable()) for (const [sha, b] of r.media) await restoreMedia(sha, b);
-  store.append([r.update]);
+  await store.observeSchema(core.schema());
+  store.append([r.update], core.writable() ? LOCAL_UPDATE : REMOTE_UPDATE);
   updateDatabaseSchema();
-  for (const [key, u] of r.pages) pages.restore(key, u);
+  for (const [key, u] of r.pages) await pages.restore(key, u, REMOTE_UPDATE);
   await store.flush().catch(() => undefined);
   await store.flushPages();
   lsSet("carnet.version", "");
@@ -1769,7 +1766,7 @@ const useJournalSync = new URLSearchParams(location.search).get("sync") === "jou
 async function exchangeDevices(manual = false) {
   if (
     exchanging ||
-    readOnly ||
+    (readOnly && core.writable()) ||
     isSample() ||
     !localStorage.getItem("carnet.sync.v1")
   )
@@ -1874,6 +1871,7 @@ async function openBackupPanel(anchor: HTMLElement) {
   panel.append(first, sealed);
   const devices = async (action: string) => {
     close();
+    if (action === "now") return exchangeDevices(true);
     const d = await import("./device-sync.ts");
     if (action === "quit") {
       if (confirm(appareils.deconnecterQuestion)) {
@@ -2088,6 +2086,7 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
   const f = input.files?.[0];
   input.value = "";
   if (!f) return;
+  if (readOnly) return void toast(readOnly);
   try {
     // Fusion : la sauvegarde s'ajoute au carnet ouvert, rien n'est effacé.
     let bytes: Uint8Array = new Uint8Array(await f.arrayBuffer());
@@ -2107,9 +2106,11 @@ $<HTMLInputElement>("#cn-restore-file").addEventListener("change", async (ev) =>
     const { manifest, update, pages: restored, media } = await restore(core, bytes);
     // Fichiers d'abord, références ensuite (§ 3.3).
     if (mediaAvailable()) for (const [sha, b] of media) await restoreMedia(sha, b);
-    store.append([update]);
+    await store.observeSchema(core.schema());
+    const origin = core.writable() ? LOCAL_UPDATE : REMOTE_UPDATE;
+    store.append([update], origin);
     updateDatabaseSchema();
-    for (const [key, u] of restored) pages.restore(key, u);
+    for (const [key, u] of restored) await pages.restore(key, u, origin);
     draw();
     const added = core.all().length - before;
     toast(sauvegardes.sauvegardeImportee(new Date(manifest.createdAt).toLocaleDateString("fr-FR", { dateStyle: "long" }), added));
@@ -2149,9 +2150,10 @@ function renderCloud(note?: string) {
 /** Fusionne une sauvegarde dans le carnet ouvert (CRDT : rien ne se perd, d'un côté comme de l'autre). */
 async function mergeBytes(bytes: Uint8Array) {
   const { update, pages: restored } = await restore(core, bytes);
+  await store.observeSchema(core.schema());
   store.append([update], REMOTE_UPDATE);
   updateDatabaseSchema();
-  for (const [key, u] of restored) pages.restore(key, u, REMOTE_UPDATE);
+  for (const [key, u] of restored) await pages.restore(key, u, REMOTE_UPDATE);
   draw();
 }
 

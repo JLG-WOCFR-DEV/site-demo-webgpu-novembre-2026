@@ -394,6 +394,7 @@ async function completeRotation(store: Store, ctx: Session, state: Rotation, adm
   const chain = vault.unlockKeyring(nb, raw, recovery, true, state.generation, state.version);
   if (!sameChain(ctx.chain, chain)) throw Error(appareils.rotationAutreCoffre);
   if (state.phase === "pending") {
+    store.requireWritable();
     const { payload } = await rotationPacket(ctx, admin, chain, state.generation);
     const reply = await rotationRequest(link.id, admin, "PUT", payload);
     if (reply.status !== 204 && reply.status !== 409) throw Error(appareils.rotationReessayer);
@@ -431,6 +432,7 @@ export async function manageRotation(store: Store, book: string, recovery: strin
     if (!sameChain(ctx.chain, chain)) throw Error(appareils.rotationAutreCoffre);
     if (await prepareJournal(ctx, { store }) === null) throw Error(appareils.rotationJournalRequis);
     await exchangeJournalLocked(ctx, { store });
+    store.requireWritable();
     const { cutoff, reserve } = await rotationPacket(ctx, admin, chain, proposal.generation)
       .then(({ cutoff, payload }) => ({ cutoff, reserve: payload.length }));
     const reply = await rotationRequest(book, admin, "POST", JSON.stringify({ ...proposal, cutoff, reserve }));
@@ -511,6 +513,7 @@ export async function exchange(
       if (archives !== null || journal.preview) return (archives ?? 0) + await exchangeJournalLocked(ctx, journal);
     }
     const received = await pullArchives(ctx, merge);
+    if (journal && !journal.store.writable()) return received;
     const snap = await capture(),
       fp = fingerprint(snap.manifest);
     if (fp !== s.fingerprint) {

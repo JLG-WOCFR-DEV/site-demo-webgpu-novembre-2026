@@ -16,7 +16,7 @@ export async function importJournalArchive(store: Store, path: string, bytes: Ui
   const core = await createCore();
   try {
     const { manifest, update, pages, media } = await restore(core, bytes);
-    if (!Object.hasOwn(manifest.files, "notebook.yrs") || !core.writable() || core.hasPending()) {
+    if (!Object.hasOwn(manifest.files, "notebook.yrs") || core.hasPending()) {
       throw Error(appareils.journalArchiveInvalide);
     }
     for (const raw of pages.values()) {
@@ -29,7 +29,7 @@ export async function importJournalArchive(store: Store, path: string, bytes: Ui
     for (const [sha, raw] of media) {
       if (!(await restoreMedia(sha, raw))) throw Error(appareils.journalMediaInvalide);
     }
-    await store.importSyncArchive(path, [{ doc: BOOK, bytes: update }, ...updates([...pages])]);
+    await store.importSyncArchive(path, [{ doc: BOOK, bytes: update }, ...updates([...pages])], core.schema());
     for (const sha of media.keys()) onMedia?.(sha);
   } finally { core.free(); }
 }
@@ -59,9 +59,15 @@ class StagedBook {
   }
 
   seed(journal: Journal) {
-    if (!this.core.writable() || this.pending().length) throw Error(appareils.journalCarnetIncomplet);
+    if (this.pending().length) throw Error(appareils.journalCarnetIncomplet);
     for (const [doc, bytes] of this.states()) journal.queue(doc, bytes);
     return journal.encode();
+  }
+
+  schema() {
+    let version = this.core.schema();
+    for (const page of this.pages.values()) version = Math.max(version, page.schema());
+    return version;
   }
 
   states(): [string, Uint8Array][] {
@@ -88,9 +94,9 @@ export async function installJournalRotation(store: Store, book: string, chain: 
   try {
     await store.installRotation({ book, chain }, updates(base), docs => {
       stage.apply(docs);
-      if (!stage.core.writable() || stage.pending().length) throw Error(appareils.journalCarnetIncomplet);
+      if (stage.pending().length) throw Error(appareils.journalCarnetIncomplet);
       journal.queueRotationDelta(base, stage.states());
-      return journal.encode();
+      return { bytes: journal.encode(), schema: Math.max(stage.schema(), journal.observedSchema()) };
     });
   } finally { stage.free(); }
 }
@@ -173,11 +179,12 @@ export async function prepareRotationPacket(relay: JournalReader, journal: Journ
     }
     const pending = stage.pending();
     journal.confirm(JSON.stringify(pending));
-    if (pending.length || !stage.core.writable() || journal.newerSchema(stage.core.supportedSchema())) {
+    const schema = Math.max(stage.schema(), journal.observedSchema());
+    if (pending.length || schema > stage.core.supportedSchema()) {
       throw Error(appareils.journalCarnetIncomplet);
     }
     const [cutoff, [[path, body], [, meta]]] = journal.rotationPacket(
-      chain, stage.states(), stage.core.schema(), BigInt(Date.now()), crypto.getRandomValues(new Uint8Array(96)),
+      chain, stage.states(), schema, BigInt(Date.now()), crypto.getRandomValues(new Uint8Array(96)),
     ) as [string, SnapshotPacket];
     if (body.length > 64 * 1024 * 1024 || meta.length > 1024 * 1024) throw Error(appareils.journalInstantaneTaille);
     const header = new TextEncoder().encode(`${generation}\n${path.slice(5)}\n${meta.length}\n\n`);
@@ -200,6 +207,7 @@ export async function runJournal(
   const stage = new StagedBook(await createCore());
   let engine: Journal | undefined;
   try {
+    stage.core.observeSchema(store.schema());
     const journal = engine = open(saved.state?.bytes ?? new Uint8Array());
     if (!saved.state) {
       const revision = await store.commitSync({
@@ -220,14 +228,16 @@ export async function runJournal(
     let durable = state.bytes;
     const persist = async (sent: number[] = [], received: Batch[] = [], confirmed: string[] = []) => {
       const bytes = journal.encode();
-      const next = await store.commitSync({ expected: revision, bytes, sent, received, confirmed });
+      const next = await store.commitSync({ expected: revision, bytes, sent, received, confirmed, schema: stage.schema() });
       if (!next) throw Error(appareils.journalConflitLocal);
       revision = next;
       durable = bytes;
     };
 
     await readMetas(relay, journal);
-    const writable = stage.core.writable() && !journal.newerSchema(stage.core.supportedSchema());
+    stage.core.observeSchema(journal.observedSchema());
+    await store.observeSchema(stage.schema());
+    const writable = stage.schema() <= stage.core.supportedSchema();
     const register = async () => {
       if (!device || !store.registerDeviceStream(device.book, device.id, journal.stream(), device.version)) return false;
       await store.flush();
@@ -306,13 +316,13 @@ export async function runJournal(
     try { await media(relay, journal, stage.references(), false, onMedia); } catch (error) { problem ??= error; }
     if (journal.withheld()) problem ??= Error(appareils.journalHistoriqueIncomplet);
     if (problem) throw problem;
-    if (writable && stage.core.writable() && !stage.pending().length) {
+    if (writable && stage.schema() <= stage.core.supportedSchema() && !stage.pending().length) {
       await maintainJournal(store, relay, journal, revision, logs, async () => {
         const fresh = new StagedBook(await createCore());
         try {
           fresh.apply(await store.syncDocuments());
-          if (!fresh.core.writable() || fresh.pending().length) return null;
-          return { schema: fresh.core.schema(), states: fresh.states() };
+          if (fresh.schema() > fresh.core.supportedSchema() || fresh.pending().length) return null;
+          return { schema: fresh.schema(), states: fresh.states() };
         } finally { fresh.free(); }
       });
     }

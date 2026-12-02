@@ -229,7 +229,7 @@ impl Notebook {
         self.edit(|txn, entries, meta| {
             let m = Self::live_map(entries, txn, id)?;
             if super::get_num(meta, txn, "schema").unwrap_or(0.) < 2. {
-                meta.insert(txn, "schema", 2.);
+                crate::schema::stamp(meta, txn, 2);
             }
             m.insert(txn, "position", serde_json::to_string(&position).unwrap());
             Ok(())

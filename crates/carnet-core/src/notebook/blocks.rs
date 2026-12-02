@@ -180,7 +180,7 @@ impl Notebook {
                 m.remove(txn, "block");
             } else {
                 if get_num(meta, txn, "schema").unwrap_or(0.) < 2. {
-                    meta.insert(txn, "schema", 2.);
+                    crate::schema::stamp(meta, txn, 2);
                 }
                 let name = serde_json::to_value(kind).expect("enum");
                 m.insert(txn, "block", name.as_str().expect("string"));
@@ -227,7 +227,7 @@ impl Notebook {
             m.insert(txn, "dbModified", now);
             if let Some(s) = value {
                 if super::get_num(meta, txn, "schema").unwrap_or(0.) < 2. {
-                    meta.insert(txn, "schema", 2.);
+                    crate::schema::stamp(meta, txn, 2);
                 }
                 m.insert(txn, key, s);
             } else {

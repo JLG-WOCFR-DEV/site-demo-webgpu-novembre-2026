@@ -174,6 +174,7 @@ export interface Core {
   prefs(): [string, string][];
   /** Schéma qui a écrit ce carnet (0 : jamais marqué) et schéma que ce module sait écrire. */
   schema(): number;
+  observeSchema(version: number): void;
   supportedSchema(): number;
   /** Faux si le carnet vient d'une version plus récente : lecture seule. */
   writable(): boolean;
@@ -215,6 +216,7 @@ export type StampItem = {
 export type PageItem = StickerItem | StrokeItem | PhotoItem | WashiItem | StampItem;
 
 export interface PageCore {
+  schema(): number;
   apply(updates: Uint8Array[]): void;
   takeUpdates(): Uint8Array[];
   encodeState(): Uint8Array;

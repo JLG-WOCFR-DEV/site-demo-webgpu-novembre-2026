@@ -699,7 +699,7 @@ impl Render for Desk {
                         let _ = this.update(cx, |v, cx| {
                             let r = result.and_then(|n| {
                                 v.store.update(cx, |s, cx| {
-                                    s.edit(|_| Ok(()))?;
+                                    s.refresh()?;
                                     cx.notify();
                                     Ok::<_, anyhow::Error>(())
                                 })?;
@@ -820,6 +820,9 @@ impl Render for Desk {
         }
         if !self.message.is_empty() {
             content = content.child(div().text_sm().child(self.message.clone()));
+        }
+        if !self.store.read(cx).book.writable() {
+            content = content.child(div().text_sm().child("Carnet en lecture seule. Ce schéma demande une version plus récente de Carnet."));
         }
         let mut body = div().id("contenu").overflow_scroll().flex_1();
         body = if let Some(id) = &self.base {

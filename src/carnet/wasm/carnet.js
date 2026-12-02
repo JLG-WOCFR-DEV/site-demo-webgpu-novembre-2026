@@ -693,6 +693,12 @@ export class Carnet {
         return this;
     }
     /**
+     * @param {number} version
+     */
+    observeSchema(version) {
+        wasm.carnet_observeSchema(this.__wbg_ptr, version);
+    }
+    /**
      * Une préférence du carnet, si elle est posée.
      * @param {string} key
      * @returns {string | undefined}
@@ -1792,6 +1798,13 @@ export class CarnetPage {
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
+    }
+    /**
+     * @returns {number}
+     */
+    schema() {
+        const ret = wasm.carnetpage_schema(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * @param {string} month

@@ -55,7 +55,7 @@ impl Join {
             let _ = this.update_in(cx, |v, w, cx| {
                 let refresh = v.store.update(cx, |s, cx| {
                     cx.notify();
-                    s.edit(|_| Ok(()))
+                    s.refresh()
                 });
                 match result.and(refresh) {
                     Ok(()) => w.remove_window(),

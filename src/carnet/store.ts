@@ -21,6 +21,7 @@ import { createCore, type Core } from "./core.ts";
 export type SaveState = "idle" | "saving" | "saved" | "error";
 type Checkpoint = { state: Uint8Array; upTo: number; at: number };
 export type UpdateOrigin = "local" | "remote";
+export const LOCAL_UPDATE: UpdateOrigin = "local";
 export const REMOTE_UPDATE: UpdateOrigin = "remote";
 export type JournalUpdate = { doc: string; bytes: Uint8Array };
 type Update = JournalUpdate;
@@ -32,6 +33,7 @@ type SyncCommit = {
   received?: readonly { id: string; updates: readonly Update[] }[];
   confirmed?: readonly string[];
   sent?: readonly number[];
+  schema?: number;
 } & (
   | { expected: string | null; bytes: Uint8Array; bootstrap?: never }
   | { expected: null; bootstrap: (documents: Update[]) => Uint8Array; bytes?: never }
@@ -42,6 +44,7 @@ const DB = "carnet";
 // 3 : état, file locale et reçus non confirmés du protocole incrémental — P6.
 const VERSION = 3;
 const BOOK = "notebook";
+const SCHEMA = "observed-schema";
 const DOC_TABLES = ["journal", "checkpoint", "pjournal", "pcheckpoint"];
 const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
 const COMPACT_AFTER = 400; // lignes de journal
@@ -73,6 +76,13 @@ async function snapshotClean(tx: IDBTransaction) {
 
 /** La base a été ouverte par une version plus récente de Carnet (autre onglet déjà mis à jour). */
 export class NewerVersionError extends Error {}
+export class UnsupportedSchemaError extends Error {
+  readonly schema: number;
+  constructor(schema: number) {
+    super(stockage.schemaPlusRecent(schema));
+    this.schema = schema;
+  }
+}
 
 export function openDb(name = DB, onVersionChange?: () => void): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
@@ -118,6 +128,7 @@ export type StoreOptions = {
 
 /** Ce que le stockage demande à une page graphique (CarnetPage du module wasm). */
 export interface PageDoc {
+  schema(): number;
   apply(updates: Uint8Array[]): void;
   takeUpdates(): Uint8Array[];
   encodeState(): Uint8Array;
@@ -145,9 +156,10 @@ export class Store {
     this.o = o;
     if (typeof BroadcastChannel !== "undefined" && o.broadcast !== false) {
       this.channel = new BroadcastChannel(`${o.name ?? DB}:updates`);
-      this.channel.onmessage = (ev: MessageEvent<Uint8Array[]>) => {
+      this.channel.onmessage = (ev: MessageEvent<Uint8Array[] | number>) => {
         try {
-          this.core.apply(ev.data);
+          if (typeof ev.data === "number") this.core.observeSchema(ev.data);
+          else this.core.apply(ev.data);
           this.o.onRemote?.();
         } catch (e) {
           console.warn("[carnet] mise à jour d'un autre onglet illisible", e);
@@ -170,12 +182,50 @@ export class Store {
   /** Relit checkpoint et journal et les applique (idempotent). Rend vrai si le stockage est vide. */
   async load(): Promise<boolean> {
     const tx = this.db.transaction(["checkpoint", "journal"], "readonly");
-    const cp = await req(tx.objectStore("checkpoint").get("main") as IDBRequest<Checkpoint | undefined>);
-    const lines = await req(tx.objectStore("journal").getAll() as IDBRequest<Uint8Array[]>);
+    const [cp, lines, schema] = await Promise.all([
+      req<Checkpoint | undefined>(tx.objectStore("checkpoint").get("main")),
+      req<Uint8Array[]>(tx.objectStore("journal").getAll()),
+      req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)),
+    ]);
     if (cp) this.core.apply([cp.state]);
     if (lines.length) this.core.apply(lines);
+    if (schema) this.core.observeSchema(schema);
     this.journalSize = lines.length;
     return !cp && lines.length === 0;
+  }
+
+  schema() { return this.core.schema(); }
+  writable() { return this.core.writable(); }
+
+  requireWritable(schema = 0) {
+    const version = Math.max(this.core.schema(), schema);
+    if (version > this.core.supportedSchema()) throw new UnsupportedSchemaError(version);
+  }
+
+  private async rememberSchema(tx: IDBTransaction, version: number) {
+    if (version <= this.core.supportedSchema()) return 0;
+    const checkpoint = tx.objectStore("checkpoint");
+    const previous = await req<number | undefined>(checkpoint.get(SCHEMA)) ?? 0;
+    if (version > previous) checkpoint.put(version, SCHEMA);
+    return Math.max(version, previous);
+  }
+
+  private notifySchema(version: number, target: Core = this.core) {
+    if (version <= target.schema()) return;
+    target.observeSchema(version);
+    this.channel?.postMessage(version);
+    this.o.onRemote?.();
+  }
+
+  async observeSchema(version: number) {
+    if (version <= this.core.supportedSchema()) return;
+    const target = this.core, generation = this.generation;
+    const tx = this.db.transaction("checkpoint", "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    const observed = await this.rememberSchema(tx, version);
+    await finished;
+    if (generation === this.generation) this.notifySchema(observed, target);
   }
 
   /**
@@ -296,38 +346,62 @@ export class Store {
 
   /** Charge une page : son checkpoint puis ses lignes de journal. */
   async loadPage(key: string, page: PageDoc): Promise<void> {
+    const generation = this.generation;
     const tx = this.db.transaction(["pcheckpoint", "pjournal"], "readonly");
     const cp = await req(tx.objectStore("pcheckpoint").get(key) as IDBRequest<Uint8Array | undefined>);
     const lines = await req(tx.objectStore("pjournal").index("doc").getAll(key) as IDBRequest<{ doc: string; u: Uint8Array }[]>);
+    if (generation !== this.generation) return;
     if (cp) page.apply([cp]);
     if (lines.length) page.apply(lines.map((l) => l.u));
+    if (generation === this.generation) await this.observeSchema(page.schema());
   }
 
   /** Enregistre les mises à jour d'une page (tout de suite, une transaction à la fois) et les diffuse. */
   commitPage(key: string, page: PageDoc): Promise<void> {
-    return this.appendPage(key, page.takeUpdates());
+    return this.commitPages([[key, page]]);
+  }
+
+  /** Un déplacement entre deux pages valide et persiste les deux deltas ensemble. */
+  commitPages(pages: readonly [string, PageDoc][]): Promise<void> {
+    for (const [, page] of pages) this.requireWritable(page.schema());
+    return this.appendPages(pages.map(([key, page]) => [key, page.takeUpdates()]), LOCAL_UPDATE);
   }
 
   /** Enregistre des mises à jour de page déjà appliquées. */
   appendPage(key: string, ups: Uint8Array[], origin: UpdateOrigin = "local"): Promise<void> {
-    if (!ups.length) return Promise.resolve();
+    return this.appendPages([[key, ups]], origin);
+  }
+
+  private appendPages(groups: readonly [string, Uint8Array[]][], origin: UpdateOrigin): Promise<void> {
+    const changed = groups.filter(([, updates]) => updates.length);
+    if (!changed.length) return Promise.resolve();
+    if (origin === "local") this.requireWritable();
     const generation = this.generation;
-    this.pageChannel?.postMessage({ key, updates: ups });
     this.setState("saving");
     const write = this.pageChain.then(async () => {
       if (generation !== this.generation) return;
       try {
-        const tx = this.db.transaction(["pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
+        const tx = this.db.transaction(["checkpoint", "pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
+        const finished = done(tx);
+        void finished.catch(() => undefined);
+        if (origin === "local") {
+          const schema = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA));
+          this.requireWritable(schema);
+        }
         const st = tx.objectStore("pjournal");
-        for (const u of ups) st.add({ doc: key, u });
-        if (origin === "local") this.queueLocal(tx, key, ups);
+        for (const [key, updates] of changed) {
+          for (const u of updates) st.add({ doc: key, u });
+          if (origin === "local") this.queueLocal(tx, key, updates);
+        }
         tx.commit?.();
-        await done(tx);
+        await finished;
         if (generation !== this.generation) return;
-        if (origin === "local") this.maintainOutbox(ups.length);
+        for (const [key, updates] of changed) this.pageChannel?.postMessage({ key, updates });
+        if (origin === "local") this.maintainOutbox(changed.reduce((total, [, updates]) => total + updates.length, 0));
         if (!this.pending.length && !this.flushing) this.setState("saved");
       } catch (e) {
         if (generation === this.generation) {
+          if (e instanceof UnsupportedSchemaError) this.notifySchema(e.schema);
           this.lastError = e;
           this.setState("error", e);
         }
@@ -418,20 +492,22 @@ export class Store {
   }
 
   /** Le nouveau coffre, la base et la différence à envoyer changent dans la même transaction. */
-  async installRotation(keys: RotationKeys, base: Update[], rebase: (merged: Update[]) => Uint8Array) {
+  async installRotation(keys: RotationKeys, base: Update[], rebase: (merged: Update[]) => { bytes: Uint8Array; schema: number }) {
     await this.flush();
     await this.flushPages();
     const target = this.core, generation = this.generation;
     const tx = this.db.transaction([...DOC_TABLES, ...SYNC_TABLES], "readwrite", { durability: "strict" });
     const finished = done(tx);
     void finished.catch(() => undefined);
+    let observed = 0;
     try {
       const state = tx.objectStore("sync_state");
       const previous = await req<RotationKeys | undefined>(state.get("keys"));
       if (previous && (previous.book !== keys.book || previous.chain.length >= keys.chain.length)) {
         throw Error(stockage.etatRotationModifie);
       }
-      const bytes = rebase([...await this.syncDocuments(tx), ...base]);
+      const { bytes, schema } = rebase([...await this.syncDocuments(tx), ...base]);
+      observed = await this.rememberSchema(tx, schema);
       for (const { doc, bytes } of base) {
         if (doc === BOOK) tx.objectStore("journal").add(bytes);
         else tx.objectStore("pjournal").add({ doc, u: bytes });
@@ -450,25 +526,31 @@ export class Store {
       await finished.catch(() => undefined);
       throw e;
     }
-    if (generation === this.generation) this.applyRemote(target, base);
+    if (generation === this.generation) {
+      this.applyRemote(target, base);
+      this.notifySchema(observed, target);
+    }
   }
 
   /** Une tête P13 est importée et mise en file une seule fois, même après un rechargement. */
-  async importSyncArchive(id: string, updates: readonly Update[]): Promise<void> {
+  async importSyncArchive(id: string, updates: readonly Update[], schema = 0): Promise<void> {
     const target = this.core, generation = this.generation;
-    const tx = this.db.transaction(["journal", "pjournal", "sync_outbox", "sync_received"], "readwrite", { durability: "strict" });
+    const tx = this.db.transaction(["journal", "checkpoint", "pjournal", "sync_outbox", "sync_received"], "readwrite", { durability: "strict" });
     const finished = done(tx);
     void finished.catch(() => undefined);
+    let observed = 0;
     try {
       const receipts = tx.objectStore("sync_received");
       if (await req(receipts.get(id))) {
         await finished;
         return;
       }
+      observed = await this.rememberSchema(tx, schema);
+      const persisted = await req<number | undefined>(tx.objectStore("checkpoint").get(SCHEMA)) ?? 0;
       for (const { doc, bytes } of updates) {
         if (doc === BOOK) tx.objectStore("journal").add(bytes);
         else tx.objectStore("pjournal").add({ doc, u: bytes });
-        this.queueLocal(tx, doc, [bytes]);
+        if (target.writable() && persisted <= target.supportedSchema()) this.queueLocal(tx, doc, [bytes]);
       }
       receipts.add(true, id);
       tx.commit?.();
@@ -478,7 +560,10 @@ export class Store {
       await finished.catch(() => undefined);
       throw e;
     }
-    if (generation === this.generation) this.applyRemote(target, updates);
+    if (generation === this.generation) {
+      this.applyRemote(target, updates);
+      this.notifySchema(observed, target);
+    }
   }
 
   async clearSync() {
@@ -515,6 +600,7 @@ export class Store {
     const state = tx.objectStore("sync_state");
     const receipts = tx.objectStore("sync_received");
     const accepted: Update[] = [];
+    let schema = 0;
     let revision: string;
     try {
       const current = await req<SyncState | undefined>(state.get("main"));
@@ -535,6 +621,7 @@ export class Store {
       }
       for (const id of change.confirmed ?? []) receipts.delete(id);
       for (const id of change.sent ?? []) tx.objectStore("sync_outbox").delete(id);
+      schema = await this.rememberSchema(tx, change.schema ?? 0);
       revision = syncRevision();
       state.put({ revision, bytes }, "main");
       tx.commit?.();
@@ -544,7 +631,10 @@ export class Store {
       await finished.catch(() => undefined);
       throw e;
     }
-    if (generation === this.generation) this.applyRemote(target, accepted);
+    if (generation === this.generation) {
+      this.applyRemote(target, accepted);
+      this.notifySchema(schema, target);
+    }
     return revision;
   }
 

@@ -809,6 +809,9 @@ export const autocollants = {
 } as const;
 
 export const stockage = {
+  schemaPlusRecent: (version: number) => `Le schéma ${version} de ce carnet demande une version plus récente de Carnet.`,
+  pageEnChargement: "La page se charge encore.",
+  pageChangee: "Cette page a changé. Réessaie sur la page ouverte.",
   etatRotationModifie: "Le coffre a changé dans un autre onglet. Relance la synchronisation.",
   autreOnglet: "Carnet a été mis à jour dans un autre onglet : recharge cette page",
   stockageBloque: "base Carnet bloquée par un autre onglet",

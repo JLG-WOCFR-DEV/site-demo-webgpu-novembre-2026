@@ -15,6 +15,7 @@ export class Journal {
     needsFrozenSnapshot(path: string): boolean;
     constructor(nb: Uint8Array | number[], root: Uint8Array | number[], saved: Uint8Array | number[], random: Uint8Array | number[]);
     newerSchema(schema: number): boolean;
+    observedSchema(): number;
     openMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[]): Uint8Array;
     plan(listing: string): string;
     prepare(random: Uint8Array | number[]): Array<any>;
@@ -91,6 +92,7 @@ export interface InitOutput {
     readonly journal_needsFrozenSnapshot: (a: number, b: number, c: number) => number;
     readonly journal_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly journal_newerSchema: (a: number, b: number) => number;
+    readonly journal_observedSchema: (a: number) => number;
     readonly journal_openMedia: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly journal_plan: (a: number, b: number, c: number) => [number, number, number, number];
     readonly journal_prepare: (a: number, b: number, c: number) => [number, number, number];

@@ -17,6 +17,7 @@ export const journal_meta: (a: number, b: number, c: number, d: number, e: numbe
 export const journal_needsFrozenSnapshot: (a: number, b: number, c: number) => number;
 export const journal_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
 export const journal_newerSchema: (a: number, b: number) => number;
+export const journal_observedSchema: (a: number) => number;
 export const journal_openMedia: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const journal_plan: (a: number, b: number, c: number) => [number, number, number, number];
 export const journal_prepare: (a: number, b: number, c: number) => [number, number, number];

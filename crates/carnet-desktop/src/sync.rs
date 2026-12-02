@@ -397,6 +397,7 @@ pub fn run(path: &Path) -> Result<usize> {
     let root = l.data_key();
     let token = hex(&root.relay_token());
     let count = pull_archives(&mut s, &mut l, &base, &root, &token, false)?;
+    if !s.book.writable() { return Ok(count); }
     let bytes = s.archive_bytes()?;
     let mut zip = zip::ZipArchive::new(Cursor::new(&bytes))?;
     let m: serde_json::Value = serde_json::from_reader(zip.by_name("manifest.json")?)?;

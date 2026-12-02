@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCore, createPage, dayPlace, type Core } from "./core.ts";
 import { openDb, Store, type SnapshotPacket } from "./store.ts";
+import { Pages } from "./pages.ts";
 
 const wasm = readFileSync(new URL("./wasm/carnet_bg.wasm", import.meta.url));
 const core = () => createCore(wasm);
@@ -28,6 +29,37 @@ async function countRows(name: string, table: string) {
 }
 
 describe("store", () => {
+  test("la page attend sa lecture et une fiche future bloque les autres onglets sans bloquer la réception", async () => {
+    const name = fresh(), one = await core(), two = await core();
+    const a = (await Store.open(one, { name, broadcast: false })).store;
+    const b = (await Store.open(two, { name, broadcast: false })).store;
+    const pages = new Pages(b, () => undefined), key = "day:2026-12-01";
+    const source = createPage();
+    try {
+      assert.throws(() => pages.mutate(key, () => assert.fail("page pas encore chargée")), /se charge/);
+      await pages.ready(key);
+      source.addSticker("pomme", "", 1, 1, 200, 0, 1);
+      const version = one.supportedSchema() + 1;
+      const revision = await a.commitSync({ expected: null, bytes: Uint8Array.of(1), schema: version });
+      assert.ok(revision);
+      assert.equal(two.writable(), true, "le second onglet n’a reçu aucun message");
+      await assert.rejects(b.appendPage(key, source.takeUpdates()), /schéma/);
+      assert.equal(two.schema(), version);
+      assert.equal(await countRows(name, "pjournal"), 0);
+
+      await a.commitSync({ expected: revision, bytes: Uint8Array.of(2), received: [{ id: "photo", updates: [{ doc: key, bytes: source.encodeState() }] }] });
+      const read = createPage();
+      try {
+        await b.loadPage(key, read);
+        assert.equal(read.items().length, 1);
+      } finally { read.free(); }
+      assert.throws(() => pages.mutate(key, () => assert.fail("carnet trop récent")), /schéma/);
+      const reopened = await core();
+      const locked = (await Store.open(reopened, { name, broadcast: false })).store;
+      try { assert.equal(reopened.schema(), version); }
+      finally { locked.close(); reopened.free(); }
+    } finally { pages.reset(b); source.free(); a.close(); b.close(); one.free(); two.free(); }
+  });
   test("ce qui est enregistré revient à la réouverture", async () => {
     const name = fresh();
     const a = await core();
@@ -256,7 +288,7 @@ describe("store", () => {
       assert.deepEqual(texts(original), ["Saisie hors ligne"]);
       await store.installRotation(keys, base, docs => {
         assert.ok(docs.length > base.length);
-        return Uint8Array.of(2);
+        return { bytes: Uint8Array.of(2), schema: 0 };
       });
       assert.deepEqual(await store.rotationKeys(keys.book), keys.chain);
       assert.deepEqual(texts(original), ["Note de l’instantané", "Saisie hors ligne"]);
