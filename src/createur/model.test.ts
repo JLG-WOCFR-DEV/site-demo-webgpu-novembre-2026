@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, contrast, href, lireProjet, makeBlock, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -111,6 +111,28 @@ test("renommer une page ne réécrit que les liens vers sa destination", () => {
   assert.match(compileSite(site, yosemite), /href="\.\/nouvelle-vallee\.html\?vue=jour#lac"/);
   assert.match(renderBlock(sommaire, site, yosemite, true), /href="\?page=nouvelle-vallee&amp;vue=jour#lac"/);
   assert.equal(href("./nouvelle-vallee.html?page=autre&seul&vue=jour#lac", { preview: true, site, doc: accueil }), "?page=nouvelle-vallee&vue=jour#lac");
+});
+
+test("les liens entrants comptent les liens rendus depuis d'autres pages", () => {
+  const site = normalize({});
+  const cible = makePage("Vallée", "vallee", [
+    makeBlock("nav", { cta: "La vallée", ctaHref: "./vallee.html" }),
+  ]);
+  site.pages.push(cible);
+  site.pages[0]!.blocks.push(
+    makeBlock("nav", { cta: "La vallée", ctaHref: "./vallee.html?vue=jour#lac" }, [
+      { label: "Le lac", href: "vallee.html#lac" },
+      { label: "Externe", href: "https://exemple.fr/vallee.html" },
+      { label: "Archive", href: "./vallee.html.bak" },
+      { label: "./vallee.html", href: "#lac" },
+    ]),
+    makeBlock("hero", { cta: "", ctaHref: "vallee.html" }),
+    makeBlock("sommaire", { auto: true }, [{ label: "Le lac", href: "vallee.html" }]),
+    { ...makeBlock("pied", {}, [{ label: "Le lac", href: "vallee.html" }]), hidden: true },
+  );
+  const avant = structuredClone(site);
+  assert.equal(compterLiensEntrants(site, cible), 2);
+  assert.deepEqual(site, avant);
 });
 
 test("le texte est échappé", () => {

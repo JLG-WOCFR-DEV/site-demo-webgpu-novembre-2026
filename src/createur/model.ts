@@ -72,6 +72,7 @@ export type RenderCtx = {
   site: Site;
   /** La page rendue. */
   doc: SitePage;
+  releverLien?: (adresse: string) => void;
 };
 export type BlockDef = {
   type: string;
@@ -218,6 +219,7 @@ const adressePage = /^(\.\/)?([a-z0-9-]+)\.html(\?[^#]*)?(#[\s\S]*)?$/;
 /** Un lien vers une page du site garde sa forme à l'export et cible le cadre d'aperçu en mode Essayer. */
 export function href(v: Value | undefined, ctx: RenderCtx) {
   const s = str(v) || "#";
+  ctx.releverLien?.(s);
   if (!ctx.preview) return s;
   const m = adressePage.exec(s);
   if (!m || !ctx.site.pages.some((p) => p.slug === m[2])) return s;
@@ -1281,6 +1283,21 @@ export function uniqueSlug(site: Site, want: string, except?: string) {
   return s;
 }
 export const makePage = (title: string, slug: string, blocks: Block[] = []): SitePage => ({ id: newId("page"), slug, title, blocks });
+
+/** Compte les liens rendus vers cette page depuis les autres pages du site. */
+export function compterLiensEntrants(site: Site, page: SitePage) {
+  let total = 0;
+  const releverLien = (adresse: string) => {
+    if (adressePage.exec(adresse)?.[2] === page.slug) total++;
+  };
+  for (const doc of site.pages) {
+    if (doc.id === page.id) continue;
+    for (const bloc of doc.blocks) {
+      if (!bloc.hidden) BLOCKS[bloc.type]?.render(bloc, { site, doc, preview: false, releverLien });
+    }
+  }
+  return total;
+}
 
 /** Met à jour les champs de lien qui ciblent l'ancien fichier de la page. */
 export function renommerAdressePage(site: Site, page: SitePage, slug: string) {

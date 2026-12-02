@@ -4,7 +4,7 @@
  * historique (annuler, rétablir), enregistrement dans le navigateur, aperçu, interface.
  */
 import "./style.css";
-import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, contrast, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
+import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, compterLiensEntrants, contrast, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
 import { TEMPLATES, projectPage } from "./templates.ts";
 import { exportZip } from "./export.ts";
 import { zip } from "./zip.ts";
@@ -502,6 +502,13 @@ function pageOp(op: "dup" | "del") {
   const d = doc();
   if (op === "del") {
     if (d.slug === "index") return;
+    const liens = compterLiensEntrants(site, d);
+    if (liens > 0) {
+      const impact = liens === 1
+        ? "Un lien d’une autre page pointera toujours vers cette adresse."
+        : `${liens} liens d’autres pages pointeront toujours vers cette adresse.`;
+      if (!window.confirm(`Supprimer la page « ${d.title} » ? ${impact}`)) return;
+    }
     change((s) => void s.pages.splice(s.pages.indexOf(d), 1));
     setPage(site.pages[0]!.id);
     toast(`Page « ${d.title} » supprimée — ⌘Z pour la rendre`);
