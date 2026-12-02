@@ -612,17 +612,20 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     }
   });
 
+  const numeroDansAdresse = () => {
+    const numero = Number(location.hash.slice(1));
+    return Number.isSafeInteger(numero) && numero >= 1 ? numero : undefined;
+  };
   addEventListener("hashchange", () => {
-    const h = Number(location.hash.slice(1));
-    if (h >= 1 && h - 1 !== cur) go(h - 1);
+    const numero = numeroDansAdresse();
+    if (numero !== undefined) go(numero - 1);
   });
 
   for (const s of slides) {
     s.el.setAttribute("aria-hidden", "true");
     s.el.inert = true;
   }
-  const start = Number(location.hash.slice(1));
-  go(start >= 1 ? start - 1 : 0);
+  go((numeroDansAdresse() ?? 1) - 1);
   // L'export (src/diapo-export/page.ts) demande un état précis, figé : la diapo `i` après `step` appuis.
   addEventListener("diapo:etat", (e) => {
     const { i, step: k } = (e as CustomEvent<{ i: number; step: number }>).detail;

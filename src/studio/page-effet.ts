@@ -200,11 +200,15 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     clearTimeout(minuteurStatut);
     minuteurStatut = window.setTimeout(() => (statut.textContent = ""), 4000);
   };
+  const signalerCorrectionsLien = (corrections: string[]) => {
+    if (corrections.length) dire(`Lien relu avec ${corrections.length} correction${corrections.length > 1 ? "s" : ""} : ${corrections.join(" ; ")}`);
+  };
 
   /* ── Rendu de l'état : adresse, aperçu, attributs, code ── */
   let minuteurApercu = 0;
   function majApercu(immediat = false) {
     clearTimeout(minuteurApercu);
+    if (racine.dataset.pret !== "oui") return;
     const envoyer = () => cadreApres.contentWindow?.postMessage({ type: "studio:etat", hash: versHash(fiche, etat) }, location.origin);
     if (immediat) envoyer();
     else minuteurApercu = window.setTimeout(envoyer, 90);
@@ -245,8 +249,18 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     },
   );
 
+  addEventListener("hashchange", () => {
+    const lu = depuisHash(fiche, location.hash);
+    etat = lu.etat;
+    inspecteur.rafraichir();
+    majSorties();
+    majApercu(true);
+    signalerCorrectionsLien(lu.corrections);
+  });
+
   /* ── Aperçu ── */
-  cadreApres.src = srcApercu(versHash(fiche, etat));
+  const hashInitialApercu = versHash(fiche, etat);
+  cadreApres.src = srcApercu(hashInitialApercu);
   // Le cadre « avant » ne se charge qu'à la première comparaison.
   // Mode inspecteur d'éléments (src/studio/inspecteur-elements.ts, dans l'aperçu) : surligne les éléments armés.
   let inspection = false;
@@ -264,7 +278,10 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
   addEventListener("message", (ev: MessageEvent<{ type?: string; n?: number }>) => {
     if (ev.origin !== location.origin || ev.source !== cadreApres.contentWindow) return;
     if (ev.data?.type === "studio:pret") {
+      const premierMontage = racine.dataset.pret !== "oui";
       racine.dataset.pret = "oui";
+      // Le lien peut avoir changé pendant le premier montage du cadre.
+      if (premierMontage && versHash(fiche, etat) !== hashInitialApercu) majApercu(true);
       if (inspection) envoyerInspection();
     } else if (ev.data?.type === "studio:inspecteur-ferme") basculerInspection(false, true);
     else if (ev.data?.type === "studio:inspecteur-compte") dire(`${ev.data.n ?? 0} élément${(ev.data.n ?? 0) > 1 ? "s" : ""} armé${(ev.data.n ?? 0) > 1 ? "s" : ""} dans l'aperçu.`);
@@ -399,7 +416,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
   });
   choisirAppareil(appareil);
   choisirOnglet(coque.onglet("code") === "json" ? "json" : "html");
-  if (lu.corrections.length && location.hash.length > 1) dire(`Lien relu avec ${lu.corrections.length} correction${lu.corrections.length > 1 ? "s" : ""} : ${lu.corrections.join(" ; ")}`);
+  signalerCorrectionsLien(lu.corrections);
   // Pour les essais (Playwright).
   (window as unknown as { __studio: object }).__studio = { etat: () => etat, inspection: () => inspection, fiche, raccourcis, coque, hash: () => versHash(fiche, etat), attributs: () => ligneAttributs(monterDemo(document, m, fiche, etat).attributsRacine) };
 }
