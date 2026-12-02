@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 extern crate gpui_kit as gpui;
 mod archive;
+mod devices_ui;
 mod files;
 mod ink;
 mod join;
@@ -48,6 +49,15 @@ fn main() -> Result<()> {
         let op = op.to_str().unwrap_or_default();
         if matches!(op, "--sync-pair-offer" | "--sync-pair-join") {
             return pairing::command(&database_path()?, op == "--sync-pair-offer");
+        }
+        if op == "--sync-name" {
+            let mut name = String::new();
+            std::io::stdin().read_line(&mut name)?;
+            return sync::rename_device(
+                &database_path()?,
+                None,
+                name.trim_end_matches(['\r', '\n']),
+            );
         }
         if matches!(
             op,
@@ -261,6 +271,7 @@ fn main() -> Result<()> {
                 })
                 .unwrap();
             pairing_ui::smoke(store.clone(), cx).expect("recette d’appairage");
+            devices_ui::smoke(store.clone(), cx).expect("recette des appareils reliés");
             cx.quit();
         }
     });

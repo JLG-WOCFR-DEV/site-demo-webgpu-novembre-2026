@@ -84,9 +84,13 @@ export type WeatherDay = { day: Day; code: number; max: number; min: number };
 export type TrackerRow = { id: string; name: string; days: boolean[]; count: number };
 export type NewEntry = { kind?: Kind; text: string; time?: string | null; priority?: boolean; idea?: boolean; reflection?: boolean };
 export type ImportReport = { imported: number; merged_copies: number; skipped: number };
+export type DeviceInfo = { id: string; name: string | null; streams: { id: string; version: number }[] };
 
 /** Les signatures typées de la classe générée (qui rend `any` pour les valeurs serde). */
 export interface Core {
+  devices(book: string): DeviceInfo[];
+  renameDevice(book: string, device: string, name: string): boolean;
+  registerDeviceStream(book: string, device: string, stream: string, version: number): boolean;
   apply(updates: Uint8Array[]): void;
   takeUpdates(): Uint8Array[];
   encodeState(): Uint8Array;

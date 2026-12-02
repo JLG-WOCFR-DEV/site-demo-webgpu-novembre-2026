@@ -819,6 +819,10 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
 .cn-move-dialog .cn-btn { min-height: 44px; }
 .cn-move-dialog button[type="submit"] { border-color: var(--accent); color: var(--accent); }
 .cn-vault-dialog label + label { margin-block-start: .75rem; }
+.cn-device-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.cn-device-list li { padding-block: .6rem; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+.cn-device-detail { display: block; color: var(--ink-soft); }
+.cn-device-status:empty { margin: 0; }
 .cn-pair-qr {
   display: block;
   width: min(100%, 16rem);

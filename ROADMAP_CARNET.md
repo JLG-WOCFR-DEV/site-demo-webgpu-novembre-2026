@@ -515,7 +515,9 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [x] Appairage depuis l’application de bureau, dans les deux sens avec le navigateur. Les appareils comparent
       le code et récupèrent le trousseau courant, les notes et les photos après rotation.
 - [ ] Mesures Argon2id au banc
-- [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
+- [x] Noms d’appareils dans `meta.devices` et dernière écriture dans Appareils reliés, sur le web et au bureau.
+      Un changement de flux conserve le nom et l’historique de l’installation.
+- [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec)
 
 #### P4b — avancement
 

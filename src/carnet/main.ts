@@ -1884,6 +1884,12 @@ async function openBackupPanel(anchor: HTMLElement) {
       return;
     }
     if (isSample() || readOnly) throw Error(appareils.ouvrirPersonnel);
+    if (action === "devices") {
+      const identity = d.linkedDevice();
+      if (!identity) throw Error(appareils.relierDabord);
+      (await import("./devices-ui.ts")).openDevices(anchor, store, core, identity, () => exchangeDevices());
+      return;
+    }
     if (action === "offer" || action === "claim") return openDevicePairing(anchor, action);
     if (action === "reopen") {
       const book = d.linkedId();
@@ -1966,6 +1972,7 @@ async function openBackupPanel(anchor: HTMLElement) {
   const actions = linked
     ? [
         ["offer", appareils.appairageInviter],
+        ["devices", appareils.liste],
         ["now", appareils.maintenant],
         ["reopen", appareils.rotationRouvrir],
         ["quit", appareils.deconnecter],

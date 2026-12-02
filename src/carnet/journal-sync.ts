@@ -192,6 +192,7 @@ export async function prepareRotationPacket(relay: JournalReader, journal: Journ
 /** Un tour complet sur un carnet lié. L'appelant tient le verrou d'envoyeur. */
 export async function runJournal(
   store: Store, relay: JournalRelay, open: (bytes: Uint8Array) => Journal, onMedia?: (sha: string) => void,
+  device?: { book: string; id: string; version: number },
 ): Promise<number> {
   await store.flush();
   await store.flushPages();
@@ -227,12 +228,24 @@ export async function runJournal(
 
     await readMetas(relay, journal);
     const writable = stage.core.writable() && !journal.newerSchema(stage.core.supportedSchema());
+    const register = async () => {
+      if (!device || !store.registerDeviceStream(device.book, device.id, journal.stream(), device.version)) return false;
+      await store.flush();
+      saved = await store.readSync();
+      if (saved.state?.revision !== revision) throw Error(appareils.journalConflitLocal);
+      stage.apply(await store.syncDocuments());
+      return true;
+    };
     let problem: unknown;
     if (writable) {
+      await register();
       try { await media(relay, journal, stage.references(), true); } catch (error) { problem = error; }
       if (journal.hasOutgoing() || saved.outgoing.length) {
+        const stream = journal.stream();
         journal.reconcile(JSON.stringify(await relay.list(`log/${journal.stream()}/`)), random());
-        let transferred = saved.outgoing.map(({ id, doc, bytes }) => { journal.queue(doc, bytes); return id; });
+        if (journal.stream() !== stream) await register();
+        const queue = () => saved.outgoing.map(({ id, doc, bytes }) => { journal.queue(doc, bytes); return id; });
+        let transferred = queue();
         for (;;) {
           const next = journal.prepare(random()) as [] | [string, Uint8Array];
           if (!next.length) break;
@@ -240,8 +253,10 @@ export async function runJournal(
           await persist(transferred);
           transferred = [];
           const exists = await relay.put(path, bytes);
+          const streamBeforeAck = journal.stream();
           journal.acknowledge(exists === null, exists ?? new Uint8Array(), random());
           await persist();
+          if (device && journal.stream() !== streamBeforeAck && await register()) transferred = queue();
         }
       }
     }

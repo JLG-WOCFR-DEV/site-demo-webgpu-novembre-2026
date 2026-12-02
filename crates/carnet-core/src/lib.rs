@@ -6,6 +6,7 @@ pub mod calendar;
 mod collection;
 pub mod database;
 pub mod date;
+mod devices;
 mod find;
 pub mod id;
 mod import;
@@ -20,6 +21,7 @@ mod weather;
 
 pub use collection::{Collection, CollectionView};
 pub use date::{Day, Month};
+pub use devices::{DeviceInfo, DeviceStream};
 pub use find::{SearchFilter, SearchHit, YearMonth, YearView};
 pub use import::ImportReport;
 pub use notebook::{

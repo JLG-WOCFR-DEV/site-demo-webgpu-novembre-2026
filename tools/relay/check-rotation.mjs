@@ -180,6 +180,8 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.equal(third.phase, "ready");
     const fresh = (args, input) => native(args, input, "rotation-nouveau.sqlite3");
     await fresh(["--sync-join", backend, id], `${lastPhrase}\n`);
+    await fresh(["--sync-name"], "Poste d’écriture\n");
+    await fresh(["--sync"]);
     const file = join(dir, "carnet-apres-rotation.carnet");
     await fresh(["--export", file]);
     const sha = createHash("sha256").update(await readFile(photo)).digest("hex");
@@ -270,6 +272,27 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.deepEqual(verifiedWeb, { titles: ["Note web restée dans la file", "Note web restée dans le lot figé"], photos: true });
     console.log("OK · coffre P6 rouvert dans le navigateur, rejet d’un corps altéré, notes et photos conservées après deux rotations.");
 
+    await openBackups(freshWeb);
+    await freshWeb.getByRole("button", { name: "Appareils reliés", exact: true }).click();
+    const devices = freshWeb.getByRole("dialog", { name: "Appareils reliés", exact: true });
+    const nameField = devices.getByLabel("Nom de cet appareil");
+    assert.ok(await nameField.evaluate(node => document.activeElement === node));
+    const desktop = devices.getByRole("listitem").filter({ hasText: "Poste d’écriture" });
+    await desktop.locator("time").waitFor();
+    await nameField.fill("é".repeat(49));
+    await nameField.press("Enter");
+    await devices.getByRole("status").getByText(/48 caractères/).waitFor();
+    assert.equal(await nameField.getAttribute("aria-invalid"), "true");
+    await nameField.fill("Carnet du canapé");
+    await nameField.press("Enter");
+    await devices.getByRole("status").getByText("Nom enregistré.", { exact: true }).waitFor();
+    await devices.getByRole("listitem").filter({ hasText: "Carnet du canapé" }).locator("time").waitFor();
+    await nameField.press("Escape");
+    await devices.waitFor({ state: "hidden" });
+    await freshWeb.waitForFunction(() => document.activeElement?.id === "cn-versions");
+    const namedBefore = await freshWeb.evaluate(id => window.__carnet.core.devices(id).find(device => device.name === "Carnet du canapé"), id);
+    assert.deepEqual(namedBefore.streams.map(s => s.version), [3]);
+
     const retiredWebToken = await freshWeb.evaluate(async id => {
       const { loadVault } = await import("/src/carnet/vault-ui.ts");
       const bytes = Uint8Array.from(id.match(/../g), n => parseInt(n, 16));
@@ -326,6 +349,21 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     assert.equal(fourth.phase, "ready");
     assert.ok(fourth.snapshot);
     await syncWeb(freshWeb);
+    const directory = async () => freshWeb.evaluate(async id => {
+      const { deviceActivity } = await import("/src/carnet/device-sync.ts");
+      const { core, store } = window.__carnet;
+      return { names: core.devices(id), activity: [...await deviceActivity(store, id)] };
+    }, id);
+    const afterRotation = await directory();
+    const named = afterRotation.names.filter(device => device.name === "Carnet du canapé");
+    assert.equal(named.length, 1);
+    assert.equal(named[0].id, namedBefore.id);
+    assert.deepEqual(named[0].streams.map(s => s.version).sort(), [3, 4]);
+    const currentStream = named[0].streams.find(s => s.version === 4).id;
+    assert.ok(new Map(afterRotation.activity).get(currentStream) > 0);
+    await syncWeb(freshWeb);
+    assert.deepEqual((await directory()).activity, afterRotation.activity);
+    assert.equal((await fetch(`${publicBase}/activity`)).status, 403);
     assert.equal((await obsoleteClaim()).status, 404);
     const freshOffer = await openInvitation(freshWeb);
     pairedWeb = await personal(browser, origin);
@@ -340,16 +378,20 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     await fresh(["--sync-unlock"], `${webPhrase}\n`);
     await fresh(["--sync"]);
     await fresh(["--export", file]);
-    const notes = await page.evaluate(async bytes => {
+    const notes = await page.evaluate(async ({ bytes, id }) => {
       const { createCore } = await import("/src/carnet/core.ts");
       const { restore } = await import("/src/carnet/backup.ts");
       const notebook = await createCore();
       try {
         const { media } = await restore(notebook, Uint8Array.from(bytes));
-        return { count: notebook.all().length, images: [...media.keys()].sort() };
+        return { count: notebook.all().length, images: [...media.keys()].sort(), directory: notebook.devices(id) };
       } finally { notebook.free(); }
-    }, [...await readFile(file)]);
-    assert.deepEqual(notes, { count: 6, images: [sha, webPhoto].sort() });
+    }, { bytes: [...await readFile(file)], id });
+    assert.equal(notes.count, 6);
+    assert.deepEqual(notes.images, [sha, webPhoto].sort());
+    assert.deepEqual(notes.directory.find(device => device.name === "Poste d’écriture").streams.map(s => s.version).sort(), [3, 4]);
+    assert.deepEqual(notes.directory.find(device => device.id === namedBefore.id), named[0]);
+    console.log("OK · noms web et bureau synchronisés, dates privées, nom conservé après rotation et aucun envoi à vide.");
     console.log("OK · retrait depuis Sauvegardes, ancien accès refusé, reprise après rechargement et instantané web vérifié par le bureau.");
     await checkDesktopPairing(browser, freshWeb, dir, native, fourth.version, "Note web restée dans la file", webPhoto);
   } finally {

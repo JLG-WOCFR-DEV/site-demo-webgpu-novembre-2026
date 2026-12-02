@@ -672,6 +672,11 @@ impl Render for Desk {
                 v.choose(true, false, cx)
             }));
         if crate::sync::linked(self.store.read(cx)) {
+            side = side.child(self.button("appareils", "Appareils reliés…", cx, |v, _, cx| {
+                if let Err(e) = crate::devices_ui::open(v.store.clone(), cx) {
+                    v.report(Err(e), cx)
+                }
+            }));
             side = side.child(self.button(
                 "inviter",
                 "Relier un autre appareil…",

@@ -36,6 +36,10 @@ Les commandes `--sync-pair-offer` et `--sync-pair-join` utilisent la même proc�
 La seconde le lit sur l’entrée standard. Chaque commande affiche ensuite son code et attend celui de l’autre
 appareil sur l’entrée standard, avec l’espace entre les deux groupes de chiffres.
 
+**Appareils reliés…** affiche les noms reçus avec le carnet et la date de leur dernière écriture. Pour
+renommer le bureau, change **Nom de cet appareil** et enregistre. `--sync-name` lit le nom sur l’entrée
+standard. Le nom est transmis au prochain échange et conservé lors d’une rotation des clés.
+
 ## Choix de la pile graphique
 
 GPUI Kit 0.9.1 de Longbridge fournit les champs de saisie, boutons, fenêtres et composants de tableau de gpui-component 0.9.1, ainsi que les rôles AccessKit. Le moteur publié est gpui-pre 0.3.12 (révision Zed `d2a4fb6ded7c470be25d1541281da3882495b65b`). Les trois crates sont sous Apache-2.0. Carnet utilise les versions épinglées dans Cargo.lock, sans correctif local de GPUI. Le thème lit les couleurs et les tailles de carnet-theme, générées depuis design/tokens.json. [GPUI Kit](https://github.com/longbridge/gpui-kit)

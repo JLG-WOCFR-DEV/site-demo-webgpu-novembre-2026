@@ -459,7 +459,14 @@ Le bureau émet le même QR et accepte le lien créé par le navigateur ou un au
 boîte aux lettres et calcule le même code. Après confirmation, SQLite adopte le trousseau et l’instantané de
 rotation dans la même transaction, comme lors d’une jonction par phrase.
 
+**Appareils reliés** permet de nommer l’installation dans le navigateur ou sur le bureau. La carte CRDT
+`meta.devices` du document `notebook` conserve séparément le nom et les associations de flux. Une rotation
+ou une fourche associe le nouveau flux à l’installation existante. Les anciennes écritures restituent ainsi
+leur date sur la même fiche et les renommages se synchronisent comme les notes. Le relais authentifié
+indique la date de la dernière création d’un lot par flux. Les dates antérieures à ce relevé sont inconnues.
+Le relais conserve les identifiants des flux et leurs dates. Les noms voyagent dans le journal chiffré.
+
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
-| Appareils et mesures | Ajouter les noms des appareils, contrôler le schéma des pages et lancer le banc Argon2id sur le téléphone de référence. |
+| Schéma et mesures | Contrôler le schéma des pages et lancer le banc Argon2id sur le téléphone de référence. |

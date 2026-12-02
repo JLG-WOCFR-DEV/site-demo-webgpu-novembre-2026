@@ -186,6 +186,7 @@ pub(crate) fn run_locked(
 ) -> Result<(usize, usize)> {
     let keys = link.keys();
     let root = &keys[0];
+    let version = root.version;
     let relay = Relay {
         base: format!("{}/sync/{}", link.origin, hex(&link.nb)),
         token: hex(&root.relay_token()),
@@ -194,8 +195,8 @@ pub(crate) fn run_locked(
     if store.read_sync()?.state.is_none() {
         store.begin_sync(Device::new(link.nb, keys.clone(), &mut Random))?;
     }
-    let saved = store.read_sync()?;
-    let state = saved.state.context("État du journal absent")?;
+    let mut saved = store.read_sync()?;
+    let state = saved.state.take().context("État du journal absent")?;
     let mut dev = Device::decode(&state.bytes, keys)?;
     ensure!(dev.nb == link.nb, "Le journal appartient à un autre carnet");
     let mut revision = state.revision;
@@ -211,6 +212,27 @@ pub(crate) fn run_locked(
     }
     let metas = read_metas(&mut dev, &snapshots);
     let writable = store.book.writable() && metas.iter().all(|m| m.schema <= store.book.schema());
+    let register = |store: &mut Store, device: &Device| -> Result<bool> {
+        if !link.journal {
+            return Ok(false);
+        }
+        let book_id = hex(&link.nb);
+        let device_id = hex(&link.device_id());
+        let stream = hex(&device.stream);
+        if store.book.devices(&book_id).iter().any(|entry| {
+            entry.id == device_id
+                && entry
+                    .streams
+                    .iter()
+                    .any(|s| s.id == stream && s.version == version)
+        }) {
+            return Ok(false);
+        }
+        store.edit(|book| Ok(book.register_device_stream(&book_id, &device_id, &stream, version)?))
+    };
+    if writable && register(&mut store, &dev)? {
+        saved = store.read_sync()?;
+    }
     let media_error = if writable {
         media::push(&relay, &dev, &store.db).err()
     } else {
@@ -219,29 +241,35 @@ pub(crate) fn run_locked(
     let mut sent = 0;
     if writable && (dev.has_outgoing() || !saved.outgoing.is_empty()) {
         let prefix = format!("log/{}/", hex(&dev.stream));
-        dev.reconcile_stream(&relay.sequences(&prefix)?, &mut Random)?;
-        let ids: Vec<_> = saved
-            .outgoing
-            .into_iter()
-            .map(|(id, doc, bytes)| {
-                dev.queue(&doc, bytes);
-                id
-            })
-            .collect();
-        let mut transferred = ids.as_slice();
+        if dev.reconcile_stream(&relay.sequences(&prefix)?, &mut Random)?
+            && register(&mut store, &dev)?
+        {
+            saved = store.read_sync()?;
+        }
+        let queue = |dev: &mut Device, rows: Vec<(i64, String, Vec<u8>)>| {
+            rows.into_iter()
+                .map(|(id, doc, bytes)| {
+                    dev.queue(&doc, bytes);
+                    id
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut transferred = queue(&mut dev, saved.outgoing);
         while let Some((path, bytes)) = dev.outgoing(&mut Random)? {
             // Persister le lot figé et le transfert de la file avant toute demande réseau.
-            revision = save(&mut store, &revision, &dev, transferred)?;
-            transferred = &[];
+            revision = save(&mut store, &revision, &dev, &transferred)?;
+            transferred.clear();
             let put = relay.put(&path, &bytes)?;
-            if dev
+            let ack = dev
                 .ack_verified(put, &mut Random)
-                .context("Conflit de journal illisible. Le lot reste en attente.")?
-                == Ack::Done
-            {
+                .context("Conflit de journal illisible. Le lot reste en attente.")?;
+            if ack == Ack::Done {
                 sent += 1;
             }
             revision = save(&mut store, &revision, &dev, &[])?;
+            if ack == Ack::Forked && register(&mut store, &dev)? {
+                transferred = queue(&mut dev, store.read_sync()?.outgoing);
+            }
         }
     }
 

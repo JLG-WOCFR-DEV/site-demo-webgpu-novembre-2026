@@ -44,6 +44,7 @@ export class Carnet {
     deleteCollection(id: string): void;
     deleteTracker(id: string): void;
     delete(id: string): void;
+    devices(book: string): any;
     diff(state_vector: Uint8Array | number[]): Uint8Array;
     dismiss(key: string): void;
     enableDatabase(id: string): void;
@@ -94,11 +95,13 @@ export class Carnet {
      */
     purge(): number;
     readClipboard(source: string, html: boolean): any;
+    registerDeviceStream(book: string, device: string, stream: string, version: number): boolean;
     /**
      * Retire une répétition ; les lignes déjà gardées restent.
      */
     removeRepeat(id: string): boolean;
     renameCollection(id: string, name: string): void;
+    renameDevice(book: string, device: string, name: string): boolean;
     renameTracker(id: string, name: string): void;
     /**
      * Fait revenir une ligne d'un jour : "day", "weekday", "week", "twoWeeks", "month" ou "year".
@@ -235,6 +238,7 @@ export interface InitOutput {
     readonly carnet_delete: (a: number, b: number, c: number) => [number, number];
     readonly carnet_deleteCollection: (a: number, b: number, c: number) => [number, number];
     readonly carnet_deleteTracker: (a: number, b: number, c: number) => [number, number];
+    readonly carnet_devices: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_diff: (a: number, b: number, c: number) => [number, number, number, number];
     readonly carnet_dismiss: (a: number, b: number, c: number) => [number, number];
     readonly carnet_enableDatabase: (a: number, b: number, c: number) => [number, number];
@@ -261,8 +265,10 @@ export interface InitOutput {
     readonly carnet_prefs: (a: number) => [number, number, number];
     readonly carnet_purge: (a: number) => [number, number, number];
     readonly carnet_readClipboard: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly carnet_registerDeviceStream: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly carnet_removeRepeat: (a: number, b: number, c: number) => [number, number, number];
     readonly carnet_renameCollection: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly carnet_renameDevice: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly carnet_renameTracker: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly carnet_repeatEntry: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly carnet_repeatOf: (a: number, b: number, c: number) => [number, number, number];

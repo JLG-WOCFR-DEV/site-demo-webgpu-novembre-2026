@@ -143,6 +143,7 @@ export const commun = {
   evenement: "Événement",
   exporter: "Exporter le carnet",
   faireLePointDuMois: "Faire le point du mois",
+  fermer: "Fermer",
   jour: "Jour",
   meteo: "Météo",
   modifier: "Modifier",
@@ -1187,6 +1188,14 @@ export const bases = {
 };
 
 export const appareils = {
+  liste: "Appareils reliés",
+  nomAppareil: "Nom de cet appareil",
+  sauverNom: "Enregistrer le nom",
+  nomEnregistre: "Nom enregistré.",
+  connexion: "Cet appareil",
+  nomParDefaut: (id: string) => `Appareil ${id.slice(0, 6).toUpperCase()}`,
+  derniereEcriture: "Dernière écriture",
+  dateInconnue: "Date d’écriture inconnue",
   appairageInviter: "Relier un autre appareil",
   appairageRejoindre: "Rejoindre par invitation",
   appairageIntro: "Scanne ce QR avec l’appareil à relier ou ouvre le lien sur cet appareil. L’invitation expire après cinq minutes.",

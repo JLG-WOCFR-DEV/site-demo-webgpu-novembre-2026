@@ -196,7 +196,8 @@ export function relay(filename, provision) {
       phase TEXT NOT NULL, snapshot TEXT);
     CREATE TABLE IF NOT EXISTS pairings(book TEXT, mailbox TEXT, generation TEXT NOT NULL, expires INTEGER NOT NULL,
       invite BLOB NOT NULL, peer TEXT, pickup BLOB, sealed TEXT, PRIMARY KEY(book,mailbox));
-    CREATE INDEX IF NOT EXISTS pairings_expiration ON pairings(expires);`);
+    CREATE INDEX IF NOT EXISTS pairings_expiration ON pairings(expires);
+    CREATE TABLE IF NOT EXISTS journal_activity(book TEXT, stream TEXT, written INTEGER NOT NULL, PRIMARY KEY(book,stream));`);
   const migrated = db.prepare("SELECT 1 FROM journal_migrations WHERE book=?");
   const rotationFor = db.prepare("SELECT generation,version,phase,snapshot FROM journal_rotations WHERE book=?");
   const server = createServer(async (req, res) => {
@@ -323,6 +324,15 @@ export function relay(filename, provision) {
             res.setHeader("Content-Type", "application/json");
             result = JSON.stringify(value);
           }
+        } else if (key === "activity") {
+          if (!book) fail(404);
+          if (!writer && !admin) fail(403);
+          if (req.method !== "GET") fail(405);
+          const after = url.searchParams.get("after") ?? "";
+          if (after && !streamId.test(after)) fail(400);
+          const rows = db.prepare("SELECT stream,written FROM journal_activity WHERE book=? AND stream>? ORDER BY stream LIMIT 256").all(id, after);
+          res.setHeader("Content-Type", "application/json");
+          result = JSON.stringify(rows.map(row => [row.stream, row.written]));
         } else if (maintenance) {
           if (!book) fail(404);
           if (!writer && !admin) fail(403);
@@ -408,6 +418,10 @@ export function relay(filename, provision) {
                 key,
                 payload,
               );
+              if (key.startsWith("log/")) {
+                db.prepare(`INSERT INTO journal_activity VALUES(?,?,?) ON CONFLICT(book,stream)
+                  DO UPDATE SET written=max(written,excluded.written)`).run(id, key.slice(4, 36), Date.now());
+              }
               if (key.startsWith("archive/")) {
                 const prefix = key.slice(0, key.lastIndexOf("/") + 1);
                 db.prepare(

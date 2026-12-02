@@ -200,6 +200,16 @@ export class Store {
     this.append(this.core.takeUpdates());
   }
 
+  registerDeviceStream(book: string, device: string, stream: string, version: number) {
+    if (!this.core.writable() || !this.core.registerDeviceStream(book, device, stream, version)) return false;
+    this.commit();
+    return true;
+  }
+
+  renameDevice(book: string, device: string, name: string) {
+    if (this.core.renameDevice(book, device, name)) this.commit();
+  }
+
   /** Mises à jour venues d'ailleurs (sauvegarde restaurée), déjà appliquées au core : à enregistrer et diffuser. */
   append(updates: Uint8Array[], origin: UpdateOrigin = "local") {
     if (!updates.length) return;

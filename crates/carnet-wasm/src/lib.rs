@@ -575,6 +575,20 @@ impl Carnet {
         to_js(&self.nb.prefs())
     }
 
+    pub fn devices(&self, book: &str) -> Result<JsValue, JsError> {
+        to_js(&self.nb.devices(book))
+    }
+
+    #[wasm_bindgen(js_name = renameDevice)]
+    pub fn rename_device(&mut self, book: &str, device: &str, name: &str) -> Result<bool, JsError> {
+        self.nb.rename_device(book, device, name).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = registerDeviceStream)]
+    pub fn register_device_stream(&mut self, book: &str, device: &str, stream: &str, version: u32) -> Result<bool, JsError> {
+        self.nb.register_device_stream(book, device, stream, version).map_err(err)
+    }
+
     /// L'année : page de chaque mois et activité de chaque jour.
     #[wasm_bindgen(js_name = yearView)]
     pub fn year_view(&self, year: i32, today: &str) -> Result<JsValue, JsError> {

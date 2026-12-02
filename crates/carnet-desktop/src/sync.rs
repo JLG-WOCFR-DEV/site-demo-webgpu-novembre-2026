@@ -15,10 +15,12 @@ pub(crate) struct Link {
     pub(crate) nb: Id,
     pub(crate) root: [u8; 32],
     pub(crate) stream: Id,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    device: Option<Id>,
     seen: BTreeMap<String, String>,
     fingerprint: String,
     #[serde(default)]
-    journal: bool,
+    pub(crate) journal: bool,
     #[serde(default)]
     keyring: Vec<(u32, [u8; 32])>,
 }
@@ -129,6 +131,7 @@ fn install_join(
         nb,
         root: *keys.last().context("Coffre vide")?.bytes(),
         stream: rand::random(),
+        device: None,
         seen: BTreeMap::new(),
         fingerprint: String::new(),
         journal: false,
@@ -191,6 +194,61 @@ pub(crate) fn check_unlinked(store: &Store) -> Result<()> {
     ensure!(!has_link(store)?, "Un carnet est déjà relié");
     Ok(())
 }
+
+pub(crate) fn rename_device(path: &Path, expected: Option<(Id, Id)>, name: &str) -> Result<()> {
+    let _lock = sync_lock(path)?;
+    let mut store = Store::open(path)?;
+    let link = load(&store)?;
+    let identity = (link.nb, link.device_id());
+    ensure!(
+        expected.is_none_or(|value| value == identity),
+        "Le carnet relié a changé."
+    );
+    store.edit(|book| {
+        book.rename_device(&hex(&identity.0), &hex(&identity.1), name)?;
+        Ok(())
+    })
+}
+
+pub(crate) fn device_activity(link: &Link) -> Result<BTreeMap<String, i64>> {
+    let token = hex(&link.data_key().relay_token());
+    let base = link.base();
+    let agent = http_with_status(false);
+    let mut rows = BTreeMap::new();
+    let mut after = String::new();
+    loop {
+        let mut reply = agent
+            .get(format!("{base}/activity?after={after}"))
+            .header("Authorization", format!("Bearer {token}"))
+            .call()?;
+        match reply.status().as_u16() {
+            400 | 403 | 404 => return Ok(BTreeMap::new()),
+            200 => {}
+            other => anyhow::bail!("Activité des appareils indisponible ({other})"),
+        }
+        let payload = reply
+            .body_mut()
+            .with_config()
+            .limit(32 * 1024)
+            .read_to_vec()?;
+        let page: Vec<(String, i64)> = serde_json::from_slice(&payload)?;
+        ensure!(page.len() <= 256, "Activité des appareils invalide");
+        let done = page.len() < 256;
+        for (stream, time) in page {
+            ensure!(
+                stream > after
+                    && unhex(&stream).is_some()
+                    && (0..=8_640_000_000_000_000).contains(&time),
+                "Activité des appareils invalide"
+            );
+            after = stream.clone();
+            rows.insert(stream, time);
+        }
+        if done {
+            return Ok(rows);
+        }
+    }
+}
 pub fn disconnect(path: &Path, store: &Store) -> Result<()> {
     let _lock = sync_lock(path)?;
     let tx = store.db.unchecked_transaction()?;
@@ -200,6 +258,9 @@ pub fn disconnect(path: &Path, store: &Store) -> Result<()> {
 }
 
 impl Link {
+    pub(crate) fn device_id(&self) -> Id {
+        self.device.unwrap_or(self.stream)
+    }
     pub(crate) fn base(&self) -> String {
         format!("{}/sync/{}", self.origin, hex(&self.nb))
     }
@@ -314,6 +375,7 @@ fn pull_archives(
         } else {
             s.merge_remote_zip(Cursor::new(plain))?;
             if stream == hex(&l.stream) {
+                l.device.get_or_insert(l.stream);
                 l.stream = rand::random();
             }
             l.seen.insert(stream, head.clone());

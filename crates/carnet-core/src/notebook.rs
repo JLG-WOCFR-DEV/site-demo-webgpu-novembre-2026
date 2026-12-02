@@ -244,6 +244,7 @@ pub struct Notebook {
     doc: Doc,
     entries: MapRef,
     meta: MapRef,
+    pub(crate) devices: MapRef,
     env: Box<dyn Env>,
     outbox: Vec<Vec<u8>>,
     /// Mises à jour reçues avant celles dont elles dépendent, gardées telles quelles.
@@ -473,6 +474,7 @@ impl Notebook {
         let doc = Doc::with_options(o);
         let entries = doc.get_or_insert_map("entries");
         let meta = doc.get_or_insert_map("meta");
+        let devices = doc.get_or_insert_map("meta.devices");
         let dirty = Arc::new(Mutex::new(Dirty::All));
         observe_entries(&entries, &dirty);
         Notebook {
@@ -480,6 +482,7 @@ impl Notebook {
             doc,
             entries,
             meta,
+            devices,
             env,
             outbox: Vec::new(),
             deferred: Vec::new(),

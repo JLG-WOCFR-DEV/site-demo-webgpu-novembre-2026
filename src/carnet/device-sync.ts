@@ -18,6 +18,7 @@ type Link = {
   id: string;
   root: string;
   stream: string;
+  device?: string;
   seen: Record<string, string>;
   fingerprint: string;
   journal?: true;
@@ -38,6 +39,20 @@ function save(state: Link) {
   localStorage.setItem(storageKey, JSON.stringify(state));
 }
 export const linkedId = () => current()?.id;
+export function linkedDevice() {
+  const link = current();
+  return link && { book: link.id, id: link.device ?? link.stream };
+}
+export type LinkedDevice = NonNullable<ReturnType<typeof linkedDevice>>;
+
+export async function renameLinkedDevice(store: Store, identity: LinkedDevice, name: string) {
+  return lock(async () => {
+    const active = linkedDevice();
+    if (active?.book !== identity.book || active.id !== identity.id) throw Error(appareils.rotationLienModifie);
+    store.renameDevice(identity.book, identity.id, name);
+    await store.flush();
+  });
+}
 export type RotationAction = "rotate" | "resume" | "reopen";
 const lock = <T>(fn: () => Promise<T>) =>
   navigator.locks.request("carnet:sync", fn);
@@ -314,7 +329,29 @@ async function exchangeJournalLocked({ link, vault, nb, chain, token }: Session,
       return new Uint8Array(await reply.arrayBuffer());
     },
     maintain: operation => request(link.id, "maintenance", token, "POST", JSON.stringify(operation), [400, 404, 409]),
-  }, state => new vault.Journal(nb, chain, state, random(32)), onMedia);
+  }, state => new vault.Journal(nb, chain, state, random(32)), onMedia,
+    link.journal ? { book: link.id, id: link.device ?? link.stream, version: chain.length / 32 } : undefined);
+}
+
+export async function deviceActivity(store: Store, book: string) {
+  const link = current();
+  if (link?.id !== book) return null;
+  const { token } = await session(link, store);
+  const result = new Map<string, number>();
+  let after = "";
+  for (;;) {
+    const reply = await request(book, `activity?after=${after}`, token, "GET", undefined, [400, 403, 404]);
+    if (!reply.ok) return null;
+    const rows: unknown = await reply.json();
+    if (!Array.isArray(rows) || rows.length > 256) throw Error(appareils.journalReponse);
+    for (const row of rows) {
+      if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || !/^[a-f0-9]{32}$/.test(row[0])
+        || row[0] <= after || !Number.isSafeInteger(row[1]) || row[1] < 0 || row[1] > 8.64e15) throw Error(appareils.journalReponse);
+      after = row[0];
+      result.set(after, row[1]);
+    }
+    if (rows.length < 256) return result;
+  }
 }
 
 function journalReader(id: string, token: string) {
@@ -448,7 +485,10 @@ async function pullArchives(
     else {
       s.seen[stream] = head;
       appliedHere.set(s.id + stream, head);
-      if (stream === s.stream && head !== known) s.stream = hex(random(16));
+      if (stream === s.stream && head !== known) {
+        s.device ??= s.stream;
+        s.stream = hex(random(16));
+      }
       save(s);
       if (head !== known) received++;
     }
