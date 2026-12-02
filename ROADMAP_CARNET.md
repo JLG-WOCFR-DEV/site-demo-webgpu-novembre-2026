@@ -370,7 +370,8 @@ presse-rs (P3a), et les effets de P5 sont nés partagés. Restait à basculer, e
 - [x] Banc sur presse-rs par défaut (sommeil, migration, encre et lumière) ; matières non portées (poussière, tissu,
       particules) mesurées avec `?rendu=ts`
 - [x] Parité TS / Rust maintenue (`docs/carnet/parity.json`), WGSL du périmètre en fichiers validés par naga
-- [ ] Temps GPU par passe dans presse-rs (timestamp-query) : la colonne « GPU » du banc reste vide en Rust
+- [x] Temps GPU par passe dans presse-rs via `timestamp-query`. Le banc détaille la moyenne ou le p95 par passe
+      et indique si les horodatages sont indisponibles. [Protocole du banc](docs/carnet/effets.md)
 - [ ] Mesures sur le téléphone (P3a) : taille, initialisation, temps par image — avec le banc
 
 #### P4c — améliorations (9 novembre)

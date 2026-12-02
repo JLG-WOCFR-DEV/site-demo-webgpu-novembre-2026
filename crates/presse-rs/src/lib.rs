@@ -10,7 +10,9 @@
 
 pub mod art;
 pub mod mesh;
+pub mod timing;
 use std::num::NonZeroU64;
+use timing::{FrameTimings, GpuPass};
 
 use bytemuck::Zeroable;
 use wgpu::util::DeviceExt;
@@ -127,19 +129,7 @@ impl Storage {
     }
 }
 
-pub fn stamps(
-    q: Option<&wgpu::QuerySet>,
-    begin: Option<u32>,
-    end: Option<u32>,
-) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
-    q.map(|query_set| wgpu::RenderPassTimestampWrites {
-        query_set,
-        beginning_of_pass_write_index: begin,
-        end_of_pass_write_index: end,
-    })
-}
 pub struct Renderer {
-    pub timing: Option<wgpu::QuerySet>,
     pub effects: [f32; 4],
     format: wgpu::TextureFormat,
     text_pipe: wgpu::RenderPipeline,
@@ -392,7 +382,6 @@ impl Renderer {
             ..Default::default()
         });
         Renderer {
-            timing: None,
             effects: [0.; 4],
             format,
             text_pipe,
@@ -557,6 +546,7 @@ impl Renderer {
         target: &wgpu::TextureView,
         size: (u32, u32),
         f: &Frame,
+        mut timing: Option<&mut FrameTimings>,
     ) {
         let (w, h) = (size.0.max(1), size.1.max(1));
         self.ensure_scene(device, w, h);
@@ -601,7 +591,7 @@ impl Renderer {
                     },
                 })],
                 depth_stencil_attachment: None,
-                timestamp_writes: stamps(self.timing.as_ref(), Some(2), None),
+                timestamp_writes: timing.as_deref_mut().and_then(|t| t.stamp(GpuPass::Text)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -625,7 +615,7 @@ impl Renderer {
                     },
                 })],
                 depth_stencil_attachment: None,
-                timestamp_writes: stamps(self.timing.as_ref(), None, Some(3)),
+                timestamp_writes: timing.and_then(|t| t.stamp(GpuPass::Composition)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });

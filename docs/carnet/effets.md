@@ -80,9 +80,17 @@ Le passage de saison réutilise la date conservée par Carnet et ses règles d�
 
 Le bouton **Mesurer le papier WebGPU** du banc utilise 1 000 traits et un autocollant. En mouvement réduit, le banc mesure la scène fixe. Les scènes animées
 ajoutent le pli ou les particules à cette même charge. Chaque scène prélève 72 mesures
-après échauffement. Les horodatages GPU couvrent le décor et la composition du carnet. Le banc mesure
-séparément le délai de soumission et de lecture côté navigateur, puis la cadence d’affichage sans lecture
-par image. Le bouton de copie exporte le contexte de la mesure et les résultats en JSON.
+après échauffement. Sur un appareil compatible, chaque passe exécutée reçoit deux horodatages GPU.
+Le détail affiche le maillage d’encre, l’absorption, l’encre et les autocollants, le texte et la composition.
+Les itérations et les pages visibles sont additionnées par passe pour chaque image. La colonne GPU donne le
+p95 des totaux par image. Chaque ligne de détail donne son propre p95. Le banc général échantillonne des
+images pendant la migration et l’encre fraîche, puis affiche la moyenne GPU par passe.
+
+Le rapport JSON `carnet-papier/2` inclut `gpuSamples`, `gpuP95Ms` et `gpuPassP95Ms`. Le banc mesure
+séparément le délai depuis le lancement de l’image jusqu’à la fin de la lecture côté navigateur, puis la cadence
+d’affichage sans lecture par image. Quand les horodatages sont indisponibles, les valeurs GPU sont
+absentes de l’affichage et valent `null` dans le relevé papier. Le délai de file reste disponible.
+Le bouton de copie exporte le contexte de la mesure et les résultats. [Horodatages WebGPU](https://gpuweb.github.io/types/interfaces/GPURenderPassTimestampWrites.html)
 
 La mire du texte et du papier compare les moteurs TypeScript et Rust avec SwiftShader aux densités 1 et 2.
 Sur Metal, une comparaison complémentaire de la semaine a donné jusqu’à un niveau de couleur d’écart

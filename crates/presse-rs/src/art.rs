@@ -1,5 +1,6 @@
 //! Décors indépendants du DOM. Une page conserve son maillage et deux états d’absorption.
 //! Tous les décors d'un carnet partagent les pipelines et l'atlas SDF.
+use crate::timing::{FrameTimings, GpuPass};
 use wgpu::util::DeviceExt;
 const INK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const SHADER: &str = include_str!("../shaders/art.wgsl");
@@ -193,7 +194,7 @@ impl ArtPage {
         output: &wgpu::TextureView,
         reraster: bool,
         animated: bool,
-        timing: Option<&wgpu::QuerySet>,
+        mut timing: Option<&mut FrameTimings>,
     ) {
         let mut enc = d.create_command_encoder(&Default::default());
         if self.steps == 0 || reraster {
@@ -201,7 +202,7 @@ impl ArtPage {
                 &mut enc,
                 &self.ink,
                 "maillage encre",
-                super::stamps(timing, Some(0), None),
+                timing.as_deref_mut().and_then(|t| t.stamp(GpuPass::Ink)),
             );
             p.set_pipeline(&art.ink);
             p.set_bind_group(0, &art.atlas, &[]);
@@ -217,7 +218,14 @@ impl ArtPage {
                 break;
             }
             let src = self.steps % 2;
-            let mut p = pass(&mut enc, &self.states[1 - src], "absorption", None);
+            let mut p = pass(
+                &mut enc,
+                &self.states[1 - src],
+                "absorption",
+                timing
+                    .as_deref_mut()
+                    .and_then(|t| t.stamp(GpuPass::Absorption)),
+            );
             p.set_pipeline(&art.diffuse);
             p.set_bind_group(0, &self.bindings[src], &[]);
             p.draw(0..3, 0..1);
@@ -228,7 +236,7 @@ impl ArtPage {
                 &mut enc,
                 output,
                 "encre et autocollants",
-                super::stamps(timing, None, Some(1)),
+                timing.and_then(|t| t.stamp(GpuPass::Decorations)),
             );
             p.set_pipeline(&art.paper);
             p.set_bind_group(0, &self.bindings[self.steps % 2], &[]);

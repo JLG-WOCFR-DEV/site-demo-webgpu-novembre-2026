@@ -1,4 +1,5 @@
 import type { PresseRs } from "../presse/rs-host.ts";
+import { summarizeGpuPasses, type GpuTiming } from "../presse/rs-timings.ts";
 import type { PageItem } from "./core.ts";
 import { publishPaper } from "./paper-scene.ts";
 import { mesures } from "./textes.ts";
@@ -41,14 +42,14 @@ export async function paperBench(p: PresseRs) {
     ] as const) {
       if ((fold || season) && matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
       const samples: number[] = [],
-        gpu: number[] = [],
+        gpu: GpuTiming[] = [],
         intervals: number[] = [];
       for (let i = 0; i < 78; i++) {
         await frame();
         const ms = await p.measurePaper([fold, season, 0.1 + (0.8 * i) / 78, 0.5], true);
-        if (i >= 6) {
+        if (i >= 6 && ms.rendered) {
           samples.push(ms.queueMs);
-          if (ms.gpuMs !== null) gpu.push(ms.gpuMs);
+          if (ms.gpu) gpu.push(ms.gpu);
         }
       }
       let last = await frame();
@@ -59,14 +60,16 @@ export async function paperBench(p: PresseRs) {
         last = now;
       }
       const art = p.engine.stats().paper;
-      if (!art.pages || art.triangles < 1000) throw new Error(mesures.renduDeSecours);
+      if (!art.pages || art.triangles < 1000 || !samples.length) throw new Error(mesures.renduDeSecours);
       const q = (values: number[]) => +values.sort((a, b) => a - b)[Math.ceil(0.95 * values.length) - 1]!.toFixed(3);
       results.push({
         scene,
         strokes: 1000,
         triangles: art.triangles,
         samples: samples.length,
-        gpuP95Ms: gpu.length ? q(gpu) : null,
+        gpuSamples: gpu.length,
+        gpuP95Ms: gpu.length ? q(gpu.map(t => t.total)) : null,
+        gpuPassP95Ms: gpu.length ? summarizeGpuPasses(gpu.map(t => t.passes), q) : null,
         queueP95Ms: q(samples),
         frameP95Ms: q(intervals),
         jankPercent: +((100 * intervals.filter((t) => t > 25).length) / intervals.length).toFixed(1),
@@ -76,7 +79,7 @@ export async function paperBench(p: PresseRs) {
     }
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "low-power" });
     return {
-      format: "carnet-papier/1",
+      format: "carnet-papier/2",
       at: new Date().toISOString(),
       userAgent: navigator.userAgent,
       backend: p.engine.stats().info,

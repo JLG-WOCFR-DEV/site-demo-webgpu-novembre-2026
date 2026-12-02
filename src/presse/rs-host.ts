@@ -27,6 +27,7 @@ import {
 import { renderScale, restFullScale, setGovernorIdle } from "../gpu/governor.ts";
 import { motionScale } from "../motion-scale.ts";
 import { motion, settings } from "../state.ts";
+import { decodeGpuTiming, type GpuTiming } from "./rs-timings.ts";
 
 const WAKE_LAYOUT_MS = 1600;
 const WAKE_INPUT_MS = 400;
@@ -52,7 +53,8 @@ export type PresseRs = {
     effect: [number, number, number, number],
     reraster: boolean,
     timing?: boolean,
-  ): Promise<{ gpuMs: number | null; queueMs: number }>;
+  ): Promise<{ gpu: GpuTiming | null; queueMs: number; rendered: boolean }>;
+  sampleGpu?(receive: (timing: GpuTiming) => void): () => void;
   wake(ms?: number): void;
   relayout(): void;
   /** Carnet, papier éclairé : mêmes valeurs que settings.paperLight du moteur TypeScript. */
@@ -203,6 +205,8 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
   let rebuilds = 0;
   const adapterInfo = pw.info();
   let rebuilding = false;
+  let receiveGpu: ((t: GpuTiming) => void) | undefined;
+  let nextGpuSample = 0;
   let elemData = new Float32Array(0);
   const start = performance.now();
 
@@ -310,6 +314,11 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
     const fx = benchmark ?? ([fold, Math.max(0, motif), age, anchor] as const);
     pw.setPaperEffects(...fx);
     if (!reduced && fx[1] > 0 && fx[2] > 0 && fx[2] < 1) seasonalFrames++;
+    // Le banc général lit un échantillon de temps en temps, sans attendre dans la boucle d’images.
+    const receiver = !benchmark && now >= nextGpuSample ? receiveGpu : undefined;
+    const engine = pw;
+    const clock = receiver && engine.startTiming();
+    if (receiver) nextGpuSample = now + 125;
     try {
       if (art?.frame(dprNow(), reduced, rasterBench)) awakeUntil = Math.max(awakeUntil, now + 80);
     } catch (e) {
@@ -318,7 +327,7 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
       console.warn("[presse-rs] décors SVG", e);
     }
     try {
-      pw.render(
+      const rendered = pw.render(
         canvas.clientWidth,
         cssH,
         dprNow(),
@@ -330,6 +339,14 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
         paper[2],
         o.grain === false ? 0 : 1,
       );
+      if (clock) {
+        void engine.endTiming().then(values => {
+          if (!rendered || rebuilding || engine !== pw || receiver !== receiveGpu) return;
+          const sample = decodeGpuTiming(values);
+          if (sample) receiver(sample);
+        }).catch(() => undefined);
+      }
+      return rendered;
     } catch (e) {
       console.warn("[presse-rs]", e);
       void rebuild();
@@ -393,6 +410,11 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
     anchor = y;
     wake();
   };
+  api.sampleGpu = receive => {
+    receiveGpu = receive;
+    nextGpuSample = 0;
+    return () => { if (receiveGpu === receive) receiveGpu = undefined; };
+  };
   api.measurePaper = async (effect, reraster, timing = true) => {
     if (rebuilding || benchmark) throw new Error("GPU occupé");
     cancelAnimationFrame(raf);
@@ -400,12 +422,13 @@ export async function presseRs(o: { onDemand?: boolean; fonts?: string[]; grain?
     benchmark = effect;
     rasterBench = reraster;
     try {
-      const clock = timing && pw.startTiming();
+      const engine = pw;
+      const clock = timing && engine.startTiming();
       const before = performance.now();
-      frame();
-      const gpuMs = clock ? await pw.endTiming() : null;
-      if (timing && !clock) await pw.workDone();
-      return { gpuMs, queueMs: performance.now() - before };
+      const rendered = frame() === true;
+      const gpu = clock && !rebuilding ? decodeGpuTiming(await engine.endTiming()) : null;
+      if (timing && !clock && rendered) await engine.workDone();
+      return { gpu: rendered ? gpu : null, queueMs: performance.now() - before, rendered };
     } finally {
       benchmark = null;
       rasterBench = false;

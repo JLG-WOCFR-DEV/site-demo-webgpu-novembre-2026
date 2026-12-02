@@ -17,7 +17,7 @@ export class PresseWeb {
      * Ouvre WebGPU sur `canvas`. Échoue (sans rien casser) si le navigateur n'a pas d'adaptateur.
      */
     static create(canvas: HTMLCanvasElement): Promise<PresseWeb>;
-    endTiming(): Promise<number>;
+    endTiming(): Promise<Float64Array>;
     frames(): number;
     glyphCount(): number;
     info(): string;
@@ -88,12 +88,12 @@ export interface InitOutput {
     readonly presseweb_workDone: (a: number) => any;
     readonly presseweb_writeAtlas: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly strokeMesh: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly wasm_bindgen_53aa9c2f7f0f9f26___convert__closures_____invoke___js_sys_af9d0844f2d7ac26___Function_fn_wasm_bindgen_53aa9c2f7f0f9f26___JsValue_____wasm_bindgen_53aa9c2f7f0f9f26___sys__Undefined___js_sys_af9d0844f2d7ac26___Function_fn_wasm_bindgen_53aa9c2f7f0f9f26___JsValue_____wasm_bindgen_53aa9c2f7f0f9f26___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_53aa9c2f7f0f9f26___convert__closures_____invoke___wasm_bindgen_53aa9c2f7f0f9f26___JsValue__core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_53aa9c2f7f0f9f26___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_53aa9c2f7f0f9f26___convert__closures_____invoke___wasm_bindgen_53aa9c2f7f0f9f26___sys__JsNullable_wgpu_8e9fa62fa893d6e8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_53aa9c2f7f0f9f26___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_53aa9c2f7f0f9f26___convert__closures_____invoke___wasm_bindgen_53aa9c2f7f0f9f26___sys__JsNullable_wgpu_8e9fa62fa893d6e8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_53aa9c2f7f0f9f26___JsError___true__26: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_53aa9c2f7f0f9f26___convert__closures_____invoke___wasm_bindgen_53aa9c2f7f0f9f26___sys__JsNullable_wgpu_8e9fa62fa893d6e8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_53aa9c2f7f0f9f26___JsError___true__27: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_53aa9c2f7f0f9f26___convert__closures_____invoke___wgpu_8e9fa62fa893d6e8___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_fac2afa9d94582e___convert__closures_____invoke___js_sys_5221da878373ce52___Function_fn_wasm_bindgen_fac2afa9d94582e___JsValue_____wasm_bindgen_fac2afa9d94582e___sys__Undefined___js_sys_5221da878373ce52___Function_fn_wasm_bindgen_fac2afa9d94582e___JsValue_____wasm_bindgen_fac2afa9d94582e___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_fac2afa9d94582e___convert__closures_____invoke___wasm_bindgen_fac2afa9d94582e___JsValue__core_85d4df5a6cd98d09___result__Result_____wasm_bindgen_fac2afa9d94582e___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_fac2afa9d94582e___convert__closures_____invoke___wasm_bindgen_fac2afa9d94582e___sys__JsNullable_wgpu_1eecf66a602c62e___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_85d4df5a6cd98d09___result__Result_____wasm_bindgen_fac2afa9d94582e___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_fac2afa9d94582e___convert__closures_____invoke___wasm_bindgen_fac2afa9d94582e___sys__JsNullable_wgpu_1eecf66a602c62e___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_85d4df5a6cd98d09___result__Result_____wasm_bindgen_fac2afa9d94582e___JsError___true__26: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_fac2afa9d94582e___convert__closures_____invoke___wasm_bindgen_fac2afa9d94582e___sys__JsNullable_wgpu_1eecf66a602c62e___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_85d4df5a6cd98d09___result__Result_____wasm_bindgen_fac2afa9d94582e___JsError___true__27: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_fac2afa9d94582e___convert__closures_____invoke___wgpu_1eecf66a602c62e___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

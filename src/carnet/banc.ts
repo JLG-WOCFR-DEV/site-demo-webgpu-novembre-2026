@@ -25,6 +25,7 @@ import { governorState } from "../gpu/governor.ts";
 import { setMotionLevel } from "../motion-scale.ts";
 import type { Presse } from "../presse/lib.ts";
 import type { PresseRs } from "../presse/rs-host.ts";
+import { gpuPasses, summarizeGpuPasses, type GpuPassTimes } from "../presse/rs-timings.ts";
 import { measureArgon2id, type Argon2idReport } from "./vault-bench.ts";
 
 let paperReport: Awaited<ReturnType<typeof import("./paper-bench.ts").paperBench>> | undefined;
@@ -38,9 +39,10 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 const status = $("#status");
 const tbody = $("#results");
 
-type Row = { test: string; fps: number; p95: number; jank: number; gpu: number | null; scale: number; verdict: string; note?: string };
+type GpuBreakdown = { statistic: "mean" | "p95"; samples: number; ms: GpuPassTimes };
+type Row = { test: string; fps: number; p95: number; jank: number; gpu: number | null; scale: number; verdict: string; note?: string; gpuPasses?: GpuBreakdown };
 const rows: Row[] = [];
-let timings: { total: number; gpu: boolean }[] = [];
+let timings: { total: number; gpu: boolean; passes?: GpuPassTimes }[] = [];
 let p: Presse | PresseRs | null = null;
 /** Le moteur TypeScript seulement (matières, Canvas UI). */
 let pts: Presse | null = null;
@@ -66,6 +68,7 @@ function measure(ms: number, during?: (t: number) => void): Promise<number[]> {
   return new Promise((res) => {
     const out: number[] = [];
     timings = [];
+    const stopGpu = p && "sampleGpu" in p ? p.sampleGpu?.(t => timings.push({ ...t, gpu: true })) : undefined;
     p?.wake(ms + 300);
     const t0 = performance.now();
     let last = t0;
@@ -76,7 +79,10 @@ function measure(ms: number, during?: (t: number) => void): Promise<number[]> {
       last = now;
       during?.(now - t0);
       if (now - t0 < ms) raf(tick);
-      else res(out.slice(3)); // les premières images portent le démarrage du test
+      else {
+        stopGpu?.();
+        res(out.slice(3)); // les premières images portent le démarrage du test
+      }
     };
     raf(tick);
   });
@@ -89,11 +95,17 @@ function row(test: string, dts: number[], note?: string): Row {
   const p95 = q(0.95);
   const jank = dts.filter((d) => d > budget * 1.5).length / Math.max(1, dts.length);
   const gpuT = timings.filter((t) => t.gpu);
-  const gpu = gpuT.length ? gpuT.reduce((a, t) => a + t.total, 0) / gpuT.length : null;
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const gpu = gpuT.length ? mean(gpuT.map(t => t.total)) : null;
+  const passes = gpuT.flatMap(t => t.passes ? [t.passes] : []);
+  const detail = passes.length ? {
+    statistic: "mean" as const, samples: passes.length,
+    ms: summarizeGpuPasses(passes, values => +mean(values).toFixed(3)),
+  } : undefined;
   // Trop peu d'images pour juger (rendu logiciel, onglet en arrière-plan) : on ne conclut pas.
   if (dts.length < 10) return { test, fps: 0, p95: 0, jank: 0, gpu: null, scale: governorState().scale, verdict: mesures.mesureImpossible, note: mesures.mesureTropCourte(dts.length) };
   const verdict = p95 <= budget * 1.25 ? mesures.tenu : p95 <= budget * 2 ? mesures.limite : mesures.tropLourd;
-  return { test, fps: Math.round(1000 / Math.max(1, q(0.5))), p95: Math.round(p95 * 10) / 10, jank: Math.round(jank * 1000) / 10, gpu: gpu === null ? null : Math.round(gpu * 100) / 100, scale: governorState().scale, verdict, note };
+  return { test, fps: Math.round(1000 / Math.max(1, q(0.5))), p95: Math.round(p95 * 10) / 10, jank: Math.round(jank * 1000) / 10, gpu: gpu === null ? null : Math.round(gpu * 100) / 100, scale: governorState().scale, verdict, note, gpuPasses: detail };
 }
 
 const verdictClasses = new Map<string, string>([[mesures.tenu, "ok"], [mesures.limite, "limite"], [mesures.tropLourd, "lent"]]);
@@ -106,10 +118,29 @@ function show(r: Row) {
     const td = document.createElement(i === 0 ? "th" : "td");
     if (i === 0) td.setAttribute("scope", "row");
     td.textContent = c;
+    if (i === 0 && r.gpuPasses) td.append(passDetails(r.gpuPasses));
     if (i === 6) td.dataset.verdict = verdictClasses.get(r.verdict) ?? "";
     tr.append(td);
   });
   tbody.append(tr);
+}
+
+function passDetails({ statistic, ms }: GpuBreakdown) {
+  const detail = document.createElement("details");
+  detail.className = "bn-gpu-passes";
+  const summary = document.createElement("summary");
+  summary.textContent = statistic === "p95" ? mesures.gpuPassesP95 : mesures.gpuPassesMoyenne;
+  const list = document.createElement("dl");
+  for (const key of gpuPasses) {
+    const value = ms[key];
+    if (value === undefined) continue;
+    const label = document.createElement("dt"), duration = document.createElement("dd");
+    label.textContent = mesures.gpuPassNames[key];
+    duration.textContent = mesures.gpuDuree(value);
+    list.append(label, duration);
+  }
+  detail.append(summary, list);
+  return detail;
 }
 
 /* ───── Scène ───── */
@@ -370,8 +401,9 @@ function startGraphics() {
             jank: r.jankPercent,
             gpu: r.gpuP95Ms,
             scale: governorState().scale,
-            verdict: (r.gpuP95Ms ?? r.queueP95Ms) <= r.budgetMs ? mesures.tenu : mesures.tropLourd,
+            verdict: r.gpuP95Ms === null ? mesures.gpuNonMesure : r.gpuP95Ms <= r.budgetMs ? mesures.tenu : mesures.tropLourd,
             note: mesures.budgetPapier(r.queueP95Ms),
+            gpuPasses: r.gpuPassP95Ms ? { statistic: "p95", samples: r.gpuSamples, ms: r.gpuPassP95Ms } : undefined,
           });
         }
         status.textContent = mesures.testsTermines;

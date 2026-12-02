@@ -104,26 +104,74 @@ try {
   await q.locator(".cn-day.is-today .cn-ink path[data-id]").first().waitFor({ state: "visible" });
   assert.equal(await q.locator(".cn-paper-art").count(), 0);
   await fallback.close();
-  await p.goto(new URL("carnet-banc.html", base).href);
+  const bench = new URL("carnet-banc.html", base).href;
+  await p.goto(bench);
   await p.waitForFunction(() => window.__banc?.presse?.engine);
-  await p.locator("#run-paper").click();
-  await p.waitForFunction(
-    () =>
-      window.__banc.paper ||
-      (!document.querySelector("#run-paper").disabled && document.querySelector("#status").textContent),
-    null,
-    { timeout: 90000 },
+  const canTime = await p.evaluate(async () =>
+    (await navigator.gpu.requestAdapter({ powerPreference: "low-power" }))?.features.has("timestamp-query"),
   );
-  const report = await p.evaluate(() => window.__banc.paper);
-  assert.ok(report, await p.locator("#status").textContent());
-  console.log(JSON.stringify(report, null, 2));
+  const report = await measurePaper(p);
+  assert.equal(report.format, "carnet-papier/2");
   if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify(report, null, 2) + "\n");
   assert.ok(report.results.every((r) => r.triangles >= 1000 && r.samples >= 60));
-  assert.ok(
-    report.results.every((r) => (r.gpuP95Ms ?? r.queueP95Ms) <= r.budgetMs),
-    "Budget GPU de 8 ms dépassé",
-  );
+  if (canTime) {
+    for (const scene of report.results) {
+      assert.equal(scene.gpuSamples, scene.samples);
+      assert.ok(scene.gpuP95Ms <= scene.budgetMs, "Budget GPU de 8 ms dépassé");
+      assert.deepEqual(Object.keys(scene.gpuPassP95Ms), ["ink", "absorption", "decorations", "text", "composition"]);
+      assert.ok(Object.values(scene.gpuPassP95Ms).every(ms => Number.isFinite(ms) && ms >= 0 && ms <= scene.gpuP95Ms));
+    }
+    const reveal = p.getByText("Temps GPU par passe · p95", { exact: true }).first();
+    await reveal.press("Enter");
+    await p.getByText("Maillage d’encre", { exact: true }).first().waitFor();
+    await reveal.press("Enter");
+  }
+  await p.click("#run-all");
+  await p.waitForFunction(() => window.__banc.rows.length === 6 && !document.querySelector("#run-all").disabled);
+  const rows = await p.evaluate(() => window.__banc.rows);
+  if (canTime) {
+    const timed = rows.filter(r => r.gpuPasses);
+    assert.deepEqual(timed.map(r => r.test), ["Migration ×20", "Encre fraîche ×20 + papier éclairé"]);
+    for (const row of timed) {
+      assert.equal(row.gpuPasses.statistic, "mean");
+      assert.ok(row.gpuPasses.samples > 2);
+      assert.deepEqual(Object.keys(row.gpuPasses.ms), ["text", "composition"]);
+    }
+  }
+
+  const unmeasured = await browser.newContext({ reducedMotion: "reduce" });
+  await unmeasured.addInitScript(() => {
+    const request = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = function (options) {
+      return request.call(this, {
+        ...options,
+        requiredFeatures: [...(options?.requiredFeatures ?? [])].filter(feature => feature !== "timestamp-query"),
+      });
+    };
+  });
+  const noClock = await unmeasured.newPage();
+  await noClock.goto(bench);
+  const withoutGpuTimes = await measurePaper(noClock);
+  assert.equal(withoutGpuTimes.results.length, 1);
+  const [unmeasuredScene] = withoutGpuTimes.results;
+  assert.equal(unmeasuredScene.gpuSamples, 0);
+  assert.equal(unmeasuredScene.gpuP95Ms, null);
+  assert.equal(unmeasuredScene.gpuPassP95Ms, null);
+  assert.ok(unmeasuredScene.queueP95Ms > 0);
+  await noClock.getByText("GPU non mesuré", { exact: true }).waitFor();
+  await unmeasured.close();
   assert.deepEqual(errors, []);
+  console.log(`OK · ${report.results.length} scènes, p95 GPU ${report.results.map(r => r.gpuP95Ms ?? "indisponible").join(" / ")} ms, détail clavier, cadence et repli sans horodatage.`);
 } finally {
   await browser.close();
+}
+
+async function measurePaper(page) {
+  await page.waitForFunction(() => window.__banc?.presse?.engine);
+  const trigger = page.locator("#run-paper");
+  await trigger.click();
+  await page.waitForFunction(() => !document.querySelector("#run-paper").disabled, null, { timeout: 90000 });
+  const report = await page.evaluate(() => window.__banc.paper);
+  assert.ok(report, await page.locator("#status").textContent());
+  return report;
 }

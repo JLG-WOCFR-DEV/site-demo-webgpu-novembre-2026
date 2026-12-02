@@ -10,9 +10,10 @@
 #![cfg(target_arch = "wasm32")]
 
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use presse_rs::timing::FrameTimings;
 use presse_rs::{Frame, Renderer};
 use wasm_bindgen::prelude::*;
 
@@ -219,9 +220,14 @@ impl PresseWeb {
                 [l[4], l[5], l[6], l[7]]
             },
         };
-        self.renderer
-            .borrow_mut()
-            .render(&self.device, &self.queue, &view, size, &f);
+        self.renderer.borrow_mut().render(
+            &self.device,
+            &self.queue,
+            &view,
+            size,
+            &f,
+            self.timer.borrow_mut().as_mut().and_then(Timer::recording),
+        );
         self.queue.present(tex);
         self.frames.set(self.frames.get() + 1);
         Ok(true)
@@ -330,39 +336,52 @@ impl PresseWeb {
         }
         let mut timer = self.timer.borrow_mut();
         let t = timer.get_or_insert_with(|| Timer::new(&self.device));
-        self.renderer.borrow_mut().timing = Some(t.query.clone());
+        if t.phase != TimingPhase::Idle {
+            return false;
+        }
+        t.frame.reset();
+        t.phase = TimingPhase::Recording;
         true
     }
     #[wasm_bindgen(js_name=endTiming)]
-    pub async fn end_timing(&self) -> Result<f64, JsError> {
-        self.renderer.borrow_mut().timing = None;
-        let buffer = {
-            let t = self.timer.borrow();
-            let t = t.as_ref().ok_or_else(|| err("mesure inactive"))?;
+    pub async fn end_timing(&self) -> Result<Vec<f64>, JsError> {
+        let (buffer, len) = {
+            let mut timer = self.timer.borrow_mut();
+            let t = timer
+                .as_mut()
+                .filter(|t| t.phase == TimingPhase::Recording)
+                .ok_or_else(|| err("mesure inactive"))?;
+            let Some(count) = t.frame.query_count() else {
+                t.phase = TimingPhase::Idle;
+                return Ok(Vec::new());
+            };
+            t.phase = TimingPhase::Reading;
+            let len = u64::from(count) * 8;
             let mut e = self.device.create_command_encoder(&Default::default());
-            e.resolve_query_set(&t.query, 0..4, &t.result, 0);
-            e.copy_buffer_to_buffer(&t.result, 0, &t.read, 0, 32);
+            e.resolve_query_set(&t.frame.query, 0..count, &t.result, 0);
+            e.copy_buffer_to_buffer(&t.result, 0, &t.read, 0, len);
             self.queue.submit([e.finish()]);
-            t.read.clone()
+            (t.read.clone(), len)
         };
         let (send, recv) = futures_channel::oneshot::channel();
-        let sl = buffer.slice(..);
+        let sl = buffer.slice(..len);
         sl.map_async(wgpu::MapMode::Read, move |r| {
             let _ = send.send(r);
         });
-        recv.await.map_err(err)?.map_err(err)?;
-        let result = sl.get_mapped_range().map_err(err)?;
-        let ns: Vec<_> = result
-            .chunks_exact(8)
-            .map(|p| u64::from_le_bytes(p.try_into().unwrap()))
-            .collect();
-        drop(result);
+        let mapped = recv.await.map_err(err).and_then(|r| r.map_err(err));
+        let mut timer = self.timer.borrow_mut();
+        let t = timer
+            .as_mut()
+            .expect("chronomètre conservé pendant la lecture");
+        t.phase = TimingPhase::Idle;
+        mapped?;
+        let result = sl.get_mapped_range().map(|bytes| {
+            t.frame
+                .milliseconds(&bytes, self.queue.get_timestamp_period() as f64)
+                .to_vec()
+        });
         buffer.unmap();
-        Ok(
-            (ns[1].saturating_sub(ns[0]) + ns[3].saturating_sub(ns[2])) as f64
-                * self.queue.get_timestamp_period() as f64
-                / 1e6,
-        )
+        result.map_err(err)
     }
     /// Attend la fin du travail soumis sur cette file (mesure borne supérieure au GPU).
     #[wasm_bindgen(js_name=workDone)]
@@ -395,7 +414,7 @@ impl PaperPage {
             &tex.texture.create_view(&Default::default()),
             reraster,
             animate,
-            p.renderer.borrow().timing.as_ref(),
+            p.timer.borrow_mut().as_mut().and_then(Timer::recording),
         );
         p.queue.present(tex);
         Ok(true)
@@ -405,29 +424,40 @@ impl PaperPage {
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum TimingPhase {
+    Idle,
+    Recording,
+    Reading,
+}
+
 struct Timer {
-    query: wgpu::QuerySet,
+    frame: FrameTimings,
+    phase: TimingPhase,
     result: wgpu::Buffer,
     read: wgpu::Buffer,
 }
 impl Timer {
     fn new(d: &wgpu::Device) -> Self {
+        // Six pages visibles × (maillage + douze absorptions + décor), puis texte et composition.
+        const QUERIES: u32 = 256;
         let buffer = |usage| {
             d.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("chronomètre papier"),
-                size: 32,
+                size: u64::from(QUERIES) * 8,
                 usage,
                 mapped_at_creation: false,
             })
         };
         Self {
-            query: d.create_query_set(&wgpu::QuerySetDescriptor {
-                label: None,
-                ty: wgpu::QueryType::Timestamp,
-                count: 4,
-            }),
+            frame: FrameTimings::new(d, QUERIES),
+            phase: TimingPhase::Idle,
             result: buffer(wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC),
             read: buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST),
         }
+    }
+
+    fn recording(&mut self) -> Option<&mut FrameTimings> {
+        (self.phase == TimingPhase::Recording).then_some(&mut self.frame)
     }
 }
