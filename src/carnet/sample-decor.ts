@@ -40,14 +40,6 @@ export async function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
   const block = root.querySelector<HTMLElement>(`[data-block="day:${now}"]`);
   if (!block) return;
   const key = `day:${now}`;
-  await pages.ready(key);
-  const w = block.clientWidth || 600;
-  const br = block.getBoundingClientRect();
-  const rel = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return { x: r.left - br.left, y: r.top - br.top, w: r.width, h: r.height };
-  };
-  const rowText = (needle: string) => [...block.querySelectorAll(".cn-row:not(.cn-ghost) .cn-text")].find((t) => t.textContent?.includes(needle));
   // À côté du nom du jour : là, il ne cache ni une ligne ni un bouton, sur ordinateur comme sur téléphone.
   const nameSpot = (b: HTMLElement) => {
     const n = b.querySelector(".cn-dname");
@@ -55,7 +47,17 @@ export async function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
     const r = n?.getBoundingClientRect();
     return r ? { x: Math.min(b.clientWidth - 34, r.right - bb.left + 76), y: r.top - bb.top + r.height / 2 } : { x: b.clientWidth / 2, y: 24 };
   };
-  pages.mutate(key, (p) => {
+  const yesterday = `day:${addDays(now, -1)}`;
+  const yb = root.querySelector<HTMLElement>(`[data-block="${yesterday}"]`);
+  const previous = yb ? { ...nameSpot(yb), w: yb.clientWidth || block.clientWidth || 600 } : null;
+  const saved = await pages.mutateSaved(key, (p) => {
+    const w = block.clientWidth || 600;
+    const br = block.getBoundingClientRect();
+    const rel = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - br.left, y: r.top - br.top, w: r.width, h: r.height };
+    };
+    const rowText = (needle: string) => [...block.querySelectorAll(".cn-row:not(.cn-ghost) .cn-text")].find((t) => t.textContent?.includes(needle));
     // À côté du nom du jour, un autocollant de saison, un peu de travers.
     const at = nameSpot(block);
     p.addSticker(s1, season, at.x, at.y, w, -8, 0.78);
@@ -77,11 +79,12 @@ export async function seedDecor(root: HTMLElement, pages: Pages, now: Day) {
     // Un petit cœur à l'encre de l'atelier, dans la marge basse du jour.
     const ink = getComputedStyle(block).getPropertyValue("--accent").trim() || "#2c6a56";
     p.addStroke("encre", ink, 1.4, w - 64, Math.max(60, block.clientHeight - 34), w, new Float32Array(heart(11)));
+    return true;
   });
   // La veille : le second autocollant de saison.
-  const yb = root.querySelector<HTMLElement>(`[data-block="day:${addDays(now, -1)}"]`);
-  if (!yb) return;
-  const at = nameSpot(yb);
-  await pages.ready(`day:${addDays(now, -1)}`);
-  pages.mutate(`day:${addDays(now, -1)}`, (p) => p.addSticker(s2, season, at.x, at.y, yb.clientWidth || w, 9, 0.66));
+  if (!saved || !previous) return;
+  await pages.mutateSaved(yesterday, (p) => {
+    p.addSticker(s2, season, previous.x, previous.y, previous.w, 9, 0.66);
+    return true;
+  });
 }

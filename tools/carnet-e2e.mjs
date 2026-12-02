@@ -651,20 +651,20 @@ await step("carnet vidé : trois lignes pour démarrer, écartées pour de bon",
 
 await step("exemple décoré : autocollants, surligneur, dessin, suivis et humeurs", async () => {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 } });
-  const q = await c.newPage();
-  await q.goto(url);
-  await q.waitForFunction(() => window.__carnet?.core);
-  await q.waitForFunction(() => document.querySelectorAll("#spread .cn-sticker").length >= 2);
-  const r = await q.evaluate(() => {
-    const t = window.__carnet.ctx.now;
-    const items = window.__carnet.decor.items(`day:${t}`);
-    const month = t.slice(0, 7);
-    const trk = window.__carnet.core.trackers(month).map((x) => x.count);
-    return { stickers: items.filter((i) => i.type === "sticker").length, strokes: items.map((i) => i.type === "stroke" && i.tool).filter(Boolean).sort() };
-  });
-  ok(r.stickers >= 2, `autocollants du jour : ${r.stickers}`);
-  eq(r.strokes, ["encre", "surligneur"], "traits du jour");
-  await c.close();
+  try {
+    const q = await c.newPage();
+    await q.goto(url);
+    await q.waitForFunction(() => window.__carnet?.core);
+    const today = await q.evaluate(() => window.__carnet.ctx.now);
+    const stickers = q.locator(`[data-block="day:${today}"] .cn-sticker`);
+    await stickers.nth(1).waitFor();
+    const strokes = await q.evaluate(day => window.__carnet.decor.items(`day:${day}`)
+      .filter(i => i.type === "stroke").map(i => i.tool).sort(), today);
+    eq(strokes, ["encre", "surligneur"], "traits du jour");
+    await q.reload();
+    await stickers.nth(1).waitFor();
+    eq(await stickers.count(), 2, "autocollants conservés à la réouverture");
+  } finally { await c.close(); }
 });
 
 await step("thème du mois : page de garde, intention, choix gardé, la semaine prend le mois du jeudi", async () => {
