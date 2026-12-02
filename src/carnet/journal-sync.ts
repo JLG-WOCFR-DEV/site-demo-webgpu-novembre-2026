@@ -2,7 +2,7 @@ import { createCore, createPage, type Core, type PageCore } from "./core.ts";
 import { restore } from "./backup.ts";
 import { getMedia, mediaAvailable, restoreMedia } from "./media.ts";
 import { maintainJournal, sameBytes, type JournalRelay } from "./journal-maintenance.ts";
-import type { JournalUpdate, Store } from "./store.ts";
+import type { JournalUpdate, SnapshotPacket, Store } from "./store.ts";
 import { appareils } from "./textes.ts";
 import type { Journal } from "./vault/vault.js";
 
@@ -133,10 +133,60 @@ function updates(pairs: [string, Uint8Array][]): JournalUpdate[] {
   return pairs.map(([doc, bytes]) => ({ doc, bytes }));
 }
 
-async function groups(relay: JournalRelay, prefix: string) {
+type JournalReader = Pick<JournalRelay, "get" | "list">;
+
+async function groups(relay: JournalReader, prefix: string) {
   const listing: Record<string, string[]> = {};
   for (const stream of await relay.list(prefix)) listing[stream] = await relay.list(prefix + stream + "/");
   return listing;
+}
+
+async function readMetas(relay: JournalReader, journal: Journal) {
+  for (const [stream, ns] of Object.entries(await groups(relay, "meta/"))) {
+    for (const seq of ns) {
+      const path = `meta/${stream}/${seq}`;
+      const bytes = await relay.get(path);
+      if (bytes) journal.meta(path, bytes);
+    }
+  }
+}
+
+/** Relit le relais dans un carnet vierge, indépendamment des écritures locales de l’opérateur. */
+export async function prepareRotationPacket(relay: JournalReader, journal: Journal, chain: Uint8Array, generation: string) {
+  const stage = new StagedBook(await createCore());
+  try {
+    const listing = JSON.stringify(await groups(relay, "log/"));
+    await readMetas(relay, journal);
+    journal.plan(listing);
+    for (const path of JSON.parse(journal.snapshots()) as string[]) {
+      if (!journal.needsFrozenSnapshot(path)) continue;
+      const bytes = await relay.get(path);
+      const docs = bytes && journal.frozenSnapshot(path, bytes);
+      if (docs) stage.apply(updates(docs));
+    }
+    const plan = JSON.parse(journal.plan(listing)) as Plan;
+    if (plan.gaps) throw Error(appareils.journalTrou);
+    for (const path of plan.paths) {
+      const bytes = await relay.get(path);
+      if (!bytes) throw Error(appareils.journalEntreeAbsente);
+      stage.apply(updates(journal.read(path, bytes)));
+    }
+    const pending = stage.pending();
+    journal.confirm(JSON.stringify(pending));
+    if (pending.length || !stage.core.writable() || journal.newerSchema(stage.core.supportedSchema())) {
+      throw Error(appareils.journalCarnetIncomplet);
+    }
+    const [cutoff, [[path, body], [, meta]]] = journal.rotationPacket(
+      chain, stage.states(), stage.core.schema(), BigInt(Date.now()), crypto.getRandomValues(new Uint8Array(96)),
+    ) as [string, SnapshotPacket];
+    if (body.length > 64 * 1024 * 1024 || meta.length > 1024 * 1024) throw Error(appareils.journalInstantaneTaille);
+    const header = new TextEncoder().encode(`${generation}\n${path.slice(5)}\n${meta.length}\n\n`);
+    const payload = new Uint8Array(header.length + meta.length + body.length);
+    payload.set(header);
+    payload.set(meta, header.length);
+    payload.set(body, header.length + meta.length);
+    return { cutoff: JSON.parse(cutoff) as [string, string][], payload };
+  } finally { stage.free(); }
 }
 
 /** Un tour complet sur un carnet lié. L'appelant tient le verrou d'envoyeur. */
@@ -175,13 +225,7 @@ export async function runJournal(
       durable = bytes;
     };
 
-    for (const [stream, ns] of Object.entries(await groups(relay, "meta/"))) {
-      for (const seq of ns) {
-        const path = `meta/${stream}/${seq}`;
-        const bytes = await relay.get(path);
-        if (bytes) journal.meta(path, bytes);
-      }
-    }
+    await readMetas(relay, journal);
     const writable = stage.core.writable() && !journal.newerSchema(stage.core.supportedSchema());
     let problem: unknown;
     if (writable) {

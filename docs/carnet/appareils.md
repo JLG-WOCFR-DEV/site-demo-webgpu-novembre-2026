@@ -55,9 +55,11 @@ Mettre à jour le relais et les appareils, puis exporter une sauvegarde indépen
 
 Le navigateur et le bureau publient des instantanés chiffrés quand le journal atteint 256 lots ou 1 Mio depuis le dernier instantané vérifié. Un carnet utilisé sur le web effectue cet entretien pendant les échanges au premier plan. Depuis une base reliée et synchronisée, `carnet-desktop --sync-snapshot` demande une publication immédiate. Les clients retirent les anciennes entrées couvertes par deux instantanés vérifiés d’au moins sept jours. Un appareil neuf ou resté hors ligne peut repartir de ces instantanés tout en conservant ses écritures locales.
 
-## Renouveler la clé depuis le bureau
+## Renouveler la clé du carnet
 
-Sur un carnet déjà basculé vers P6, lancer `carnet-desktop --sync-rotate` depuis un bureau relié. Fournir sur l’entrée standard la clé de récupération, puis la nouvelle phrase sur une deuxième ligne. Le relais compare les dernières écritures avant de couper les anciens accès. Une fois la coupure effective, il attend la publication du nouvel instantané.
+Sur un carnet déjà basculé vers P6, ouvrir **Sauvegardes → Renouveler la clé** dans un navigateur relié. Saisir la clé de récupération et choisir une nouvelle phrase. **Couper les anciens accès** lance le renouvellement. Après une coupure, **Reprendre la rotation** permet de finir avec la clé de récupération.
+
+Sur le bureau, lancer `carnet-desktop --sync-rotate` depuis un appareil relié. Fournir sur l’entrée standard la clé de récupération, puis la nouvelle phrase sur une deuxième ligne. Le relais compare les dernières écritures avant de couper les anciens accès. Une fois la coupure effective, il attend la publication du nouvel instantané.
 
 Après une interruption, lancer `carnet-desktop --sync-resume-rotation` avec la clé de récupération sur l’entrée standard. Les autres bureaux rouvrent le coffre avec `carnet-desktop --sync-unlock` et la nouvelle phrase, puis synchronisent normalement. `--sync-unlock-recover` accepte la clé de récupération.
 

@@ -42,7 +42,7 @@ import { hourOf, LIGHT_OFF, lightChanged, paperLight, type PaperLight } from "./
 import { paperSounds } from "./paper-sounds.ts";
 import { addGratitude, dailyQuestions, nextQuestionBoundary, promptsOn, setPromptsOn } from "./prompts.ts";
 import { MOODS, setYearMode } from "./mood.ts";
-import { askPhrase, isSealed, openBackup, reopenVault, sealBackup } from "./vault-ui.ts";
+import { askPhrase, isSealed, openBackup, reopenVault, rotateVault, sealBackup } from "./vault-ui.ts";
 import { createTemplatedCollection } from "./templates.ts";
 import { setTrackerStyle } from "./trackers.ts";
 import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
@@ -1775,9 +1775,10 @@ async function exchangeDevices(manual = false) {
   )
     return;
   exchanging = true;
+  let deviceSync: typeof import("./device-sync.ts") | undefined;
   try {
-    const { exchange } = await import("./device-sync.ts");
-    const count = await exchange(
+    deviceSync = await import("./device-sync.ts");
+    const count = await deviceSync.exchange(
       async () => {
         await store.flush();
         return makeBackup(true, true);
@@ -1806,7 +1807,7 @@ async function exchangeDevices(manual = false) {
     if (count) syncStatus += appareils.recu;
     if (manual || count) toast(syncStatus);
   } catch (e) {
-    if (e instanceof Error && e.name === "JournalUnlockRequired") vaultLocked = true;
+    if (deviceSync && e instanceof deviceSync.JournalUnlockRequired) vaultLocked = !e.pending;
     syncStatus = navigator.onLine ? (e instanceof Error ? e.message : String(e)) : appareils.horsLigne;
     if (manual) toast(syncStatus);
   } finally {
@@ -1877,6 +1878,13 @@ async function openBackupPanel(anchor: HTMLElement) {
       if (!book) throw Error(appareils.relierDabord);
       if (!(await reopenVault(anchor, (secret, recovery) => d.reopenDevice(store, book, secret, recovery)))) return;
       vaultLocked = false;
+    }
+    if (action === "rotate" || action === "resume") {
+      const book = d.linkedId();
+      if (!book) throw Error(appareils.relierDabord);
+      if (!(await rotateVault(anchor, action, (recovery, phrase) => d.manageRotation(store, book, recovery, phrase)))) return;
+      vaultLocked = false;
+      toast(appareils.rotationTerminee);
     }
     if (action === "share") {
       const collection = ctx.view === "collections" ? ctx.col : null;
@@ -1964,7 +1972,14 @@ async function openBackupPanel(anchor: HTMLElement) {
     }
     panel.append(button);
   }
+  let rotationButton: HTMLButtonElement | undefined;
   if (linked) {
+    rotationButton = btn(appareils.rotationRenouveler, () => {
+      const action = rotationButton?.value;
+      if (action) void devices(action).catch(e => toast(String(e)));
+    });
+    rotationButton.hidden = true;
+    panel.append(rotationButton);
     const status=p("cn-wx-intro",navigator.onLine ? syncStatus || appareils.appareilRelie : appareils.horsLigne);
     status.id="cn-devices-status";
     status.setAttribute("role","status");
@@ -2027,6 +2042,22 @@ async function openBackupPanel(anchor: HTMLElement) {
   }
   addEventListener("pointerdown", onDown, true);
   addEventListener("keydown", onKey, true);
+  if (rotationButton && !readOnly && !isSample()) {
+    const button = rotationButton;
+    void import("./device-sync.ts").then(async d => {
+      const book = d.linkedId();
+      const action = book && await d.rotationAction(store, book);
+      if (!action || !panel.isConnected || d.linkedId() !== book) return;
+      if (action === "reopen") {
+        const reopen = panel.querySelector<HTMLElement>("#cn-reopen-vault")!;
+        reopen.hidden = false;
+        return;
+      }
+      button.value = action;
+      button.textContent = action === "resume" ? appareils.rotationReprendre : appareils.rotationRenouveler;
+      button.hidden = false;
+    }).catch(() => undefined);
+  }
 }
 $("#cn-versions").addEventListener("click", (ev) => void openBackupPanel(ev.currentTarget as HTMLElement));
 

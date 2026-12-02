@@ -62,8 +62,12 @@ impl RootKey {
         hkdf(&self.auth, b"", "carnet/v1/relay-token")
     }
     pub fn relay_verifier(&self) -> [u8; 32] {
-        Sha256::digest(self.relay_token()).into()
+        token_verifier(&self.relay_token())
     }
+}
+
+pub fn token_verifier(token: &[u8; 32]) -> [u8; 32] {
+    Sha256::digest(token).into()
 }
 
 /// Identifiant opaque d'un média (§ 7) : `HMAC-SHA256(K_name de la **première** version, "media:" ‖ sha256 brut)[0..16]`.

@@ -1,4 +1,4 @@
-use crate::{array, err, packed_version, Given};
+use crate::{array, err, unpack_keyring, Given};
 use carnet_sync::{
     codec::{Covers, Docs},
     device::{
@@ -7,7 +7,7 @@ use carnet_sync::{
         SNAPSHOT_BYTES, SNAPSHOT_DELAY_MS, SNAPSHOT_ENTRIES, SNAPSHOT_MIN_AGE_MS,
     },
     envelope::{self, Kind},
-    keys::{media_id, Id, RootKey},
+    keys::{media_id, Id},
     store::Put,
 };
 use js_sys::{Array, Uint8Array};
@@ -101,12 +101,7 @@ impl Journal {
     #[wasm_bindgen(constructor)]
     pub fn new(nb: &[u8], root: &[u8], saved: &[u8], random: &[u8]) -> Result<Journal, JsError> {
         let id = array(nb)?;
-        let version = packed_version(root)?;
-        let keys = root
-            .chunks_exact(32)
-            .zip((1..=version).rev())
-            .map(|(key, n)| Ok(RootKey::from_bytes(&id, n, array(key)?)))
-            .collect::<Result<Vec<_>, JsError>>()?;
+        let keys = unpack_keyring(&id, root)?;
         let device = if saved.is_empty() {
             Device::new(id, keys, &mut entropy(random)?)
         } else {
@@ -263,6 +258,78 @@ impl Journal {
         verify_snapshot_documents(&docs).ok()?;
         self.device.adopt(&meta.covers);
         Some(docs_array(docs))
+    }
+
+    #[wasm_bindgen(js_name = frozenSnapshot)]
+    pub fn frozen_snapshot(&mut self, path: &str, bytes: &[u8]) -> Option<Array> {
+        if !self.needs_frozen_snapshot(path) {
+            return None;
+        }
+        self.snapshot(path, bytes)
+    }
+
+    #[wasm_bindgen(js_name = needsFrozenSnapshot)]
+    pub fn needs_frozen_snapshot(&self, path: &str) -> bool {
+        self.metas.get(path).is_some_and(|meta| {
+            meta.key_version
+                == self.device.keys[0]
+                    .version
+                    .max(self.device.max_version_seen)
+                && dominates(&self.listed, &meta.covers)
+                && !dominates(&self.device.covers(), &meta.covers)
+        })
+    }
+
+    #[wasm_bindgen(js_name = rotationPacket)]
+    pub fn rotation_packet(
+        &self,
+        roots: &[u8],
+        states: Array,
+        schema: u32,
+        now: u64,
+        random: &[u8],
+    ) -> Result<Array, JsError> {
+        let covers = self.device.covers();
+        if random.len() < 96
+            || self.withheld
+            || self.device.has_outgoing()
+            || !dominates(&covers, &self.listed)
+            || !dominates(&self.listed, &covers)
+        {
+            return Err(err("journal figé incomplet"));
+        }
+        let keys = unpack_keyring(&self.device.nb, roots)?;
+        if keys.len() != self.device.keys.len() + 1
+            || !self
+                .device
+                .keys
+                .iter()
+                .zip(&keys[1..])
+                .all(|(old, next)| old.bytes() == next.bytes())
+        {
+            return Err(err("trousseau de rotation invalide"));
+        }
+        let mut rng = entropy(random)?;
+        let previous = self.device.keys[0].version;
+        let mut next = Device::new(self.device.nb, keys, &mut rng);
+        next.adopt(&covers);
+        let pair = next
+            .verified_rotation_snapshot(&parse_docs(states)?, schema, now, previous, &mut rng)
+            .map_err(err)?;
+        let root = next.paths().root();
+        let cutoff: Vec<_> = covers
+            .iter()
+            .filter(|(_, n)| **n > 0)
+            .map(|(stream, n)| (hex(stream), format!("{n:016x}")))
+            .collect();
+        let result = Array::new();
+        result.push(&JsValue::from_str(&json!(cutoff).to_string()));
+        result.push(&docs_array(
+            pair.into_iter()
+                .map(|(path, bytes)| (path[root.len()..].to_string(), bytes))
+                .collect(),
+        ));
+        Ok(result)
     }
 
     #[wasm_bindgen(js_name = rotationBase)]

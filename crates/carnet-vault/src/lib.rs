@@ -109,14 +109,7 @@ pub fn unlock_keyring(
     generation: &str,
     version: u32,
 ) -> Result<Vec<u8>, JsError> {
-    let b = Keybox::decode(bytes).map_err(err)?;
-    if b.nb != array(nb)?
-        || b.kdf != KDF_P1.id
-        || Some(b.gen) != unseq(generation)
-        || !b.versions.iter().map(|v| v.version).eq(1..=version)
-    {
-        return Err(err("coffre incompatible"));
-    }
+    let b = checked_keybox(nb, bytes, generation, version)?;
     let opened = if recover {
         b.open_with_recovery(&keys::recovery_parse(secret).map_err(err)?)
     } else {
@@ -126,11 +119,72 @@ pub fn unlock_keyring(
     Ok(opened.keys.iter().flat_map(|key| *key.bytes()).collect())
 }
 
+fn checked_keybox(
+    nb: &[u8],
+    bytes: &[u8],
+    generation: &str,
+    version: u32,
+) -> Result<Keybox, JsError> {
+    let b = Keybox::decode(bytes).map_err(err)?;
+    if b.nb != array(nb)?
+        || b.kdf != KDF_P1.id
+        || Some(b.gen) != unseq(generation)
+        || !b.versions.iter().map(|v| v.version).eq(1..=version)
+    {
+        return Err(err("coffre incompatible"));
+    }
+    Ok(b)
+}
+
+#[wasm_bindgen(js_name = rotateKeybox)]
+pub fn rotate_keybox(
+    nb: &[u8],
+    raw: &[u8],
+    generation: &str,
+    version: u32,
+    recovery: &str,
+    phrase: &str,
+    random: &[u8],
+) -> Result<String, JsError> {
+    if keys::phrase_bits(phrase) < 60. || random.len() < 128 {
+        return Err(err("phrase ou aléa insuffisant"));
+    }
+    let mut b = checked_keybox(nb, raw, generation, version)?;
+    if b.gen == u64::MAX || version == u32::MAX {
+        return Err(err("génération du coffre épuisée"));
+    }
+    let code = keys::recovery_parse(recovery).map_err(err)?;
+    let opened = b.open_with_recovery(&code).map_err(err)?;
+    if b.open_with_phrase(phrase).is_ok() {
+        return Err(err(
+            "Choisis une phrase différente de celle du coffre courant.",
+        ));
+    }
+    let (keys, token) = b
+        .rotate(&opened.keys, phrase, &code, None, &mut Given(random, 0))
+        .map_err(err)?;
+    Ok(json!({
+        "expected": generation, "generation": format!("{:016x}", b.gen), "version": keys[0].version,
+        "data": hex(&keys[0].relay_verifier()), "box": hex(&keys::token_verifier(&token)),
+        "params": hex(&b.encode_params()), "keybox": hex(&b.encode()),
+    })
+    .to_string())
+}
+
 fn packed_version(roots: &[u8]) -> Result<u32, JsError> {
     if roots.is_empty() || roots.len() % 32 != 0 {
         return Err(err("trousseau invalide"));
     }
     u32::try_from(roots.len() / 32).map_err(err)
+}
+
+fn unpack_keyring(id: &[u8; 16], roots: &[u8]) -> Result<Vec<RootKey>, JsError> {
+    let version = packed_version(roots)?;
+    roots
+        .chunks_exact(32)
+        .zip((1..=version).rev())
+        .map(|(key, n)| Ok(RootKey::from_bytes(id, n, array(key)?)))
+        .collect()
 }
 
 #[wasm_bindgen(js_name = dataToken)]

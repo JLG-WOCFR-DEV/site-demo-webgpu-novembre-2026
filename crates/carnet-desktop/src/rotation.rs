@@ -14,7 +14,6 @@ use carnet_sync::{
 };
 use serde::Deserialize;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use std::path::Path;
 
 #[derive(Deserialize)]
@@ -274,7 +273,7 @@ pub fn start(path: &Path, recovery: &str, phrase: &str) -> Result<()> {
         .collect();
     let operation = json!({
         "expected": state.generation, "generation": generation, "version": next[0].version,
-        "data": hex(&next[0].relay_verifier()), "box": hex(&Sha256::digest(box_token)),
+        "data": hex(&next[0].relay_verifier()), "box": hex(&keys::token_verifier(&box_token)),
         "params": hex(&current.encode_params()), "keybox": hex(&current.encode()),
         "cutoff": cutoff, "reserve": reserve,
     });

@@ -10,9 +10,11 @@ export const journal_acknowledge: (a: number, b: number, c: number, d: number, e
 export const journal_confirm: (a: number, b: number, c: number) => [number, number, number, number];
 export const journal_covered: (a: number, b: number, c: number) => number;
 export const journal_encode: (a: number) => [number, number];
+export const journal_frozenSnapshot: (a: number, b: number, c: number, d: number, e: number) => any;
 export const journal_hasOutgoing: (a: number) => number;
 export const journal_mediaPath: (a: number, b: number, c: number) => [number, number, number, number];
 export const journal_meta: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const journal_needsFrozenSnapshot: (a: number, b: number, c: number) => number;
 export const journal_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
 export const journal_newerSchema: (a: number, b: number) => number;
 export const journal_openMedia: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
@@ -24,6 +26,7 @@ export const journal_read: (a: number, b: number, c: number, d: number, e: numbe
 export const journal_reconcile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const journal_reserveSnapshotAfter: (a: number, b: number, c: number) => [number, number];
 export const journal_rotationBase: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+export const journal_rotationPacket: (a: number, b: number, c: number, d: any, e: number, f: bigint, g: number, h: number) => [number, number, number];
 export const journal_sealMedia: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
 export const journal_snapshot: (a: number, b: number, c: number, d: number, e: number) => any;
 export const journal_snapshotPacket: (a: number, b: any, c: number, d: bigint, e: number, f: number) => [number, number, number];
@@ -38,6 +41,7 @@ export const journal_withheld: (a: number) => number;
 export const openBackup: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const phraseBits: (a: number, b: number) => number;
 export const recoveryToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const rotateKeybox: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
 export const sealBackup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const syncArchive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
 export const unlockKeyring: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];

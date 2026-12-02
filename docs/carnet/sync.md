@@ -347,6 +347,7 @@ peut supprimer, pas détruire.
 | 19 | Publication et troncature : seuil, perte d’accusé, âge des preuves, retrait atomique et reprise | ✓ relais local, entretien depuis le bureau et depuis le navigateur seul |
 | 20 | Rotation au bureau avec journal concurrent, coupure, perte d’accusé, reprise locale et deux renouvellements successifs | ✓ relais local et SQLite |
 | 21 | Réouverture après deux rotations, rejet d’un instantané altéré, saisies hors ligne et photos, arrivée d’un nouveau navigateur | ✓ relais local, Chromium et IndexedDB |
+| 22 | Retrait depuis Sauvegardes, réponse de la coupure perdue, reprise après rechargement et lecture sur le bureau | ✓ relais local, navigateur et bureau |
 
 ## 12. Questions restantes
 
@@ -434,7 +435,7 @@ vérifie ces preuves et retient deux instantanés âgés d’au moins sept jours
 visible de chaque flux. Les contenus retirés rejoignent la corbeille pendant trente jours et leurs numéros
 restent réservés ensuite. Un nouvel appareil web ou bureau repart d’un instantané encore vérifiable.
 
-Au bureau, une rotation commence par vérifier que le journal courant est complet et que l’instantané tiendra sur
+Dans le navigateur et au bureau, une rotation commence par vérifier que le journal courant est complet et que l’instantané tiendra sur
 le relais. Celui-ci compare les têtes au moment où il change les vérificateurs. Une écriture arrivée entre-temps
 fait reprendre la préparation. Une fois la barrière posée, le relais refuse l’ancien jeton et fige les écritures
 jusqu’à la publication atomique du corps et de la fiche de rotation. Cet état survit au départ de l’opérateur.
@@ -447,6 +448,5 @@ Les médias gardent leur identifiant et restent lisibles avec le trousseau.
 
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
-| Retrait depuis l’interface | Raccorder le lancement et la reprise de la rotation aux réglages des appareils. |
 | Déploiement P6 | P13 reste le défaut pour les carnets sans bascule administrative. La mise à jour du relais et des clients précède la bascule d’un carnet. Les archives figées restent disponibles aux appareils qui rejoignent le carnet. |
 | Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |

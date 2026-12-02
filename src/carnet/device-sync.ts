@@ -38,6 +38,7 @@ function save(state: Link) {
   localStorage.setItem(storageKey, JSON.stringify(state));
 }
 export const linkedId = () => current()?.id;
+export type RotationAction = "rotate" | "resume" | "reopen";
 const lock = <T>(fn: () => Promise<T>) =>
   navigator.locks.request("carnet:sync", fn);
 async function request(
@@ -135,7 +136,7 @@ async function openKeyring(v: Vault, id: string, rotation: Rotation, secret: str
 async function installKeyring(store: Store, link: Link, rotation: Rotation, vault: Vault, chain: Uint8Array, joining = false) {
   const previous = await store.rotationKeys(link.id) ?? bytes(link.root);
   const start = chain.length - previous.length;
-  if (start < 0 || !previous.every((value, i) => value === chain[start + i])) throw Error(appareils.rotationAutreCoffre);
+  if (!sameChain(previous, chain)) throw Error(appareils.rotationAutreCoffre);
   if (!start) {
     if (joining) save({ ...link, journal: true });
     return;
@@ -251,11 +252,7 @@ async function prepareJournal(ctx: Session, options: JournalOptions): Promise<nu
 async function exchangeJournalLocked({ link, vault, nb, chain, token }: Session, { store, onMedia }: JournalOptions) {
   const { runJournal } = await import("./journal-sync.ts");
   return runJournal(store, {
-    list: prefix => list(link.id, prefix, token),
-    get: async path => {
-      const reply = await request(link.id, path, token, "GET", undefined, [404]);
-      return reply.status === 404 ? null : new Uint8Array(await reply.arrayBuffer());
-    },
+    ...journalReader(link.id, token),
     put: async (path, body) => {
       const reply = await request(link.id, path, token, "PUT", body, [412]);
       if (reply.status === 201) return null;
@@ -264,6 +261,95 @@ async function exchangeJournalLocked({ link, vault, nb, chain, token }: Session,
     },
     maintain: operation => request(link.id, "maintenance", token, "POST", JSON.stringify(operation), [400, 404, 409]),
   }, state => new vault.Journal(nb, chain, state, random(32)), onMedia);
+}
+
+function journalReader(id: string, token: string) {
+  return {
+    list: (prefix: string) => list(id, prefix, token),
+    get: async (path: string) => {
+      const reply = await request(id, path, token, "GET", undefined, [404]);
+      return reply.status === 404 ? null : new Uint8Array(await reply.arrayBuffer());
+    },
+  };
+}
+
+export async function rotationAction(store: Store, book: string): Promise<RotationAction | null> {
+  const link = current();
+  if (link?.id !== book) return null;
+  const state = await rotationStatus(book);
+  const version = ((await store.rotationKeys(book))?.length ?? 32) / 32;
+  if (state.version > version) return state.phase === "pending" ? "resume" : "reopen";
+  return link.journal && state.phase === "ready" && state.version === version ? "rotate" : null;
+}
+
+type RotationProposal = { generation: string; version: number; keybox: string; expected: string; data: string; box: string; params: string };
+
+async function rotationPacket({ link, nb, vault }: Session, admin: string, chain: Uint8Array, generation: string) {
+  const { prepareRotationPacket } = await import("./journal-sync.ts");
+  const old = new vault.Journal(nb, chain.subarray(32), new Uint8Array(), random(32));
+  try { return await prepareRotationPacket(journalReader(link.id, admin), old, chain, generation); }
+  finally { old.free(); }
+}
+
+async function rotationRequest(id: string, admin: string, method: "POST" | "PUT", payload: string | Uint8Array) {
+  try { return await request(id, "rotation", admin, method, payload, [400, 403, 404, 409, 507]); }
+  catch (error) { throw Error(appareils.rotationReessayer, { cause: error }); }
+}
+
+async function completeRotation(store: Store, ctx: Session, state: Rotation, admin: string, recovery: string) {
+  const { link, vault, nb } = ctx;
+  const raw = await journalReader(link.id, admin).get(`keybox/${state.generation}`);
+  if (!raw) throw Error(appareils.journalReponse);
+  const chain = vault.unlockKeyring(nb, raw, recovery, true, state.generation, state.version);
+  if (!sameChain(ctx.chain, chain)) throw Error(appareils.rotationAutreCoffre);
+  if (state.phase === "pending") {
+    const { payload } = await rotationPacket(ctx, admin, chain, state.generation);
+    const reply = await rotationRequest(link.id, admin, "PUT", payload);
+    if (reply.status !== 204 && reply.status !== 409) throw Error(appareils.rotationReessayer);
+    const published = await rotationStatus(link.id);
+    if (published.phase !== "ready" || published.generation !== state.generation) throw Error(appareils.rotationReessayer);
+    state = published;
+  }
+  await installKeyring(store, link, state, vault, chain);
+}
+
+function sameChain(previous: Uint8Array, chain: Uint8Array) {
+  const start = chain.length - previous.length;
+  return start >= 0 && previous.every((value, i) => value === chain[start + i]);
+}
+
+export async function manageRotation(store: Store, book: string, recovery: string, phrase?: string) {
+  return lock(async () => {
+    const link = current();
+    if (link?.id !== book) throw Error(appareils.rotationLienModifie);
+    const ctx = await session(link, store);
+    const { nb, vault, version } = ctx;
+    const state = await rotationStatus(book);
+    const admin = vault.recoveryToken(nb, recovery);
+    if (phrase === undefined) {
+      if (state.version === 1) throw Error(appareils.rotationAucune);
+      await completeRotation(store, ctx, state, admin, recovery);
+      return;
+    }
+    if (state.phase !== "ready") throw Error(appareils.rotationReessayer);
+    if (state.version !== version) throw new JournalUnlockRequired(false);
+    const raw = await journalReader(book, admin).get(`keybox/${state.generation}`);
+    if (!raw) throw Error(appareils.journalReponse);
+    const proposal = JSON.parse(vault.rotateKeybox(nb, raw, state.generation, version, recovery, phrase, random(128))) as RotationProposal;
+    const chain = vault.unlockKeyring(nb, bytes(proposal.keybox), recovery, true, proposal.generation, proposal.version);
+    if (!sameChain(ctx.chain, chain)) throw Error(appareils.rotationAutreCoffre);
+    if (await prepareJournal(ctx, { store }) === null) throw Error(appareils.rotationJournalRequis);
+    await exchangeJournalLocked(ctx, { store });
+    const { cutoff, reserve } = await rotationPacket(ctx, admin, chain, proposal.generation)
+      .then(({ cutoff, payload }) => ({ cutoff, reserve: payload.length }));
+    const reply = await rotationRequest(book, admin, "POST", JSON.stringify({ ...proposal, cutoff, reserve }));
+    if (reply.status === 409) throw Error(appareils.rotationJournalAvance);
+    if (reply.status === 507) throw Error(appareils.rotationEspace);
+    if (reply.status !== 204) throw Error(appareils.rotationReessayer);
+    const opened = await rotationStatus(book);
+    if (opened.generation !== proposal.generation) throw Error(appareils.rotationReessayer);
+    await completeRotation(store, ctx, opened, admin, recovery);
+  });
 }
 
 export async function exchangeJournal(store: Store, onMedia?: (sha: string) => void) {

@@ -8,9 +8,11 @@ export class Journal {
     confirm(pending: string): string;
     covered(receipt: string): boolean;
     encode(): Uint8Array;
+    frozenSnapshot(path: string, bytes: Uint8Array | number[]): Array<any> | undefined;
     hasOutgoing(): boolean;
     mediaPath(sha: Uint8Array | number[]): string;
     meta(path: string, bytes: Uint8Array | number[]): void;
+    needsFrozenSnapshot(path: string): boolean;
     constructor(nb: Uint8Array | number[], root: Uint8Array | number[], saved: Uint8Array | number[], random: Uint8Array | number[]);
     newerSchema(schema: number): boolean;
     openMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[]): Uint8Array;
@@ -22,6 +24,7 @@ export class Journal {
     reconcile(own: string, random: Uint8Array | number[]): void;
     reserveSnapshotAfter(last?: string | null): void;
     rotationBase(path: string, meta: Uint8Array | number[], body: Uint8Array | number[]): Array<any>;
+    rotationPacket(roots: Uint8Array | number[], states: Array<any>, schema: number, now: bigint, random: Uint8Array | number[]): Array<any>;
     sealMedia(sha: Uint8Array | number[], bytes: Uint8Array | number[], random: Uint8Array | number[]): Uint8Array;
     snapshotPacket(states: Array<any>, schema: number, now: bigint, random: Uint8Array | number[]): Array<any>;
     snapshotPolicy(): string;
@@ -55,6 +58,8 @@ export function phraseBits(p: string): number;
 
 export function recoveryToken(nb: Uint8Array | number[], secret: string): string;
 
+export function rotateKeybox(nb: Uint8Array | number[], raw: Uint8Array | number[], generation: string, version: number, recovery: string, phrase: string, random: Uint8Array | number[]): string;
+
 /**
  * Chiffre une sauvegarde `.carnet` (zip) avec une phrase. `random` : au moins 40 octets aléatoires.
  */
@@ -79,9 +84,11 @@ export interface InitOutput {
     readonly journal_confirm: (a: number, b: number, c: number) => [number, number, number, number];
     readonly journal_covered: (a: number, b: number, c: number) => number;
     readonly journal_encode: (a: number) => [number, number];
+    readonly journal_frozenSnapshot: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly journal_hasOutgoing: (a: number) => number;
     readonly journal_mediaPath: (a: number, b: number, c: number) => [number, number, number, number];
     readonly journal_meta: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly journal_needsFrozenSnapshot: (a: number, b: number, c: number) => number;
     readonly journal_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly journal_newerSchema: (a: number, b: number) => number;
     readonly journal_openMedia: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
@@ -93,6 +100,7 @@ export interface InitOutput {
     readonly journal_reconcile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly journal_reserveSnapshotAfter: (a: number, b: number, c: number) => [number, number];
     readonly journal_rotationBase: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly journal_rotationPacket: (a: number, b: number, c: number, d: any, e: number, f: bigint, g: number, h: number) => [number, number, number];
     readonly journal_sealMedia: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly journal_snapshot: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly journal_snapshotPacket: (a: number, b: any, c: number, d: bigint, e: number, f: number) => [number, number, number];
@@ -107,6 +115,7 @@ export interface InitOutput {
     readonly openBackup: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly phraseBits: (a: number, b: number) => number;
     readonly recoveryToken: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly rotateKeybox: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
     readonly sealBackup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly syncArchive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly unlockKeyring: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];

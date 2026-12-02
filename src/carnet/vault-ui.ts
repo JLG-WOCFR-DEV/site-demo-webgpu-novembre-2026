@@ -151,28 +151,51 @@ export function askPhrase(anchor: HTMLElement, o: { title: string; intro: string
   });
 }
 
-/** La vérification se fait dans le dialogue pour permettre de corriger un secret refusé. */
 export function reopenVault(anchor: HTMLElement, verify: (secret: string, recovery: boolean) => Promise<void>): Promise<boolean> {
+  return vaultDialog(anchor, { kind: "reopen", verify });
+}
+
+export function rotateVault(anchor: HTMLElement, kind: "rotate" | "resume", verify: (recovery: string, phrase?: string) => Promise<void>): Promise<boolean> {
+  return vaultDialog(anchor, { kind, verify });
+}
+
+type VaultAction =
+  | { kind: "reopen"; verify: (secret: string, recovery: boolean) => Promise<void> }
+  | { kind: "rotate" | "resume"; verify: (recovery: string, phrase?: string) => Promise<void> };
+
+/** La vérification se fait dans le dialogue pour permettre de corriger un secret refusé. */
+function vaultDialog(anchor: HTMLElement, action: VaultAction): Promise<boolean> {
   return new Promise(resolve => {
+    const reopening = action.kind === "reopen", rotating = action.kind === "rotate";
     const dialog = document.createElement("dialog");
-    dialog.className = "cn-move-dialog";
+    dialog.className = "cn-move-dialog cn-vault-dialog";
     dialog.dataset.glIgnore = "";
     dialog.setAttribute("aria-labelledby", "cn-unlock-title");
     const title = document.createElement("h2");
     title.id = "cn-unlock-title";
-    title.textContent = appareils.rotationRouvrir;
+    title.textContent = reopening ? appareils.rotationRouvrir : rotating ? appareils.rotationRenouveler : appareils.rotationReprendre;
     const intro = document.createElement("p");
     intro.id = "cn-unlock-intro";
-    intro.textContent = appareils.rotationRouvrirIntro;
+    intro.textContent = reopening ? appareils.rotationRouvrirIntro : rotating ? appareils.rotationRenouvelerIntro : appareils.rotationReprendreIntro;
     const form = document.createElement("form");
     form.noValidate = true;
-    const label = document.createElement("label"), name = document.createElement("span");
-    const field = document.createElement("input");
-    field.type = "password";
-    field.required = true;
-    field.spellcheck = false;
-    field.setAttribute("aria-describedby", "cn-unlock-intro cn-unlock-status");
-    label.append(name, field);
+    const secretField = (text: string, autocomplete: HTMLInputElement["autocomplete"]) => {
+      const label = document.createElement("label"), name = document.createElement("span");
+      const input = document.createElement("input");
+      input.type = "password";
+      input.required = true;
+      input.spellcheck = false;
+      input.autocomplete = autocomplete;
+      input.setAttribute("aria-describedby", "cn-unlock-intro cn-unlock-status");
+      name.textContent = text;
+      label.append(name, input);
+      form.append(label);
+      return { name, input };
+    };
+    const { name, input: field } = secretField("", "off");
+    const phrase = rotating ? secretField(appareils.rotationNouvellePhrase, "new-password").input : undefined;
+    const confirmation = rotating ? secretField(chiffrement.confirmation, "new-password").input : undefined;
+    const fields = [field, ...(phrase && confirmation ? [phrase, confirmation] : [])];
     const status = document.createElement("p");
     status.id = "cn-unlock-status";
     status.setAttribute("role", "status");
@@ -187,11 +210,26 @@ export function reopenVault(anchor: HTMLElement, verify: (secret: string, recove
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "cn-btn";
-    submit.textContent = appareils.rotationRouvrir;
-    footer.append(switchMethod, cancel, submit);
-    form.append(label, status, footer);
+    submit.textContent = rotating ? appareils.rotationConfirmer : title.textContent;
+    if (reopening) footer.append(switchMethod);
+    const generate = rotating ? document.createElement("button") : undefined;
+    if (generate && phrase && confirmation) {
+      generate.type = "button";
+      generate.className = "cn-btn";
+      generate.textContent = chiffrement.genererUnePhrase;
+      generate.addEventListener("click", () => {
+        clearError();
+        phrase.value = confirmation.value = generatePhrase();
+        phrase.type = confirmation.type = "text";
+        status.textContent = chiffrement.conserverPhrase;
+        phrase.focus({ preventScroll: true });
+      });
+      footer.append(generate);
+    }
+    footer.append(cancel, submit);
+    form.append(status, footer);
     dialog.append(title, intro, form);
-    let recover = false, busy = false, opened = false;
+    let recover = !reopening, busy = false, opened = false;
     const applyMethod = () => {
       name.textContent = recover ? appareils.rotationCle : appareils.rotationNouvellePhrase;
       switchMethod.textContent = recover ? appareils.rotationUtiliserPhrase : appareils.rotationUtiliserCle;
@@ -199,26 +237,26 @@ export function reopenVault(anchor: HTMLElement, verify: (secret: string, recove
     };
     const clearError = () => {
       status.textContent = "";
-      field.removeAttribute("aria-invalid");
+      for (const input of fields) input.removeAttribute("aria-invalid");
     };
-    const invalid = (message: string) => {
-      field.setAttribute("aria-invalid", "true");
+    const invalid = (input: HTMLInputElement, message: string) => {
+      input.setAttribute("aria-invalid", "true");
       status.textContent = message;
-      field.focus({ preventScroll: true });
+      input.focus({ preventScroll: true });
     };
     applyMethod();
     cancel.addEventListener("click", () => dialog.close());
-    field.addEventListener("input", clearError);
+    for (const input of fields) input.addEventListener("input", clearError);
     switchMethod.addEventListener("click", () => {
       recover = !recover;
-      field.value = "";
+      for (const input of fields) input.value = "";
       clearError();
       applyMethod();
       field.focus({ preventScroll: true });
     });
     dialog.addEventListener("cancel", ev => { if (busy) ev.preventDefault(); });
     dialog.addEventListener("close", () => {
-      field.value = "";
+      for (const input of fields) input.value = "";
       dialog.remove();
       anchor.focus({ preventScroll: true });
       resolve(opened);
@@ -227,18 +265,27 @@ export function reopenVault(anchor: HTMLElement, verify: (secret: string, recove
       ev.preventDefault();
       if (busy) return;
       const secret = field.value;
-      if (!secret.trim()) return invalid(recover ? appareils.saisirCle : chiffrement.phraseRequise);
-      field.removeAttribute("aria-invalid");
-      status.textContent = appareils.rotationOuverture;
-      busy = field.readOnly = submit.disabled = switchMethod.disabled = cancel.disabled = true;
+      if (!secret.trim()) return invalid(field, recover ? appareils.saisirCle : chiffrement.phraseRequise);
+      const next = phrase?.value;
+      if (phrase && !next?.trim()) return invalid(phrase, chiffrement.phraseRequise);
+      if (confirmation && confirmation.value !== next) return invalid(confirmation, chiffrement.confirmationInvalide);
+      clearError();
+      status.textContent = reopening ? appareils.rotationOuverture : appareils.rotationTravail;
+      busy = submit.disabled = switchMethod.disabled = cancel.disabled = true;
+      if (generate) generate.disabled = true;
+      for (const input of fields) input.readOnly = true;
       try {
-        await verify(secret, recover);
+        if (phrase && next && (await phraseBits(next)) < 60) return invalid(phrase, chiffrement.phraseFaible);
+        if (action.kind === "reopen") await action.verify(secret, recover);
+        else await action.verify(secret, next);
         opened = true;
         dialog.close();
       } catch (e) {
-        invalid(e instanceof Error ? e.message : String(e));
+        invalid(field, e instanceof Error ? e.message : String(e));
       } finally {
-        busy = field.readOnly = submit.disabled = switchMethod.disabled = cancel.disabled = false;
+        busy = submit.disabled = switchMethod.disabled = cancel.disabled = false;
+        if (generate) generate.disabled = false;
+        for (const input of fields) input.readOnly = false;
       }
     });
     document.body.append(dialog);

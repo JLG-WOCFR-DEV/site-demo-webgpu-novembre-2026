@@ -509,7 +509,7 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
 - [x] Publication, reprise après rechargement et retrait depuis un carnet utilisé uniquement sur le web.
 - [x] Rotation depuis le bureau avec coupure du jeton, reprise de publication et migration des écritures locales.
 - [x] Réouverture et jonction au coffre courant depuis le navigateur avec reprise des écritures et des photos.
-- [ ] Lancement et reprise de la rotation depuis l’interface de retrait d’un appareil.
+- [x] Lancement et reprise de la rotation depuis Sauvegardes. Le bureau relit l’instantané produit par le web.
 - [ ] Appairage X25519, interface, mesures Argon2id au banc
 - [ ] carnet-core : `Page` vérifie le schéma (§ 10 de la spec) ; noms d'appareils dans `meta.devices`
 

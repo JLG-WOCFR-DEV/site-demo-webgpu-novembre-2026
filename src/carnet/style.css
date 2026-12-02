@@ -818,6 +818,7 @@ body > .cn-flysheet.cn-flysheet.cn-flysheet {
 }
 .cn-move-dialog .cn-btn { min-height: 44px; }
 .cn-move-dialog button[type="submit"] { border-color: var(--accent); color: var(--accent); }
+.cn-vault-dialog label + label { margin-block-start: .75rem; }
 @media (hover: none) {
   .cn-move-item {
     min-height: 44px;

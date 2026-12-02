@@ -267,6 +267,68 @@ export async function checkRotation(browser, origin, backend, provision, dir, na
     }, { sha, webPhoto });
     assert.deepEqual(verifiedWeb, { titles: ["Note web restée dans la file", "Note web restée dans le lot figé"], photos: true });
     console.log("OK · coffre P6 rouvert dans le navigateur, rejet d’un corps altéré, notes et photos conservées après deux rotations.");
+
+    const retiredWebToken = await freshWeb.evaluate(async id => {
+      const { loadVault } = await import("/src/carnet/vault-ui.ts");
+      const bytes = Uint8Array.from(id.match(/../g), n => parseInt(n, 16));
+      const chain = await window.__carnet.store.rotationKeys(id);
+      return (await loadVault()).dataToken(bytes, chain);
+    }, id);
+    const webPhrase = "corail figuier rossignol poudre averse bruyère";
+    await openBackups(freshWeb);
+    await freshWeb.getByRole("button", { name: "Renouveler la clé", exact: true }).click();
+    const rotate = freshWeb.getByRole("dialog", { name: "Renouveler la clé", exact: true });
+    await rotate.getByLabel("Clé de récupération", { exact: true }).fill(recovery);
+    await rotate.getByLabel("Nouvelle phrase du carnet", { exact: true }).fill(webPhrase);
+    const confirmField = rotate.getByLabel("Confirme ta phrase secrète", { exact: true });
+    await confirmField.fill("phrase différente");
+    const revoke = rotate.getByRole("button", { name: "Couper les anciens accès", exact: true });
+    await revoke.click();
+    assert.equal(await confirmField.getAttribute("aria-invalid"), "true");
+    assert.equal((await status()).version, 3);
+    await confirmField.fill(webPhrase);
+
+    const action = `**/sync/${id}/rotation`;
+    await freshWeb.route(action, async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      const accepted = await route.fetch();
+      assert.equal(accepted.status(), 204);
+      await route.abort();
+    });
+    await revoke.click();
+    await rotate.getByRole("status").getByText(/Rouvre Sauvegardes/).waitFor();
+    assert.deepEqual(await status(), { version: 4, generation: "0000000000000004", phase: "pending", snapshot: null });
+    assert.equal((await fetch(`${publicBase}?prefix=log%2F`, { headers: { Authorization: `Bearer ${retiredWebToken}` } })).status, 403);
+    await freshWeb.unroute(action);
+
+    await freshWeb.reload();
+    await freshWeb.waitForFunction(() => window.__carnet?.store);
+    await openBackups(freshWeb);
+    await freshWeb.getByRole("button", { name: "Reprendre la rotation", exact: true }).click();
+    const resume = freshWeb.getByRole("dialog", { name: "Reprendre la rotation", exact: true });
+    await resume.getByLabel("Clé de récupération", { exact: true }).fill(recovery);
+    await resume.getByRole("button", { name: "Reprendre la rotation", exact: true }).click();
+    await resume.waitFor({ state: "hidden" });
+    const fourth = await status();
+    assert.equal(fourth.version, 4);
+    assert.equal(fourth.phase, "ready");
+    assert.ok(fourth.snapshot);
+    await syncWeb(freshWeb);
+    // Le bureau installe et vérifie le corps de rotation produit par le navigateur.
+    await fresh(["--sync-unlock"], `${webPhrase}\n`);
+    await fresh(["--sync"]);
+    await fresh(["--export", file]);
+    const notes = await page.evaluate(async bytes => {
+      const { createCore } = await import("/src/carnet/core.ts");
+      const { restore } = await import("/src/carnet/backup.ts");
+      const notebook = await createCore();
+      try {
+        const { media } = await restore(notebook, Uint8Array.from(bytes));
+        return { count: notebook.all().length, images: [...media.keys()].sort() };
+      } finally { notebook.free(); }
+    }, [...await readFile(file)]);
+    assert.deepEqual(notes, { count: 6, images: [sha, webPhoto].sort() });
+    console.log("OK · retrait depuis Sauvegardes, ancien accès refusé, reprise après rechargement et instantané web vérifié par le bureau.");
   } finally {
     await web?.close();
     await freshWeb?.close();
