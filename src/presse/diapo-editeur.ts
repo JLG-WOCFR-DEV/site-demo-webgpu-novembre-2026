@@ -10,6 +10,8 @@
  * Le texte reste du HTML : le GPU relit ce qui change (texte : à la frappe ; style : à chaque modification).
  */
 
+import { applySavedDoc } from "./diapo-doc.ts";
+
 export type ParaStyle = { cls: string; label: string };
 
 /** Les styles de paragraphe du diaporama : une classe CSS chacun (voir src/conference/style.css). */
@@ -340,6 +342,8 @@ export function mountEditor(root: HTMLElement) {
     const doc = new DOMParser().parseFromString(src, "text/html");
     const droot = doc.querySelector<HTMLElement>("[data-diapo]");
     if (!droot) return;
+    // Les corrections sont repérées dans l'ordre des diapos du document ouvert dans l'éditeur.
+    const documentGardé = applySavedDoc(droot);
     const dslides = [...droot.querySelectorAll<HTMLElement>("[data-diapo-slide]")];
     for (const [p, e] of Object.entries(saved.els)) {
       const el = find(dslides, p);
@@ -349,6 +353,9 @@ export function mountEditor(root: HTMLElement) {
         el.classList.remove(...STYLE_CLASSES);
         el.classList.add(e.cls);
       }
+    }
+    if (documentGardé) {
+      for (const el of droot.querySelectorAll("[data-cid]")) el.removeAttribute("data-cid");
     }
     if (saved.running !== undefined) droot.style.setProperty("--titre-courant", JSON.stringify(saved.running));
     const css = styleSheet(saved.styles);
