@@ -964,6 +964,10 @@ export const pages = {
   nouvelleEntreeDans: (nom: string) => `Nouvelle entrée dans ${nom}`,
   nouvelleNoteDeLaSemaine: "Nouvelle note de la semaine",
   ouverte: "ouverte",
+  phaseLune: (phase: number) => [
+    "Nouvelle lune", "Premier croissant", "Premier quartier", "Lune gibbeuse croissante",
+    "Pleine lune", "Lune gibbeuse décroissante", "Dernier quartier", "Dernier croissant",
+  ][phase] ?? "",
   ouvrirJour: (jour: string, date: string) => `Ouvrir le ${jour} ${date}`,
   ouvrirJourCalendrier: (jour: string, date: string, entrees: string) => `Ouvrir le ${jour} ${date}${entrees}`,
   ouvrirMois: (mois: string, annee: string) => `Ouvrir ${mois} ${annee}`,

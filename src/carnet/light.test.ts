@@ -55,3 +55,18 @@ test("repeindre seulement si la lumière a bougé", () => {
   assert.equal(lightChanged(a, paperLight(at(6, 21, 10))), false);
   assert.equal(lightChanged(a, paperLight(at(6, 21, 11))), true);
 });
+
+test("le ciel module la lumière directe, sans changer la lampe de nuit", () => {
+  const d = at(6, 21, 12);
+  const clear = paperLight(d, 12, "soleil");
+  const cloudy = paperLight(d, 12, "nuages");
+  const regular = paperLight(d, 12);
+  const rake = ({light}: ReturnType<typeof paperLight>) => Math.hypot(light[0], light[1]);
+  assert.ok(rake(clear) > rake(regular));
+  assert.ok(rake(cloudy) < rake(regular) * 0.5);
+  assert.ok(cloudy.light[2] < clear.light[2] * 0.6);
+  assert.ok(clear.lamp[0] > regular.lamp[0] && cloudy.lamp[0] < regular.lamp[0]);
+  assert.equal(cloudy.lamp[1], 0);
+  assert.deepEqual(paperLight(d, 23, "orage"), paperLight(d, 23, "soleil"));
+  assert.equal(paperLight(d, 23, "orage").lamp[1], 1);
+});

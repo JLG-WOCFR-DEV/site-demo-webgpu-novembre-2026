@@ -12,6 +12,7 @@ import { testDatabases } from "./carnet-e2e-bases.mjs";
 import { testPages, testSearchPages, benchPalette } from "./carnet-e2e-pages.mjs";
 import { testBlocks } from "./carnet-e2e-blocs.mjs";
 import { testDenseAgenda } from "./carnet-e2e-agenda.mjs";
+import { testDaylight } from "./carnet-e2e-daylight.mjs";
 import { testQuietDesk } from "./carnet-e2e-desk.mjs";
 import { testMemories } from "./carnet-e2e-memory.mjs";
 import { testBook } from "./carnet-e2e-book.mjs";
@@ -1474,6 +1475,8 @@ await step("tranche du carnet : douze onglets, gestes, mouvement réduit et repr
 await step("Ce jour-là : trois ans, jour bissextile, humeur, météo et reprise hors ligne", () => testMemories(b, url));
 
 await step("bureau dégagé : plein écran, écriture, navigation clavier et sortie tactile", () => testQuietDesk(b, url));
+
+await step("lumière du papier : météo, phase de lune, réglage et reprise hors ligne", () => testDaylight(b, url));
 
 await step("écriture et couverture : ouverture quotidienne, saisie, mouvement réduit et police hors ligne", async () => {
   const c = await b.newContext({ viewport: {width:1280,height:900}, reducedMotion:"no-preference" });

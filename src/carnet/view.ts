@@ -24,6 +24,7 @@ import { KEY_PAGE, keyPage, paintSign, readSigns, splitSign, type Sign } from ".
 import { trackersBlock } from "./trackers.ts";
 import { el } from "./dom.ts";
 import type { TrackerRow, CollectionView, Core, DayMemory, DayView, Line, MonthView, Suggestion, YearMonth } from "./core.ts";
+import { moonIcon, moonPhase } from "./moon.ts";
 import { moodName, yearMode } from "./mood.ts";
 import { addDays, isoWeek, parseDay, weekStart, type Day } from "./model.ts";
 import { describe, skyIcon } from "./weather.ts";
@@ -443,7 +444,15 @@ function dayBlock(host: HTMLElement, v: DayView, ctx: RenderCtx, sugIndex: Map<s
     mood.dataset.mood = k;
     const wx = el("span", "cn-wx");
     wx.dataset.glIgnore = "";
-    head.append(nm, mood, wx);
+    const moon = el("span", "cn-moon");
+    moon.dataset.glIgnore = "";
+    moon.setAttribute("role", "img");
+    const { phase, angle } = moonPhase(k);
+    const label = pages.phaseLune(phase);
+    moon.setAttribute("aria-label", label);
+    moon.title = label;
+    moon.innerHTML = moonIcon(angle);
+    head.append(nm, moon, mood, wx);
     const ol = el("ol", "cn-log");
     const f = el("form", "cn-form");
     f.dataset.day = k;

@@ -1336,6 +1336,15 @@ body.is-erasing .cn-ink path {
   .cn-photo-mount button { min-height: 44px; }
 }
 
+/* Le dessin lunaire reste lié à la date du papier. */
+.cn-moon {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  color: var(--ink-soft);
+}
+[data-no-daylight] .cn-moon { display: none; }
+
 /* Météo : à côté du jour, au trait ; une prévision est plus pâle. */
 .cn-wx {
   display: inline-flex;

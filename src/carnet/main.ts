@@ -48,7 +48,7 @@ import { changeRibbon, ribbonPage, showRibbons } from "./ribbons.ts";
 import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts";
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type MarkType, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
-import { addDays, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
+import { addDays, dayKey, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
 import { Store, type SaveState } from "./store.ts";
 import { backup, backupName, restore, unzip, zip } from "./backup.ts";
 import { folderAvailable, folderPermission, forgetFolder, pickFolder, savedFolder, writeToFolder } from "./folder.ts";
@@ -112,6 +112,7 @@ const updateBook = bindBook(
 function draw() {
   ctx.core = core;
   ctx.now = today();
+  refreshPaperLight();
   ctx.theme = ctx.view === "year" ? null : themeFor(themeMonth(), monthTheme(core, themeMonth()));
   applyAppearance();
   applyTheme(ctx.theme, papers[choice(core, "fond")].color);
@@ -1159,13 +1160,15 @@ async function refreshWeather(force = false) {
   if (!p || readOnly || (!force && !isStale(p))) return;
   try {
     const days = await fetchDaily(p);
+    const current = savedPlace();
+    if (readOnly || !current || current.lat !== p.lat || current.lon !== p.lon) return;
     let wrote = false;
     for (const d of days) {
       if (d.day <= ctx.now) wrote = core.setWeather(d.day, d.code, d.max, d.min, ctx.now) || wrote;
       else forecasts.set(d.day, d);
     }
     if (wrote) store.commit();
-    savePlace({ ...p, at: Date.now() });
+    savePlace({ ...current, at: Date.now() });
     draw();
   } catch (e) {
     console.warn("[carnet] météo", e);
@@ -2332,6 +2335,7 @@ async function boot() {
   (window as unknown as { __carnet: object }).__carnet = { get core() { return core; }, get store() { return store; }, ctx, get presse() { return engine; }, get decor() { return decor; }, autoVersion, replaceWith };
 }
 
+const refreshPaperLight = startLight();
 try {
   await boot();
 } catch (e) {
@@ -2364,6 +2368,7 @@ const started: Promise<Renderer> = (
 });
 void started.then((p) => {
   engine = p;
+  refreshPaperLight();
   const badge = $("#cn-gpu");
   if (!p.engine) {
     badge.textContent = (navigator as Navigator & { gpu?: unknown }).gpu ? carnet.renduIndisponible : carnet.sansGpu;
@@ -2378,49 +2383,52 @@ void started.then((p) => {
   };
   tick();
   setInterval(tick, 500);
-  startLight(p);
 });
 
-/* ───── Papier éclairé (P5) : la lumière de l'heure, relue toutes les cinq minutes ───── */
-const LIGHT_KEY = "carnet.lumiere";
-function lightOn() {
-  try {
-    return localStorage.getItem(LIGHT_KEY) !== "non";
-  } catch {
-    return true;
-  }
-}
-function startLight(p: Renderer) {
+/* ───── Papier éclairé : météo et lumière du jour (P15-D) ───── */
+function startLight() {
+  const key = "carnet.lumiere";
   const sp = new URLSearchParams(location.search);
-  // ?heure=21.5 : une heure imposée (captures, recette) ; ?lumiere=non : éteinte pour cette page.
   const forced = sp.has("heure") ? Number(sp.get("heure")) : NaN;
   const off = sp.get("lumiere") === "non";
-  let last: PaperLight | null = null;
   const btn = $<HTMLButtonElement>("#cn-light");
+  let enabled = lsGet(key) !== "non";
+  let last: PaperLight | null = null;
+
   const apply = () => {
-    if (!p.settings) return;
-    const on = !off && lightOn();
-    btn.setAttribute("aria-pressed", String(on));
+    const on = !off && enabled;
+    if (btn.getAttribute("aria-pressed") !== String(on)) btn.setAttribute("aria-pressed", String(on));
+    spread.toggleAttribute("data-no-daylight", !on);
+    if (!engine?.settings) return;
     const now = new Date();
-    const l = on ? paperLight(now, Number.isFinite(forced) ? forced : hourOf(now)) : LIGHT_OFF;
-    if (last && !lightChanged(last, l)) return;
-    p.settings.paperLight.light = [...l.light];
-    p.settings.paperLight.lamp = [...l.lamp];
-    last = l;
-    p.wake(80);
+    const day = dayKey(now);
+    const weather = on && core && savedPlace() ? core.weather(day, day)[0] : undefined;
+    const sky = weather ? describe(weather.code).sky : undefined;
+    const light = on ? paperLight(now, Number.isFinite(forced) ? forced : hourOf(now), sky) : LIGHT_OFF;
+    if (last && !lightChanged(last, light)) return;
+    engine.settings.paperLight.light = [...light.light];
+    engine.settings.paperLight.lamp = [...light.lamp];
+    last = light;
+    engine.wake(80);
   };
+
+  btn.disabled = off;
   btn.addEventListener("click", () => {
-    try {
-      localStorage.setItem(LIGHT_KEY, lightOn() ? "non" : "oui");
-    } catch {
-      /* rien */
-    }
+    enabled = !enabled;
+    lsSet(key, enabled ? "oui" : "non");
     apply();
-    toast(lightOn() ? carnet.lumiereActivee : carnet.lumiereDesactivee);
+    toast(enabled ? carnet.lumiereActivee : carnet.lumiereDesactivee);
   });
+  window.addEventListener("storage", ev => {
+    if (ev.key !== key && ev.key !== null) return;
+    enabled = lsGet(key) !== "non";
+    apply();
+  });
+  const whenVisible = () => { if (!document.hidden) apply(); };
   apply();
-  setInterval(apply, 5 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => document.hidden || apply());
+  setInterval(whenVisible, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", whenVisible);
+  return apply;
 }
 
 registerPwa();

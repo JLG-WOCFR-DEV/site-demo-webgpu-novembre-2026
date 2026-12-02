@@ -13,9 +13,11 @@ Source unique : `crates/presse-rs/shaders/carnet-fx.wgsl` (version 3), incluse t
 | **Encre fraîche** | ligne écrite ou migrée à l'instant | encre plus sombre, un peu bleutée, étalée le long des fibres, reflet sur le bord tourné vers la lumière ; elle sèche jusqu'à la lettre normale | 2,6 s |
 | **Papier éclairé** | toujours (bouton « Lumière de l'heure ») | relief de la fibre sous une lumière rasante, pente douce à travers la page, teinte de l'heure ; la nuit, flaque d'une lampe de bureau | relu toutes les 5 min |
 
-Lumière de l'heure (`src/carnet/light.ts`, fonction pure de la date) : le matin à gauche, basse et chaude ;
+Lumière de l'heure (`src/carnet/light.ts`, fonction pure de la date, de l'heure et du ciel) : le matin à gauche, basse et chaude ;
 midi d'en haut, neutre ; le soir à droite, dorée ; la nuit, lampe chaude en haut à gauche. Lever et
 coucher suivent la saison (vers 47° N, sans géolocalisation), crépuscule de trois quarts d'heure.
+Le ciel du jour règle la teinte et le relief à partir de la météo déjà consignée. La phase de lune
+près de la date est calculée localement pour le jour civil UTC. Le même bouton masque la lune et coupe l'éclairage.
 `?heure=21.5` impose une heure (captures, recette), `?lumiere=non` l'éteint pour la page.
 
 ## Contrat des matières de texte et de la lumière (roadmap § 3.6)
@@ -37,8 +39,9 @@ coucher suivent la saison (vers 47° N, sans géolocalisation), crépuscule de t
 - **État final** : l'encre sèche est la lettre normale, à l'identique (lisibilité, parité TS / Rust,
   contraste inchangé).
 - **Moteur à la demande** : tant qu'une matière bouge (`matBusy`), le moteur se réveille par tranches
-  de 120 ms ; ensuite il dort. La lumière ne réveille le moteur qu'à son changement (au plus toutes les
-  5 minutes, et au retour sur l'onglet).
+  de 120 ms ; ensuite il dort. La lumière réveille le moteur seulement si ses paramètres changent.
+  Elle est recalculée toutes les cinq minutes sur l'onglet actif, à son retour au premier plan et
+  quand la météo ou le réglage sont mis à jour.
 - **Coût** : matières, deux bruits de valeur et un gradient d'écran par fragment de lettre ; lumière,
   sept bruits de valeur par pixel, une fois par image peinte. À mesurer sur le téléphone (banc).
 

@@ -112,6 +112,11 @@ Chaque lot se termine comme les autres : tests unitaires, parcours de bout en bo
   couvert froid et diffus), halo de lampe la nuit. Phase de lune dessinée près de la date.
 - Désactivable avec « Lumière de l'heure ».
 
+**Livré.** La lumière suit la météo enregistrée pour aujourd'hui, même en feuilletant une autre date
+ou après un rechargement hors ligne. Sans météo activée ou disponible, elle suit l'heure seule.
+Le dessin lunaire indique la phase approximative de la date affichée dans Jour et Semaine.
+[Avant](p15/lumiere-avant.png), [sous un ciel couvert](p15/lumiere-couverte.png), [la nuit](p15/lumiere-nuit.png).
+
 ### Lot E — Souvenirs (2,5 sessions)
 - **E1 Rendu hors écran** d'une double page quelconque (prérequis du film, du grammage et du livre PDF).
 - **E2 Film de l'année** : défilement des pages avec le pli, export WebM ; mémoire bornée, annulable.
