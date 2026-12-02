@@ -1,9 +1,34 @@
 use anyhow::{Result, ensure};
 use carnet_core::{Env, Notebook, Page};
-use rusqlite::{Connection, TransactionBehavior, params};
+use carnet_sync::{codec::Docs, device::hex};
+use percent_encoding::percent_decode_str;
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::path::Path;
 
 pub const BOOK: &str = "notebook.yrs";
+
+pub struct SyncState {
+    pub revision: String,
+    pub bytes: Vec<u8>,
+}
+
+pub struct SyncRead {
+    pub state: Option<SyncState>,
+    pub outgoing: Vec<(i64, String, Vec<u8>)>,
+    pub pending: Vec<String>,
+}
+
+pub struct SyncCommit<'a> {
+    pub expected: Option<&'a str>,
+    pub bytes: &'a [u8],
+    pub received: &'a [(String, Docs)],
+    pub confirmed: &'a [String],
+    pub sent: &'a [i64],
+}
+
+fn sync_enabled(db: &Connection) -> Result<bool> {
+    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM sync_state)", [], |r| r.get(0))?)
+}
 
 struct Clock;
 impl Env for Clock {
@@ -39,7 +64,10 @@ pub fn load_book(db: &Connection) -> Result<Notebook> {
 fn read_book_as(db: &Connection, client: u64) -> Result<Notebook> {
     let mut book = Notebook::new(client, Box::new(Clock));
     replay(db, BOOK, |b| book.apply_update(b))?;
-    ensure!(!book.has_pending(), "Journal incomplet");
+    ensure!(
+        !book.has_pending() || sync_enabled(db)?,
+        "Journal incomplet"
+    );
     Ok(book)
 }
 pub fn load_page(db: &Connection, key: &str) -> Result<Page> {
@@ -48,37 +76,60 @@ pub fn load_page(db: &Connection, key: &str) -> Result<Page> {
 fn read_page_as(db: &Connection, key: &str, client: u64) -> Result<Page> {
     let mut page = Page::new(client, Box::new(Clock));
     replay(db, key, |b| page.apply_update(b))?;
-    ensure!(!page.has_pending(), "Page incomplète");
+    ensure!(!page.has_pending() || sync_enabled(db)?, "Page incomplète");
     Ok(page)
 }
 pub fn checkpoint(db: &Connection, key: &str, bytes: Vec<u8>) -> Result<()> {
     db.execute("DELETE FROM journal WHERE doc=?", [key])?;
-    append(db, key, bytes)
+    append(db, key, &bytes)
 }
-fn append(db: &Connection, key: &str, bytes: Vec<u8>) -> Result<()> {
+pub(crate) fn append(db: &Connection, key: &str, bytes: &[u8]) -> Result<()> {
     db.execute(
         "INSERT INTO journal(doc,bytes) VALUES(?,?)",
         params![key, bytes],
     )?;
     Ok(())
 }
+pub(crate) fn queue_local(db: &Connection, key: &str, updates: &[Vec<u8>]) -> Result<()> {
+    if updates.is_empty() || !sync_enabled(db)? {
+        return Ok(());
+    }
+    let doc = if key == BOOK {
+        "notebook".into()
+    } else {
+        let encoded = key
+            .strip_prefix("pages/")
+            .and_then(|name| name.strip_suffix(".yrs"))
+            .ok_or_else(|| anyhow::anyhow!("Nom de page invalide"))?;
+        percent_decode_str(encoded).decode_utf8()?
+    };
+    let mut add = db.prepare("INSERT INTO sync_outbox(doc,bytes) VALUES(?,?)")?;
+    for bytes in updates {
+        add.execute(params![doc, bytes])?;
+    }
+    Ok(())
+}
+
 fn persist(
     db: &Connection,
     key: &str,
     updates: Vec<Vec<u8>>,
-    snapshot: impl FnOnce() -> Vec<u8>,
+    snapshot: impl FnOnce() -> Option<Vec<u8>>,
 ) -> Result<()> {
     if updates.is_empty() {
         return Ok(());
     }
+    queue_local(db, key, &updates)?;
     let count: i64 = db.query_row("SELECT count(*) FROM journal WHERE doc=?", [key], |r| {
         r.get(0)
     })?;
-    if count + updates.len() as i64 >= 64 {
-        return checkpoint(db, key, snapshot());
+    if count + updates.len() as i64 >= 64
+        && let Some(bytes) = snapshot()
+    {
+        return checkpoint(db, key, bytes);
     }
     for bytes in updates {
-        append(db, key, bytes)?;
+        append(db, key, &bytes)?;
     }
     Ok(())
 }
@@ -95,6 +146,9 @@ impl Store {
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
             CREATE TABLE IF NOT EXISTS journal(seq INTEGER PRIMARY KEY,doc TEXT NOT NULL,bytes BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS device_link(id INTEGER PRIMARY KEY,state BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS sync_state(id INTEGER PRIMARY KEY CHECK(id=1),revision TEXT NOT NULL,bytes BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS sync_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,doc TEXT NOT NULL,bytes BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS sync_received(id TEXT PRIMARY KEY NOT NULL);
             CREATE INDEX IF NOT EXISTS doc_seq ON journal(doc,seq);
             CREATE TABLE IF NOT EXISTS media(sha TEXT PRIMARY KEY,bytes BLOB NOT NULL);")?;
         let mut store = Self {
@@ -117,7 +171,9 @@ impl Store {
             "Ce carnet a été écrit par une version plus récente"
         );
         let value = f(&mut book)?;
-        persist(&tx, BOOK, book.take_updates(), || book.encode_state())?;
+        persist(&tx, BOOK, book.take_updates(), || {
+            (!book.has_pending()).then(|| book.encode_state())
+        })?;
         tx.commit()?;
         self.book = book;
         Ok(value)
@@ -136,9 +192,89 @@ impl Store {
         );
         let mut page = read_page_as(&tx, key, self.client)?;
         f(&mut page, &tx)?;
-        persist(&tx, key, page.take_updates(), || page.encode_state())?;
+        persist(&tx, key, page.take_updates(), || {
+            (!page.has_pending()).then(|| page.encode_state())
+        })?;
         tx.commit()?;
         Ok(())
+    }
+
+    pub fn read_sync(&mut self) -> Result<SyncRead> {
+        let tx = self.db.transaction()?;
+        let state = tx
+            .query_row(
+                "SELECT revision,bytes FROM sync_state WHERE id=1",
+                [],
+                |r| {
+                    Ok(SyncState {
+                        revision: r.get(0)?,
+                        bytes: r.get(1)?,
+                    })
+                },
+            )
+            .optional()?;
+        let outgoing = tx
+            .prepare("SELECT id,doc,bytes FROM sync_outbox ORDER BY id")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let pending = tx
+            .prepare("SELECT id FROM sync_received ORDER BY id")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        tx.commit()?;
+        Ok(SyncRead {
+            state,
+            outgoing,
+            pending,
+        })
+    }
+
+    /// Applique un tour déjà vérifié. None indique que la révision lue a changé.
+    pub fn commit_sync(&mut self, change: SyncCommit<'_>) -> Result<Option<String>> {
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let revision: Option<String> = tx
+            .query_row("SELECT revision FROM sync_state WHERE id=1", [], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        if revision.as_deref() != change.expected {
+            return Ok(None);
+        }
+        let revision = hex(&rand::random::<[u8; 16]>());
+        tx.execute(
+            "INSERT INTO sync_state VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,bytes=excluded.bytes",
+            params![revision, change.bytes],
+        )?;
+        let mut book_changed = false;
+        for (id, updates) in change.received {
+            if tx.execute("INSERT OR IGNORE INTO sync_received VALUES(?)", [id])? == 0 {
+                continue;
+            }
+            for (doc, bytes) in updates {
+                if doc == "notebook" {
+                    append(&tx, BOOK, bytes)?;
+                    book_changed = true;
+                } else {
+                    append(&tx, &crate::archive::page_name(doc), bytes)?;
+                }
+            }
+        }
+        for id in change.confirmed {
+            tx.execute("DELETE FROM sync_received WHERE id=?", [id])?;
+        }
+        for id in change.sent {
+            tx.execute("DELETE FROM sync_outbox WHERE id=?", [id])?;
+        }
+        let book = book_changed
+            .then(|| read_book_as(&tx, self.client))
+            .transpose()?;
+        tx.commit()?;
+        if let Some(book) = book {
+            self.book = book;
+        }
+        Ok(Some(revision))
     }
 }
 
@@ -146,6 +282,233 @@ impl Store {
 mod tests {
     use super::*;
     use carnet_core::{NewEntry, Place};
+
+    #[test]
+    fn p6_retient_les_dependances_et_la_file_a_la_reouverture() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("carnet.sqlite3");
+        let mut store = Store::open(&path)?;
+        let start = store
+            .commit_sync(SyncCommit {
+                expected: None,
+                bytes: b"0",
+                received: &[],
+                confirmed: &[],
+                sent: &[],
+            })?
+            .unwrap();
+        let day = Place::day("2026-11-30".parse()?);
+        store.edit(|book| {
+            Ok(book.add(
+                day.clone(),
+                NewEntry {
+                    text: "Locale".into(),
+                    ..Default::default()
+                },
+            )?)
+        })?;
+        let page = "day:2026-11-30";
+        let path_page = crate::archive::page_name(page);
+        store.edit_page(&path_page, |p, _| {
+            p.add_sticker(
+                "lune",
+                "automne",
+                carnet_core::Anchor {
+                    x: 10.0,
+                    y: 10.0,
+                    w: 320.0,
+                },
+                0.0,
+                1.0,
+            )?;
+            Ok(())
+        })?;
+        let before = store.read_sync()?;
+        assert!(before.outgoing.iter().any(|u| u.1 == "notebook"));
+        assert!(before.outgoing.iter().any(|u| u.1 == page));
+
+        let mut remote = fresh_book();
+        let id = remote.add(
+            day.clone(),
+            NewEntry {
+                text: "À corriger".into(),
+                ..Default::default()
+            },
+        )?;
+        let base = remote
+            .take_updates()
+            .into_iter()
+            .map(|u| ("notebook".to_string(), u))
+            .collect();
+        remote.set_text(&id, "Corrigée à distance")?;
+        let mut next: Docs = remote
+            .take_updates()
+            .into_iter()
+            .map(|u| ("notebook".to_string(), u))
+            .collect();
+        let remote_page = "day:2026-12-01";
+        let mut remote_art = fresh_page();
+        remote_art.add_sticker(
+            "feuille",
+            "automne",
+            carnet_core::Anchor {
+                x: 10.0,
+                y: 10.0,
+                w: 320.0,
+            },
+            0.0,
+            1.0,
+        )?;
+        next.extend(
+            remote_art
+                .take_updates()
+                .into_iter()
+                .map(|u| (remote_page.to_string(), u)),
+        );
+        let batch = [("flux:2".to_string(), next)];
+        let parked = store
+            .commit_sync(SyncCommit {
+                expected: Some(&start),
+                bytes: b"1",
+                received: &batch,
+                confirmed: &[],
+                sent: &[],
+            })?
+            .unwrap();
+        assert!(store.book.has_pending());
+        let rows = |db: &Connection| {
+            db.query_row("SELECT count(*) FROM journal WHERE doc=?", [BOOK], |r| {
+                r.get::<_, i64>(0)
+            })
+        };
+        let count = rows(&store.db)?;
+        let replayed = store
+            .commit_sync(SyncCommit {
+                expected: Some(&parked),
+                bytes: b"1",
+                received: &batch,
+                confirmed: &[],
+                sent: &[],
+            })?
+            .unwrap();
+        assert_eq!(rows(&store.db)?, count);
+
+        // Dépasser le seuil de compaction sans effacer le préfixe qui attend une dépendance.
+        for i in 0..64 {
+            store.edit(|book| {
+                Ok(book.add(
+                    day.clone(),
+                    NewEntry {
+                        text: format!("Locale {i}"),
+                        ..Default::default()
+                    },
+                )?)
+            })?;
+        }
+        assert!(rows(&store.db)? > 64);
+        drop(store);
+
+        let mut store = Store::open(&path)?;
+        let saved = store.read_sync()?;
+        assert!(store.book.has_pending());
+        assert_eq!(saved.state.as_ref().unwrap().revision, replayed);
+        assert_eq!(saved.state.as_ref().unwrap().bytes, b"1");
+        assert_eq!(saved.pending, ["flux:2"]);
+        assert!(saved.outgoing.starts_with(&before.outgoing));
+        assert_eq!(
+            load_page(&store.db, &crate::archive::page_name(remote_page))?.items(),
+            remote_art.items()
+        );
+        let sent: Vec<i64> = before.outgoing.iter().map(|u| u.0).collect();
+        let received = [("flux:1".to_string(), base)];
+        assert!(
+            store
+                .commit_sync(SyncCommit {
+                    expected: Some(&replayed),
+                    bytes: b"2",
+                    received: &received,
+                    confirmed: &["flux:1".to_string(), "flux:2".to_string()],
+                    sent: &sent,
+                })?
+                .is_some()
+        );
+        assert_eq!(store.book.get(&id).unwrap().text, "Corrigée à distance");
+        assert!(!store.book.has_pending());
+        store.edit(|book| Ok(book.set_text(&id, "Corrigée puis relue")?))?;
+        assert_eq!(rows(&store.db)?, 1);
+        let synced = store.read_sync()?;
+        assert_eq!(synced.state.unwrap().bytes, b"2");
+        assert!(synced.pending.is_empty());
+        assert!(synced.outgoing.iter().all(|u| u.0 > *sent.last().unwrap()));
+        Ok(())
+    }
+
+    #[test]
+    fn p6_transaction_annulee_et_revision_perimee() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("carnet.sqlite3");
+        let mut one = Store::open(&path)?;
+        let mut two = Store::open(&path)?;
+        let start = one
+            .commit_sync(SyncCommit {
+                expected: None,
+                bytes: b"0",
+                received: &[],
+                confirmed: &[],
+                sent: &[],
+            })?
+            .unwrap();
+        let day = Place::day("2026-11-30".parse()?);
+        one.edit(|book| {
+            Ok(book.add(
+                day.clone(),
+                NewEntry {
+                    text: "Locale".into(),
+                    ..Default::default()
+                },
+            )?)
+        })?;
+        let original = two.read_sync()?.outgoing;
+        let sent: Vec<i64> = original.iter().map(|u| u.0).collect();
+        let mut remote = fresh_book();
+        let id = remote.add(
+            day,
+            NewEntry {
+                text: "Distante".into(),
+                ..Default::default()
+            },
+        )?;
+        let batch = [(
+            "flux:1".to_string(),
+            remote
+                .take_updates()
+                .into_iter()
+                .map(|u| ("notebook".to_string(), u))
+                .collect(),
+        )];
+        two.db.execute_batch("CREATE TEMP TRIGGER refusal BEFORE DELETE ON sync_outbox BEGIN SELECT RAISE(ABORT, 'interruption'); END;")?;
+        let change = || SyncCommit {
+            expected: Some(start.as_str()),
+            bytes: b"1",
+            received: &batch,
+            confirmed: &[],
+            sent: &sent,
+        };
+        assert!(two.commit_sync(change()).is_err());
+        two.db.execute_batch("DROP TRIGGER refusal")?;
+        let saved = one.read_sync()?;
+        assert_eq!(saved.state.unwrap().revision, start);
+        assert_eq!(saved.outgoing, original);
+        assert!(saved.pending.is_empty());
+        assert!(load_book(&one.db)?.get(&id).is_none());
+        let next = two.commit_sync(change())?.unwrap();
+        assert!(one.commit_sync(change())?.is_none());
+        let stored = one.read_sync()?;
+        assert_eq!(stored.state.unwrap().revision, next);
+        assert!(stored.outgoing.is_empty());
+        assert_eq!(load_book(&one.db)?.get(&id).unwrap().text, "Distante");
+        Ok(())
+    }
 
     #[test]
     fn deux_processus_compaction_et_reprise() -> Result<()> {

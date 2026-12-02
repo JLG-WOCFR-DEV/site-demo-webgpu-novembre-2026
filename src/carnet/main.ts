@@ -50,7 +50,7 @@ import { changeSign, clearSignForm, KEY_PAGE, type Sign } from "./bullet-key.ts"
 import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace, type Core, type Entry, type MarkType, type Place, type Suggestion } from "./core.ts";
 import { moveChoices, openMoveMenu } from "./move.ts";
 import { addDays, dayKey, isSample, parseDay, parseLine, seed, setSample, today, weekStart, type Day } from "./model.ts";
-import { Store, type SaveState } from "./store.ts";
+import { REMOTE_UPDATE, Store, type SaveState } from "./store.ts";
 import { backup, backupName, restore, unzip, zip } from "./backup.ts";
 import { folderAvailable, folderPermission, forgetFolder, pickFolder, savedFolder, writeToFolder } from "./folder.ts";
 import { ageLabel, lastExport, listVersions, markExported, prune, readVersion, safetyName, shouldNudge, VERSION_EVERY_MS, versionName, versionsAvailable, writeVersion, type VersionInfo } from "./versions.ts";
@@ -2075,9 +2075,9 @@ function renderCloud(note?: string) {
 /** Fusionne une sauvegarde dans le carnet ouvert (CRDT : rien ne se perd, d'un côté comme de l'autre). */
 async function mergeBytes(bytes: Uint8Array) {
   const { update, pages: restored } = await restore(core, bytes);
-  store.append([update]);
+  store.append([update], REMOTE_UPDATE);
   updateDatabaseSchema();
-  for (const [key, u] of restored) pages.restore(key, u);
+  for (const [key, u] of restored) pages.restore(key, u, REMOTE_UPDATE);
   draw();
 }
 

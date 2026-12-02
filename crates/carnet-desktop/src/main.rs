@@ -5,7 +5,7 @@ mod files;
 mod ink;
 mod join;
 mod passphrase;
-mod store;
+pub mod store;
 mod sync;
 mod ui;
 #[cfg(windows)]

@@ -1,4 +1,6 @@
-use crate::store::{BOOK, Store, checkpoint, fresh_book, fresh_page, load_book, load_page};
+use crate::store::{
+    BOOK, Store, append, checkpoint, fresh_book, fresh_page, load_book, load_page, queue_local,
+};
 use anyhow::{Context, Result, ensure};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use rusqlite::{TransactionBehavior, params};
@@ -59,6 +61,12 @@ impl Store {
         self.merge_zip(File::open(path)?)
     }
     pub fn merge_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
+        self.merge_zip_origin(reader, true)
+    }
+    pub fn merge_remote_zip(&mut self, reader: impl Read + Seek) -> Result<()> {
+        self.merge_zip_origin(reader, false)
+    }
+    fn merge_zip_origin(&mut self, reader: impl Read + Seek, local: bool) -> Result<()> {
         let mut zip = ZipArchive::new(reader)?;
         let m: Manifest =
             serde_json::from_slice(&read_file(&mut zip, "manifest.json", 8 * 1024 * 1024)?)?;
@@ -72,6 +80,7 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut book = load_book(&tx)?;
         ensure!(book.writable(), "Carnet local de version plus récente");
+        let mut book_update = None;
         for (name, meta) in m.files {
             ensure!(meta.size <= FILE_LIMIT, "Fichier trop volumineux : {name}");
             let bytes = read_file(&mut zip, &name, meta.size)?;
@@ -87,6 +96,10 @@ impl Store {
                     "Document incompatible ou incomplet"
                 );
                 book.apply_update(&bytes)?;
+                if local {
+                    queue_local(&tx, BOOK, std::slice::from_ref(&bytes))?;
+                }
+                book_update = Some(bytes);
             } else if let Some(encoded) = name
                 .strip_prefix("pages/")
                 .and_then(|p| p.strip_suffix(".yrs"))
@@ -97,7 +110,14 @@ impl Store {
                 ensure!(!incoming.has_pending(), "Page incomplète");
                 let mut page = load_page(&tx, &key)?;
                 page.apply_update(&bytes)?;
-                checkpoint(&tx, &key, page.encode_state())?;
+                if local {
+                    queue_local(&tx, &key, std::slice::from_ref(&bytes))?;
+                }
+                if page.has_pending() {
+                    append(&tx, &key, &bytes)?;
+                } else {
+                    checkpoint(&tx, &key, page.encode_state())?;
+                }
             } else if let Some(sha) = name.strip_prefix("media/") {
                 ensure!(sha == meta.sha256, "Nom de média incohérent");
                 tx.execute(
@@ -109,7 +129,18 @@ impl Store {
             }
         }
         book.migrate_databases()?;
-        checkpoint(&tx, BOOK, book.encode_state())?;
+        let migrated = book.take_updates();
+        queue_local(&tx, BOOK, &migrated)?;
+        if book.has_pending() {
+            if let Some(update) = book_update {
+                append(&tx, BOOK, &update)?;
+            }
+            for update in migrated {
+                append(&tx, BOOK, &update)?;
+            }
+        } else {
+            checkpoint(&tx, BOOK, book.encode_state())?;
+        }
         tx.commit()?;
         self.book = book;
         Ok(())

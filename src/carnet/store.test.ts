@@ -7,14 +7,25 @@ import "fake-indexeddb/auto";
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createCore, dayPlace, type Core } from "./core.ts";
-import { Store } from "./store.ts";
+import { createCore, createPage, dayPlace, type Core } from "./core.ts";
+import { openDb, Store } from "./store.ts";
 
 const wasm = readFileSync(new URL("./wasm/carnet_bg.wasm", import.meta.url));
 const core = () => createCore(wasm);
 let n = 0;
 const fresh = () => `carnet-test-${n++}`;
 const texts = (c: Core) => c.all().map((e) => e.text).sort();
+
+async function countRows(name: string, table: string) {
+  const db = await openDb(name);
+  try {
+    const request = db.transaction(table).objectStore(table).count();
+    return await new Promise<number>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally { db.close(); }
+}
 
 describe("store", () => {
   test("ce qui est enregistré revient à la réouverture", async () => {
@@ -97,5 +108,130 @@ describe("store", () => {
     const r = await Store.open(c, { name });
     assert.equal(r.empty, true);
     r.store.close();
+  });
+
+  test("P6 retrouve les curseurs, les lots non confirmés et la file après compaction et redémarrage", async () => {
+    const name = fresh();
+    const book = await core();
+    const { store } = await Store.open(book, { name, broadcast: false });
+    const start = await store.commitSync({ expected: null, bytes: Uint8Array.of(1) });
+    assert.ok(start);
+    book.add(dayPlace("2026-11-07"), { text: "Locale" });
+    store.commit();
+    await store.flush();
+    const localPage = createPage();
+    localPage.addSticker("lune", "automne", 10, 10, 320, 0, 1);
+    await store.commitPage("day:2026-11-07", localPage);
+    const before = await store.readSync();
+    assert.deepEqual([...new Set(before.outgoing.map(u => u.doc))], ["notebook", "day:2026-11-07"]);
+
+    const remote = await core();
+    const id = remote.add(dayPlace("2026-11-07"), { text: "À corriger" });
+    const base = remote.takeUpdates();
+    remote.setText(id, "Corrigée à distance");
+    const remotePage = createPage();
+    remotePage.addSticker("feuille", "automne", 20, 20, 320, 0, 1);
+    const batch = { id: "flux:2", updates: [
+      ...remote.takeUpdates().map(bytes => ({ doc: "notebook", bytes })),
+      ...remotePage.takeUpdates().map(bytes => ({ doc: "day:2026-11-08", bytes })),
+    ] };
+    const parked = await store.commitSync({ expected: start, bytes: Uint8Array.of(2), received: [batch] });
+    assert.ok(parked);
+    assert.ok(book.hasPending());
+    const count = await countRows(name, "journal");
+    const countPages = await countRows(name, "pjournal");
+    const again = await store.commitSync({ expected: parked, bytes: Uint8Array.of(2), received: [batch] });
+    assert.ok(again);
+    await store.compact();
+    assert.equal(await countRows(name, "journal"), count);
+    assert.equal(await countRows(name, "pjournal"), countPages);
+    store.close();
+
+    const restored = await core();
+    const saved = (await Store.open(restored, { name, broadcast: false })).store;
+    assert.ok(restored.hasPending());
+    const reopened = await saved.readSync();
+    assert.deepEqual(reopened.state, { revision: again, bytes: Uint8Array.of(2) });
+    assert.deepEqual(reopened.pending, ["flux:2"]);
+    assert.deepEqual(reopened.outgoing, before.outgoing);
+    const page = createPage();
+    await saved.loadPage("day:2026-11-08", page);
+    assert.equal(page.items().length, 1);
+    restored.add(dayPlace("2026-11-07"), { text: "Envoi suivant" });
+    saved.commit();
+    await saved.flush();
+    const resumed = await saved.commitSync({
+      expected: again, bytes: Uint8Array.of(3), confirmed: ["flux:1", "flux:2"],
+      received: [{ id: "flux:1", updates: base.map(bytes => ({ doc: "notebook", bytes })) }],
+      sent: before.outgoing.map(u => u.id),
+    });
+    assert.ok(resumed);
+    assert.equal(restored.hasPending(), false);
+    assert.deepEqual(texts(restored), ["Corrigée à distance", "Envoi suivant", "Locale"]);
+    await saved.compact();
+    assert.equal(await countRows(name, "journal"), 0);
+    const synced = await saved.readSync();
+    assert.deepEqual(synced.pending, []);
+    assert.equal(synced.state?.revision, resumed);
+    assert.ok(synced.outgoing.length > 0);
+    assert.ok(synced.outgoing.every(u => u.id > before.outgoing.at(-1)!.id));
+    saved.close();
+  });
+
+  test("P6 annule le journal reçu et l’accusé d’envoi si l’état ne peut pas être écrit", async () => {
+    const name = fresh();
+    const a = await core();
+    const b = await core();
+    const one = (await Store.open(a, { name, broadcast: false })).store;
+    const two = (await Store.open(b, { name, broadcast: false })).store;
+    const revision = await one.commitSync({ expected: null, bytes: Uint8Array.of(1) });
+    assert.ok(revision);
+    a.add(dayPlace("2026-11-07"), { text: "Locale" });
+    one.commit();
+    await one.flush();
+    const before = await two.readSync();
+    const remote = await core();
+    remote.add(dayPlace("2026-11-07"), { text: "Distante" });
+    const received = [{ id: "flux:1", updates: remote.takeUpdates().map(bytes => ({ doc: "notebook", bytes })) }];
+    const change = { expected: revision, received, sent: before.outgoing.map(u => u.id) };
+    // L'écriture du nouvel état échoue après les demandes d'ajout et de suppression.
+    await assert.rejects(two.commitSync({ ...change, bytes: (() => undefined) as unknown as Uint8Array }));
+    assert.deepEqual(await one.readSync(), before);
+    await two.load();
+    assert.deepEqual(texts(b), ["Locale"]);
+    const next = await two.commitSync({ ...change, bytes: Uint8Array.of(2) });
+    assert.ok(next);
+    assert.equal(await one.commitSync({ ...change, bytes: Uint8Array.of(3) }), null);
+    assert.equal((await one.readSync()).state?.revision, next);
+    await one.clear(a);
+    assert.deepEqual(await one.readSync(), { state: null, pending: [], outgoing: [] });
+    assert.equal(await two.commitSync({ ...change, expected: next, bytes: Uint8Array.of(4) }), null);
+    one.close();
+    two.close();
+  });
+
+  test("l’ouverture P6 reprend le carnet d’une base IndexedDB v2", async () => {
+    const name = fresh();
+    const original = await core();
+    original.add(dayPlace("2026-11-07"), { text: "Carnet déjà enregistré" });
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open(name, 2);
+      open.onupgradeneeded = () => {
+        const db = open.result;
+        const journal = db.createObjectStore("journal", { autoIncrement: true });
+        db.createObjectStore("checkpoint");
+        db.createObjectStore("pjournal", { autoIncrement: true }).createIndex("doc", "doc");
+        db.createObjectStore("pcheckpoint");
+        for (const update of original.takeUpdates()) journal.add(update);
+      };
+      open.onsuccess = () => { open.result.close(); resolve(); };
+      open.onerror = () => reject(open.error);
+    });
+    const restored = await core();
+    const { store, empty } = await Store.open(restored, { name, broadcast: false });
+    assert.equal(empty, false);
+    assert.deepEqual(texts(restored), ["Carnet déjà enregistré"]);
+    assert.deepEqual(await store.readSync(), { state: null, outgoing: [], pending: [] });
+    store.close();
   });
 });

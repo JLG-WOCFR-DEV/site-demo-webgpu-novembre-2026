@@ -493,6 +493,8 @@ web à portes, import Notion/Markdown. Options à arbitrer après la revue mensu
       d'intégration restent dans [l'annexe C](docs/carnet/sync.md#annexe-c--contre-revue-du-moteur-incrémental-2-décembre-2026).
 - [x] Curseurs du pilote Rust confirmés par flux après intégration des documents concernés. Relecture des lots
       non confirmés testée après redémarrage simulé.
+- [x] Persistance transactionnelle du journal, de l'état P6 et de la file sur le web et le bureau.
+      Deux arrêts forcés de Chromium, essais SQLite d'annulation et de reprise.
 - [ ] **[produit]** Hébergement : relais Carnet (recommandé) ou stockage personnel à création conditionnelle ; quotas
       et modèle économique
 - [ ] Liaison wasm, hôte TypeScript (origine des mises à jour dans `Store`, verrou d'envoyeur, transactions `strict`,

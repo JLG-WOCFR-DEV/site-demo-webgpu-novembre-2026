@@ -16,14 +16,28 @@
  * (transaction terminée), « échec » (visible, avec action).
  */
 import { stockage } from "./textes.ts";
-import type { Core } from "./core.ts";
+import { createCore, type Core } from "./core.ts";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 type Checkpoint = { state: Uint8Array; upTo: number; at: number };
+export type UpdateOrigin = "local" | "remote";
+export const REMOTE_UPDATE: UpdateOrigin = "remote";
+type Update = { doc: string; bytes: Uint8Array };
+type SyncState = { revision: string; bytes: Uint8Array };
+type SyncCommit = {
+  expected: string | null;
+  bytes: Uint8Array;
+  received?: readonly { id: string; updates: readonly Update[] }[];
+  confirmed?: readonly string[];
+  sent?: readonly number[];
+};
 
 const DB = "carnet";
 // 2 : pages graphiques (autocollants, traits), un document par bloc — P4b.
-const VERSION = 2;
+// 3 : état, file locale et reçus non confirmés du protocole incrémental — P6.
+const VERSION = 3;
+const BOOK = "notebook";
+const SYNC_TABLES = ["sync_state", "sync_outbox", "sync_received"];
 const COMPACT_AFTER = 400; // lignes de journal
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
@@ -52,6 +66,11 @@ export function openDb(name = DB, onVersionChange?: () => void): Promise<IDBData
       if (!db.objectStoreNames.contains("checkpoint")) db.createObjectStore("checkpoint");
       if (!db.objectStoreNames.contains("pjournal")) db.createObjectStore("pjournal", { autoIncrement: true }).createIndex("doc", "doc");
       if (!db.objectStoreNames.contains("pcheckpoint")) db.createObjectStore("pcheckpoint");
+      if (!db.objectStoreNames.contains("sync_state")) {
+        db.createObjectStore("sync_state");
+        db.createObjectStore("sync_outbox", { keyPath: "id", autoIncrement: true });
+        db.createObjectStore("sync_received");
+      }
     };
     r.onsuccess = () => {
       // Une version plus récente demande la base (mise à jour dans un autre onglet) : on la lui
@@ -74,7 +93,6 @@ export type StoreOptions = {
   onState?: (s: SaveState, error?: unknown) => void;
   /** Une version plus récente de Carnet a pris la base : la page ne peut plus écrire. */
   onVersionChange?: () => void;
-  durability?: "relaxed" | "strict" | "default";
   /** Diffuser ses mises à jour aux autres onglets (par défaut oui). */
   broadcast?: boolean;
   /** Une page graphique a changé dans un autre onglet (mises à jour à lui appliquer). */
@@ -89,12 +107,14 @@ export interface PageDoc {
 }
 
 export class Store {
-  private pending: Uint8Array[] = [];
+  private pending: { bytes: Uint8Array; origin: UpdateOrigin }[] = [];
   private flushing: Promise<void> | null = null;
   private channel: BroadcastChannel | null = null;
   private pageChannel: BroadcastChannel | null = null;
   private pageChain: Promise<void> = Promise.resolve();
   private journalSize = 0;
+  private outboxWrites = 0;
+  private generation = 0;
   state: SaveState = "idle";
   lastError: unknown = null;
 
@@ -126,6 +146,7 @@ export class Store {
     const db = await openDb(o.name, o.onVersionChange);
     const store = new Store(db, core, o);
     const empty = await store.load();
+    void store.pruneInactiveOutbox().catch(() => undefined);
     return { store, empty };
   }
 
@@ -163,9 +184,9 @@ export class Store {
   }
 
   /** Mises à jour venues d'ailleurs (sauvegarde restaurée), déjà appliquées au core : à enregistrer et diffuser. */
-  append(updates: Uint8Array[]) {
+  append(updates: Uint8Array[], origin: UpdateOrigin = "local") {
     if (!updates.length) return;
-    this.pending.push(...updates);
+    this.pending.push(...updates.map(bytes => ({ bytes, origin })));
     this.channel?.postMessage(updates);
     this.setState("saving");
     // Écriture immédiate : une transaction part tout de suite ; ce qui arrive pendant qu'elle
@@ -179,23 +200,28 @@ export class Store {
     while (this.flushing) await this.flushing;
     if (!this.pending.length) return;
     const batch = this.pending;
+    const generation = this.generation;
     this.pending = [];
     this.flushing = (async () => {
-      const tx = this.db.transaction("journal", "readwrite", { durability: this.o.durability ?? "relaxed" });
-      const st = tx.objectStore("journal");
-      for (const u of batch) st.add(u);
-      // Demande l'écriture sans attendre la fin de la tâche : une page qui se ferme juste après garde
-      // sa transaction (sinon elle est annulée avec le document).
-      tx.commit?.();
       try {
+        const tx = this.db.transaction(["journal", "sync_outbox"], "readwrite", { durability: "strict" });
+        const st = tx.objectStore("journal");
+        for (const { bytes } of batch) st.add(bytes);
+        const local = batch.filter(u => u.origin === "local").map(u => u.bytes);
+        this.queueLocal(tx, BOOK, local);
+        tx.commit?.();
         await done(tx);
+        if (generation !== this.generation) return;
+        this.maintainOutbox(local.length);
         this.journalSize += batch.length;
         this.setState(this.pending.length ? "saving" : "saved");
       } catch (e) {
         // Rien n'est perdu : le lot repart en tête de file, et l'interface propose de réessayer.
-        this.pending = [...batch, ...this.pending];
-        this.lastError = e;
-        this.setState("error", e);
+        if (generation === this.generation) {
+          this.pending = [...batch, ...this.pending];
+          this.lastError = e;
+          this.setState("error", e);
+        }
         throw e;
       }
     })();
@@ -211,18 +237,28 @@ export class Store {
   /** Remplace le préfixe du journal par un checkpoint. Sûr avec plusieurs onglets (voir l'en-tête). */
   async compact(): Promise<void> {
     const run = async () => {
-      const tx = this.db.transaction(["journal", "checkpoint"], "readwrite", { durability: "strict" });
-      const journal = tx.objectStore("journal");
-      const keys = await req(journal.getAllKeys());
-      if (!keys.length) return;
-      const last = keys[keys.length - 1] as number;
-      const lines = await req(journal.getAll(IDBKeyRange.upperBound(last)) as IDBRequest<Uint8Array[]>);
-      this.core.apply(lines);
-      const cp: Checkpoint = { state: this.core.encodeState(), upTo: last, at: Date.now() };
-      tx.objectStore("checkpoint").put(cp, "main");
-      journal.delete(IDBKeyRange.upperBound(last));
-      await done(tx);
-      this.journalSize = 0;
+      const generation = this.generation;
+      const persisted = await createCore();
+      try {
+        const tx = this.db.transaction(["journal", "checkpoint"], "readwrite", { durability: "strict" });
+        const journal = tx.objectStore("journal");
+        const keys = await req(journal.getAllKeys());
+        if (!keys.length) return;
+        const last = keys[keys.length - 1] as number;
+        const lines = await req(journal.getAll(IDBKeyRange.upperBound(last)) as IDBRequest<Uint8Array[]>);
+        const cp = await req(tx.objectStore("checkpoint").get("main") as IDBRequest<Checkpoint | undefined>);
+        if (generation !== this.generation) return;
+        const saved = cp ? [cp.state, ...lines] : lines;
+        persisted.apply(saved);
+        this.core.apply(saved);
+        if (persisted.hasPending()) return; // Garder les mises à jour brutes et leurs dépendances.
+        tx.objectStore("checkpoint").put({ state: persisted.encodeState(), upTo: last, at: Date.now() }, "main");
+        journal.delete(IDBKeyRange.upperBound(last));
+        await done(tx);
+        this.journalSize = 0;
+      } finally {
+        persisted.free();
+      }
     };
     const locks = (navigator as Navigator & { locks?: LockManager }).locks;
     if (locks) await locks.request(`${this.o.name ?? DB}:compact`, { ifAvailable: true }, (l) => (l ? run() : undefined));
@@ -242,21 +278,32 @@ export class Store {
 
   /** Enregistre les mises à jour d'une page (tout de suite, une transaction à la fois) et les diffuse. */
   commitPage(key: string, page: PageDoc): Promise<void> {
-    const ups = page.takeUpdates();
+    return this.appendPage(key, page.takeUpdates());
+  }
+
+  /** Enregistre des mises à jour de page déjà appliquées. */
+  appendPage(key: string, ups: Uint8Array[], origin: UpdateOrigin = "local"): Promise<void> {
     if (!ups.length) return Promise.resolve();
+    const generation = this.generation;
     this.pageChannel?.postMessage({ key, updates: ups });
     this.setState("saving");
     const write = this.pageChain.then(async () => {
+      if (generation !== this.generation) return;
       try {
-        const tx = this.db.transaction("pjournal", "readwrite", { durability: this.o.durability ?? "relaxed" });
+        const tx = this.db.transaction(["pjournal", "sync_outbox"], "readwrite", { durability: "strict" });
         const st = tx.objectStore("pjournal");
         for (const u of ups) st.add({ doc: key, u });
+        if (origin === "local") this.queueLocal(tx, key, ups);
         tx.commit?.();
         await done(tx);
+        if (generation !== this.generation) return;
+        if (origin === "local") this.maintainOutbox(ups.length);
         if (!this.pending.length && !this.flushing) this.setState("saved");
       } catch (e) {
-        this.lastError = e;
-        this.setState("error", e);
+        if (generation === this.generation) {
+          this.lastError = e;
+          this.setState("error", e);
+        }
         throw e;
       }
     });
@@ -264,9 +311,98 @@ export class Store {
     return write;
   }
 
-  /** Mises à jour d'une page venues d'ailleurs (sauvegarde restaurée) : à enregistrer telles quelles. */
-  appendPage(key: string, updates: Uint8Array[]) {
-    return this.commitPage(key, { takeUpdates: () => updates, apply: () => {}, encodeState: () => new Uint8Array() });
+  private queueLocal(tx: IDBTransaction, doc: string, updates: Uint8Array[]) {
+    const queue = tx.objectStore("sync_outbox");
+    for (const bytes of updates) queue.add({ doc, bytes });
+  }
+
+  private maintainOutbox(written: number) {
+    this.outboxWrites += written;
+    if (this.outboxWrites < 128) return;
+    this.outboxWrites = 0;
+    void this.pruneInactiveOutbox().catch(() => undefined);
+  }
+
+  private async pruneInactiveOutbox() {
+    const tx = this.db.transaction(["sync_state", "sync_outbox"], "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    if (!(await req(tx.objectStore("sync_state").get("main")))) {
+      tx.objectStore("sync_outbox").clear();
+    }
+    await finished;
+  }
+
+  async readSync(): Promise<{ state: SyncState | null; outgoing: (Update & { id: number })[]; pending: string[] }> {
+    const tx = this.db.transaction(SYNC_TABLES, "readonly");
+    const [state, outgoing, pending] = await Promise.all([
+      req(tx.objectStore("sync_state").get("main")) as Promise<SyncState | undefined>,
+      req(tx.objectStore("sync_outbox").getAll()) as Promise<(Update & { id: number })[]>,
+      req(tx.objectStore("sync_received").getAllKeys()) as Promise<string[]>,
+    ]);
+    return { state: state ?? null, outgoing: state ? outgoing : [], pending };
+  }
+
+  /** Persiste un tour P6 vérifié. Renvoie null si le stockage a changé depuis readSync. */
+  async commitSync(change: SyncCommit): Promise<string | null> {
+    const target = this.core;
+    const generation = this.generation;
+    const tx = this.db.transaction(["journal", "pjournal", ...SYNC_TABLES], "readwrite", { durability: "strict" });
+    const finished = done(tx);
+    void finished.catch(() => undefined);
+    const state = tx.objectStore("sync_state");
+    const receipts = tx.objectStore("sync_received");
+    const accepted: Update[] = [];
+    let revision: string;
+    try {
+      const current = await req<SyncState | undefined>(state.get("main"));
+      if ((current?.revision ?? null) !== change.expected) {
+        await finished;
+        return null;
+      }
+      if (!current) tx.objectStore("sync_outbox").clear(); // Le premier échange part de l'état local complet.
+      for (const batch of change.received ?? []) {
+        if (await req(receipts.get(batch.id))) continue;
+        for (const { doc, bytes } of batch.updates) {
+          if (doc === BOOK) tx.objectStore("journal").add(bytes);
+          else tx.objectStore("pjournal").add({ doc, u: bytes });
+          accepted.push({ doc, bytes });
+        }
+        receipts.add(true, batch.id);
+      }
+      for (const id of change.confirmed ?? []) receipts.delete(id);
+      for (const id of change.sent ?? []) tx.objectStore("sync_outbox").delete(id);
+      revision = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
+      state.put({ revision, bytes: change.bytes }, "main");
+      tx.commit?.();
+      await finished;
+    } catch (e) {
+      try { tx.abort(); } catch { /* transaction déjà terminée */ }
+      await finished.catch(() => undefined);
+      throw e;
+    }
+    if (generation === this.generation) {
+      const notes = accepted.filter(u => u.doc === BOOK).map(u => u.bytes);
+      if (notes.length) {
+        target.apply(notes);
+        this.journalSize += notes.length;
+        this.channel?.postMessage(notes);
+        this.o.onRemote?.();
+      }
+      const pages = new Map<string, Uint8Array[]>();
+      for (const { doc, bytes } of accepted) {
+        if (doc !== BOOK) {
+          const group = pages.get(doc);
+          if (group) group.push(bytes);
+          else pages.set(doc, [bytes]);
+        }
+      }
+      for (const [key, updates] of pages) {
+        this.pageChannel?.postMessage({ key, updates });
+        this.o.onRemotePage?.(key, updates);
+      }
+    }
+    return revision;
   }
 
   /** Toutes les pages qui ont quelque chose d'enregistré. */
@@ -283,9 +419,11 @@ export class Store {
 
   /** Efface le carnet stocké (« Vider le carnet »). Le core doit être remplacé par un neuf. */
   async clear(core: Core): Promise<void> {
+    this.generation++;
     this.pending = [];
-    const tx = this.db.transaction(["journal", "checkpoint", "pjournal", "pcheckpoint"], "readwrite");
-    for (const n of ["journal", "checkpoint", "pjournal", "pcheckpoint"]) tx.objectStore(n).clear();
+    const tables = ["journal", "checkpoint", "pjournal", "pcheckpoint", ...SYNC_TABLES];
+    const tx = this.db.transaction(tables, "readwrite", { durability: "strict" });
+    for (const n of tables) tx.objectStore(n).clear();
     await done(tx);
     this.core = core;
     this.journalSize = 0;

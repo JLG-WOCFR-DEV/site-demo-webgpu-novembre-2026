@@ -202,7 +202,7 @@ pub fn run(path: &Path) -> Result<usize> {
             format!("carnet/archive/v1/{key}").as_bytes(),
             &bytes,
         )?;
-        s.merge_zip(Cursor::new(plain))?;
+        s.merge_remote_zip(Cursor::new(plain))?;
         if stream == hex(&l.stream) {
             l.stream = rand::random();
         }

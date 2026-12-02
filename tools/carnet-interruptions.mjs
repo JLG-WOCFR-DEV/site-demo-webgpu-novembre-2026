@@ -104,6 +104,61 @@ p = await open(b.ctx);
 after = await count(p);
 ok("compaction puis navigateur tué", after === before3, `avant ${before3}, retrouvées ${after}`);
 
+// 5. P6 : un lot sans sa dépendance et une file locale traversent un arrêt brutal.
+const parked = await p.evaluate(async () => {
+  const { core, ctx, store } = window.__carnet;
+  const start = await store.commitSync({ expected: null, bytes: Uint8Array.of(1) });
+  if (!start) throw Error("État P6 initial refusé");
+  core.add({ scope: "day", day: ctx.now }, { text: "P6 locale" });
+  store.commit();
+  await store.flush();
+  const outgoing = (await store.readSync()).outgoing.map(update => update.id);
+  if (!outgoing.length) throw Error("File d'envoi P6 vide");
+  const id = core.add({ scope: "day", day: ctx.now }, { text: "P6 initiale" });
+  const base = core.takeUpdates().map(bytes => [...bytes]);
+  core.setText(id, "P6 reçue et intégrée");
+  const updates = core.takeUpdates().map(bytes => ({ doc: "notebook", bytes }));
+  const revision = await store.commitSync({
+    expected: start,
+    bytes: Uint8Array.of(2),
+    received: [{ id: "flux:2", updates }],
+  });
+  if (!revision) throw Error("Lot reçu P6 refusé");
+  // Le modèle en mémoire connaît la note originale. La compaction doit partir du seul journal validé.
+  await store.compact();
+  return { id, base, outgoing, revision };
+});
+b.kill();
+await new Promise(r => b.proc.on("exit", r));
+b = await launch();
+p = await open(b.ctx);
+const resumed = await p.evaluate(async ({ id, base, outgoing, revision }) => {
+  const { core, store } = window.__carnet;
+  const saved = await store.readSync();
+  const retained = core.hasPending() && !core.get(id)
+    && saved.state?.revision === revision && saved.state.bytes[0] === 2
+    && saved.pending.includes("flux:2") && outgoing.every(id => saved.outgoing.some(update => update.id === id));
+  const confirmed = await store.commitSync({
+    expected: revision, bytes: Uint8Array.of(3), sent: outgoing,
+    received: [{ id: "flux:1", updates: base.map(bytes => ({ doc: "notebook", bytes: Uint8Array.from(bytes) })) }],
+    confirmed: ["flux:1", "flux:2"],
+  });
+  await store.compact();
+  return { retained, confirmed };
+}, parked);
+b.kill();
+await new Promise(r => b.proc.on("exit", r));
+b = await launch();
+p = await open(b.ctx);
+const verified = await p.evaluate(async ({ id, outgoing, confirmed }) => {
+  const { core, store } = window.__carnet;
+  const saved = await store.readSync();
+  return !core.hasPending() && core.get(id)?.text === "P6 reçue et intégrée"
+    && saved.state?.revision === confirmed && saved.state.bytes[0] === 3
+    && saved.pending.length === 0 && !saved.outgoing.some(update => outgoing.includes(update.id));
+}, { ...parked, confirmed: resumed.confirmed });
+ok("P6 survit à deux arrêts brutaux", resumed.retained && verified, "lot en attente, curseur, file et reprise");
+
 b.kill();
 const pass = results.every((r) => r.pass);
 console.log(JSON.stringify({ format: "carnet-interruptions/1", at: new Date().toISOString(), pass, results }, null, 2));

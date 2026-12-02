@@ -160,7 +160,9 @@ coffre ne sont pas remplies (taille fixe).
 - **Invariant : seules les mises à jour d'origine locale entrent dans la file d'envoi.** Celles reçues d'un autre
   appareil vont au journal local, jamais à la file (sinon elles reviendraient en écho, sans fin). `Store.append`
   prend l'origine en paramètre ; une restauration `.carnet` est d'origine locale.
-- La file d'envoi est dans IndexedDB, dans la même transaction que le journal local.
+- Le journal local et la file d'envoi sont écrits ensemble, en durabilité stricte dans IndexedDB sur le web et
+  dans une transaction SQLite sur le bureau. Le premier échange part de l'état local complet. Au-delà, les
+  nouvelles modifications d'origine locale restent en file jusqu'à leur confirmation.
 - Un lot part après 2 s sans frappe, au plus tard 20 s, et au passage en arrière-plan. Il est **figé** avant envoi :
   texte clair et enveloppe gardés dans l'état de synchro (même transaction), puis `put_new`. Au redémarrage, la même
   enveloppe repart, à l'identique : `Exists` avec les mêmes octets veut dire « accusé de réception perdu ».
@@ -180,8 +182,13 @@ coffre ne sont pas remplies (taille fixe).
   la lecture des lots suivants, qui peuvent fournir ses dépendances. Les documents prêts d'un autre flux peuvent être
   confirmés indépendamment. Au redémarrage, la lecture reprend au curseur confirmé et le core garde un seul
   exemplaire d'une même mise à jour en attente.
-- Les mises à jour en attente sont gardées dans IndexedDB avec le curseur et ne sont jamais compactées (`Store.compact`
-  les conserve) ; ligne de journal, attente et curseur s'écrivent dans **une** transaction, durabilité `strict`.
+- Sur les deux clients, les lignes reçues, le registre des lots non confirmés, les curseurs encodés et les retraits
+  de la file d'envoi s'écrivent dans **une** transaction. La relecture d'un lot en attente réutilise ses lignes locales.
+  La compaction repart des seules écritures durables. Elle conserve le journal brut d'un document tant que des
+  dépendances lui manquent.
+- L'hôte lit l'état, les lots en attente et la file à la même révision. La transaction refuse une révision déjà
+  remplacée et conserve les ajouts locaux entre la lecture et l'écriture. L'état stocké contient les octets de
+  `Device::encode`, sans le trousseau. L'hôte prépare et vérifie les mises à jour avant d'appeler le stockage.
 - **Trou** (`seq` k absent, k + 1 présent) : on attend ; un instantané le couvre peut-être (troncature, § 6.3) ; sinon,
   après 24 h, Carnet le signale.
 - **Retenue** : une entrée dont le `seen` cite `(flux, numéro)` que le stockage ne liste pas révèle un flux caché ou
@@ -332,7 +339,7 @@ peut supprimer, pas détruire.
 | 11 | Curseurs contigus, dépendance plus loin dans le flux, lot mixte, relecture après redémarrage, pas d'instantané pendant l'attente | ✓ |
 | 12 | Instantanés incomparables, corps absent ou altéré, âge minimal, journal en avance, schéma récent | ✓ |
 | 13 | Médias : identifiant stable à la rotation | ✓ ; envoi, préchargement : avec l'hôte |
-| 14 | Hôte web : transactions, verrou d'envoyeur, coupures réelles (outil d'interruptions de P2) | à faire |
+| 14 | Stockage client : transaction, redémarrage, compaction et conflit de révision | ✓ IndexedDB et SQLite. Deux arrêts forcés de Chromium. Verrou d'envoyeur P6 à raccorder. |
 | 15 | Téléphone : Argon2id `p1` (temps, mémoire), coût d'un lot, réveils | à faire (banc) |
 
 ## 12. Questions restantes
@@ -390,11 +397,13 @@ stockage simulé dans `crates/carnet-sync/tests/sync.rs`.
 
 Le pilote suit les dépendances par document et confirme chaque flux dans l'ordre. La relecture des lots non
 confirmés est testée en recréant le réplicat depuis un checkpoint et les curseurs encodés.
+Les stockages web et bureau préservent ensemble le journal, la file et l'état encodé. Les tests simulent l'échec
+d'une transaction et un échange concurrent. Le parcours d'interruptions force deux arrêts de Chromium avec une
+dépendance manquante, puis avec la note intégrée. Le transport P13 en service continue d'échanger des instantanés.
 
 | Travail ouvert | Condition à vérifier avant intégration |
 |---|---|
-| Durabilité du journal et des curseurs | Le journal reçu, les données en attente, l'état de synchro et la file locale doivent survivre ensemble aux interruptions et à la compaction dans le navigateur et au bureau. |
 | Rotation de bout en bout | Le relais doit couper l'ancien jeton avant le tirage final, puis la publication doit reprendre après une interruption. Un appareil légitime en retard doit se recaler sur l'instantané sous la nouvelle clé et renvoyer sa différence locale. Le pilote Rust ne fait pas cet échange. |
 | Publication et troncature | Recharger chaque document depuis le corps d'un instantané avant sa publication. Le pilote compare aujourd'hui les octets décodés à ceux du réplicat. Il reste à raccorder le seuil, le délai et la politique de suppression du relais. |
-| Transport incrémental | Relier la crate au navigateur et au bureau. Vérifier la file durable, le verrou d'envoyeur, la création conditionnelle du relais et la reprise avec le transport par instantanés P13 déjà installé. |
+| Transport incrémental | Raccorder le moteur et le verrou d'envoyeur aux transactions du navigateur et du bureau. Vérifier les interruptions entre la préparation, l'envoi au relais et l'accusé, la création conditionnelle et la reprise du transport par instantanés P13. |
 | Appairage et mesures | Terminer le parcours X25519, le nom des appareils, le contrôle du schéma des pages et le banc Argon2id sur le téléphone de référence. |

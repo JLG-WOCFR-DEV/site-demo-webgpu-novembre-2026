@@ -3,7 +3,7 @@
  * apparition du bloc, enregistré à chaque geste, rafraîchi quand un autre onglet dessine.
  */
 import { createPage, type PageCore, type PageItem } from "./core.ts";
-import type { Store } from "./store.ts";
+import type { Store, UpdateOrigin } from "./store.ts";
 
 type Open = { page: PageCore; loaded: boolean; loading: Promise<void>; items?: PageItem[]; unsaved?: Uint8Array[] };
 
@@ -88,11 +88,11 @@ export class Pages {
   }
 
   /** Une page restaurée d'une sauvegarde : appliquée et enregistrée telle quelle. */
-  restore(key: string, update: Uint8Array) {
+  restore(key: string, update: Uint8Array, origin: UpdateOrigin = "local") {
     const o = this.open(key);
     o.page.apply([update]);
     o.items = undefined;
-    this.store.appendPage(key, [update]);
+    this.store.appendPage(key, [update], origin);
     if (o.loaded) this.onChange(key);
   }
 
