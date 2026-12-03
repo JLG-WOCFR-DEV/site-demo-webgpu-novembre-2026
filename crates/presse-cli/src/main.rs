@@ -2,7 +2,15 @@
 //!
 //! Commandes disponibles :
 //! - `presse-cli verifier-registre [chemin]` : valide le cliché JSON du registre et les schémas de coque ;
-//! - `presse-cli verifier-wgsl <lot.json | ->` : valide des modules WGSL via `naga` et vérifie les tailles de structures.
+//! - `presse-cli verifier-wgsl <lot.json | ->` : valide des modules WGSL via `naga` et vérifie les tailles de structures ;
+//! - `presse-cli effets [categorie]` : liste les effets du registre ;
+//! - `presse-cli effet <id>` : affiche le manifeste et la fiche d'un effet ;
+//! - `presse-cli chercher <terme>` : recherche dans le registre ;
+//! - `presse-cli valider-html [--json] <fichier.html...>` : valide des pages HTML ;
+//! - `presse-cli mcp` : démarre le serveur MCP natif (JSON-RPC 2.0 sur stdio).
+
+mod mcp;
+mod valider;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,6 +21,8 @@ use std::time::Instant;
 use presse_schema::{ClicheRegistre, coque};
 use presse_wgsl::valider_et_reflechir;
 use serde::Deserialize;
+
+const REGISTRE_EMBARQUE: &str = include_str!("../../presse-schema/fixtures/registre.json");
 
 #[derive(Debug, Deserialize)]
 struct ModuleWgsl {
@@ -37,6 +47,12 @@ fn lire_source(chemin: &str) -> Result<String, String> {
     } else {
         fs::read_to_string(chemin).map_err(|e| format!("lecture de « {chemin} » impossible : {e}"))
     }
+}
+
+fn charger_registre_defaut() -> Result<ClicheRegistre, String> {
+    let chemin = "crates/presse-schema/fixtures/registre.json";
+    let brut = fs::read_to_string(chemin).unwrap_or_else(|_| REGISTRE_EMBARQUE.to_string());
+    serde_json::from_str(&brut).map_err(|e| format!("registre invalide : {e}"))
 }
 
 fn verifier_registre(chemin: &str) -> Result<(), String> {
@@ -132,10 +148,117 @@ fn verifier_wgsl(chemin: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn lister_effets(categorie: Option<&str>) -> Result<(), String> {
+    let reg = charger_registre_defaut()?;
+    for e in &reg.effets {
+        let cat = serde_json::to_value(e.manifeste.categorie)
+            .ok()
+            .and_then(|v| v.as_str().map(String::from))
+            .unwrap_or_default();
+        if categorie.is_some_and(|c| c != cat) {
+            continue;
+        }
+        println!("{:<16} {:<11} {}", e.manifeste.id, cat, e.manifeste.nom);
+    }
+    Ok(())
+}
+
+fn decrire_effet(id: &str) -> Result<(), String> {
+    let reg = charger_registre_defaut()?;
+    let trouve = reg
+        .effets
+        .iter()
+        .find(|e| e.manifeste.id == id)
+        .ok_or_else(|| format!("effet inconnu : « {id} »"))?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(trouve).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
+fn chercher_registre(terme: &str) -> Result<(), String> {
+    let reg = charger_registre_defaut()?;
+    let q = terme.to_lowercase();
+    let mut n = 0usize;
+    for e in &reg.effets {
+        if e.manifeste.id.to_lowercase().contains(&q)
+            || e.manifeste.nom.to_lowercase().contains(&q)
+            || e.manifeste.resume.to_lowercase().contains(&q)
+            || e.manifeste
+                .attributs
+                .iter()
+                .any(|a| a.to_lowercase().contains(&q))
+        {
+            println!("{:<16} {} — {}", e.manifeste.id, e.manifeste.nom, e.manifeste.resume);
+            n += 1;
+        }
+    }
+    if n == 0 {
+        println!("Aucun effet pour « {terme} ».");
+    }
+    Ok(())
+}
+
+fn valider_html_cli(args: &[String]) -> Result<(), String> {
+    let debut = Instant::now();
+    let json = args.iter().any(|a| a == "--json");
+    let fichiers: Vec<&String> = args.iter().filter(|a| *a != "--json").collect();
+    if fichiers.is_empty() {
+        return Err("indiquer au moins un fichier HTML à valider".to_string());
+    }
+    let reg = charger_registre_defaut()?;
+    let mut rapports = Vec::new();
+    let mut total_err = 0usize;
+    let mut total_avert = 0usize;
+
+    for f in &fichiers {
+        let r = valider::valider_fichier(f, Some(&reg))?;
+        total_err += r.erreurs;
+        total_avert += r.avertissements;
+        rapports.push(r);
+    }
+
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rapports).map_err(|e| e.to_string())?
+        );
+    } else {
+        for r in &rapports {
+            for c in &r.constats {
+                let tag = match c.gravite {
+                    valider::Gravite::Erreur => "erreur",
+                    valider::Gravite::Avertissement => "avert.",
+                };
+                println!("{}:{} [{}·{}] {}", r.fichier, c.ligne, tag, c.regle, c.message);
+            }
+        }
+        println!(
+            "{} page(s) : {} erreur(s), {} avertissement(s) ({:.1} ms).",
+            rapports.len(),
+            total_err,
+            total_avert,
+            debut.elapsed().as_secs_f64() * 1000.0
+        );
+    }
+
+    if total_err > 0 {
+        Err(format!("{total_err} erreur(s) détectée(s)"))
+    } else {
+        Ok(())
+    }
+}
+
 fn usage() {
     eprintln!("Usage :");
     eprintln!("  presse-cli verifier-registre [crates/presse-schema/fixtures/registre.json]");
     eprintln!("  presse-cli verifier-wgsl <lot.json | ->");
+    eprintln!("  presse-cli effets [categorie]");
+    eprintln!("  presse-cli effet <id>");
+    eprintln!("  presse-cli chercher <terme>");
+    eprintln!("  presse-cli valider-html [--json] <fichier.html...>");
+    eprintln!("  presse-cli mcp");
 }
 
 fn main() -> ExitCode {
@@ -154,6 +277,26 @@ fn main() -> ExitCode {
                 usage();
                 return ExitCode::from(2);
             }
+        },
+        Some("effets") => lister_effets(args.get(1).map(String::as_str)),
+        Some("effet") => match args.get(1) {
+            Some(id) => decrire_effet(id),
+            None => {
+                usage();
+                return ExitCode::from(2);
+            }
+        },
+        Some("chercher") => match args.get(1) {
+            Some(terme) => chercher_registre(terme),
+            None => {
+                usage();
+                return ExitCode::from(2);
+            }
+        },
+        Some("valider-html") => valider_html_cli(&args[1..]),
+        Some("mcp") => match charger_registre_defaut() {
+            Ok(reg) => mcp::lancer_stdio(&reg),
+            Err(e) => Err(e),
         },
         _ => {
             usage();
