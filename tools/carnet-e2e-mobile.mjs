@@ -45,6 +45,8 @@ try {
     const entry = core.add({ scope: "collection:" + child, day: null }, { kind: "note", text: "Revenir à l’atelier" });
     core.formatText(entry, 0, "Revenir à l’atelier".length, "page", parent);
     core.add({ scope: "collection:" + parent, day: null }, { kind: "note", text: "Bienvenue dans l’archive" });
+    const task = core.add({ scope: "day", day: "2026-03-19" }, { kind: "task", time: "09:45", text: "Publier le carnet" });
+    core.setState(task, "done");
     await store.commit();
     Object.defineProperty(navigator, "canShare", {
       value: () => false,
@@ -215,7 +217,7 @@ async function checkArchiveRoundTrip(browser, origin, name, buffer) {
   const context = await browser.newContext(devices["Pixel 7"]);
   try {
     const page = await context.newPage();
-    await page.goto(origin + "/carnet.html?vue=jour");
+    await page.goto(origin + "/carnet.html?vue=jour&date=2026-03-19");
     await page.waitForFunction(() => window.__carnet?.core && navigator.serviceWorker.controller);
     await context.setOffline(true);
     await page.locator("#cn-doc-files").setInputFiles({ name, mimeType: "application/zip", buffer });
@@ -224,12 +226,18 @@ async function checkArchiveRoundTrip(browser, origin, name, buffer) {
     const parent = pages.find(p => p.name === "L’atelier (été)");
     const child = pages.find(p => p.name === ".Plans du soir");
     assert.equal(child.parent, parent.id);
+    await page.reload();
+    const note = page.locator(".cn-row.kind-note", { hasText: "Mon mois imprimé" });
+    const task = page.locator(".cn-row.kind-task.state-done", { hasText: "Publier le carnet" });
+    await note.waitFor({ state: "visible" });
+    await task.waitFor({ state: "visible" });
+    assert.equal(await task.locator(".cn-time").textContent(), "09:45");
     await page.goto(origin + "/carnet.html?page=" + child.id);
     const link = page.locator(".cn-colpage .cn-text a[data-block-page]");
     assert.equal(await link.getAttribute("data-block-page"), parent.id);
     await link.click();
     await page.locator(".cn-colpage .cn-text", { hasText: "Bienvenue dans l’archive" }).waitFor();
-    console.log("ok   aller-retour du ZIP hors ligne · titres, sous-page et lien vers son parent");
+    console.log("ok   aller-retour du ZIP hors ligne · journal daté, tâche terminée, sous-page et lien");
   } finally { await context.close(); }
 }
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { collectionPlace, createCore, dayPlace } from "./core.ts";
+import { collectionPlace, createCore, dayPlace, monthPlace, weekPlace } from "./core.ts";
 import { planImport, markdownArchive } from "./portability.ts";
 import { dueTasks } from "./mobile-tools.ts";
 import { unzip, zip } from "./backup.ts";
@@ -168,7 +168,8 @@ test("P14 · un ZIP Markdown Carnet retrouve ses titres, son arborescence et ses
     assert.deepEqual(links(atlas.id), [reading.id]);
     assert.deepEqual(links(otherReading.id), [atlas.id]);
     assert.deepEqual(links(intimate.id), [other.id]);
-    assert.deepEqual(links(pages.find(p => p.name === "2026-12-01")!.id), [intimate.id]);
+    const journalLink = reopened.dayView("2026-12-01", "2026-12-01", 0).lines.find(e => e.text === "Depuis le journal")!;
+    assert.deepEqual(journalLink.spans, [{ start: 0, len: journalLink.text.length, marks: { page: intimate.id } }]);
     assert.deepEqual(reopened.collectionView(reading.id)!.lines.map(e => e.text), ["Première lecture"]);
     assert.equal(reopened.collectionView(intimate.id)!.lines.find(e => e.block === "code")?.text, "une();\ndeux();");
     await apply(archive);
@@ -179,6 +180,60 @@ test("P14 · un ZIP Markdown Carnet retrouve ses titres, son arborescence et ses
     const restored = reopened.collections().find(p => p.name === "Vieil atlas")!;
     assert.deepEqual(reopened.collectionView(restored.id)!.lines.map(e => e.text), ["Une note d’époque"]);
   } finally { original.free(); reopened.free(); }
+});
+
+test("P14 · le journal Markdown retrouve ses dates, ses puces et ses heures sans doublons", async () => {
+  const wasm = await readFile(new URL("./wasm/carnet_bg.wasm", import.meta.url));
+  const source = await createCore(wasm), target = await createCore(wasm);
+  const day = dayPlace("2024-02-29"), week = weekPlace("2024-02-26");
+  const appointment = monthPlace("2024-02", day.day), month = monthPlace("2024-02");
+  const note = "Un titre littéral\n# À garder\n\n- [x] exemple";
+  const code = "console.log(1)\n<!-- carnet-entry:v1 exemple -->\n\n<!-- carnet-entry-links:v1 -->";
+  try {
+    const done = source.add(day, { kind: "task", time: "09:45", text: "Achevé" });
+    source.setState(done, "done");
+    const cancelled = source.add(day, { kind: "task", time: "10:15", text: "Annulé" });
+    source.setState(cancelled, "cancelled");
+    source.add(day, { kind: "task", time: "11:30", text: "Échéance", priority: true });
+    source.add(week, { kind: "note", text: "Cette semaine" });
+    source.add(appointment, { kind: "event", time: "15:00", text: "Rendez-vous" });
+    const formatted = source.add(month, { kind: "note", text: note, reflection: true });
+    source.formatText(formatted, 0, note.indexOf("\n\n"), "bold", "1");
+    const codeId = source.add(day, { kind: "note", text: code });
+    source.setBlockType(codeId, "code");
+    const exportFile = () => new File([markdownArchive(source, "2024-02") as BlobPart], "carnet-pages.zip");
+    const files = await unzip(markdownArchive(source, "2024-02"));
+    const dayMarkdown = new TextDecoder().decode(files.get("Journal/2024-02-29.md"));
+    assert.match(dayMarkdown, /- \[x\] 09:45 Achevé/);
+    assert.match(dayMarkdown, /- \[-\] 10:15 Annulé/);
+    const receive = async (core: typeof source, ...files: File[]) => {
+      const { update, report } = await planImport(core, files);
+      core.apply([update]);
+      return report;
+    };
+    assert.ok((await receive(target, exportFile())).every(line => !line.includes("ignorée")));
+    const compare = ({ place, text, block, kind, state, time, priority, reflection }: ReturnType<typeof source.all>[number]) =>
+      ({ place, text, block, kind, state, time, priority, reflection });
+    assert.deepEqual(target.all().map(compare).sort((a, b) => a.text.localeCompare(b.text)),
+      source.all().map(compare).sort((a, b) => a.text.localeCompare(b.text)));
+    assert.deepEqual(target.all().find(e => e.text === note)?.spans?.filter(s => s.marks.bold)
+      .map(s => note.slice(s.start, s.start + s.len)), ["Un titre littéral", "# À garder"]);
+    const at = new Date("2024-02-29T11:30").getTime();
+    assert.deepEqual(dueTasks(target.all(), at, at - 60_000).map(e => e.text), ["Échéance"]);
+    await receive(source, exportFile());
+    assert.equal(source.all().length, 7, "réimporter son propre export n’ajoute rien");
+    source.add(day, { kind: "note", text: "Nouvelle note" });
+    await receive(target, exportFile());
+    assert.equal(target.all().length, 8, "un export enrichi n’ajoute que la nouvelle entrée");
+    const malformed = encodeURIComponent(JSON.stringify({ id: done, place: { ...week, day: day.day }, kind: "note", state: "open", time: null }));
+    const report = await receive(target, bundle({
+      "Journal/carnet-abimé.md": `<!-- carnet-journal:v1 -->\n# semaine\n\n<!-- carnet-entry:v1 ${malformed} -->\nIgnorer ce bloc\n\n`,
+      "Journal/2024-02-28.md": "# Document externe\n- [x] Coché dans un autre outil",
+    }));
+    assert.ok(report.some(line => line.includes("1 entrée ignorée")));
+    assert.ok(target.collections().some(p => p.name === "2024-02-28"));
+    assert.equal(target.all().filter(e => e.place.scope === "day").length, 5);
+  } finally { source.free(); target.free(); }
 });
 
 const bundle = (files: Record<string, string>) => new File([

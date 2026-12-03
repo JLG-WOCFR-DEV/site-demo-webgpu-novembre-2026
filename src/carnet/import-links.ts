@@ -31,6 +31,12 @@ function sourcePath(core: Core, id: string) {
   }
 }
 
+function savePath(core: Core, id: string, path: string) {
+  const key = sourceKey(id);
+  // Une valeur de préférence contient au plus 2 000 caractères.
+  for (const [i, piece] of [...path.matchAll(/.{1,1900}/gsu)].entries()) core.setPref(key + i, piece[0]!);
+}
+
 type Index = Map<string, Set<string>>;
 function rememberId(files: Index, key: string, id: string) {
   let ids = files.get(key);
@@ -86,8 +92,8 @@ export function importLinks(core: Core, existing: Collection[]) {
     return only(titles.get(ref.replace(documents, "")));
   }
 
-  function mark(id: string, sourceId: string, text: string, spans: TextSpan[] = []) {
-    const path = paths.get(sourceId);
+  function mark(id: string, sourceId: string, text: string, spans: TextSpan[] = [], documentPath?: string) {
+    const path = documentPath ?? paths.get(sourceId) ?? sourcePath(core, sourceId);
     if (!path) return 0;
     const dir = dirOf(path), markdown = /\.(?:md|markdown)$/i.test(path);
     let missing = 0;
@@ -96,11 +102,12 @@ export function importLinks(core: Core, existing: Collection[]) {
       const start = m.index!, len = m[0].length;
       if (spans.some(span => span.start < start + len && span.start + span.len > start &&
           (span.marks.code || span.marks.link || span.marks.date || span.marks.page))) continue;
-      const page = target(dir, m[1] ?? m[2]!, Boolean(m[1]), added.has(sourceId));
+      const page = target(dir, m[1] ?? m[2]!, Boolean(m[1]), Boolean(documentPath) || added.has(sourceId));
       if (page) core.formatText(id, start, len, "page", page);
       else missing++;
     }
     if (missing || core.pref(linkKey(id))) core.setPref(linkKey(id), missing ? sourceId : null);
+    if (missing && documentPath) savePath(core, sourceId, documentPath);
     return missing;
   }
 
@@ -108,9 +115,7 @@ export function importLinks(core: Core, existing: Collection[]) {
     add(id: string, path: string) {
       added.add(id);
       remember(path, id, newPaths);
-      const key = sourceKey(id);
-      // Une valeur de préférence contient au plus 2 000 caractères.
-      for (const [i, piece] of [...path.matchAll(/.{1,1900}/gsu)].entries()) core.setPref(key + i, piece[0]!);
+      savePath(core, id, path);
       if (dirOf(path)) waiting.add(id);
     },
     reconnect() {
@@ -133,6 +138,9 @@ export function importLinks(core: Core, existing: Collection[]) {
         const entry = core.get(id);
         if (entry && !entry.deletedAt && entry.block !== "code") mark(id, sourceId, entry.text, entry.spans);
       }
+    },
+    resolveArchivePage(path: string, href: string) {
+      return target(dirOf(path), href, false, true);
     },
     mark,
   };

@@ -7,11 +7,14 @@ import {
   type ClipBlock,
   type Entry,
   type MarkType,
+  type NewEntry,
+  type Place,
 } from "./core.ts";
 import { importRows } from "./wasm/carnet.js";
 import { unzip, zip } from "./backup.ts";
 import { databaseId, titleField } from "./database-types.ts";
 import { documentTitle, importLinks } from "./import-links.ts";
+import { validDay, readJournal, readJournalBlock, restoreJournalLinks, writeJournal, writeJournalRecord } from "./journal-markdown.ts";
 
 const enc = new TextEncoder(),
   limit = 64 * 1024 * 1024;
@@ -24,7 +27,14 @@ const clean = (s: string) =>
 const caption = (name: string) => name.replace(/[\r\n]+/g, " ")
   .replace(/[&<>\[\]]/g, (char) => `&#${char.charCodeAt(0)};`)
   .replace(/[\\*#`~_]/g, "\\$&");
-type Source = { path: string; body: string; rows?: string[][]; page?: string; header?: ReturnType<typeof readPageHeader> };
+type Source = {
+  path: string;
+  body: string;
+  rows?: string[][];
+  page?: string;
+  header?: ReturnType<typeof readPageHeader>;
+  journal?: ReturnType<typeof readJournal>;
+};
 
 const pageHeader = /^<!-- carnet-page:v1 (\S+) -->\r?\n# [^\r\n]*\r?\n(?:\r?\n)?/;
 
@@ -50,6 +60,16 @@ const hashText = async (s: string) =>
     new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))),
     (v) => v.toString(16).padStart(2, "0"),
   ).join("");
+
+function addClip(core: Core, place: Place, block: ClipBlock, fields?: Omit<NewEntry, "text">) {
+  const id = core.add(place, { ...fields, text: block.text, kind: fields?.kind ?? "note" });
+  if (block.block) core.setBlockType(id, block.block);
+  for (const span of block.spans ?? [])
+    for (const [k, v] of Object.entries(span.marks))
+      core.formatText(id, span.start, span.len, k as MarkType, v);
+  return id;
+}
+
 export async function planImport(core: Core, files: File[]) {
   const snapshot = core.encodeState();
   const sources: Source[] = [],
@@ -76,7 +96,7 @@ export async function planImport(core: Core, files: File[]) {
           ? importRows(body, "json")
           : undefined;
       if (rows && !rows.length) throw Error(portage.vide);
-      sources.push({ path, body, rows, header: readPageHeader(path, body) });
+      sources.push({ path, body, rows, header: readPageHeader(path, body), journal: readJournal(path, body) });
     } catch (e) {
       report.push(path + " · " + String(e));
     }
@@ -107,7 +127,7 @@ export async function planImport(core: Core, files: File[]) {
         continue;
       }
       stage.dismiss(marker);
-      if (!/\.json$/i.test(src.path)) {
+      if (!src.journal && !/\.json$/i.test(src.path)) {
         src.page = stage.createCollection(src.header?.title ?? documentTitle(src.path));
         links.add(src.page, src.path);
       } else src.page = "";
@@ -118,16 +138,33 @@ export async function planImport(core: Core, files: File[]) {
       let count = 0,
         ignored = 0,
         waiting = 0;
-      if (src.page === "") {
+      if (src.journal) {
+        ignored += src.journal.ignored;
+        for (const record of src.journal.records) {
+          const { id, place, kind, state, time, priority, idea, reflection } = record.details;
+          const key = `import:carnet-entry:${id}`;
+          if (stage.get(id) || stage.isDismissed(key)) { ignored++; continue; }
+          const block = readJournalBlock(stage, record);
+          const entry = addClip(stage, place, block, {
+            kind, time, priority: priority === true, idea: idea === true, reflection: reflection === true,
+          });
+          if (kind === "task" && state !== "open") stage.setState(entry, state);
+          const restored = restoreJournalLinks(stage, entry, block.text, record, href => links.resolveArchivePage(src.path, href));
+          if (block.block !== "code") {
+            const spans = restored ? stage.get(entry)?.spans : block.spans;
+            waiting += links.mark(entry, entry, block.text, spans, src.path);
+          }
+          if (record.links && !restored) {
+            const note = stage.add(place, { kind: "note", text: record.links });
+            waiting += links.mark(note, note, record.links, [], src.path);
+          }
+          stage.dismiss(key);
+          count++;
+        }
+      } else if (src.page === "") {
         for (const [date, body, uuid] of src.rows!) {
           const day = date?.slice(0, 10);
-          if (
-            !body ||
-            !day ||
-            !/^\d{4}-\d\d-\d\d$/.test(day) ||
-            !Number.isFinite(Date.parse(day)) ||
-            new Date(day).toISOString().slice(0, 10) !== day
-          ) {
+          if (!body || !validDay(day)) {
             ignored++;
             continue;
           }
@@ -174,11 +211,7 @@ export async function planImport(core: Core, files: File[]) {
           const html = /\.html?$/i.test(src.path);
           for (const b of stage.readClipboard(src.header?.content ?? src.body, html)) {
             if (!b.text && b.block !== "divider") continue;
-            const entry = stage.add(place, { kind: "note", text: b.text });
-            if (b.block) stage.setBlockType(entry, b.block);
-            for (const span of b.spans || [])
-              for (const [k, v] of Object.entries(span.marks))
-                stage.formatText(entry, span.start, span.len, k as MarkType, v);
+            const entry = addClip(stage, place, b);
             if (b.block !== "code") waiting += links.mark(entry, id, b.text, b.spans);
             count++;
           }
@@ -214,30 +247,35 @@ export function markdownArchive(core: Core, month: string) {
     paths.set(c.id, `${parent || "Pages"}/${clean(c.name)}-${c.id}`);
   }
   const labels = new Map(collections.map((c) => [c.id, caption(c.name)]));
-  const md = (e: Entry, from: string) => {
+  const references = (e: Entry, from: string) => {
     const targets = new Set([
       e.options?.page,
       ...(e.spans || []).map((s) => s.marks.page),
     ]);
-    const links: string[] = [];
+    const links: string[] = [], hrefs = new Map<string, string>();
     for (const id of targets) {
       if (!id) continue;
       const path = paths.get(id);
       if (!path) continue;
       const label = labels.get(id)!;
-      links.push(`[↗ ${label}](${relativeLink(from, path + ".md")})`);
+      const href = relativeLink(from, path + ".md");
+      hrefs.set(id, href);
+      links.push(`[↗ ${label}](${href})`);
     }
-    const b: ClipBlock = {
+    return { links: links.join(" "), hrefs };
+  };
+  const md = (e: Entry, from: string) => {
+    const { links } = references(e, from);
+    const text = core.writeClipboard([{
       text: e.text,
       spans: e.spans || [],
       block: e.block || null,
-    };
-    const text = core.writeClipboard([b])[1];
+    }])[1];
     return (
       (e.kind === "task" ? (e.state === "done" ? "- [x] " : "- [ ] ") : "") +
       (e.time ? e.time + " " : "") +
       text +
-      (links.length ? "\n\n" + links.join(" ") : "")
+      (links ? "\n\n" + links : "")
     );
   };
   for (const c of collections) {
@@ -278,16 +316,14 @@ export function markdownArchive(core: Core, month: string) {
     if (e.deletedAt || e.place.scope.startsWith("collection:")) continue;
     const key = e.place.scope === "day" ? e.place.day! : e.place.scope;
     const group = journal.get(key) || [];
-    group.push(
-      (e.place.scope !== "day" && e.place.day ? e.place.day + " · " : "") +
-        md(e, "Journal/" + clean(key) + ".md"),
-    );
+    const { links, hrefs } = references(e, "Journal/" + clean(key) + ".md");
+    group.push(writeJournalRecord(core, e, links, hrefs));
     journal.set(key, group);
   }
   for (const [key, lines] of journal)
     add(
       "Journal/" + clean(key) + ".md",
-      "# " + key + "\n\n" + lines.join("\n\n") + "\n",
+      writeJournal(key, lines),
     );
   if (!files.length) add("Carnet.md", "# Carnet\n");
   return zip(files);

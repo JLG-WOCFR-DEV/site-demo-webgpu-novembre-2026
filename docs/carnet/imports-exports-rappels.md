@@ -13,7 +13,9 @@ Le rapport indique le résultat par fichier. Les documents identiques sont recon
 
 Les nouveaux imports conservent le chemin de chaque page, même si tu la renommes dans Carnet. Quand une page parente arrive dans un autre lot, ses sous-pages en attente la rejoignent. Une page déjà placée sous un autre parent y reste. Un lien dont la cible manque garde son texte et devient cliquable à l’import de cette cible. Si plusieurs pages portent le même nom, indique leur chemin pour les distinguer.
 
-**Exporter les pages en Markdown et CSV** produit un ZIP lisible dans un éditeur ou un tableur. Le dossier `Pages` suit l’arborescence du carnet. Le dossier `Bases` contient les CSV à ouvrir dans un tableur. Si tu réimportes le ZIP via **Importer des documents**, les pages Markdown retrouvent leurs titres, leurs sous-pages et les liens entre elles. Les CSV s’importent comme des bases distinctes. Les fichiers de `Journal` s’importent comme des pages de lecture.
+**Exporter les pages en Markdown et CSV** produit un ZIP lisible dans un éditeur ou un tableur. Le dossier `Pages` suit l’arborescence du carnet. Le dossier `Bases` contient les CSV à ouvrir dans un tableur. Si tu réimportes le ZIP via **Importer des documents**, les pages Markdown retrouvent leurs titres, leurs sous-pages et les liens entre elles. Les CSV s’importent comme des bases distinctes.
+
+Les nouveaux exports du journal restituent les entrées dans le jour, la semaine ou le mois d’origine. Les heures, les événements et les états des tâches sont conservés. Réimporter un export plus récent du même carnet ajoute les entrées nouvelles et laisse en place celles déjà importées. Les fichiers du journal issus d’anciens exports s’ouvrent comme des pages de lecture.
 
 Pour retrouver aussi les dessins, les photos et les réglages du carnet, utilise la sauvegarde complète **Exporter**. Pour un PDF, choisis le mois, touche **Imprimer le mois ou enregistrer un PDF**, puis sélectionne l’enregistrement en PDF dans le dialogue d’impression.
 
