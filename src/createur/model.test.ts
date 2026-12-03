@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -111,6 +111,40 @@ test("renommer une page ne réécrit que les liens vers sa destination", () => {
   assert.match(compileSite(site, yosemite), /href="\.\/nouvelle-vallee\.html\?vue=jour#lac"/);
   assert.match(renderBlock(sommaire, site, yosemite, true), /href="\?page=nouvelle-vallee&amp;vue=jour#lac"/);
   assert.equal(href("./nouvelle-vallee.html?page=autre&seul&vue=jour#lac", { preview: true, site, doc: accueil }), "?page=nouvelle-vallee&vue=jour#lac");
+});
+
+test("dupliquer une page recible ses liens vers les sections visibles de la copie", () => {
+  const { site, doc: source } = fresh();
+  const texte = makeBlock("texte", { anchor: "été", title: "L’été" });
+  const nav = makeBlock("nav", { ctaHref: "./index.html?vue=jour&plan=1#%C3%A9t%C3%A9" }, [
+    { label: "Section", href: "index.html#été" },
+    { label: "Accueil", href: "./index.html" },
+    { label: "Ancre locale", href: "#été" },
+    { label: "Ancre absente", href: "./index.html#inconnue" },
+    { label: "Section masquée", href: "./index.html#cachee" },
+    { label: "Externe", href: "https://exemple.fr/index.html#été" },
+  ]);
+  source.blocks.push(nav, texte, { ...makeBlock("texte", { anchor: "cachee" }), hidden: true });
+  site.pages.push(makePage("Page existante", "accueil-copie", [
+    makeBlock("nav", { ctaHref: "./index.html#été" }),
+  ]));
+  const avant = structuredClone(site);
+  const copie = copierPage(site, source);
+  const navCopie = copie.blocks[0]!;
+
+  assert.equal(copie.slug, "accueil-copie-2");
+  assert.notEqual(copie.id, source.id);
+  for (const [i, bloc] of copie.blocks.entries()) assert.notEqual(bloc.id, source.blocks[i]!.id);
+  assert.equal(copie.blocks[1]!.props.anchor, "été");
+  assert.equal(navCopie.props.ctaHref, "./accueil-copie-2.html?vue=jour&plan=1#%C3%A9t%C3%A9");
+  assert.deepEqual(navCopie.items, [
+    { label: "Section", href: "accueil-copie-2.html#été" },
+    ...nav.items!.slice(1),
+  ]);
+  assert.match(compileSite(site, copie), /class="ps-brand" href="\.\/index\.html"/);
+  navCopie.items![0]!.label = "Section de la copie";
+  copie.blocks[1]!.props.title = "Texte de la copie";
+  assert.deepEqual(site, avant);
 });
 
 test("les liens entrants comptent les liens rendus depuis d'autres pages", () => {

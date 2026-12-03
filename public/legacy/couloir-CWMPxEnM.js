@@ -648,7 +648,7 @@ function W(t) {
 		!n || n.rang < 0 || (e.preventDefault(), e.stopPropagation(), Le(n.rang));
 	}, Le = async (e) => {
 		try {
-			await (await import("./lightbox-z8H1tizc.js")).openLightbox(t, e, ":scope > .couloir-panneau:not(.couloir-copie):not(.couloir-vide) img");
+			await (await import("./lightbox-CBnOkrwi.js")).openLightbox(t, e, ":scope > .couloir-panneau:not(.couloir-copie):not(.couloir-vide) img");
 		} catch {
 			ye(a[e].el.querySelector("img"));
 		}

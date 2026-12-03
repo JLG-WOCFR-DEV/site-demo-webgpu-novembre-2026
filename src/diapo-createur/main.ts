@@ -421,7 +421,7 @@ frame.addEventListener("load", () => {
     if (mode !== "edit" || (e.target as Element).closest(PICK)) return;
     const r = d.querySelector(".is-active")?.getBoundingClientRect();
     if (!r || e.clientY < r.top + r.height * 0.88 || e.clientX > r.left + r.width * 0.7) return;
-    const inp = $<HTMLInputElement>('[data-k="running"]');
+    const inp = $<HTMLInputElement>('[data-dc-champ="running"]');
     inp.scrollIntoView({ block: "center" });
     inp.focus();
     inp.select();
@@ -511,7 +511,7 @@ frame.addEventListener("load", () => {
     void importImage(f, hit?.dataset.cid ?? pick);
   });
   // Le champ du titre courant montre ce que la page affiche.
-  const run = document.querySelector<HTMLInputElement>('[data-k="running"]');
+  const run = document.querySelector<HTMLInputElement>('[data-dc-champ="running"]');
   if (run && !run.value && document.activeElement !== run) run.value = savedSettings(PATH).running ?? runningShown();
   reveal();
   // Le moteur arrive un peu après : on redemande la diapo entière une fois ses calques posés.
@@ -789,17 +789,17 @@ function renderSlide() {
   const group = (label: string, names: readonly string[]) => `<optgroup label="${label}">${names.map((n) => `<option value="${n}"${n === tr ? " selected" : ""}>${TR_LABEL[n] ?? n}</option>`).join("")}</optgroup>`;
   const dur = s.dataset.transitionDur ?? "";
   box.innerHTML = `<h2>${cur + 1} / ${slides().length}</h2>
-    ${field("title", "Titre de la diapo (lecteurs d'écran, vue présentateur)", `<input type="text" data-k="label" value="${esc(s.getAttribute("aria-label") ?? "")}" />`)}
+    ${field("title", "Titre de la diapo (lecteurs d'écran, vue présentateur)", `<input type="text" data-dc-champ="label" value="${esc(s.getAttribute("aria-label") ?? "")}" />`)}
     ${field(
       "transition",
       "Transition d'arrivée",
-      `<select data-k="transition"><option value=""${tr ? "" : " selected"}>défaut (${esc(main.dataset.transition ?? "impression")})</option>
+      `<select data-dc-champ="transition"><option value=""${tr ? "" : " selected"}>défaut (${esc(main.dataset.transition ?? "impression")})</option>
         ${group("À deux images", SLIDE_TRANSITIONS)}
         ${group("Impression", TRANSITIONS)}
         ${group("Éléments partagés", ["deplacement"])}</select>`,
     )}
-    ${field("clock", "Durée de la transition", `<span class="dc-range"><input type="range" data-k="dur" min="0" max="3" step="0.05" value="${esc(dur || 0)}" /><output>${dur ? `${Number(dur).toFixed(2)} s` : "auto"}</output></span>`)}
-    ${field("stopwatch", "Durée prévue sur cette diapo (m:ss ou secondes) — la répétition minutée la mesure ; vue présentateur : avance ou retard", `<input type="text" data-k="duree" inputmode="numeric" value="${dureeOf(s) ? mss(dureeOf(s)) : ""}" placeholder="durée prévue (m:ss)" spellcheck="false" />`)}`;
+    ${field("clock", "Durée de la transition", `<span class="dc-range"><input type="range" data-dc-champ="dur" min="0" max="3" step="0.05" value="${esc(dur || 0)}" /><output>${dur ? `${Number(dur).toFixed(2)} s` : "auto"}</output></span>`)}
+    ${field("stopwatch", "Durée prévue sur cette diapo (m:ss ou secondes) — la répétition minutée la mesure ; vue présentateur : avance ou retard", `<input type="text" data-dc-champ="duree" inputmode="numeric" value="${dureeOf(s) ? mss(dureeOf(s)) : ""}" placeholder="durée prévue (m:ss)" spellcheck="false" />`)}`;
   renderNotes();
 }
 /** Les notes de l'orateur, sous l'aperçu : celles de la diapo choisie. */
@@ -876,13 +876,13 @@ function renderEl() {
   if (!el) return void (box.innerHTML = "");
   const step = el.dataset.step;
   let h = `<h2>${esc(kindOf(el))}</h2>`;
-  if (el.matches(TEXT)) h += field("code", "Texte (HTML : <br>, <strong>, <em>)", `<textarea data-k="html" rows="3" spellcheck="true">${esc(el.innerHTML.trim())}</textarea>`);
+  if (el.matches(TEXT)) h += field("code", "Texte (HTML : <br>, <strong>, <em>)", `<textarea data-dc-champ="html" rows="3" spellcheck="true">${esc(el.innerHTML.trim())}</textarea>`);
   if (el.matches("img")) {
-    h += field("image", "Fichier de l'image (ou glissez une image sur l'aperçu)", `<input type="text" data-k="src" value="${esc(el.getAttribute("src") ?? "")}" list="dc-files" spellcheck="false" />`);
-    h += field("alt", "Description de l'image (lecteurs d'écran)", `<textarea data-k="alt" rows="2" placeholder="Description">${esc(el.getAttribute("alt") ?? "")}</textarea>`);
+    h += field("image", "Fichier de l'image (ou glissez une image sur l'aperçu)", `<input type="text" data-dc-champ="src" value="${esc(el.getAttribute("src") ?? "")}" list="dc-files" spellcheck="false" />`);
+    h += field("alt", "Description de l'image (lecteurs d'écran)", `<textarea data-dc-champ="alt" rows="2" placeholder="Description">${esc(el.getAttribute("alt") ?? "")}</textarea>`);
   }
-  if (el.matches("figure[data-capture]")) h += field("camera", "Capture attendue : public/conference/<nom>.webp, .jpg, .png ou .mp4 — ou glissez une image sur le cadre", `<input type="text" data-k="capture" value="${esc(el.dataset.capture ?? "")}" spellcheck="false" />`);
-  if (step !== undefined) h += field("clock", "Durée de l'apparition", `<span class="dc-range"><input type="range" data-k="stepDur" min="0.15" max="2.5" step="0.05" value="${esc(el.dataset.stepDur ?? 0.55)}" /><output>${Number(el.dataset.stepDur ?? 0.55).toFixed(2)} s</output></span>`);
+  if (el.matches("figure[data-capture]")) h += field("camera", "Capture attendue : public/conference/<nom>.webp, .jpg, .png ou .mp4 — ou glissez une image sur le cadre", `<input type="text" data-dc-champ="capture" value="${esc(el.dataset.capture ?? "")}" spellcheck="false" />`);
+  if (step !== undefined) h += field("clock", "Durée de l'apparition", `<span class="dc-range"><input type="range" data-dc-champ="stepDur" min="0.15" max="2.5" step="0.05" value="${esc(el.dataset.stepDur ?? 0.55)}" /><output>${Number(el.dataset.stepDur ?? 0.55).toFixed(2)} s</output></span>`);
   // L'apparition qui porte l'élément (lui-même, ou la puce, le bloc qui le contient) : sa place et son départ.
   const st = el.closest<HTMLElement>("[data-step]");
   const s = slide();
@@ -896,16 +896,16 @@ function renderEl() {
         "Ordre des apparitions de la diapo",
         `<span class="dc-row dc-steporder"><button type="button" class="dc-ic" data-step-move="-1" title="Apparaître plus tôt" aria-label="Apparaître plus tôt"${pos === 0 ? " disabled" : ""}>${icon("earlier")}</button><button type="button" class="dc-ic" data-step-move="1" title="Apparaître plus tard" aria-label="Apparaître plus tard"${pos === plan.length - 1 ? " disabled" : ""}>${icon("later")}</button><output title="Appui n° (+ : avec la précédente, › : après la précédente)">${esc(stepMark(p))} · ${pos + 1}/${plan.length}</output></span>`,
       );
-      h += field("start", "Départ de l'apparition", `<select data-k="depart">${options([["appui", "à l'appui"], ["avec", "avec la précédente"], ["apres", "après la précédente"]], p.depart)}</select>`);
+      h += field("start", "Départ de l'apparition", `<select data-dc-champ="depart">${options([["appui", "à l'appui"], ["avec", "avec la précédente"], ["apres", "après la précédente"]], p.depart)}</select>`);
     }
   }
   const lib = el.closest<HTMLElement>("[data-libre]");
   if (lib) {
-    const num = (k: string, v: string, min: number) => `<input type="number" data-k="${k}" value="${round1(pct(v))}" min="${min}" max="100" step="0.5" />`;
+    const num = (k: string, v: string, min: number) => `<input type="number" data-dc-champ="${k}" value="${round1(pct(v))}" min="${min}" max="100" step="0.5" />`;
     h += field("move", "Position de l'élément libre : gauche et haut, en % de la diapo (ou glissez-le dans l'aperçu)", `<span class="dc-pair">${num("libLeft", lib.style.left, -20)}${num("libTop", lib.style.top, -20)}</span>`);
     h += field("width", "Largeur de l'élément libre, en % de la diapo (ou la poignée, en bas à droite dans l'aperçu)", num("libWidth", lib.style.width, 3));
   }
-  h += field("wand", "Magic Move : le même identifiant sur deux diapos qui se suivent, l'élément vole de l'une à l'autre (transition « deplacement »)", `<input type="text" data-k="move" value="${esc(el.dataset.move ?? "")}" placeholder="identifiant partagé" spellcheck="false" />`);
+  h += field("wand", "Magic Move : le même identifiant sur deux diapos qui se suivent, l'élément vole de l'une à l'autre (transition « deplacement »)", `<input type="text" data-dc-champ="move" value="${esc(el.dataset.move ?? "")}" placeholder="identifiant partagé" spellcheck="false" />`);
   box.innerHTML = h;
 }
 
@@ -952,11 +952,11 @@ function renderDeck() {
   const set = savedSettings(PATH);
   const tr = main.dataset.transition ?? "impression";
   $("[data-dc-deck-panel]").innerHTML = `<h2>Diaporama</h2>
-    ${field("transition", "Transition par défaut du diaporama", `<select data-k="deckTransition">${options([...SLIDE_TRANSITIONS, ...TRANSITIONS].map((n): [string, string] => [n, TR_LABEL[n] ?? n]), tr)}</select>`)}
-    ${field("running", "Titre courant, en pied de chaque diapo (vide : aucun) — un clic sur le pied de la diapo, dans l'aperçu, mène ici", `<input type="text" data-k="running" value="${esc(set.running ?? runningShown())}" placeholder="Titre courant (aucun)" />`)}
-    ${field("hash", "Numéros de diapo, en pied", `<select data-k="numeros">${options([["", "5 / 26 (numéro et total)"], ["seul", "5 (numéro seul)"], ["aucun", "aucun"]], main.dataset.numeros ?? "")}</select>`)}
+    ${field("transition", "Transition par défaut du diaporama", `<select data-dc-champ="deckTransition">${options([...SLIDE_TRANSITIONS, ...TRANSITIONS].map((n): [string, string] => [n, TR_LABEL[n] ?? n]), tr)}</select>`)}
+    ${field("running", "Titre courant, en pied de chaque diapo (vide : aucun) — un clic sur le pied de la diapo, dans l'aperçu, mène ici", `<input type="text" data-dc-champ="running" value="${esc(set.running ?? runningShown())}" placeholder="Titre courant (aucun)" />`)}
+    ${field("hash", "Numéros de diapo, en pied", `<select data-dc-champ="numeros">${options([["", "5 / 26 (numéro et total)"], ["seul", "5 (numéro seul)"], ["aucun", "aucun"]], main.dataset.numeros ?? "")}</select>`)}
     ${field("stopwatch", "Durée prévue du diaporama : la somme des durées des diapos présentées (les masquées ne comptent pas)", `<output class="dc-total" data-dc-total></output>`)}
-    ${field("target", "Durée visée, en minutes", `<span class="dc-pair dc-pair--unit"><input type="number" data-k="visee" min="0" max="600" step="1" value="${esc(main.dataset.dureeVisee ?? "")}" placeholder="durée visée" /><span>min</span></span>`)}
+    ${field("target", "Durée visée, en minutes", `<span class="dc-pair dc-pair--unit"><input type="number" data-dc-champ="visee" min="0" max="600" step="1" value="${esc(main.dataset.dureeVisee ?? "")}" placeholder="durée visée" /><span>min</span></span>`)}
     <datalist id="dc-files">${[...new Set([...main.querySelectorAll("img")].map((i) => i.getAttribute("src") ?? ""))].map((f) => `<option value="${esc(f)}"></option>`).join("")}</datalist>`;
 }
 
@@ -1125,7 +1125,7 @@ function openFromSorter(i: number) {
 const right = $(".dc-right");
 const onField = (e: Event, done: boolean) => {
   const inp = e.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-  const k = inp.dataset.k;
+  const k = inp.dataset.dcChamp;
   if (!k) return;
   const v = inp.value;
   const s = slide();

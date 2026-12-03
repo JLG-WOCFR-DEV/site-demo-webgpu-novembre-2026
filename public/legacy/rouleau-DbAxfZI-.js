@@ -1,4 +1,4 @@
-import { n as e, t } from "./device-Bprp8tGr.js";
+import { n as e, t } from "./device-B3R7Fm00.js";
 import { a as n, i as r, n as i, o as a, r as o, s, t as c } from "./gesture-Cs2Ab4zu.js";
 // src/presse/rouleau.ts
 function l(e, t) {

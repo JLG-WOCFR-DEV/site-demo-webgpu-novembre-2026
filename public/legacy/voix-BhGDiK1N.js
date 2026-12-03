@@ -1,4 +1,4 @@
-import { n as e, t } from "./device-Bprp8tGr.js";
+import { n as e, t } from "./device-B3R7Fm00.js";
 import { o as n } from "./tokens-Nj0c2PcI.js";
 // src/presse/voix.ts
 var r = [

@@ -4,7 +4,7 @@
  * historique (annuler, rétablir), enregistrement dans le navigateur, aperçu, interface.
  */
 import "./style.css";
-import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, compterLiensEntrants, contrast, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
+import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, compterLiensEntrants, contrast, copierPage, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
 import { TEMPLATES, projectPage } from "./templates.ts";
 import { exportZip } from "./export.ts";
 import { zip } from "./zip.ts";
@@ -518,11 +518,7 @@ function pageOp(op: "dup" | "del") {
     setPage(site.pages[0]!.id);
     toast(`Page « ${d.title} » supprimée — ⌘Z pour la rendre`);
   } else {
-    const copy = JSON.parse(JSON.stringify(d)) as SitePage;
-    copy.id = newId("page");
-    copy.title = `${d.title} (copie)`;
-    copy.slug = uniqueSlug(site, d.slug === "index" ? "accueil-copie" : `${d.slug}-copie`);
-    for (const b of copy.blocks) b.id = newId(b.type);
+    const copy = copierPage(site, d);
     change((s) => void s.pages.splice(s.pages.indexOf(d) + 1, 0, copy));
     setPage(copy.id);
   }

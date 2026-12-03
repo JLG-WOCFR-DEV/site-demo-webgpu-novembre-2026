@@ -1,6 +1,6 @@
-import { D as e, T as t, a as n, b as r, c as i, f as a, g as o, h as s, i as c, l, m as u, n as d, o as f, r as p, s as m, t as h, u as g, w as _, x as v, y as ee } from "./theme-DP94VmG_.js";
+import { E as e, O as t, S as n, T as r, a as i, b as a, c as o, f as s, g as c, h as l, i as u, l as d, m as f, n as p, o as m, r as h, s as g, t as _, u as ee, x as v, y } from "./theme-CVUdVrFG.js";
 // src/nav/recherche.ts
-var y = {
+var te = {
 	œ: "oe",
 	Œ: "oe",
 	æ: "ae",
@@ -12,7 +12,7 @@ var y = {
 function b(e) {
 	let t = "", n = [];
 	for (let r = 0; r < e.length; r++) {
-		let i = e[r], a = y[i] ?? i.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+		let i = e[r], a = te[i] ?? i.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 		for (let e of a) t += e, n.push(r);
 	}
 	return {
@@ -31,7 +31,7 @@ function w(e, t) {
 	}
 	return Math.min(2, n[e.length][t.length]);
 }
-function T(e, t) {
+function ne(e, t) {
 	let n = [], r = 0;
 	for (let i = 0; i < e.length && r < t.length; i++) e[i] === t[r] && (n.push(i), r++);
 	if (r < t.length) return null;
@@ -42,7 +42,7 @@ function T(e, t) {
 		trous: i
 	};
 }
-function te(e, t) {
+function T(e, t) {
 	let n = x(e).split(S).filter(Boolean);
 	if (!n.length) return {
 		score: 0,
@@ -67,7 +67,7 @@ function te(e, t) {
 			else if (o.some((t) => t.split(S).some((t) => t.startsWith(e)))) t = 350;
 			else if (o.some((t) => t.includes(e))) t = 260;
 			else {
-				let i = e.length >= 2 ? T(r, e) : null;
+				let i = e.length >= 2 ? ne(r, e) : null;
 				i && i.trous <= Math.max(1, Math.floor(e.length / 2)) ? (t = 220 - i.trous * 20, n = i.positions) : e.length >= 4 && a.some((t) => w(t.slice(0, e.length + 1), e) <= 1 || w(t, e) <= 1) ? t = 180 : e.length >= 4 && o.some((t) => t.split(S).some((t) => w(t, e) <= 1)) ? t = 140 : s.split(S).some((t) => t.startsWith(e)) ? t = 120 : e.length >= 3 && s.includes(e) && (t = 80);
 			}
 		}
@@ -80,10 +80,10 @@ function te(e, t) {
 		positions: [...c].sort((e, t) => e - t)
 	};
 }
-function ne(e, t, n, r = Infinity) {
+function E(e, t, n, r = Infinity) {
 	let i = [];
 	return t.forEach((t, r) => {
-		let a = te(e, n(t));
+		let a = T(e, n(t));
 		a && i.push({
 			item: t,
 			score: a.score,
@@ -96,7 +96,7 @@ function ne(e, t, n, r = Infinity) {
 		positions: n
 	}));
 }
-function E(e, t) {
+function D(e, t) {
 	let n = new Set(t), r = [];
 	for (let t = 0; t < e.length; t++) {
 		let i = n.has(t), a = r[r.length - 1];
@@ -108,13 +108,13 @@ function E(e, t) {
 	return r;
 }
 // src/nav/commandes.ts
-function D() {
+function O() {
 	let e = [], t = {
 		ajouter(t) {
 			if (!/^[a-z0-9][a-z0-9:.-]*$/.test(t.id)) throw Error(`commande « ${t.id} » : identifiant mal formé`);
 			if (e.some((e) => e.id === t.id)) throw Error(`commande « ${t.id} » : identifiant déjà pris`);
 			if (!t.titre.trim()) throw Error(`commande « ${t.id} » : titre vide`);
-			t.raccourci && u(t.raccourci), e.push(t);
+			t.raccourci && f(t.raccourci), e.push(t);
 		},
 		retirer(t) {
 			let n = e.findIndex((e) => e.id === t);
@@ -129,13 +129,13 @@ function D() {
 	};
 	return t;
 }
-var O = (e) => typeof e.texte == "function" ? e.texte() : e.texte ?? "", k = (e) => Array.isArray(e) && e.every((e) => typeof e == "string");
-function A(e) {
-	return l(n.navRecents, [], k, e).slice(0, 8);
+var k = (e) => typeof e.texte == "function" ? e.texte() : e.texte ?? "", A = (e) => Array.isArray(e) && e.every((e) => typeof e == "string");
+function j(e) {
+	return d(i.navRecents, [], A, e).slice(0, 8);
 }
-function j(e, t) {
-	let r = [e, ...A(t).filter((t) => t !== e)].slice(0, 8);
-	return m(n.navRecents, r, t), r;
+function re(e, t) {
+	let n = [e, ...j(t).filter((t) => t !== e)].slice(0, 8);
+	return g(i.navRecents, n, t), n;
 }
 var M = [
 	"aucune",
@@ -147,12 +147,12 @@ var M = [
 	expressif: "expressive"
 };
 function P(e) {
-	let t = i(n.douceurNiveau, e);
+	let t = o(i.douceurNiveau, e);
 	return M.includes(t ?? "") ? t : null;
 }
-function F(e, t = typeof document > "u" ? null : document.documentElement, r) {
-	let i = e === null ? (g(n.douceurNiveau, r), !0) : f(n.douceurNiveau, e, r);
-	return t && (e === null ? t.removeAttribute("data-douceur-defaut") : t.setAttribute("data-douceur-defaut", e)), typeof dispatchEvent == "function" && typeof CustomEvent == "function" && dispatchEvent(new CustomEvent("douceur:niveau", { detail: e })), i;
+function F(e, t = typeof document > "u" ? null : document.documentElement, n) {
+	let r = e === null ? (ee(i.douceurNiveau, n), !0) : m(i.douceurNiveau, e, n);
+	return t && (e === null ? t.removeAttribute("data-douceur-defaut") : t.setAttribute("data-douceur-defaut", e)), typeof dispatchEvent == "function" && typeof CustomEvent == "function" && dispatchEvent(new CustomEvent("douceur:niveau", { detail: e })), r;
 }
 function I(e) {
 	let t = () => {
@@ -246,13 +246,13 @@ function X(e) {
 	let t = new URL(e, location.href).pathname, n = location.pathname.startsWith(t) ? location.pathname.slice(t.length) : location.pathname.split("/").pop() ?? "";
 	return n === "" || n.endsWith("/") ? `${n}index.html` : n;
 }
-function re(n) {
-	let i = D(), a = X(n.base), o = (e) => void (location.href = n.base + e);
+function ie(n) {
+	let i = O(), o = X(n.base), s = (e) => void (location.href = n.base + e);
 	i.ajouter({
 		id: "theme",
 		titre: "Basculer le thème clair / sombre",
 		groupe: "Affichage",
-		texte: () => `Menu, palette et Studio · ${c() === "sombre" ? "sombre" : "clair"}${p() ? "" : " (système)"}`,
+		texte: () => `Menu, palette et Studio · ${u() === "sombre" ? "sombre" : "clair"}${h() ? "" : " (système)"}`,
 		mots: [
 			"mode sombre",
 			"clair",
@@ -260,7 +260,7 @@ function re(n) {
 			"couleurs"
 		],
 		icone: "theme",
-		executer: () => K(`Thème ${d()}.`)
+		executer: () => K(`Thème ${p()}.`)
 	}), i.ajouter({
 		id: "mouvement",
 		titre: Y() ? "Rallumer les animations" : "Réduire les animations",
@@ -273,7 +273,7 @@ function re(n) {
 			"accessibilité"
 		],
 		icone: "mouvement",
-		disponible: () => !!J() && !_(),
+		disponible: () => !!J() && !r(),
 		executer: () => {
 			let e = J();
 			Y() ? (e.reduit && e.reduire?.(!1), Y() && e.set(!0)) : (e.force && e.set(!1), Y() || e.reduire?.(!0)), K(Y() ? "Mouvement réduit." : "Animations rallumées.");
@@ -292,8 +292,8 @@ function re(n) {
 		],
 		icone: "lien",
 		executer: async () => K(await q(location.href) ? "Lien copié." : "Copie refusée par le navigateur.")
-	}), a !== "studio-effet.html") {
-		let e = v.filter((e) => e.parametres && (e.exemple === a || ie(e.selecteur)));
+	}), o !== "studio-effet.html") {
+		let e = v.filter((e) => e.accesStudio === "réglages" && (e.exemple === o || ae(e.selecteur)));
 		for (let t of e) i.ajouter({
 			id: `studio:${t.id}`,
 			titre: `Ouvrir dans le Studio : ${t.nom}`,
@@ -305,28 +305,28 @@ function re(n) {
 				t.id
 			],
 			icone: "studio",
-			executer: () => o(`studio-effet.html?effet=${t.id}`)
+			executer: () => s(`studio-effet.html?effet=${t.id}`)
 		});
 	}
-	let s = r(a, -1), l = r(a, 1);
+	let c = a(o, -1), l = a(o, 1);
 	return i.ajouter({
 		id: "precedente",
 		titre: "Aller à la page précédente",
 		groupe: "Aller",
-		texte: s.name,
-		raccourci: _() ? "Maj+Gauche" : void 0,
+		texte: c.name,
+		raccourci: r() ? "Maj+Gauche" : void 0,
 		mots: ["précédent", "retour"],
 		icone: "precedente",
-		executer: () => o(s.href)
+		executer: () => s(c.href)
 	}), i.ajouter({
 		id: "suivante",
 		titre: "Aller à la page suivante",
 		groupe: "Aller",
 		texte: l.name,
-		raccourci: _() ? "Maj+Droite" : void 0,
+		raccourci: r() ? "Maj+Droite" : void 0,
 		mots: ["suivant"],
 		icone: "suivante",
-		executer: () => o(l.href)
+		executer: () => s(l.href)
 	}), n.ouvrirMenu && i.ajouter({
 		id: "menu",
 		titre: "Menu des pages",
@@ -337,13 +337,13 @@ function re(n) {
 		executer: () => n.ouvrirMenu()
 	}), i.ajouter({
 		id: "presentation",
-		titre: _() ? "Quitter le mode présentation" : "Mode présentation",
+		titre: r() ? "Quitter le mode présentation" : "Mode présentation",
 		groupe: "Affichage",
 		texte: "Animations, sans débogage ; Maj + ← → entre les démos",
-		raccourci: _() ? "Maj+Echap" : void 0,
+		raccourci: r() ? "Maj+Echap" : void 0,
 		mots: ["conférence", "télécommande"],
 		icone: "presentation",
-		executer: () => t(!_())
+		executer: () => e(!r())
 	}), i.ajouter({
 		id: "debogage",
 		titre: "Débogage",
@@ -351,10 +351,10 @@ function re(n) {
 		texte: "Fil de fer, grille, capture vidéo",
 		mots: ["debug", "fil de fer"],
 		icone: "debogage",
-		executer: () => e(W ?? document.body)
+		executer: () => t(W ?? document.body)
 	}), i;
 }
-function ie(e) {
+function ae(e) {
 	try {
 		return !!document.querySelector(e);
 	} catch {
@@ -362,45 +362,50 @@ function ie(e) {
 	}
 }
 function Z(e, t) {
-	let n = [], r = Object.fromEntries(s.map((e) => [e.id, e.nom]));
-	for (let r of re(e).lister()) n.push({
-		id: `cmd:${r.id}`,
+	let r = [], i = Object.fromEntries(l.map((e) => [e.id, e.nom]));
+	for (let n of ie(e).lister()) r.push({
+		id: `cmd:${n.id}`,
 		genre: "commande",
-		titre: r.titre,
-		texte: O(r),
-		mots: [...r.mots ?? [], r.groupe],
-		touches: r.raccourci ? a(r.raccourci, t) : void 0,
-		etiquette: r.groupe,
-		icone: r.icone ?? "effet",
-		commande: r
+		titre: n.titre,
+		texte: k(n),
+		mots: [...n.mots ?? [], n.groupe],
+		touches: n.raccourci ? s(n.raccourci, t) : void 0,
+		etiquette: n.groupe,
+		icone: n.icone ?? "effet",
+		commande: n
 	});
-	for (let e of ee()) {
-		let t = e.id.startsWith("effet:");
-		n.push({
+	for (let e of y()) {
+		let t = e.id.startsWith("effet:"), n = t ? v.find((t) => t.id === e.effet) : void 0, a = n?.moteurOptionnel ? `${n.moteurOptionnel} en option` : n?.repliWebGPU ? "Fonctionne sans WebGPU" : void 0;
+		r.push({
 			id: e.id,
 			genre: t ? "effet" : "page",
 			titre: e.nom,
 			texte: e.texte,
 			mots: e.mots,
-			etiquette: r[e.groupe],
+			etiquette: a ?? i[e.groupe],
 			icone: t ? "effet" : "page",
 			href: e.href
 		});
 	}
-	let i = /* @__PURE__ */ new Set();
-	for (let e of v) for (let t of e.attributs) i.has(t) || (i.add(t), n.push({
-		id: `attr:${t}`,
-		genre: "attribut",
-		titre: t,
-		texte: `${e.nom} · ${o[e.categorie]}`,
-		mots: [e.nom, e.id],
-		etiquette: e.parametres ? "Studio" : e.exemple?.replace(/\.html$/, ""),
-		icone: "attribut",
-		href: e.parametres ? `studio-effet.html?effet=${e.id}` : e.exemple ?? "presse.html"
-	}));
-	return n;
+	let a = /* @__PURE__ */ new Set();
+	for (let e of v) for (let t of e.attributs) {
+		if (a.has(t)) continue;
+		a.add(t);
+		let i = n(e);
+		r.push({
+			id: `attr:${t}`,
+			genre: "attribut",
+			titre: t,
+			texte: `${e.nom} · ${c[e.categorie]}`,
+			mots: [e.nom, e.id],
+			etiquette: e.accesStudio === "réglages" ? "Studio" : i?.libelle,
+			icone: "attribut",
+			href: i?.href ?? e.exemple ?? "presse.html"
+		});
+	}
+	return r;
 }
-function ae(e, t) {
+function oe(e, t) {
 	let n = (e) => ({
 		titre: e.titre,
 		mots: e.mots,
@@ -410,7 +415,7 @@ function ae(e, t) {
 		let e = new Map(t.map((e) => [e.id, e]));
 		return [{
 			genre: "recents",
-			liste: A().map((t) => e.get(t)).filter((e) => !!e).map((e) => ({
+			liste: j().map((t) => e.get(t)).filter((e) => !!e).map((e) => ({
 				item: e,
 				positions: []
 			}))
@@ -432,7 +437,7 @@ function ae(e, t) {
 		"effet",
 		"attribut"
 	].map((r) => {
-		let i = ne(e, t.filter((e) => e.genre === r), n, R[r]);
+		let i = E(e, t.filter((e) => e.genre === r), n, R[r]);
 		return {
 			genre: r,
 			liste: i.map((e) => ({
@@ -443,7 +448,7 @@ function ae(e, t) {
 		};
 	}).filter((e) => e.liste.length).sort((e, t) => t.meilleur - e.meilleur);
 }
-function oe() {
+function se() {
 	let e = document.createElement("style");
 	e.textContent = H, document.head.append(e);
 	let t = document.createElement("dialog");
@@ -458,7 +463,7 @@ function oe() {
 <div class="pal-pied" id="pal-aide"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span><span class="sr">; recherche sans accents, une faute tolérée.</span></div>
 <p class="sr" role="status" aria-live="polite" aria-atomic="true" id="pal-annonce"></p>`, document.body.append(t), t;
 }
-function se(e, t) {
+function ce(e, t) {
 	if (U?.open) return Q();
 	$(e, t);
 }
@@ -467,8 +472,8 @@ function Q() {
 }
 function $(e, t) {
 	let n = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-	W = t, h(), document.querySelector(".pages-pop:popover-open")?.hidePopover();
-	let r = U ??= oe(), i = r.querySelector("#pal-q"), a = r.querySelector("#pal-liste"), o = r.querySelector(".pal-vide"), s = r.querySelector("#pal-annonce"), c = Z(e, n), l = [], u = -1, d = 0, f = (e, t = !0) => {
+	W = t, _(), document.querySelector(".pages-pop:popover-open")?.hidePopover();
+	let r = U ??= se(), i = r.querySelector("#pal-q"), a = r.querySelector("#pal-liste"), o = r.querySelector(".pal-vide"), s = r.querySelector("#pal-annonce"), c = Z(e, n), l = [], u = -1, d = 0, f = (e, t = !0) => {
 		if (!l.length) {
 			u = -1, i.removeAttribute("aria-activedescendant");
 			return;
@@ -477,10 +482,10 @@ function $(e, t) {
 		let n = l[u].el;
 		i.setAttribute("aria-activedescendant", n.id), t && n.scrollIntoView({ block: "nearest" });
 	}, p = () => {
-		let e = i.value, t = ae(e, c), n = 0;
+		let e = i.value, t = oe(e, c), n = 0;
 		l = [], a.innerHTML = t.map((e, t) => {
 			let r = e.liste.map(({ item: t, positions: r }) => {
-				let i = `pal-o-${n++}`, a = E(t.titre, r).map((e) => e.marque ? `<mark>${V(e.texte)}</mark>` : V(e.texte)).join(""), o = t.commande?.disponible && !t.commande.disponible(), s = t.touches ? t.touches.map((e) => `<kbd>${V(e)}</kbd>`).join("") : t.etiquette ? V(t.etiquette) : "";
+				let i = `pal-o-${n++}`, a = D(t.titre, r).map((e) => e.marque ? `<mark>${V(e.texte)}</mark>` : V(e.texte)).join(""), o = t.commande?.disponible && !t.commande.disponible(), s = t.touches ? t.touches.map((e) => `<kbd>${V(e)}</kbd>`).join("") : t.etiquette ? V(t.etiquette) : "";
 				return `<div role="option" id="${i}" class="pal-o" data-id="${V(t.id)}" aria-selected="false"${o ? " aria-disabled=\"true\"" : ""}><span class="pal-i">${B(e.genre === "recents" ? "recent" : t.icone)}</span><span class="pal-t"><span class="pal-nom">${a}</span>${t.texte ? `<span class="pal-d">${V(t.texte)}</span>` : ""}</span><span class="pal-x" aria-hidden="true">${s}</span></div>`;
 			}).join("");
 			return `<div role="group" aria-labelledby="pal-g-${t}"><div role="presentation" class="pal-g" id="pal-g-${t}">${L[e.genre]}</div>${r}</div>`;
@@ -495,7 +500,7 @@ function $(e, t) {
 	}, m = async (t, n = !1) => {
 		let r = l[t];
 		if (r && r.el.getAttribute("aria-disabled") !== "true") {
-			if (j(r.item.id), r.item.commande) Q(), await r.item.commande.executer();
+			if (re(r.item.id), r.item.commande) Q(), await r.item.commande.executer();
 			else if (r.item.href) {
 				let t = e.base + r.item.href;
 				n ? (open(t, "_blank", "noopener"), Q()) : location.href = t;
@@ -524,4 +529,4 @@ function $(e, t) {
 		W = null, e?.isConnected && e.focus({ preventScroll: !0 });
 	}, i.value = "", c = Z(e, n), p(), r.showModal(), i.focus();
 }
-export { se as basculerPalette, $ as ouvrir };
+export { ce as basculerPalette, $ as ouvrir };

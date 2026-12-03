@@ -43,11 +43,11 @@ function g(e) {
 	else {
 		n.classList.add("dbg-pill");
 		let e = () => {
-			let e = document.querySelector(".pages-pill"), t = e ? e.getBoundingClientRect().right + 8 : 10;
+			let e = document.querySelector(".presse-dock, .pages-pill"), t = e ? e.getBoundingClientRect().right + 8 : 10;
 			n.style.left = `max(${t}px, env(safe-area-inset-left))`;
 		};
 		document.body.prepend(n), e();
-		let t = document.querySelector(".pages-pill");
+		let t = document.querySelector(".presse-dock, .pages-pill");
 		t && new ResizeObserver(e).observe(t), addEventListener("resize", e);
 	}
 	f.push(n), d = document.createElement("section"), d.id = "dbg-pop", d.className = "dbg-pop", d.setAttribute("popover", ""), d.setAttribute("aria-label", "Débogage"), d.innerHTML = "\n    <h2>Débogage</h2>\n    <fieldset>\n      <legend>Rendu</legend>\n      <label data-dbg-wirelabel><input type=\"checkbox\" data-dbg=\"wire\" /> Fil de fer : ce que reçoit le GPU</label>\n    </fieldset>\n    <fieldset>\n      <legend>Mouvement</legend>\n      <div class=\"dbg-row\" role=\"radiogroup\" aria-label=\"Intensité du mouvement\">\n        <label><input type=\"radio\" name=\"dbg-motion\" value=\"sobre\" /> Sobre</label>\n        <label><input type=\"radio\" name=\"dbg-motion\" value=\"normal\" /> Normal</label>\n        <label><input type=\"radio\" name=\"dbg-motion\" value=\"expressif\" /> Expressif</label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Grille</legend>\n      <label><input type=\"checkbox\" data-dbg=\"col\" /> Colonnes (12)</label>\n      <label><input type=\"checkbox\" data-dbg=\"row\" /> Rangées (8 px)</label>\n      <label><input type=\"checkbox\" data-dbg=\"ctr\" /> Centre</label>\n    </fieldset>\n    <fieldset>\n      <legend>Capture vidéo</legend>\n      <div class=\"dbg-row\">\n        <label class=\"dbg-field\">Durée <select data-dbg-sec><option value=\"3\">3 s</option><option value=\"6\" selected>6 s</option><option value=\"10\">10 s</option></select></label>\n        <label class=\"dbg-field\">Images/s <select data-dbg-fps><option value=\"30\">30</option><option value=\"60\" selected>60</option></select></label>\n        <button type=\"button\" class=\"dbg-go\" data-dbg-go>Enregistrer</button>\n        <button type=\"button\" class=\"dbg-go\" data-dbg-png>Image PNG</button>\n      </div>\n      <p class=\"dbg-note\" data-dbg-status aria-live=\"polite\"></p>\n      <a class=\"dbg-link\" data-dbg-link hidden>Télécharger la vidéo</a>\n    </fieldset>", document.body.append(d), n.setAttribute("popovertarget", d.id), n.setAttribute("aria-controls", d.id), n.addEventListener("pointerdown", () => p = n), n.addEventListener("keydown", () => p = n), d.addEventListener("toggle", (e) => {
@@ -231,79 +231,83 @@ function ne(e, t, n) {
 	} catch {}
 	b() && E();
 }
-// src/registre/effets.ts
-var O = {
+var re = {
 	source: "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
 	effets: {
 		systeme: {
-			js: 17.1,
+			js: 17.2,
 			differe: .3,
 			fichiers: [
-				"assets/slide-transition-DWW8xbRv.js",
+				"assets/slide-transition-Cu84pgtm.js",
 				"assets/state-CqJ8_sSg.js",
-				"assets/systeme-CQ6shMx_.js",
-				"assets/systeme-EBMX0d5p.js",
-				"assets/variations-b7WBAI5f.js"
+				"assets/systeme-CkvgGGJX.js",
+				"assets/systeme-pz5ZBLMi.js",
+				"assets/variations-DRRSaQ0u.js"
 			]
 		},
 		lightbox: {
 			js: 9.6,
 			differe: 0,
-			fichiers: ["assets/hold-BzG9ibAy.js", "assets/lightbox-D6cWmmNw.js"]
+			fichiers: ["assets/hold-BzG9ibAy.js", "assets/lightbox-BTlh-AV8.js"]
 		},
 		vague: {
 			js: 1.3,
 			differe: 0,
 			fichiers: ["assets/vague-COdR6WZo.js"]
 		},
+		"menu-organique": {
+			js: 1.4,
+			differe: 72.4,
+			fichiers: ["assets/menu-organique-B3Se-siF.js"]
+		},
 		goo: {
 			js: 9.9,
 			differe: 0,
 			fichiers: [
-				"assets/goo-B7RjueVp.js",
-				"assets/goo-BRvPb8I2.js",
+				"assets/goo-BzEA9c7r.js",
+				"assets/goo-CtFjuFyE.js",
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
 		metal: {
 			js: 8.8,
 			differe: 0,
-			fichiers: ["assets/metal-CRMFllAd.js", "assets/metal-D-8LwNnf.js"]
+			fichiers: ["assets/metal-CP5KKzie.js", "assets/metal-Dt_RX9zL.js"]
 		},
 		voix: {
 			js: 10.4,
 			differe: 0,
-			fichiers: ["assets/voix-C7XMXiMq.js", "assets/voix-LlBbLSnY.js"]
+			fichiers: ["assets/voix-858kwZt4.js", "assets/voix-DPgrKr0p.js"]
 		},
 		ruban: {
 			js: 15.1,
 			differe: 0,
 			fichiers: [
 				"assets/gesture-bpaOsbMa.js",
-				"assets/ruban-CHwboKeT.js",
-				"assets/ruban-J26crN0I.js"
+				"assets/ruban-BAv4laN_.js",
+				"assets/ruban-Bmkf9YX6.js"
 			]
 		},
 		typo: {
 			js: 12.5,
 			differe: 0,
-			fichiers: ["assets/typo-BGlbImCP.js", "assets/typo-CFAjIf0Y.js"]
+			fichiers: ["assets/typo-DAsyk88w.js", "assets/typo-u2k9jkqN.js"]
 		},
 		rouleau: {
 			js: 12.6,
 			differe: 0,
 			fichiers: [
 				"assets/gesture-bpaOsbMa.js",
-				"assets/rouleau-BHxfIzvE.js",
-				"assets/rouleau-Coqhf6oB.js"
+				"assets/rouleau-Bx0tF_b1.js",
+				"assets/rouleau-DcXGfJE8.js"
 			]
 		},
 		couloir: {
 			js: 13.1,
-			differe: 11.7,
+			differe: 11.8,
 			fichiers: [
-				"assets/couloir-DNK8FXje.js",
-				"assets/couloir-kX152VCZ.js",
+				"assets/couloir-CF_Dolk1.js",
+				"assets/couloir-CyZGiYUv.js",
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
@@ -357,26 +361,58 @@ var O = {
 			fichiers: ["assets/douceur-W_MUKAA-.js"]
 		},
 		verre: {
-			js: 4.6,
+			js: 4.8,
 			differe: 57.6,
-			fichiers: ["assets/verre-B9-guAPH.js"]
+			fichiers: ["assets/verre-D9DdH8FF.js", "assets/verre-L9dk-KCE.js"]
 		}
 	}
-}.effets, k = ({ gpu: e, ...t }) => ({
+}, ie = {
+	collection: "Parcourir une collection d’images ou de cartes",
+	titre: "Faire apparaître un titre",
+	matiere: "Appliquer une matière à un élément",
+	pointeur: "Réagir au pointeur",
+	navigation: "Naviguer entre des vues",
+	commande: "Animer une commande",
+	son: "Réagir au son",
+	revelation: "Révéler un contenu",
+	theme: "Composer un thème de page"
+}, ae = re.effets, O = ({ gpu: e, ...t }) => ({
 	...t,
+	accesStudio: t.accesStudio ?? (t.parametres ? "réglages" : void 0),
 	cout: {
 		gpu: e,
-		js: O[t.id]?.js ?? null,
-		differe: O[t.id]?.differe ?? null
+		js: ae[t.id]?.js ?? null,
+		differe: ae[t.id]?.differe ?? null
 	}
-}), A = [
-	k({
+});
+function k(e) {
+	if (e.accesStudio === "variations" && e.exemple) return {
+		libelle: "Ouvrir Variations",
+		href: e.exemple
+	};
+	if (e.accesStudio === "démo") return {
+		libelle: "Voir la démo",
+		href: `studio-effet.html?effet=${e.id}`
+	};
+	if (e.accesStudio === "réglages") return {
+		libelle: "Ouvrir dans le Studio",
+		href: `studio-effet.html?effet=${e.id}`
+	};
+}
+function oe(e) {
+	let t = e.usages.map((e) => ie[e]);
+	return t.push(e.rendu), e.repliWebGPU && t.push("fonctionne sans WebGPU", e.repliWebGPU), e.moteurOptionnel && t.push(`${e.moteurOptionnel} en option`), t;
+}
+var A = [
+	O({
 		id: "systeme",
+		usages: ["theme"],
+		accesStudio: "variations",
 		nom: "Système de design",
 		categorie: "page",
 		selecteur: "[data-systeme]",
 		attributs: ["data-systeme", "data-systeme-actif"],
-		charger: () => import("./systeme--D2uEBMO.js"),
+		charger: () => import("./systeme-KNUtffRs.js"),
 		armer: (e) => e.initSysteme(),
 		parametre: "systeme",
 		tot: !0,
@@ -388,13 +424,16 @@ var O = {
 		exemple: "variations.html",
 		parametres: () => import("./systeme-DUtpKdXb.js")
 	}),
-	k({
+	O({
 		id: "lightbox",
+		usages: ["collection"],
+		accesStudio: "démo",
+		repliWebGPU: "La visionneuse conserve le zoom et les gestes sur les images HTML.",
 		nom: "Visionneuse",
 		categorie: "image",
 		selecteur: "[data-lightbox]",
 		attributs: ["data-lightbox"],
-		charger: () => import("./lightbox-z8H1tizc.js"),
+		charger: () => import("./lightbox-CBnOkrwi.js"),
 		armer: (e, t) => e.initLightbox(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -404,8 +443,10 @@ var O = {
 		exemple: "presse.html",
 		parametres: () => import("./lightbox-CpPxR6ia.js")
 	}),
-	k({
+	O({
 		id: "vague",
+		usages: ["navigation"],
+		repliWebGPU: "Un fondu enchaîné relie les deux vues.",
 		nom: "La vague entre deux vues",
 		categorie: "transition",
 		selecteur: "[data-vague]",
@@ -427,8 +468,29 @@ var O = {
 		exemple: "presse.html",
 		parametres: () => import("./vague-B34D37Lp.js")
 	}),
-	k({
+	O({
+		id: "menu-organique",
+		usages: ["navigation", "commande"],
+		accesStudio: "réglages",
+		nom: "Menu organique",
+		categorie: "interface",
+		selecteur: "[data-menu-organique]",
+		attributs: ["data-menu-organique"],
+		charger: () => import("./menu-organique-BeCWJWh8.js"),
+		armer: (e, t) => e.initMenuOrganique(t),
+		rendu: "DOM + WebGPU",
+		repliWebGPU: "Les commandes restent accessibles en HTML.",
+		gpu: "léger",
+		statut: "essai",
+		module: "src/presse/menu-organique.ts",
+		resume: "Dock de verre, menu radial ou tiroir à tirer, avec des commandes HTML.",
+		exemple: "experiences.html",
+		parametres: () => import("./menu-organique-DR-HbvDg.js")
+	}),
+	O({
 		id: "goo",
+		usages: ["commande"],
+		repliWebGPU: "Les pièces gardent leurs trajets et leurs ressorts sans fusionner.",
 		nom: "Goo",
 		categorie: "interface",
 		selecteur: "[data-goo]",
@@ -450,7 +512,7 @@ var O = {
 			"data-goo-duree",
 			"data-goo-courbe"
 		],
-		charger: () => import("./goo-CZKiXcxG.js"),
+		charger: () => import("./goo-DvlMFW5K.js"),
 		armer: (e, t) => e.initGoo(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -460,8 +522,10 @@ var O = {
 		exemple: "goo.html",
 		parametres: () => import("./goo-DcSpEi0P.js")
 	}),
-	k({
+	O({
 		id: "metal",
+		usages: ["matiere"],
+		repliWebGPU: "Un dégradé CSS statique conserve la couleur du métal.",
 		nom: "Métal",
 		categorie: "matiere",
 		selecteur: "[data-metal], [data-metal-texte], [data-metal-badge]",
@@ -476,7 +540,7 @@ var O = {
 			"data-metal-nom",
 			"data-metal-reflet"
 		],
-		charger: () => import("./metal-DhiLXJ8J.js"),
+		charger: () => import("./metal-DTrrdRmH.js"),
 		armer: (e, t) => e.initMetal(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -486,8 +550,10 @@ var O = {
 		exemple: "metal.html",
 		parametres: () => import("./metal-Co89IH9s.js")
 	}),
-	k({
+	O({
 		id: "voix",
+		usages: ["son", "commande"],
+		repliWebGPU: "La lueur CSS suit le niveau du micro.",
 		nom: "La voix",
 		categorie: "interface",
 		selecteur: "[data-voix]",
@@ -504,7 +570,7 @@ var O = {
 			"data-voix-auto",
 			"data-voix-demo"
 		],
-		charger: () => import("./voix-CZKU20Od.js"),
+		charger: () => import("./voix-BhGDiK1N.js"),
 		armer: (e, t) => e.initVoix(t),
 		rendu: "WebGPU",
 		gpu: "léger",
@@ -514,8 +580,10 @@ var O = {
 		exemple: "voix.html",
 		parametres: () => import("./voix-Cl6svHQW.js")
 	}),
-	k({
+	O({
 		id: "ruban",
+		usages: ["collection"],
+		repliWebGPU: "La bande défile en CSS avec aimantation des images.",
 		nom: "Ruban",
 		categorie: "image",
 		selecteur: "[data-ruban]",
@@ -527,7 +595,7 @@ var O = {
 			"data-ruban-repos",
 			"data-ruban-auto"
 		],
-		charger: () => import("./ruban-DoiNyoNj.js"),
+		charger: () => import("./ruban-CjM6hW-s.js"),
 		armer: (e, t) => e.initRuban(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -537,8 +605,10 @@ var O = {
 		exemple: "ruban.html",
 		parametres: () => import("./ruban-CiPnCbcQ.js")
 	}),
-	k({
+	O({
 		id: "typo",
+		usages: ["titre"],
+		repliWebGPU: "Encre et Fragments utilisent leur variante CSS. Les autres entrées restent identiques.",
 		nom: "Typographie cinétique",
 		categorie: "texte",
 		selecteur: "[data-typo]",
@@ -550,7 +620,7 @@ var O = {
 			"data-typo-rejoue",
 			"data-typo-ligne"
 		],
-		charger: () => import("./typo-O0poAlWZ.js"),
+		charger: () => import("./typo-Dg_Fnl5C.js"),
 		armer: (e, t) => e.initTypo(t),
 		rendu: "DOM + WebGPU",
 		gpu: "léger",
@@ -560,8 +630,10 @@ var O = {
 		exemple: "typo.html",
 		parametres: () => import("./typo-CXf96ev6.js")
 	}),
-	k({
+	O({
 		id: "rouleau",
+		usages: ["navigation"],
+		repliWebGPU: "Les titres défilent devant une image fixe.",
 		nom: "Menu roulant à image-tissu",
 		categorie: "interface",
 		selecteur: "[data-rouleau]",
@@ -576,7 +648,7 @@ var O = {
 			"data-rouleau-respire",
 			"data-rouleau-invite"
 		],
-		charger: () => import("./rouleau-DwhmWLGC.js"),
+		charger: () => import("./rouleau-DbAxfZI-.js"),
 		armer: (e, t) => e.initRouleau(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -586,13 +658,14 @@ var O = {
 		exemple: "rouleau.html",
 		parametres: () => import("./rouleau-D58--TuM.js")
 	}),
-	k({
+	O({
 		id: "couloir",
+		usages: ["collection", "pointeur"],
 		nom: "Couloir",
 		categorie: "image",
 		selecteur: "[data-couloir]",
 		attributs: /* @__PURE__ */ "data-couloir.data-couloir-presets.data-couloir-profondeur.data-couloir-angle.data-couloir-horizon.data-couloir-cote.data-couloir-hauteur.data-couloir-largeur.data-couloir-bande.data-couloir-ecart.data-couloir-filet.data-couloir-vitesse.data-couloir-inertie.data-couloir-pilotage.data-couloir-sens.data-couloir-sansfin.data-couloir-aberration.data-couloir-flou.data-couloir-vide.data-couloir-survol.data-couloir-ouvre.data-couloir-fond.data-couloir-mur.data-couloir-ouverture.data-couloir-mode.data-couloir-commandes.data-couloir-duree.data-couloir-courbe".split("."),
-		charger: () => import("./couloir-DuiiSNXW.js"),
+		charger: () => import("./couloir-CWMPxEnM.js"),
 		armer: (e, t) => e.initCouloir(t),
 		rendu: "DOM",
 		gpu: "aucun",
@@ -600,15 +673,16 @@ var O = {
 		module: "src/presse/couloir.ts",
 		resume: "Un mur d'images vu en perspective fuyante, qui défile au pointeur, frangé par la vitesse.",
 		exemple: "couloir.html",
-		parametres: () => import("./couloir-Dx70jej3.js")
+		parametres: () => import("./couloir-DF6RMGlJ.js")
 	}),
-	k({
+	O({
 		id: "logo",
+		usages: ["matiere"],
 		nom: "Logo",
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-BuZUnD7Z.js"),
+		charger: () => import("./logo-DJ6z-YGZ.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -616,10 +690,11 @@ var O = {
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-DB3zJ4F_.js")
+		parametres: () => import("./logo-CRZDCMvk.js")
 	}),
-	k({
+	O({
 		id: "cinetique",
+		usages: ["titre"],
 		nom: "Typographie cinétique en DOM",
 		categorie: "texte",
 		selecteur: "[data-cinetique], [data-roule], [data-marque], [data-defile], [data-reflet], [data-cercle], [data-coupe], [data-brouille], [data-frappe]",
@@ -635,8 +710,9 @@ var O = {
 		exemple: "cinetique.html",
 		parametres: () => import("./cinetique-igcwrnmR.js")
 	}),
-	k({
+	O({
 		id: "dechirure",
+		usages: ["pointeur"],
 		nom: "Déchirure",
 		categorie: "forme",
 		selecteur: "[data-dechirure], [data-dechirure-coupe]",
@@ -662,8 +738,9 @@ var O = {
 		exemple: "boutique.html",
 		parametres: () => import("./dechirure-6CrqiTMo.js")
 	}),
-	k({
+	O({
 		id: "forme",
+		usages: ["revelation"],
 		nom: "Forme-masque",
 		categorie: "forme",
 		selecteur: "[data-forme]",
@@ -688,8 +765,9 @@ var O = {
 		exemple: "boutique.html",
 		parametres: () => import("./forme-DMvOwzIp.js")
 	}),
-	k({
+	O({
 		id: "autocollant",
+		usages: ["pointeur"],
 		nom: "Autocollant",
 		categorie: "interface",
 		selecteur: "[data-autocollant]",
@@ -712,8 +790,9 @@ var O = {
 		exemple: "boutique.html",
 		parametres: () => import("./autocollant-1Ci3nmT0.js")
 	}),
-	k({
+	O({
 		id: "folio",
+		usages: ["collection"],
 		nom: "Folio",
 		categorie: "image",
 		selecteur: "[data-folio]",
@@ -733,8 +812,9 @@ var O = {
 		exemple: "folio.html",
 		parametres: () => import("./folio-CAvBhCuk.js")
 	}),
-	k({
+	O({
 		id: "rail",
+		usages: ["collection"],
 		nom: "Rail",
 		categorie: "interface",
 		selecteur: "[data-rail]",
@@ -760,8 +840,9 @@ var O = {
 		exemple: "boutique.html",
 		parametres: () => import("./rail-BFxC7V-t.js")
 	}),
-	k({
+	O({
 		id: "trace",
+		usages: ["revelation"],
 		nom: "Dessin technique",
 		categorie: "dessin",
 		selecteur: "[data-trace]",
@@ -792,8 +873,9 @@ var O = {
 		exemple: "boutique.html",
 		parametres: () => import("./trace-BHahsxl7.js")
 	}),
-	k({
+	O({
 		id: "douceur",
+		usages: ["commande", "revelation"],
 		nom: "Douceur",
 		categorie: "interface",
 		selecteur: "[data-douceur], [data-douceur-appui], [data-douceur-entree], [data-douceur-cascade], [data-douceur-revele], [data-douceur-survol], [data-douceur-maintien], [data-douceur-onglets], [data-douceur-flou]",
@@ -834,39 +916,15 @@ var O = {
 		exemple: "vitrine-maison.html",
 		parametres: () => import("./douceur-DCcHFbRA.js")
 	}),
-	k({
+	O({
 		id: "verre",
+		usages: ["matiere", "commande"],
+		moteurOptionnel: "WebGL2",
 		nom: "Verre",
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
-		attributs: [
-			"data-verre",
-			"data-verre-groupe",
-			"data-verre-moteur",
-			"data-verre-vivant",
-			"data-verre-voile",
-			"data-verre-refraction",
-			"data-verre-flou",
-			"data-verre-biseau",
-			"data-verre-ressort",
-			"data-verre-teinte",
-			"data-verre-etat",
-			"data-verre-mat",
-			"data-verre-appui",
-			"data-verre-arme",
-			"data-verre-indice",
-			"data-verre-epaisseur",
-			"data-verre-profil",
-			"data-verre-lumiere",
-			"data-verre-encre",
-			"data-verre-fusion",
-			"data-verre-optique",
-			"data-verre-encre-etat",
-			"data-verre-fondu",
-			"data-verre-lueur",
-			"data-verre-union"
-		],
-		charger: () => import("./verre-DMErzhqo.js"),
+		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
+		charger: () => import("./verre-2wsma9b1.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",
@@ -875,50 +933,35 @@ var O = {
 		module: "src/presse/verre.ts",
 		resume: "Verre qui réfracte le fond, ressort à l'appui ; en option, Liquid Glass UI (WebGL2) ou l'optique physique de liquid-glass-web.",
 		exemple: "verre-optique.html",
-		parametres: () => import("./verre-BBapa7oP.js")
+		parametres: () => import("./verre-D1yC8Bik.js")
 	})
 ], j = [
 	{
+		id: "sites",
+		nom: "Vitrine & Démos",
+		resume: "Boutiques, expériences et diaporamas"
+	},
+	{
+		id: "catalogue",
+		nom: "Catalogue",
+		resume: "Choisir un effet par intention et par moteur"
+	},
+	{
 		id: "studio",
 		nom: "Studio",
-		resume: "Créer : un site, une boutique, un diaporama, une courbe, un effet"
+		resume: "Créer un site, une boutique, un diaporama ou une direction artistique"
 	},
 	{
-		id: "effets",
-		nom: "Effets",
-		resume: "Le registre, par catégorie"
-	},
-	{
-		id: "interfaces",
-		nom: "Interfaces",
-		resume: "Menus, gouttes, rails, défilements"
-	},
-	{
-		id: "sites",
-		nom: "Sites & boutiques",
-		resume: "Des démos complètes"
-	},
-	{
-		id: "outils",
-		nom: "Outils",
-		resume: "Logos, variations, samplers"
-	},
-	{
-		id: "docs",
-		nom: "Docs",
-		resume: "Le guide et le framework"
-	},
-	{
-		id: "labs",
-		nom: "Labs",
-		resume: "Essais techniques : simulation, HTML-in-Canvas"
+		id: "laboratoire",
+		nom: "Laboratoire & Guide",
+		resume: "Guide Presse, simulations et bancs techniques"
 	}
 ], M = [
 	{
 		href: "index.html",
 		name: "WebGPU-demo-UBS",
 		text: "La presse WebGPU : le guide et la démo",
-		groupe: "docs",
+		groupe: "laboratoire",
 		mots: [
 			"pli",
 			"accueil",
@@ -929,16 +972,16 @@ var O = {
 		href: "sampler.html",
 		name: "Sampler",
 		text: "Un effet à la fois, par catégories",
-		groupe: "outils",
-		court: "Sampler PLI",
+		groupe: "laboratoire",
+		court: "Banc PLI",
 		mots: ["pli"]
 	},
 	{
 		href: "sampler-presse.html",
-		name: "Sampler Presse",
+		name: "Catalogue Presse",
 		text: "Les effets du registre : filtres par catégorie, rendu et statut, recherche, lien vers le Studio",
-		groupe: "outils",
-		mots: ["catalogue", "registre"]
+		groupe: "catalogue",
+		mots: ["sampler", "registre"]
 	},
 	{
 		href: "studio-effet.html",
@@ -952,72 +995,79 @@ var O = {
 		href: "liquide.html",
 		name: "Liquide",
 		text: "Glisser, mélanger, filtrer : des photos en verre qui fusionne",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "grille.html",
 		name: "Grille infinie",
 		text: "Un mur sans fin ; chaque photo ouvre sa page, l'image vole",
-		groupe: "interfaces"
+		groupe: "catalogue"
 	},
 	{
 		href: "galerie.html",
 		name: "Galerie",
 		text: "Dix arrangements 3D : tonneau, cartes, film, ruban, fond dégradé…",
-		groupe: "interfaces"
+		groupe: "catalogue"
 	},
 	{
 		href: "orbite.html",
 		name: "Orbite",
 		text: "Un lanceur : quatre applications en anneau, des particules, la mise au point",
-		groupe: "interfaces"
+		groupe: "catalogue"
 	},
 	{
 		href: "matieres.html",
 		name: "Matières",
 		text: "Paillettes qu'on brosse, lettres en eau, éclair et feu, diagramme de phase",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "tissu.html",
 		name: "Tissu",
 		text: "Le HTML de la page imprimé sur une étoffe simulée en WebGPU : on la tire, on la décroche",
-		groupe: "labs",
+		groupe: "laboratoire",
 		mots: ["html-in-canvas", "étoffe"]
 	},
 	{
 		href: "lave.html",
 		name: "Lave",
 		text: "Une liste de tâches qu'on range au glisser ; jetée dans la lave, la tâche brûle dans un feu simulé",
-		groupe: "labs",
+		groupe: "laboratoire",
 		mots: ["feu"]
+	},
+	{
+		href: "parallaxe.html",
+		name: "Les Forges",
+		text: "Traversée en parallaxe d’un port dessiné à l’encre",
+		groupe: "sites",
+		mots: ["parallaxe"]
 	},
 	{
 		href: "defilement.html",
 		name: "Défilement",
 		text: "Roue de projets, mots qui roulent, liste qui s'ouvre, images au bruit, bento",
-		groupe: "interfaces",
+		groupe: "catalogue",
 		mots: ["scroll"]
 	},
 	{
 		href: "fluide.html",
 		name: "Fluide",
 		text: "Un fluide SPH qu'on remue : champ de particules, bassin, marbrure d'encres",
-		groupe: "labs",
+		groupe: "laboratoire",
 		mots: ["sph"]
 	},
 	{
 		href: "atelier.html",
 		name: "Atelier",
 		text: "Un objet 3D en ASCII, tramé, à l'encre, en verre, en particules, en liquide",
-		groupe: "effets",
+		groupe: "catalogue",
 		mots: ["ascii", "3d"]
 	},
 	{
 		href: "presse.html",
 		name: "Presse",
 		text: "Le framework : un Webflow WebGPU, en attributs HTML",
-		groupe: "docs",
+		groupe: "laboratoire",
 		mots: ["documentation", "attributs"]
 	},
 	{
@@ -1043,7 +1093,7 @@ var O = {
 		href: "variations.html",
 		name: "Variations",
 		text: "Des directions artistiques tirées en quelques secondes sur la même page : jetons, verrous, instantanés, export",
-		groupe: "outils",
+		groupe: "studio",
 		mots: [
 			"système",
 			"thème",
@@ -1080,70 +1130,70 @@ var O = {
 		href: "goo.html",
 		name: "Goo",
 		text: "Des pièces d'interface qui fusionnent comme une pâte : menu en gouttes, onglets, goutte suiveuse",
-		groupe: "interfaces"
+		groupe: "catalogue"
 	},
 	{
 		href: "metal.html",
 		name: "Métal",
 		text: "Boutons, lettres et badges en chrome liquide, cinq métaux, reflet sur le voisin",
-		groupe: "effets",
+		groupe: "catalogue",
 		mots: ["chrome"]
 	},
 	{
 		href: "verre-optique.html",
 		name: "Verre optique",
 		text: "Le verre en optique physique : trois moteurs comparés, deux verres qui fusionnent, une encre qui suit le fond",
-		groupe: "interfaces",
+		groupe: "laboratoire",
 		mots: ["liquid glass", "réfraction"]
 	},
 	{
 		href: "voix.html",
 		name: "La voix",
 		text: "Une lueur qui monte avec la voix sous un champ de saisie, puis balaie pendant la réponse",
-		groupe: "interfaces",
+		groupe: "catalogue",
 		mots: ["micro"]
 	},
 	{
 		href: "folio.html",
 		name: "Folio",
 		text: "Tirages en bande, en grille et en album, recherche et filtres de collection",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "ruban.html",
 		name: "Ruban",
 		text: "Une bande d'images qui se vrille, se comprime, se bombe ; une lentille qui passe ; une roue de vignettes",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "typo.html",
 		name: "Typographie",
 		text: "Six entrées de texte : étirement, sphère, encre, tracé, éclats, fragments",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "cinetique.html",
 		name: "Cinétique",
 		text: "Texte animé en DOM : 18 entrées par ligne, mot ou lettre, et huit composants (roule, marque, défilé, reflet, cercle, coupe, brouille, frappe)",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "rouleau.html",
 		name: "Rouleau",
 		text: "Menu roulant : les titres défilent, l'image ondule derrière comme une étoffe",
-		groupe: "interfaces"
+		groupe: "catalogue"
 	},
 	{
 		href: "couloir.html",
 		name: "Couloir",
 		text: "Un mur d'images vu en fuite : il défile au pointeur, frange de couleur à la vitesse, réglable en direct",
-		groupe: "effets"
+		groupe: "catalogue"
 	},
 	{
 		href: "logos.html",
 		name: "Logos",
 		text: "Une matière animée pour un logo : métal liquide, fumée, chaleur, eau, verre, trames ; PNG, séquence, WebM",
-		groupe: "outils"
+		groupe: "studio"
 	},
 	{
 		href: "boutique.html",
@@ -1194,16 +1244,20 @@ var O = {
 		href: "legacy/index.html",
 		name: "WebGPU-demo-UBS v0",
 		text: "La toute première version, générée par Grok",
-		groupe: "docs",
+		groupe: "laboratoire",
 		court: "PLI v0 (archive)"
+	},
+	{
+		href: "experiences.html",
+		name: "Toutes les expériences",
+		text: "Boutiques, récits et démonstrations WebGPU",
+		groupe: "sites"
 	}
-], re = [
+], N = [
 	"createur.html",
 	"vitrine.html",
-	"diapo-createur.html",
-	"courbes.html",
-	"studio-effet.html"
-], N = {
+	"diapo-createur.html"
+], P = {
 	texte: "Texte",
 	image: "Image",
 	matiere: "Matière",
@@ -1212,15 +1266,16 @@ var O = {
 	forme: "Forme",
 	dessin: "Dessin",
 	page: "Page"
-}, ie = [
+}, se = [
 	"texte",
 	"image",
 	"matiere",
 	"transition",
 	"forme",
 	"dessin",
-	"page"
-], P = (e) => ({
+	"page",
+	"interface"
+], F = (e) => ({
 	id: `page:${e.href}`,
 	nom: e.court ?? e.name,
 	texte: e.text,
@@ -1233,57 +1288,79 @@ var O = {
 		e.href.replace(/\.html$/, "")
 	]
 });
-function F(e) {
-	let t = e.parametres ? `studio-effet.html?effet=${e.id}` : void 0, n = e.exemple ?? t ?? "sampler-presse.html";
+function I(e) {
+	let t = k(e), n = e.accesStudio === "réglages" ? t?.href : void 0, r = (e.accesStudio === "démo" ? t?.href : e.exemple) ?? t?.href ?? "sampler-presse.html";
 	return {
 		id: `effet:${e.id}`,
 		nom: e.nom,
 		texte: e.resume,
-		href: n,
-		groupe: e.categorie === "interface" ? "interfaces" : "effets",
-		page: n.split("?")[0],
-		studio: t,
+		href: r,
+		groupe: "catalogue",
+		page: r.split("?")[0],
+		studio: n,
 		effet: e.id,
 		mots: [
 			e.id,
-			N[e.categorie],
+			P[e.categorie],
+			...oe(e),
 			...e.attributs.slice(0, 3)
 		]
 	};
 }
-function ae(e = M, t = A) {
+function ce(e = M, t = A) {
 	return j.map((n) => {
 		let r = e.filter((e) => e.groupe === n.id), i = [];
 		if (n.id === "studio") {
-			let e = (e) => re.indexOf(e.href) + 1 || 99;
+			let e = N.flatMap((e) => r.filter((t) => t.href === e)).map(F);
 			i.push({
 				id: "studio",
-				nom: "Éditeurs",
-				entrees: [...r].sort((t, n) => e(t) - e(n)).map(P)
+				nom: "Projets",
+				entrees: e
+			}), i.push({
+				id: "direction",
+				nom: "Direction artistique",
+				entrees: r.filter((e) => !N.includes(e.href)).map(F)
 			});
-		} else if (n.id === "effets" || n.id === "interfaces") {
-			let e = n.id === "effets" ? ie : ["interface"], a = /* @__PURE__ */ new Set();
-			for (let n of e) {
-				let e = t.filter((e) => e.categorie === n).map(F);
-				if (e.length) {
-					for (let t of e) a.add(t.page);
+		} else if (n.id === "catalogue") {
+			let e = r.filter((e) => e.href === "sampler-presse.html").map(F);
+			e.length && i.push({
+				id: "catalogue",
+				nom: "Explorer",
+				entrees: e
+			});
+			let a = /* @__PURE__ */ new Set();
+			for (let e of se) {
+				let n = t.filter((t) => t.categorie === e).map(I);
+				if (n.length) {
+					for (let e of n) a.add(e.page);
 					i.push({
-						id: `categorie:${n}`,
-						nom: N[n],
-						entrees: e
+						id: `categorie:${e}`,
+						nom: P[e],
+						entrees: n
 					});
 				}
 			}
-			let o = r.filter((e) => !a.has(e.href)).map(P);
+			let o = r.filter((e) => !a.has(e.href) && e.href !== "sampler-presse.html").map(F);
 			o.length && i.push({
 				id: `${n.id}:demos`,
 				nom: "Démos",
 				entrees: o
 			});
+		} else if (n.id === "sites") {
+			let e = r.filter((e) => e.href === "experiences.html").map(F);
+			e.length && i.push({
+				id: "vitrine",
+				nom: "Explorer",
+				entrees: e
+			}), i.push({
+				id: "demos",
+				nom: "Expériences",
+				entrees: r.filter((e) => e.href !== "experiences.html").map(F)
+			});
 		} else i.push({
 			id: n.id,
 			nom: n.nom,
-			entrees: r.map(P)
+			entrees: r.map(F)
 		});
 		return {
 			id: n.id,
@@ -1293,23 +1370,23 @@ function ae(e = M, t = A) {
 		};
 	});
 }
-function oe(e = M, t = A) {
+function le(e = M, t = A) {
 	let n = /* @__PURE__ */ new Set(), r = [];
-	for (let i of [...e.map(P), ...t.map(F)]) n.has(i.id) || (n.add(i.id), r.push(i));
+	for (let i of [...e.map(F), ...t.map(I)]) n.has(i.id) || (n.add(i.id), r.push(i));
 	return r;
 }
-function se(e, t, n = M) {
-	let r = n.filter((e) => !e.href.startsWith("legacy/")), i = r.findIndex((t) => t.href === e);
+function ue(e, t, n = M) {
+	let r = n.filter((e) => !e.href.startsWith("legacy/") && e.href !== "experiences.html"), i = r.findIndex((t) => t.href === e);
 	return r[((i < 0 ? t > 0 ? -1 : 0 : i) + t + r.length) % r.length];
 }
 // src/studio/raccourcis.ts
-var I = "palette de commandes (src/nav/declencheur.ts)", ce = [{
+var L = "palette de commandes (src/nav/declencheur.ts)", de = [{
 	touches: "Mod+K",
-	par: I
+	par: L
 }, {
 	touches: "Mod+Maj+K",
 	par: "réglages Presse (knobs.ts)"
-}], le = {
+}], fe = {
 	echap: "escape",
 	échap: "escape",
 	entree: "enter",
@@ -1322,7 +1399,7 @@ var I = "palette de commandes (src/nav/declencheur.ts)", ce = [{
 	suppr: "delete",
 	retour: "backspace",
 	tab: "tab"
-}, ue = {
+}, pe = {
 	escape: "Échap",
 	enter: "Entrée",
 	" ": "Espace",
@@ -1333,7 +1410,7 @@ var I = "palette de commandes (src/nav/declencheur.ts)", ce = [{
 	delete: "Suppr",
 	backspace: "Retour",
 	tab: "Tab"
-}, L = /* @__PURE__ */ new Set([
+}, R = /* @__PURE__ */ new Set([
 	"?",
 	"!",
 	":",
@@ -1353,7 +1430,7 @@ var I = "palette de commandes (src/nav/declencheur.ts)", ce = [{
 	"@",
 	"&"
 ]);
-function R(e) {
+function z(e) {
 	let t = e.split("+").map((e) => e.trim());
 	e.endsWith("++") && t.splice(t.length - 2, 2, "+");
 	let n = {
@@ -1373,11 +1450,11 @@ function R(e) {
 			else throw Error(`raccourci « ${e} » : modificateur inconnu « ${r} »`);
 		} else {
 			if (!r) throw Error(`raccourci « ${e} » : touche manquante`);
-			n.touche = le[a] ?? a;
+			n.touche = fe[a] ?? a;
 		}
-	}), L.has(n.touche) && (n.maj = !1), n;
+	}), R.has(n.touche) && (n.maj = !1), n;
 }
-function z(e, t) {
+function B(e, t) {
 	let n = e.ctrl || !t && e.mod;
 	return [
 		t && e.mod && "meta",
@@ -1387,10 +1464,10 @@ function z(e, t) {
 		e.touche
 	].filter(Boolean).join("+");
 }
-function de(e) {
+function me(e) {
 	let t = (e.key.length, e.key.toLowerCase());
 	t === "spacebar" && (t = " "), t === "esc" && (t = "escape");
-	let n = !!e.shiftKey && !L.has(t);
+	let n = !!e.shiftKey && !R.has(t);
 	return [
 		e.metaKey && "meta",
 		e.ctrlKey && "ctrl",
@@ -1399,11 +1476,11 @@ function de(e) {
 		t
 	].filter(Boolean).join("+");
 }
-function B(e, t) {
-	let n = R(e), r = [];
-	return n.mod && r.push(t ? "⌘" : "Ctrl"), n.ctrl && r.push(t ? "⌃" : "Ctrl"), n.alt && r.push(t ? "⌥" : "Alt"), n.maj && r.push(t ? "⇧" : "Maj"), r.push(ue[n.touche] ?? (n.touche.length === 1 ? n.touche.toUpperCase() : n.touche)), r;
+function V(e, t) {
+	let n = z(e), r = [];
+	return n.mod && r.push(t ? "⌘" : "Ctrl"), n.ctrl && r.push(t ? "⌃" : "Ctrl"), n.alt && r.push(t ? "⌥" : "Alt"), n.maj && r.push(t ? "⇧" : "Maj"), r.push(pe[n.touche] ?? (n.touche.length === 1 ? n.touche.toUpperCase() : n.touche)), r;
 }
-function fe(e) {
+function he(e) {
 	let t = e;
 	if (!t || typeof t != "object") return !1;
 	if (t.isContentEditable) return !0;
@@ -1418,7 +1495,7 @@ function fe(e) {
 		"color"
 	].includes((t.type ?? "text").toLowerCase());
 }
-function pe(e) {
+function ge(e) {
 	let t = e, n = (t?.tagName ?? "").toUpperCase();
 	return n === "BUTTON" || n === "A" || n === "SUMMARY" || n === "INPUT" && [
 		"checkbox",
@@ -1429,7 +1506,7 @@ function pe(e) {
 		"submit"
 	].includes((t?.type ?? "").toLowerCase());
 }
-var me = /* @__PURE__ */ new Set([
+var _e = /* @__PURE__ */ new Set([
 	"enter",
 	" ",
 	"arrowup",
@@ -1441,15 +1518,15 @@ var me = /* @__PURE__ */ new Set([
 	"pageup",
 	"pagedown"
 ]);
-function he(e = {}) {
-	let t = e.mac ?? (typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), n = [], r = ce.map((e) => ({
+function ve(e = {}) {
+	let t = e.mac ?? (typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), n = [], r = de.map((e) => ({
 		...e,
-		cle: z(R(e.touches), t)
+		cle: B(z(e.touches), t)
 	})), i = (e) => typeof e.actif == "function" ? e.actif() : e.actif !== !1, a = {
 		mac: t,
 		ajouter(i) {
 			if (n.some((e) => e.id === i.id)) throw Error(`raccourci « ${i.id} » : identifiant déjà pris`);
-			let a = z(R(i.touches), t), o = r.find((e) => e.cle === a);
+			let a = B(z(i.touches), t), o = r.find((e) => e.cle === a);
 			if (o && o.par !== e.proprietaire) throw Error(`raccourci « ${i.id} » (${i.touches}) : combinaison réservée à ${o.par}`);
 			let s = n.find((e) => e.cle === a && (e.portee ?? "") === (i.portee ?? ""));
 			if (s) throw Error(`raccourci « ${i.id} » (${i.touches}) : déjà tenu par « ${s.id} »`);
@@ -1465,8 +1542,8 @@ function he(e = {}) {
 		lister: () => n,
 		trouver(e) {
 			if (e.isComposing) return null;
-			let t = de(e), r = fe(e.target), a = e.key.toLowerCase(), o = n.filter((e) => e.cle === t && i(e)).sort((e, t) => Number(!!t.portee) - Number(!!e.portee));
-			for (let t of o) if ((!r || t.dansChamp) && (r || !me.has(a) || !pe(e.target) || e.ctrlKey || e.metaKey || e.altKey)) return t;
+			let t = me(e), r = he(e.target), a = e.key.toLowerCase(), o = n.filter((e) => e.cle === t && i(e)).sort((e, t) => Number(!!t.portee) - Number(!!e.portee));
+			for (let t of o) if ((!r || t.dansChamp) && (r || !_e.has(a) || !ge(e.target) || e.ctrlKey || e.metaKey || e.altKey)) return t;
 			return null;
 		},
 		traiter(e) {
@@ -1476,7 +1553,7 @@ function he(e = {}) {
 		},
 		touchesDe(e) {
 			let r = n.find((t) => t.id === e);
-			return r ? B(r.touches, t) : [];
+			return r ? V(r.touches, t) : [];
 		},
 		ecouter(e) {
 			let t = (e) => void a.traiter(e);
@@ -1486,9 +1563,9 @@ function he(e = {}) {
 	return a;
 }
 // src/registre/stockage.ts
-var ge = "presse:", V = /^[a-z][a-z0-9-]*$/;
-function H(e) {
-	if (!V.test(e.domaine) || !V.test(e.nom)) throw Error(`stockage : domaine « ${e.domaine} » ou nom « ${e.nom} » mal formé (a-z, 0-9, -)`);
+var ye = "presse:", H = /^[a-z][a-z0-9-]*$/;
+function U(e) {
+	if (!H.test(e.domaine) || !H.test(e.nom)) throw Error(`stockage : domaine « ${e.domaine} » ou nom « ${e.nom} » mal formé (a-z, 0-9, -)`);
 	let t = e.version ?? 1;
 	if (!Number.isInteger(t) || t < 1) throw Error(`stockage : version ${t} (entier ≥ 1)`);
 	return {
@@ -1498,10 +1575,10 @@ function H(e) {
 		portee: e.portee ?? "local",
 		anciennes: e.anciennes ?? [],
 		conversion: e.conversion,
-		texte: `${ge}${e.domaine}.${e.nom}@${t}`
+		texte: `${ye}${e.domaine}.${e.nom}@${t}`
 	};
 }
-function _e(e) {
+function be(e) {
 	return (t) => {
 		let n = Number.parseFloat(t);
 		return Number.isFinite(n) && n > 0 ? JSON.stringify({
@@ -1510,81 +1587,81 @@ function _e(e) {
 		}) : null;
 	};
 }
-var U = {
-	navRecents: H({
+var W = {
+	navRecents: U({
 		domaine: "nav",
 		nom: "recents"
 	}),
-	navTheme: H({
+	navTheme: U({
 		domaine: "nav",
 		nom: "theme"
 	}),
-	coqueStudioEffet: H({
+	coqueStudioEffet: U({
 		domaine: "coque",
 		nom: "studio-effet"
 	}),
-	coqueDiapoCreateur: H({
+	coqueDiapoCreateur: U({
 		domaine: "coque",
 		nom: "diapo-createur",
 		anciennes: ["presse:diapo-createur.largeur@1", "presse-diapo-createur:largeur"],
-		conversion: _e("diapos")
+		conversion: be("diapos")
 	}),
-	coqueVitrine: H({
+	coqueVitrine: U({
 		domaine: "coque",
 		nom: "vitrine"
 	}),
-	coqueCreateur: H({
+	coqueCreateur: U({
 		domaine: "coque",
 		nom: "createur"
 	}),
-	douceurNiveau: H({
+	douceurNiveau: U({
 		domaine: "douceur",
 		nom: "niveau"
 	}),
-	couloirAttributs: H({
+	couloirAttributs: U({
 		domaine: "couloir",
 		nom: "attributs",
 		anciennes: ["couloir:attributs"]
 	}),
-	logosInstantanes: H({
+	logosInstantanes: U({
 		domaine: "logos",
 		nom: "instantanes",
 		anciennes: ["logos:instantanes"]
 	}),
-	diapoNotes: H({
+	diapoNotes: U({
 		domaine: "diapo-createur",
 		nom: "notes",
 		anciennes: ["presse-diapo-createur:notes"]
 	}),
-	diapoBande: H({
+	diapoBande: U({
 		domaine: "diapo-createur",
 		nom: "bande",
 		anciennes: ["presse-diapo-createur:bande"]
 	}),
-	diapoExport: H({
+	diapoExport: U({
 		domaine: "diapo-createur",
 		nom: "export",
 		anciennes: ["presse-diapo-createur:export"]
 	}),
-	orbiteCourant: H({
+	orbiteCourant: U({
 		domaine: "orbite",
 		nom: "courant",
 		anciennes: ["presse:orbite:courant"]
 	}),
-	orbiteReglages: H({
+	orbiteReglages: U({
 		domaine: "orbite",
 		nom: "reglages",
 		anciennes: ["presse:orbite:reglages"]
 	})
 };
-function W(e) {
+function G(e) {
 	try {
 		return (e === "session" ? globalThis.sessionStorage : globalThis.localStorage) ?? null;
 	} catch {
 		return null;
 	}
 }
-var G = {
+var K = {
 	lire(e, t) {
 		if (!e) return null;
 		try {
@@ -1607,23 +1684,23 @@ var G = {
 		} catch {}
 	}
 };
-function ve(e, t = W(e.portee)) {
-	if (!t || !e.anciennes.length || G.lire(t, e.texte) !== null) return null;
+function xe(e, t = G(e.portee)) {
+	if (!t || !e.anciennes.length || K.lire(t, e.texte) !== null) return null;
 	for (let n of e.anciennes) {
-		let r = G.lire(t, n);
+		let r = K.lire(t, n);
 		if (r === null) continue;
 		let i = e.conversion ? e.conversion(r, n) : r;
-		if (i === null) return G.retirer(t, n), {
+		if (i === null) return K.retirer(t, n), {
 			cle: e.texte,
 			depuis: n,
 			resultat: "abandonnee"
 		};
-		if (!G.ecrire(t, e.texte, i) || G.lire(t, e.texte) !== i) return {
+		if (!K.ecrire(t, e.texte, i) || K.lire(t, e.texte) !== i) return {
 			cle: e.texte,
 			depuis: n,
 			resultat: "echec"
 		};
-		for (let n of e.anciennes) G.retirer(t, n);
+		for (let n of e.anciennes) K.retirer(t, n);
 		return {
 			cle: e.texte,
 			depuis: n,
@@ -1632,24 +1709,24 @@ function ve(e, t = W(e.portee)) {
 	}
 	return null;
 }
-function K(e, t = W(e.portee)) {
-	ve(e, t);
-	let n = G.lire(t, e.texte);
+function q(e, t = G(e.portee)) {
+	xe(e, t);
+	let n = K.lire(t, e.texte);
 	if (n === null) for (let n of e.anciennes) {
-		let r = G.lire(t, n);
+		let r = K.lire(t, n);
 		if (r !== null) return e.conversion ? e.conversion(r, n) : r;
 	}
 	return n;
 }
-function q(e, t, n = W(e.portee)) {
-	return G.ecrire(n, e.texte, t);
+function J(e, t, n = G(e.portee)) {
+	return K.ecrire(n, e.texte, t);
 }
-function J(e, t = W(e.portee)) {
-	G.retirer(t, e.texte);
-	for (let n of e.anciennes) G.retirer(t, n);
+function Y(e, t = G(e.portee)) {
+	K.retirer(t, e.texte);
+	for (let n of e.anciennes) K.retirer(t, n);
 }
-function ye(e, t, n, r) {
-	let i = K(e, r === void 0 ? W(e.portee) : r);
+function Se(e, t, n, r) {
+	let i = q(e, r === void 0 ? G(e.portee) : r);
 	if (i === null) return t;
 	try {
 		let e = JSON.parse(i);
@@ -1658,36 +1735,36 @@ function ye(e, t, n, r) {
 		return t;
 	}
 }
-function be(e, t, n) {
+function Ce(e, t, n) {
 	let r;
 	try {
 		r = JSON.stringify(t);
 	} catch {
 		return !1;
 	}
-	return q(e, r, n === void 0 ? W(e.portee) : n);
+	return J(e, r, n === void 0 ? G(e.portee) : n);
 }
 // src/nav/theme.ts
-var Y;
-function X() {
-	if (Y !== void 0) return Y;
-	let e = K(U.navTheme);
+var X;
+function Z() {
+	if (X !== void 0) return X;
+	let e = q(W.navTheme);
 	return e === "clair" || e === "sombre" ? e : null;
 }
-function Z() {
+function Q() {
 	try {
 		return matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair";
 	} catch {
 		return "clair";
 	}
 }
-var Q = () => X() ?? Z();
-function $(e = X()) {
+var we = () => Z() ?? Q();
+function $(e = Z()) {
 	let t = document.documentElement;
 	e ? t.dataset.presseTheme = e : delete t.dataset.presseTheme;
 }
-function xe() {
-	let e = Q() === "sombre" ? "clair" : "sombre", t = e === Z() ? null : e;
-	return t === null && J(U.navTheme), Y = t === null || q(U.navTheme, t) ? void 0 : t, $(t), e;
+function Te() {
+	let e = we() === "sombre" ? "clair" : "sombre", t = e === Q() ? null : e;
+	return t === null && Y(W.navTheme), X = t === null || J(W.navTheme, t) ? void 0 : t, $(t), e;
 }
-export { ne as C, h as D, g as E, C as S, S as T, M as _, U as a, se as b, K as c, I as d, B as f, N as g, j as h, Q as i, ye as l, R as m, xe as n, q as o, he as p, X as r, be as s, $ as t, J as u, ae as v, b as w, A as x, oe as y };
+export { C, g as D, S as E, h as O, k as S, b as T, M as _, W as a, ue as b, q as c, L as d, V as f, P as g, j as h, we as i, Se as l, z as m, Te as n, J as o, ve as p, Z as r, Ce as s, $ as t, Y as u, ce as v, ne as w, A as x, le as y };

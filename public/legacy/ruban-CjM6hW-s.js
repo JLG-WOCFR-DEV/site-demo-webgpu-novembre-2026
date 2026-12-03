@@ -1,4 +1,4 @@
-import { n as e, t } from "./device-Bprp8tGr.js";
+import { n as e, t } from "./device-B3R7Fm00.js";
 import { i as n, n as r, r as i, s as a, t as o } from "./gesture-Cs2Ab4zu.js";
 // src/presse/ruban.ts
 var s = [

@@ -1,4 +1,4 @@
-import { n as e, t } from "./device-Bprp8tGr.js";
+import { n as e, t } from "./device-B3R7Fm00.js";
 // src/presse/metal.ts
 var n = {
 	chromatique: {

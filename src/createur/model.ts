@@ -1299,24 +1299,60 @@ export function compterLiensEntrants(site: Site, page: SitePage) {
   return total;
 }
 
-/** Met à jour les champs de lien qui ciblent l'ancien fichier de la page. */
-export function renommerAdressePage(site: Site, page: SitePage, slug: string) {
-  const ancienne = page.slug;
+/** Réécrit les adresses dans les champs de lien des blocs et de leurs éléments. */
+function actualiserLiens(blocs: Block[], modifier: (adresse: string) => string | undefined) {
   const actualiser = (valeurs: Props, champs: Field[]) => {
     for (const { key, type } of champs) {
       if (type !== "link") continue;
-      const m = adressePage.exec(str(valeurs[key]));
-      if (m?.[2] === ancienne) valeurs[key] = `${m[1] ?? ""}${slug}.html${m[3] ?? ""}${m[4] ?? ""}`;
+      const adresse = modifier(str(valeurs[key]));
+      if (adresse !== undefined) valeurs[key] = adresse;
     }
   };
+  for (const b of blocs) {
+    const d = BLOCKS[b.type];
+    if (!d) continue;
+    actualiser(b.props, d.fields);
+    if (d.items) for (const it of b.items ?? []) actualiser(it, d.items.fields);
+  }
+}
+
+/** Met à jour les champs de lien qui ciblent l'ancien fichier de la page. */
+export function renommerAdressePage(site: Site, page: SitePage, slug: string) {
+  const ancienne = page.slug;
   page.slug = slug;
-  for (const p of site.pages)
-    for (const b of p.blocks) {
-      const d = BLOCKS[b.type];
-      if (!d) continue;
-      actualiser(b.props, d.fields);
-      if (d.items) for (const it of b.items ?? []) actualiser(it, d.items.fields);
+  for (const p of site.pages) actualiserLiens(p.blocks, (adresse) => {
+    const m = adressePage.exec(adresse);
+    if (m?.[2] === ancienne) return `${m[1] ?? ""}${slug}.html${m[3] ?? ""}${m[4] ?? ""}`;
+  });
+}
+
+/** Prépare une copie indépendante et y redirige les liens explicites vers ses sections. */
+export function copierPage(site: Site, source: SitePage): SitePage {
+  const blocs = structuredClone(source.blocks);
+  const copie = makePage(
+    `${source.title} (copie)`,
+    uniqueSlug(site, source.slug === "index" ? "accueil-copie" : `${source.slug}-copie`),
+    blocs,
+  );
+  const ancres = new Set<string>();
+  for (const bloc of blocs) {
+    bloc.id = newId(bloc.type);
+    const ancre = str(bloc.props.anchor);
+    if (ancre && !bloc.hidden && BLOCKS[bloc.type]?.fields.some((champ) => champ.key === "anchor")) ancres.add(ancre);
+  }
+  actualiserLiens(blocs, (adresse) => {
+    const m = adressePage.exec(adresse);
+    if (m?.[2] !== source.slug || !m[4]) return;
+    const fragment = m[4].slice(1);
+    let ancre = fragment;
+    try {
+      ancre = decodeURIComponent(fragment);
+    } catch {
+      // Un fragment mal encodé peut encore correspondre littéralement à l'identifiant.
     }
+    if (ancres.has(fragment) || ancres.has(ancre)) return `${m[1] ?? ""}${fileOf(copie)}${m[3] ?? ""}${m[4]}`;
+  });
+  return copie;
 }
 
 function normalizeBlocks(raw: unknown): Block[] {

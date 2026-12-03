@@ -2,7 +2,8 @@
 var e = ["clair", "teinte"], t = [
 	"css",
 	"liquide",
-	"optique"
+	"optique",
+	"webgpu"
 ], n = [
 	"cercle",
 	"c2",
@@ -153,12 +154,15 @@ var E = null, D = 0, O = "http://www.w3.org/2000/svg", k = [
 	"data-verre-encre",
 	"data-verre-fusion"
 ];
-function A(e = document) {
+function A() {
+	E ? E.rafraichir() : j();
+}
+function j(e = document) {
 	E?.detruire();
 	let t = e instanceof Document ? e : e.ownerDocument ?? document, n = t.documentElement, r = t.defaultView ?? window, i = _(r.navigator), a = r.matchMedia("(prefers-reduced-transparency: reduce)"), o = r.matchMedia("(prefers-contrast: more), (forced-colors: active)"), u = r.matchMedia("(prefers-reduced-motion: reduce)"), y = typeof CSS < "u" && (CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)")), b = /* @__PURE__ */ new Map(), C = /* @__PURE__ */ new Map(), A = (e) => {
 		C.get(e)?.detruire(), C.delete(e);
-	}, M = /* @__PURE__ */ new Map(), N = /* @__PURE__ */ new Map(), P = /* @__PURE__ */ new Map(), F = (e) => {
-		M.get(e)?.detruire(), M.delete(e);
+	}, j = /* @__PURE__ */ new Map(), N = /* @__PURE__ */ new Map(), P = /* @__PURE__ */ new Map(), F = (e) => {
+		j.get(e)?.detruire(), j.delete(e);
 	}, I = /* @__PURE__ */ new Map(), L = [
 		"--verre-filtre",
 		"--verre-flou",
@@ -199,8 +203,8 @@ function A(e = document) {
 					props: r,
 					chromium: i,
 					reduit: u.matches
-				}, o = M.get(e);
-				o ? o.regler(a) : M.set(e, w.monterSurface(e, a)), _ = "optique";
+				}, o = j.get(e);
+				o ? o.regler(a) : j.set(e, w.monterSurface(e, a)), _ = "optique";
 			}
 		}
 		if (_ !== "optique" && F(e), e.setAttribute("data-verre-etat", _), e.setAttribute("data-verre-mat", f.materiau), e.style.setProperty("--verre-flou", `${f.flou}px`), e.style.setProperty("--verre-teinte", f.teinte), e.style.setProperty("--verre-ressort", m(f.ressort)), e.style.setProperty("--verre-duree-ressort", `${p(f.ressort).duree}ms`), _ !== "refracte") return V(e);
@@ -208,20 +212,20 @@ function A(e = document) {
 		if (E < 2 || D < 2) return;
 		let O = b.get(e);
 		O || b.set(e, O = B());
-		let k = parseFloat(r.getComputedStyle(e).borderTopLeftRadius) || 0, j = `${E}x${D}/${k}/${f.biseau}`;
-		if (j !== O.taille) {
+		let k = parseFloat(r.getComputedStyle(e).borderTopLeftRadius) || 0, M = `${E}x${D}/${k}/${f.biseau}`;
+		if (M !== O.taille) {
 			let n = g(E, D), r = Math.max(1, Math.round(E * n)), i = Math.max(1, Math.round(D * n)), a = t.createElement("canvas");
 			a.width = r, a.height = i;
 			let o = a.getContext("2d");
 			if (!o) return V(e);
-			o.putImageData(new ImageData(h(r, i, k * n, f.biseau * n), r, i), 0, 0), O.taille = j, O.image.setAttribute("href", a.toDataURL("image/png")), O.image.setAttribute("width", String(E)), O.image.setAttribute("height", String(D)), O.filtre.setAttribute("width", String(E)), O.filtre.setAttribute("height", String(D));
+			o.putImageData(new ImageData(h(r, i, k * n, f.biseau * n), r, i), 0, 0), O.taille = M, O.image.setAttribute("href", a.toDataURL("image/png")), O.image.setAttribute("width", String(E)), O.image.setAttribute("height", String(D)), O.filtre.setAttribute("width", String(E)), O.filtre.setAttribute("height", String(D));
 		}
 		O.deplacement.setAttribute("scale", String(f.refraction)), e.style.setProperty("--verre-filtre", `url(#${O.id})`);
 	}, U = (e) => {
 		e.setAttribute("data-verre-arme", "");
 		let t = null, n = (n) => {
 			if (n.button > 0 || e.matches(":disabled, [aria-disabled='true']") || C.has(e)) return;
-			if (t?.(), M.has(e)) {
+			if (t?.(), j.has(e)) {
 				let t = e.getBoundingClientRect();
 				e.style.setProperty("--verre-lx", `${((n.clientX - t.left) / (t.width || 1) * 100).toFixed(1)}%`), e.style.setProperty("--verre-ly", `${((n.clientY - t.top) / (t.height || 1) * 100).toFixed(1)}%`);
 			}
@@ -250,25 +254,25 @@ function A(e = document) {
 		return [...t];
 	}, G = () => {
 		let t = /* @__PURE__ */ new Set(), n = /* @__PURE__ */ new Set();
-		if (w && M.size) {
+		if (w && j.size) {
 			let r = w, a = new Set(e.querySelectorAll("[data-verre-fusion]"));
 			e instanceof HTMLElement && e.matches("[data-verre-fusion]") && a.add(e);
 			for (let e of a) {
-				let n = f(e.getAttribute("data-verre-fusion")), a = [...M.keys()].filter((t) => t.parentElement?.closest("[data-verre-fusion]") === e);
+				let n = f(e.getAttribute("data-verre-fusion")), a = [...j.keys()].filter((t) => t.parentElement?.closest("[data-verre-fusion]") === e);
 				if (n <= 0 || a.length < 2) continue;
 				t.add(e);
 				let o = N.get(e);
-				o || N.set(e, o = r.monterFusion(e)), o.regler(a, n, M.get(a[0]).config, i, u.matches);
+				o || N.set(e, o = r.monterFusion(e)), o.regler(a, n, j.get(a[0]).config, i, u.matches);
 			}
 			let o = /* @__PURE__ */ new Map();
-			for (let e of M.keys()) {
+			for (let e of j.keys()) {
 				let t = e.closest("[data-verre-encre]");
 				t && (t.getAttribute("data-verre-encre") ?? "").trim().toLowerCase() === "auto" && o.set(t, [...o.get(t) ?? [], e]);
 			}
 			for (let [e, t] of o) {
 				n.add(e);
 				let i = P.get(e);
-				i || P.set(e, i = r.monterEncre(e)), i.regler(t, M.get(t[0]).config.tintAlpha, s(c(t[0])).vivant);
+				i || P.set(e, i = r.monterEncre(e)), i.regler(t, j.get(t[0]).config.tintAlpha, s(c(t[0])).vivant);
 			}
 		}
 		for (let [e, n] of N) t.has(e) || (n.detruire(), N.delete(e));
@@ -313,11 +317,11 @@ function A(e = document) {
 			I.clear(), R?.remove(), E = null;
 		}
 	};
-	return E = Z, j().then(() => {
+	return E = Z, M().then(() => {
 		E === Z && q();
 	}), Z;
 }
-function j() {
+function M() {
 	return y ??= Promise.resolve({          }).catch((e) => console.warn("[verre] feuille introuvable", e)), y;
 }
-export { i as BORNES, r as DEFAUTS, e as MATERIAUX, t as MOTEURS, n as PROFILS, h as carte, g as echelleCarte, v as etatDe, f as fusionDe, A as initVerre, c as lectureDe, _ as moteurRefracte, l as optionsLiquide, d as optionsOptique, s as reglagesDe, p as ressort, m as ressortCss };
+export { i as BORNES, r as DEFAUTS, e as MATERIAUX, t as MOTEURS, n as PROFILS, A as assurerVerre, h as carte, g as echelleCarte, v as etatDe, f as fusionDe, j as initVerre, c as lectureDe, _ as moteurRefracte, l as optionsLiquide, d as optionsOptique, s as reglagesDe, p as ressort, m as ressortCss };

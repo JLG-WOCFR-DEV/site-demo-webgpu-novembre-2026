@@ -36,11 +36,15 @@ var e = {
 				{
 					valeur: "optique",
 					libelle: "Optique"
+				},
+				{
+					valeur: "webgpu",
+					libelle: "Scène WebGPU"
 				}
 			],
 			defaut: "css",
 			attribut: "data-verre-moteur",
-			aide: "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste. Optique : l'optique physique de liquid-glass-web (MIT), en filtres SVG et masques cuits."
+			aide: "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste. Optique : l'optique physique de liquid-glass-web (MIT), en filtres SVG et masques cuits. Scène WebGPU : échantillonne la scène de Presse ; voir l’exemple Verre sur vidéo dans Vitrine & Démos."
 		},
 		{
 			cle: "vivant",

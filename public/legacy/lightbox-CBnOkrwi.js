@@ -1,4 +1,4 @@
-import { t as e } from "./device-Bprp8tGr.js";
+import { t as e } from "./device-B3R7Fm00.js";
 import { o as t, r as n } from "./tokens-Nj0c2PcI.js";
 import { n as r, t as i } from "./motion-lint-EfEMk6cY.js";
 // src/gpu/hold.ts
@@ -776,7 +776,8 @@ async function C(n, a, h = "img") {
 	};
 	addEventListener("keydown", Me, !0), addEventListener("resize", Ne), g.root.hidden = !1, g.ui.style.opacity = "0", we(), g.close.focus({ preventScroll: !0 }), Q();
 }
-function w(e = document) {
+var w = /* @__PURE__ */ new WeakSet();
+function T(e = document) {
 	if (typeof document > "u") return;
 	let t = (e) => {
 		if (e.dataset.lightboxReady === void 0) {
@@ -792,11 +793,11 @@ function w(e = document) {
 			}));
 		}
 	};
-	e.querySelectorAll("[data-lightbox]").forEach(t), e === document && new MutationObserver((e) => {
+	e.querySelectorAll("[data-lightbox]").forEach(t), e === document && !w.has(document) && (new MutationObserver((e) => {
 		for (let n of e) for (let e of n.addedNodes) e instanceof HTMLElement && (e.matches("[data-lightbox]") ? t(e) : e.querySelectorAll("[data-lightbox]").forEach(t));
 	}).observe(document.body, {
 		childList: !0,
 		subtree: !0
-	});
+	}), w.add(document));
 }
-export { w as initLightbox, C as openLightbox };
+export { T as initLightbox, C as openLightbox };

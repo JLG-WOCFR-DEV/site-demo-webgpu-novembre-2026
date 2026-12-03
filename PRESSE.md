@@ -46,6 +46,10 @@ calme ; compteurs dans `__presse.moteur().cadence`).
 
 ## Attributs
 
+Dans la leçon 10.2 de `index.html`, `data-contrast-probe` désigne le paragraphe témoin.
+Quand la page fournit `onContrast` à `createEngine`, le moteur mesure le contraste sur la zone visible
+du premier élément portant cet attribut, après le rendu des lettres et des effets.
+
 | Attribut | Sur | Effet |
 |---|---|---|
 | `data-gl-text` | tout bloc de texte | Repeint par le GPU, lettre par lettre (positions lues sur le DOM). |
