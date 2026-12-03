@@ -27,6 +27,7 @@ import { ic } from "./icones.ts";
 import { majPucesRendu, puceCout, puceRendu } from "./rendu.ts";
 import { detecter, libelleEtat } from "../html-in-canvas.ts";
 import { monterCoque } from "./coque.ts";
+import { monterHubStudio } from "./hub.ts";
 import { SCHEMA_STUDIO_EFFET } from "./coque-plan.ts";
 import { CLES } from "../registre/stockage.ts";
 import { douceurChoisie, LIBELLES_DOUCEUR } from "../nav/commandes.ts";
@@ -179,6 +180,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
 
   const racine = hote.querySelector<HTMLElement>(".st")!;
   const q = <T extends Element = HTMLElement>(s: string) => racine.querySelector<T>(s)!;
+  monterHubStudio(racine.querySelector(".st-barre-g a[href='sampler-presse.html']"), { courant: "studio-effet" });
   const cadreApres = q<HTMLIFrameElement>('[data-role="apres"] iframe');
   const cadreAvant = q<HTMLIFrameElement>('[data-role="avant"] iframe');
   const statut = q(".st-statut");

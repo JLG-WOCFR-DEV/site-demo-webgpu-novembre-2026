@@ -1,0 +1,5016 @@
+{
+  "version": 1,
+  "effets": [
+    {
+      "manifeste": {
+        "id": "systeme",
+        "usages": [
+          "theme"
+        ],
+        "accesStudio": "variations",
+        "nom": "Système de design",
+        "categorie": "page",
+        "selecteur": "[data-systeme]",
+        "attributs": [
+          "data-systeme",
+          "data-systeme-actif"
+        ],
+        "parametre": "systeme",
+        "tot": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/systeme.ts",
+        "resume": "Un système de design (couleurs, fontes, look, mouvement) posé sur toute la page, par l'adresse ou un attribut.",
+        "exemple": "variations.html",
+        "cout": {
+          "gpu": "aucun",
+          "js": 17.2,
+          "differe": 0.3
+        }
+      },
+      "fiche": {
+        "parametres": [],
+        "minimale": "Le système se pose sur <html> (data-systeme ou ?systeme=) et se fabrique entier dans variations.html : pas de réglage par attribut, pas d'aperçu en fragment."
+      }
+    },
+    {
+      "manifeste": {
+        "id": "lightbox",
+        "usages": [
+          "collection"
+        ],
+        "accesStudio": "démo",
+        "repliWebGPU": "La visionneuse conserve le zoom et les gestes sur les images HTML.",
+        "nom": "Visionneuse",
+        "categorie": "image",
+        "selecteur": "[data-lightbox]",
+        "attributs": [
+          "data-lightbox"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/lightbox.ts",
+        "resume": "Chaque image du groupe s'ouvre en grand, en vol depuis sa place.",
+        "exemple": "presse.html",
+        "cout": {
+          "gpu": "moyen",
+          "js": 9.6,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [],
+        "minimale": "Un seul attribut, sans valeur : la visionneuse se règle image par image (data-full, data-caption, figcaption), pas sur le groupe.",
+        "rendu": "Le vol et le fond flou sont dessinés en WebGPU ; sans carte graphique (l'aperçu ici), mêmes gestes et même dialogue sur des <img>, sans le fond flou.",
+        "demo": {
+          "racine": "[data-lightbox]",
+          "fond": "#151412",
+          "sombre": true,
+          "consigne": "Cliquez une photo (ou Entrée) : ← → pour naviguer, Échap pour fermer, double-clic pour zoomer.",
+          "html": "<div class=\"scene-lightbox\" data-lightbox>\n  <figure><img src=\"plates/yosemite.jpg\" width=\"1728\" height=\"1150\" alt=\"La vallée de Yosemite, parois de granit\" /><figcaption>La vallée de Yosemite, parois de granit</figcaption></figure>\n  <figure><img src=\"plates/alcatraz.jpg\" width=\"1728\" height=\"1150\" alt=\"L'île d'Alcatraz dans la baie\" /><figcaption>L'île d'Alcatraz dans la baie</figcaption></figure>\n  <figure><img src=\"plates/cerf.jpg\" width=\"1728\" height=\"1150\" alt=\"Un cerf sur un sentier bordé de troncs\" /><figcaption>Un cerf sur un sentier bordé de troncs</figcaption></figure>\n  <figure><img src=\"plates/glass.jpg\" width=\"1728\" height=\"1152\" alt=\"Un verre épais couché sur le flanc\" /><figcaption>Un verre épais couché sur le flanc</figcaption></figure>\n</div>",
+          "css": ".scene-lightbox { min-height: 100vh; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-content: center; padding: 24px; margin: 0; }\n.scene-lightbox figure { margin: 0; }\n.scene-lightbox img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; cursor: zoom-in; }\n.scene-lightbox figcaption { margin-top: 6px; color: #c9c2b3; font: 400 13px/1.4 \"Archivo Variable\", \"Archivo\", sans-serif; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "vague",
+        "usages": [
+          "navigation"
+        ],
+        "repliWebGPU": "Un fondu enchaîné relie les deux vues.",
+        "nom": "La vague entre deux vues",
+        "categorie": "transition",
+        "selecteur": "[data-vague]",
+        "attributs": [
+          "data-vague",
+          "data-vague-vue",
+          "data-vague-vers",
+          "data-vague-type",
+          "data-vague-palette",
+          "data-vague-duree"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/vague.ts",
+        "resume": "Une vague déformante passe d'une vue à l'autre, depuis l'endroit pressé.",
+        "exemple": "presse.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "moyen",
+          "js": 1.3,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "minimale": "Trois réglages seulement : le module ne lit rien d'autre ; les vues et les contrôles sont la structure du HTML.",
+        "rendu": "La vague est dessinée par le moteur Presse (WebGPU), absent de l'aperçu : on y voit le repli du module, un fondu enchaîné entre les deux vues (comme sans WebGPU ou en mouvement réduit).",
+        "parametres": [
+          {
+            "cle": "type",
+            "type": "selecteur",
+            "libelle": "Forme",
+            "groupe": "Vague",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "verticale",
+                "libelle": "Verticale"
+              },
+              {
+                "valeur": "horizontale",
+                "libelle": "Horizontale"
+              },
+              {
+                "valeur": "centre",
+                "libelle": "Depuis le centre"
+              }
+            ],
+            "defaut": "verticale",
+            "attribut": "data-vague-type",
+            "aide": "Verticale : elle monte depuis le bouton ; horizontale : elle traverse depuis un bord ; centre : un anneau s'ouvre."
+          },
+          {
+            "cle": "palette",
+            "type": "selecteur",
+            "libelle": "Palette",
+            "groupe": "Vague",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "coloree",
+                "libelle": "Colorée"
+              },
+              {
+                "valeur": "verte",
+                "libelle": "Verte"
+              },
+              {
+                "valeur": "ocean",
+                "libelle": "Océan"
+              },
+              {
+                "valeur": "couchant",
+                "libelle": "Couchant"
+              },
+              {
+                "valeur": "mono",
+                "libelle": "Mono"
+              }
+            ],
+            "defaut": "coloree",
+            "attribut": "data-vague-palette"
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "s",
+            "min": 0.3,
+            "max": 3,
+            "pas": 0.05,
+            "defaut": 1.1,
+            "attribut": "data-vague-duree",
+            "mouvement": "duree",
+            "aide": "La traversée de la vague (avec le moteur) ; le fondu de repli garde 0,35 s."
+          }
+        ],
+        "demo": {
+          "racine": "[data-vague]",
+          "fond": "#efebe1",
+          "consigne": "Confirmer lance la vague, Revenir la referme.",
+          "html": "<div class=\"scene-vague\">\n  <div class=\"carte-vague\" data-vague>\n    <section data-vague-vue>\n      <p class=\"k\">Virement</p>\n      <p class=\"n\">240,00 €</p>\n      <p class=\"t\">À Axelle Charlet · aujourd'hui</p>\n      <button type=\"button\" data-vague-vers=\"suivante\">Confirmer</button>\n    </section>\n    <section data-vague-vue hidden>\n      <p class=\"k\">Reçu</p>\n      <p class=\"n\">Envoyé ✓</p>\n      <p class=\"t\">Référence KRG-2026-1113</p>\n      <button type=\"button\" class=\"fantome\" data-vague-vers=\"retour\">Revenir</button>\n    </section>\n  </div>\n</div>",
+          "css": ".scene-vague { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.carte-vague { width: min(360px, 100%); border-radius: 22px; background: #1d1b17; color: #f4f1ea; font-family: \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; }\n.carte-vague section { padding: 28px; }\n.carte-vague .k { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }\n.carte-vague .n { margin: 10px 0 4px; font-size: 40px; font-weight: 700; }\n.carte-vague .t { margin: 0 0 24px; opacity: .75; }\n.carte-vague button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #f4f1ea; color: #1d1b17; font: 600 15px/1 inherit; cursor: pointer; }\n.carte-vague button.fantome { background: transparent; color: #f4f1ea; box-shadow: inset 0 0 0 1px currentColor; }\n.carte-vague button:focus-visible { outline: 2px solid #f0b429; outline-offset: 3px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "menu-organique",
+        "usages": [
+          "navigation",
+          "commande"
+        ],
+        "accesStudio": "réglages",
+        "nom": "Menu organique",
+        "categorie": "interface",
+        "selecteur": "[data-menu-organique]",
+        "attributs": [
+          "data-menu-organique"
+        ],
+        "rendu": "DOM + WebGPU",
+        "repliWebGPU": "Les commandes restent accessibles en HTML.",
+        "statut": "essai",
+        "module": "src/presse/menu-organique.ts",
+        "resume": "Dock de verre, menu radial ou tiroir à tirer, avec des commandes HTML.",
+        "exemple": "experiences.html",
+        "cout": {
+          "gpu": "léger",
+          "js": 1.4,
+          "differe": 72.4
+        }
+      },
+      "fiche": {
+        "minimale": "Le mode configure la disposition. Les liens, le verre et les éventuelles pièces Goo appartiennent au HTML du menu.",
+        "rendu": "Le dock utilise les pièces Goo quand elles sont présentes. Les commandes et les deux listes restent en HTML.",
+        "parametres": [
+          {
+            "cle": "mode",
+            "type": "selecteur",
+            "libelle": "Disposition",
+            "groupe": "Menu",
+            "defaut": "radial",
+            "attribut": "data-menu-organique",
+            "options": [
+              {
+                "valeur": "dock",
+                "libelle": "Dock"
+              },
+              {
+                "valeur": "radial",
+                "libelle": "Radial"
+              },
+              {
+                "valeur": "tiroir",
+                "libelle": "Tiroir"
+              }
+            ]
+          }
+        ],
+        "demo": {
+          "racine": "[data-menu-organique]",
+          "fond": "#f7f4ec",
+          "html": "<details data-menu-organique=\"radial\">\n      <summary>Explorer</summary>\n      <ul><li><a href=\"#collection\">Collection</a></li><li><a href=\"#atelier\">Atelier</a></li><li><a href=\"#guide\">Guide</a></li></ul>\n    </details>",
+          "css": "[data-menu-organique] { margin: 18px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "goo",
+        "usages": [
+          "commande"
+        ],
+        "repliWebGPU": "Les pièces gardent leurs trajets et leurs ressorts sans fusionner.",
+        "nom": "Goo",
+        "categorie": "interface",
+        "selecteur": "[data-goo]",
+        "attributs": [
+          "data-goo",
+          "data-goo-item",
+          "data-goo-ouvert",
+          "data-goo-x",
+          "data-goo-y",
+          "data-goo-ressort",
+          "data-goo-delai",
+          "data-goo-bascule",
+          "data-goo-fill",
+          "data-goo-fusion",
+          "data-goo-ombre",
+          "data-goo-relief",
+          "data-goo-suit",
+          "data-goo-fixe",
+          "data-goo-duree",
+          "data-goo-courbe"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/goo.ts",
+        "resume": "Des pièces d'interface qui fusionnent comme une pâte, s'étirent et se séparent en gouttes.",
+        "exemple": "goo.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "moyen",
+          "js": 9.9,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "La pâte (fusion, ponts, gouttes) est un champ de distance WebGPU ; sans carte graphique (l'aperçu ici), le module garde les mêmes ressorts et trajets, sans fusion : des pièces rondes qui s'écartent.",
+        "parametres": [
+          {
+            "cle": "ouvert",
+            "type": "interrupteur",
+            "libelle": "Ouvert",
+            "icone": "ouvert",
+            "groupe": "État",
+            "defaut": false,
+            "attribut": "data-goo-ouvert",
+            "aide": "Présent : chaque pièce va à son décalage. Le bouton rond de l'aperçu bascule aussi."
+          },
+          {
+            "cle": "fill",
+            "type": "couleur",
+            "libelle": "Pâte",
+            "icone": "pot",
+            "groupe": "Pâte",
+            "defaut": "#ffffff",
+            "attribut": "data-goo-fill",
+            "aide": "Couleur de la pâte (défaut : le fond de la première pièce)."
+          },
+          {
+            "cle": "fusion",
+            "type": "curseur",
+            "libelle": "Fusion",
+            "icone": "fusion",
+            "groupe": "Pâte",
+            "min": 0,
+            "max": 60,
+            "pas": 1,
+            "defaut": 16,
+            "unite": "px",
+            "attribut": "data-goo-fusion",
+            "aide": "Rayon de fusion : en deçà, deux pièces se rejoignent par un pont."
+          },
+          {
+            "cle": "relief",
+            "type": "curseur",
+            "libelle": "Relief",
+            "icone": "relief",
+            "groupe": "Pâte",
+            "min": 0,
+            "max": 1,
+            "pas": 0.05,
+            "defaut": 0,
+            "attribut": "data-goo-relief",
+            "aide": "Liseré de lumière en haut de la forme."
+          },
+          {
+            "cle": "ombre",
+            "type": "selecteur",
+            "libelle": "Ombre",
+            "icone": "ombre",
+            "groupe": "Pâte",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "aucune",
+                "libelle": "Aucune",
+                "icone": "ombre-aucune"
+              },
+              {
+                "valeur": "0 2px 6px rgba(0,0,0,.08)",
+                "libelle": "Légère",
+                "icone": "ombre-legere"
+              },
+              {
+                "valeur": "0 4px 12px rgba(0,0,0,.14)",
+                "libelle": "Normale",
+                "icone": "ombre-normale"
+              },
+              {
+                "valeur": "0 10px 28px rgba(0,0,0,.28)",
+                "libelle": "Forte",
+                "icone": "ombre-forte"
+              }
+            ],
+            "defaut": "0 4px 12px rgba(0,0,0,.14)",
+            "attribut": "data-goo-ombre"
+          },
+          {
+            "cle": "ressort",
+            "type": "selecteur",
+            "libelle": "Ressort",
+            "icone": "ressort",
+            "groupe": "Mouvement",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "rebond",
+                "libelle": "Rebond",
+                "icone": "ressort-rebond"
+              },
+              {
+                "valeur": "vif",
+                "libelle": "Vif",
+                "icone": "ressort-vif"
+              },
+              {
+                "valeur": "doux",
+                "libelle": "Doux",
+                "icone": "ressort-doux"
+              }
+            ],
+            "defaut": "rebond",
+            "attribut": "data-goo-ressort",
+            "cible": "[data-goo-item]",
+            "aide": "Le ressort de chaque pièce, quand aucun trajet minuté n'est donné."
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "ms",
+            "min": 80,
+            "max": 2000,
+            "pas": 10,
+            "defaut": 520,
+            "attribut": "data-goo-duree",
+            "auto": "ressort",
+            "mouvement": "duree",
+            "aide": "Un trajet minuté au lieu du ressort."
+          },
+          {
+            "cle": "courbe",
+            "type": "courbe",
+            "libelle": "Courbe",
+            "defaut": "out",
+            "attribut": "data-goo-courbe",
+            "auto": "ressort",
+            "mouvement": "entree",
+            "aide": "La courbe du trajet minuté (520 ms si seule la courbe est donnée)."
+          }
+        ],
+        "demo": {
+          "racine": "[data-goo]",
+          "fond": "#efebe1",
+          "consigne": "Le bouton rond ouvre et ferme le menu ; Échap le ferme.",
+          "html": "<div class=\"scene-goo\">\n  <div class=\"menu\" data-goo aria-label=\"Menu d'actions\">\n    <button class=\"base\" type=\"button\" data-goo-item aria-label=\"Actions\"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\" /></svg></button>\n    <button class=\"sat\" type=\"button\" data-goo-item data-goo-x=\"-62\" data-goo-y=\"-38\" data-goo-delai=\"0\" aria-label=\"Modifier\"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 20h4L19 9l-4-4L4 16z\" /></svg></button>\n    <button class=\"sat\" type=\"button\" data-goo-item data-goo-x=\"0\" data-goo-y=\"-72\" data-goo-delai=\"45\" aria-label=\"Partager\"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 15V4M8 8l4-4 4 4M5 13v6h14v-6\" /></svg></button>\n    <button class=\"sat\" type=\"button\" data-goo-item data-goo-x=\"62\" data-goo-y=\"-38\" data-goo-delai=\"90\" aria-label=\"Aimer\"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z\" /></svg></button>\n  </div>\n</div>",
+          "css": ".scene-goo { min-height: 100vh; display: grid; place-items: center; padding-top: 80px; }\n.menu { position: relative; width: 56px; height: 56px; }\n.menu > [data-goo-item] { position: absolute; display: grid; place-items: center; border: 0; padding: 0; border-radius: 50%; background: #fff; color: #1d1b17; cursor: pointer; }\n.menu > .base { inset: 0; }\n.menu > .sat { left: 6px; top: 6px; width: 44px; height: 44px; }\n.menu button:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.menu .base .ic { transition: rotate .35s cubic-bezier(.16, 1, .3, 1); }\n.menu[data-goo-ouvert] .base .ic { rotate: 90deg; }\n@media (prefers-reduced-motion: reduce) { .menu .base .ic { transition: none; } }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "metal",
+        "usages": [
+          "matiere"
+        ],
+        "repliWebGPU": "Un dégradé CSS statique conserve la couleur du métal.",
+        "nom": "Métal",
+        "categorie": "matiere",
+        "selecteur": "[data-metal], [data-metal-texte], [data-metal-badge]",
+        "attributs": [
+          "data-metal",
+          "data-metal-texte",
+          "data-metal-badge",
+          "data-metal-forme",
+          "data-metal-epaisseur",
+          "data-metal-ombre",
+          "data-metal-force",
+          "data-metal-nom",
+          "data-metal-reflet"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/metal.ts",
+        "resume": "Chrome liquide sur une bordure, des lettres ou un badge : reflets qui coulent, franges, halo.",
+        "exemple": "metal.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "moyen",
+          "js": 8.8,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "Le chrome est un shader WebGPU ; sans carte graphique (l'aperçu ici), le module pose son repli : un dégradé CSS métallisé, statique, aux couleurs du préréglage.",
+        "parametres": [
+          {
+            "cle": "preset",
+            "type": "selecteur",
+            "libelle": "Métal",
+            "groupe": "Matière",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "chromatique",
+                "libelle": "Chromatique"
+              },
+              {
+                "valeur": "argent",
+                "libelle": "Argent"
+              },
+              {
+                "valeur": "or",
+                "libelle": "Or"
+              },
+              {
+                "valeur": "cuivre",
+                "libelle": "Cuivre"
+              },
+              {
+                "valeur": "noir",
+                "libelle": "Noir"
+              }
+            ],
+            "defaut": "chromatique",
+            "attribut": "data-metal"
+          },
+          {
+            "cle": "force",
+            "type": "curseur",
+            "libelle": "Force",
+            "groupe": "Matière",
+            "min": 0,
+            "max": 1,
+            "pas": 0.05,
+            "defaut": 1,
+            "attribut": "data-metal-force",
+            "aide": "Écoulement, dispersion, halo et attraction du pointeur."
+          },
+          {
+            "cle": "forme",
+            "type": "selecteur",
+            "libelle": "Forme",
+            "groupe": "Forme",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "anneau",
+                "libelle": "Anneau (la bordure)"
+              },
+              {
+                "valeur": "plein",
+                "libelle": "Plein"
+              },
+              {
+                "valeur": "cercle",
+                "libelle": "Cercle"
+              },
+              {
+                "valeur": "disque",
+                "libelle": "Disque"
+              }
+            ],
+            "defaut": "anneau",
+            "attribut": "data-metal-forme"
+          },
+          {
+            "cle": "epaisseur",
+            "type": "curseur",
+            "libelle": "Épaisseur",
+            "groupe": "Forme",
+            "min": 1,
+            "max": 16,
+            "pas": 0.5,
+            "defaut": 3,
+            "unite": "px",
+            "attribut": "data-metal-epaisseur",
+            "si": {
+              "champ": "forme",
+              "valeurs": [
+                "anneau",
+                "cercle"
+              ]
+            },
+            "aide": "Épaisseur de l'anneau."
+          },
+          {
+            "cle": "ombre",
+            "type": "interrupteur",
+            "libelle": "Ombre intérieure",
+            "icone": "ombre",
+            "groupe": "Forme",
+            "defaut": false,
+            "attribut": "data-metal-ombre"
+          }
+        ],
+        "demo": {
+          "racine": "[data-metal]",
+          "fond": "#151412",
+          "sombre": true,
+          "consigne": "Le pointeur tire les bandes de reflets (avec WebGPU).",
+          "html": "<div class=\"scene-metal\">\n  <button type=\"button\" class=\"pro\" data-metal=\"chromatique\">Passer à Pro</button>\n</div>",
+          "css": ".scene-metal { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.pro { min-height: 56px; padding: 0 34px; border: 0; border-radius: 999px; background: #141416; color: #f4f5f6; font: 600 18px/1 \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; }\n.pro:focus-visible { outline: 2px solid #f0b429; outline-offset: 4px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "voix",
+        "usages": [
+          "son",
+          "commande"
+        ],
+        "repliWebGPU": "La lueur CSS suit le niveau du micro.",
+        "nom": "La voix",
+        "categorie": "interface",
+        "selecteur": "[data-voix]",
+        "attributs": [
+          "data-voix",
+          "data-voix-micro",
+          "data-voix-etat",
+          "data-voix-palette",
+          "data-voix-couleur",
+          "data-voix-force",
+          "data-voix-hauteur",
+          "data-voix-debord",
+          "data-voix-fond",
+          "data-voix-auto",
+          "data-voix-demo"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/voix.ts",
+        "resume": "Une lueur qui monte avec le niveau du micro, puis balaie pendant la réponse.",
+        "exemple": "voix.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "léger",
+          "js": 10.4,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "La lueur est un shader WebGPU ; sans carte graphique (l'aperçu ici), le module pose son repli : des dégradés CSS pilotés par le niveau, la même machine d'états.",
+        "parametres": [
+          {
+            "cle": "etat",
+            "type": "selecteur",
+            "libelle": "État",
+            "groupe": "État",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "repos",
+                "libelle": "Repos"
+              },
+              {
+                "valeur": "ecoute",
+                "libelle": "Écoute"
+              },
+              {
+                "valeur": "reflexion",
+                "libelle": "Réflexion"
+              },
+              {
+                "valeur": "parole",
+                "libelle": "Parole"
+              }
+            ],
+            "defaut": "repos",
+            "attribut": "data-voix-etat",
+            "aide": "L'état de départ ; le module le tient ensuite à jour. Écoute n'ouvre pas le micro (il faut un clic)."
+          },
+          {
+            "cle": "demo",
+            "type": "interrupteur",
+            "libelle": "Démonstration",
+            "groupe": "État",
+            "defaut": true,
+            "attribut": "data-voix-demo",
+            "aide": "Sans micro (refusé, page non sécurisée) : un niveau synthétique crédible à la place."
+          },
+          {
+            "cle": "auto",
+            "type": "texte",
+            "libelle": "Après silence",
+            "groupe": "État",
+            "defaut": "",
+            "max": 40,
+            "attribut": "data-voix-auto",
+            "aide": "« reflexion 2.5 [1.2] » : après 1,2 s de silence en écoute, réflexion 2,5 s puis repos. Vide : rien."
+          },
+          {
+            "cle": "ecran",
+            "type": "interrupteur",
+            "libelle": "Plein écran",
+            "groupe": "Lueur",
+            "defaut": false,
+            "attribut": "data-voix",
+            "ecriture": {
+              "oui": "ecran",
+              "non": ""
+            },
+            "aide": "La lueur monte du bas de tout le conteneur."
+          },
+          {
+            "cle": "palette",
+            "type": "selecteur",
+            "libelle": "Palette",
+            "groupe": "Lueur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "aurore",
+                "libelle": "Aurore"
+              },
+              {
+                "valeur": "ocean",
+                "libelle": "Océan"
+              },
+              {
+                "valeur": "braise",
+                "libelle": "Braise"
+              },
+              {
+                "valeur": "mono",
+                "libelle": "Mono"
+              }
+            ],
+            "defaut": "aurore",
+            "attribut": "data-voix-palette"
+          },
+          {
+            "cle": "couleur",
+            "type": "couleur",
+            "libelle": "Teinte",
+            "groupe": "Lueur",
+            "defaut": "#8f5bff",
+            "attribut": "data-voix-couleur",
+            "si": {
+              "champ": "palette",
+              "valeurs": [
+                "mono"
+              ]
+            }
+          },
+          {
+            "cle": "force",
+            "type": "curseur",
+            "libelle": "Force",
+            "groupe": "Lueur",
+            "min": 0,
+            "max": 2,
+            "pas": 0.05,
+            "defaut": 1,
+            "attribut": "data-voix-force"
+          },
+          {
+            "cle": "hauteur",
+            "type": "curseur",
+            "libelle": "Hauteur",
+            "groupe": "Lueur",
+            "min": 0.05,
+            "max": 1.5,
+            "pas": 0.05,
+            "defaut": 0.9,
+            "auto": "0,9 ; 0,6 en plein écran",
+            "attribut": "data-voix-hauteur",
+            "aide": "Jusqu'où la lueur monte, en part de la hauteur du champ."
+          },
+          {
+            "cle": "debord",
+            "type": "curseur",
+            "libelle": "Débord",
+            "groupe": "Lueur",
+            "min": 0,
+            "max": 200,
+            "pas": 1,
+            "defaut": 24,
+            "unite": "px",
+            "auto": "24 px ; 0 en plein écran",
+            "attribut": "data-voix-debord",
+            "aide": "Le halo qui déborde du champ."
+          },
+          {
+            "cle": "fond",
+            "type": "selecteur",
+            "libelle": "Fond",
+            "groupe": "Lueur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "clair",
+                "libelle": "Clair (multiplier)"
+              },
+              {
+                "valeur": "sombre",
+                "libelle": "Sombre (éclairer)"
+              }
+            ],
+            "defaut": "clair",
+            "auto": "deviné sur le fond de la page",
+            "attribut": "data-voix-fond"
+          }
+        ],
+        "demo": {
+          "racine": "[data-voix]",
+          "fond": "#efebe1",
+          "consigne": "Le bouton micro ouvre le micro (jamais avant) ; refusé ou indisponible ici : la démonstration prend le relais.",
+          "html": "<div class=\"scene-voix\">\n  <div class=\"champ\" data-voix data-voix-demo>\n    <textarea aria-label=\"Message\" placeholder=\"Parlez, ou écrivez…\" rows=\"1\"></textarea>\n    <button type=\"button\" class=\"rond\" data-voix-micro aria-label=\"Parler\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"12\" rx=\"3\" /><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\" /></svg></button>\n  </div>\n</div>",
+          "css": ".scene-voix { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.champ { width: min(560px, 100%); display: flex; align-items: flex-end; gap: 10px; padding: 12px 12px 12px 18px; border-radius: 22px; background: #fbf9f4; border: 1px solid #ddd6c6; }\n.champ textarea { flex: 1; min-height: 52px; resize: none; border: 0; outline: 0; background: transparent; font: 400 16px/1.5 \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; color: #1d1b17; padding: 6px 0; }\n.rond { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 99px; border: 1px solid #d8d1c1; background: #fff; color: #1d1b17; cursor: pointer; }\n.rond svg { width: 18px; height: 18px; }\n.rond[aria-pressed=\"true\"] { background: #1d1b18; color: #fff; }\n.rond:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "ruban",
+        "usages": [
+          "collection"
+        ],
+        "repliWebGPU": "La bande défile en CSS avec aimantation des images.",
+        "nom": "Ruban",
+        "categorie": "image",
+        "selecteur": "[data-ruban]",
+        "attributs": [
+          "data-ruban",
+          "data-ruban-hauteur",
+          "data-ruban-joint",
+          "data-ruban-rayon",
+          "data-ruban-repos",
+          "data-ruban-auto"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/ruban.ts",
+        "resume": "Une bande d'images qui se vrille, se comprime ou se bombe selon la vitesse du défilement.",
+        "exemple": "ruban.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "moyen",
+          "js": 15.1,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "La bande est dessinée en WebGPU ; sans carte graphique (l'aperçu ici), le repli du module : une bande CSS à scroll-snap, mêmes gestes, sans figure 3D.",
+        "parametres": [
+          {
+            "cle": "figure",
+            "type": "selecteur",
+            "libelle": "Figure",
+            "groupe": "Figure",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "torsade",
+                "libelle": "Torsade",
+                "icone": "torsade"
+              },
+              {
+                "valeur": "accordeon",
+                "libelle": "Accordéon",
+                "icone": "accordeon"
+              },
+              {
+                "valeur": "barillet",
+                "libelle": "Barillet",
+                "icone": "barillet"
+              },
+              {
+                "valeur": "lentille",
+                "libelle": "Lentille",
+                "icone": "lentille"
+              },
+              {
+                "valeur": "roue",
+                "libelle": "Roue",
+                "icone": "roue"
+              }
+            ],
+            "defaut": "torsade",
+            "attribut": "data-ruban"
+          },
+          {
+            "cle": "hauteur",
+            "type": "curseur",
+            "libelle": "Épaisseur",
+            "groupe": "Bande",
+            "min": 120,
+            "max": 640,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 300,
+            "attribut": "data-ruban-hauteur",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "torsade",
+                "accordeon",
+                "lentille"
+              ]
+            },
+            "aide": "L'épaisseur de la bande."
+          },
+          {
+            "cle": "hauteurBarillet",
+            "type": "curseur",
+            "libelle": "Hauteur",
+            "groupe": "Bande",
+            "min": 240,
+            "max": 900,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 520,
+            "attribut": "data-ruban-hauteur",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "barillet"
+              ]
+            },
+            "aide": "La hauteur du composant."
+          },
+          {
+            "cle": "hauteurRoue",
+            "type": "curseur",
+            "libelle": "Hauteur",
+            "groupe": "Bande",
+            "min": 240,
+            "max": 900,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 460,
+            "attribut": "data-ruban-hauteur",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "roue"
+              ]
+            },
+            "aide": "La hauteur du composant."
+          },
+          {
+            "cle": "joint",
+            "type": "curseur",
+            "libelle": "Joint",
+            "groupe": "Bande",
+            "min": 0,
+            "max": 40,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 6,
+            "attribut": "data-ruban-joint",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "torsade",
+                "accordeon",
+                "barillet",
+                "roue"
+              ]
+            }
+          },
+          {
+            "cle": "jointLentille",
+            "type": "curseur",
+            "libelle": "Joint",
+            "groupe": "Bande",
+            "min": 0,
+            "max": 40,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 14,
+            "attribut": "data-ruban-joint",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "lentille"
+              ]
+            }
+          },
+          {
+            "cle": "rayon",
+            "type": "curseur",
+            "libelle": "Coins",
+            "groupe": "Bande",
+            "min": 0,
+            "max": 48,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 0,
+            "attribut": "data-ruban-rayon",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "torsade",
+                "accordeon",
+                "barillet",
+                "roue"
+              ]
+            }
+          },
+          {
+            "cle": "rayonLentille",
+            "type": "curseur",
+            "libelle": "Coins",
+            "groupe": "Bande",
+            "min": 0,
+            "max": 48,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 18,
+            "attribut": "data-ruban-rayon",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "lentille"
+              ]
+            }
+          },
+          {
+            "cle": "repos",
+            "type": "curseur",
+            "libelle": "Torsion au repos",
+            "groupe": "Mouvement",
+            "min": 0,
+            "max": 1.5,
+            "pas": 0.05,
+            "defaut": 0.5,
+            "unite": "rad",
+            "attribut": "data-ruban-repos",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "torsade"
+              ]
+            },
+            "aide": "0 : bande à plat. Elle respire au repos."
+          },
+          {
+            "cle": "auto",
+            "type": "curseur",
+            "libelle": "Défilement auto",
+            "groupe": "Mouvement",
+            "min": 0,
+            "max": 1,
+            "pas": 0.02,
+            "defaut": 0,
+            "unite": "écran/s",
+            "attribut": "data-ruban-auto",
+            "si": {
+              "champ": "figure",
+              "valeurs": [
+                "torsade",
+                "accordeon",
+                "barillet",
+                "lentille"
+              ]
+            },
+            "aide": "Suspendu au survol, au focus, pendant un geste et en mouvement réduit."
+          }
+        ],
+        "demo": {
+          "racine": "[data-ruban]",
+          "fond": "#efebe1",
+          "consigne": "Glissez, molette horizontale (ou Maj + molette), ou les flèches après Tab.",
+          "html": "<div class=\"scene-ruban\">\n  <div data-ruban=\"torsade\" aria-label=\"Dix photos en ruban\">\n    <img src=\"plates/pont.jpg\" width=\"1728\" height=\"1150\" alt=\"Le Golden Gate au-dessus d'une plage, falaises vertes à droite.\" />\n    <img src=\"plates/jardin.jpg\" width=\"1728\" height=\"1150\" alt=\"Un jardin japonais : azalées rouges, pelouse et maison de bois sous les pins.\" />\n    <img src=\"plates/fig.jpg\" width=\"1408\" height=\"1408\" alt=\"Une demi-figue posée sur une pierre près d'une fenêtre.\" />\n    <img src=\"plates/yosemite.jpg\" width=\"1728\" height=\"1150\" alt=\"La vallée de Yosemite : parois de granit, forêt au premier plan.\" />\n    <img src=\"plates/flower.jpg\" width=\"1408\" height=\"1408\" alt=\"Une renoncule blanche sur fond gris.\" />\n    <img src=\"plates/alcatraz.jpg\" width=\"1728\" height=\"1150\" alt=\"L'île d'Alcatraz et son phare au milieu de la baie bleue.\" />\n    <img src=\"plates/cerf.jpg\" width=\"1728\" height=\"1150\" alt=\"Un cerf sur un sentier bordé de troncs, dans l'herbe verte.\" />\n    <img src=\"plates/steel.jpg\" width=\"1408\" height=\"1408\" alt=\"Un cylindre d'acier sur une ardoise noire.\" />\n    <img src=\"plates/lac.jpg\" width=\"1728\" height=\"1150\" alt=\"Un lac de barrage entre des collines dorées.\" />\n    <img src=\"plates/dunes.jpg\" width=\"1728\" height=\"1150\" alt=\"Des dunes de sable clair, une branche morte, des montagnes au loin.\" />\n  </div>\n</div>",
+          "css": ".scene-ruban { min-height: 100vh; display: grid; align-content: center; }\n[data-ruban] { --ruban-accent: #d9472b; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "typo",
+        "usages": [
+          "titre"
+        ],
+        "repliWebGPU": "Encre et Fragments utilisent leur variante CSS. Les autres entrées restent identiques.",
+        "nom": "Typographie cinétique",
+        "categorie": "texte",
+        "selecteur": "[data-typo]",
+        "attributs": [
+          "data-typo",
+          "data-typo-quand",
+          "data-typo-duree",
+          "data-typo-delai",
+          "data-typo-rejoue",
+          "data-typo-ligne"
+        ],
+        "rendu": "DOM + WebGPU",
+        "statut": "stable",
+        "module": "src/presse/typo.ts",
+        "resume": "Six entrées de texte : éclats, tracé, sphère, étirement, encre, fragments.",
+        "exemple": "typo.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "léger",
+          "js": 12.5,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "Encre et Fragments sont dessinés en WebGPU ; sans carte graphique (l'aperçu ici), leur repli CSS (flou, clip-path). Les quatre autres effets sont en DOM et identiques.",
+        "parametres": [
+          {
+            "cle": "effet",
+            "type": "selecteur",
+            "libelle": "Effet",
+            "icone": "texte",
+            "groupe": "Texte",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "eclats",
+                "libelle": "Éclats"
+              },
+              {
+                "valeur": "trace",
+                "libelle": "Tracé"
+              },
+              {
+                "valeur": "sphere",
+                "libelle": "Sphère"
+              },
+              {
+                "valeur": "etire",
+                "libelle": "Étirement (au défilement)"
+              },
+              {
+                "valeur": "encre",
+                "libelle": "Encre (WebGPU)"
+              },
+              {
+                "valeur": "fragments",
+                "libelle": "Fragments (WebGPU)"
+              }
+            ],
+            "defaut": "eclats",
+            "attribut": "data-typo"
+          },
+          {
+            "cle": "quand",
+            "type": "selecteur",
+            "libelle": "Quand",
+            "groupe": "Déclencheur",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "entree",
+                "libelle": "À l'entrée dans l'écran"
+              },
+              {
+                "valeur": "chargement",
+                "libelle": "Au chargement"
+              },
+              {
+                "valeur": "survol",
+                "libelle": "Au survol"
+              },
+              {
+                "valeur": "clic",
+                "libelle": "Au clic"
+              },
+              {
+                "valeur": "defilement",
+                "libelle": "Suit le défilement"
+              },
+              {
+                "valeur": "manuel",
+                "libelle": "Par script"
+              }
+            ],
+            "defaut": "entree",
+            "attribut": "data-typo-quand"
+          },
+          {
+            "cle": "rejoue",
+            "type": "interrupteur",
+            "libelle": "Rejoue",
+            "icone": "boucle",
+            "groupe": "Déclencheur",
+            "defaut": false,
+            "attribut": "data-typo-rejoue",
+            "aide": "Rejoue à chaque entrée dans l'écran."
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "s",
+            "min": 0.2,
+            "max": 6,
+            "pas": 0.1,
+            "defaut": 2.4,
+            "auto": "selon l'effet",
+            "attribut": "data-typo-duree",
+            "mouvement": "duree"
+          },
+          {
+            "cle": "delai",
+            "type": "temps",
+            "libelle": "Délai",
+            "unite": "s",
+            "min": 0,
+            "max": 5,
+            "pas": 0.05,
+            "defaut": 0,
+            "attribut": "data-typo-delai",
+            "mouvement": "delai"
+          }
+        ],
+        "demo": {
+          "racine": "[data-typo]",
+          "fond": "#151412",
+          "sombre": true,
+          "consigne": "Rejouer (R) relance l'entrée. Encre et Fragments demandent WebGPU (ici : leur repli).",
+          "html": "<div class=\"scene-typo\">\n  <h2 class=\"mot\" data-typo=\"eclats\" tabindex=\"0\">ALANDRIA</h2>\n</div>",
+          "css": ".scene-typo { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.mot { margin: 0; font: 800 clamp(48px, 13vw, 168px)/1 \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; letter-spacing: -0.03em; color: #f1ead9; text-align: center; }\n.mot:focus-visible { outline: 2px solid #f0b429; outline-offset: 8px; border-radius: 4px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "rouleau",
+        "usages": [
+          "navigation"
+        ],
+        "repliWebGPU": "Les titres défilent devant une image fixe.",
+        "nom": "Menu roulant à image-tissu",
+        "categorie": "interface",
+        "selecteur": "[data-rouleau]",
+        "attributs": [
+          "data-rouleau",
+          "data-rouleau-img",
+          "data-rouleau-hauteur",
+          "data-rouleau-largeur",
+          "data-rouleau-decalage",
+          "data-rouleau-ecart",
+          "data-rouleau-depart",
+          "data-rouleau-respire",
+          "data-rouleau-invite"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/rouleau.ts",
+        "resume": "Menu roulant de grands titres ; derrière le titre courant, une photo ondule comme une étoffe.",
+        "exemple": "rouleau.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "moyen",
+          "js": 12.6,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "Le bandeau-tissu est dessiné en WebGPU ; sans carte graphique (l'aperçu ici), chaque bandeau est une image fixe en object-fit: cover, même défilement des titres.",
+        "parametres": [
+          {
+            "cle": "hauteur",
+            "type": "curseur",
+            "libelle": "Hauteur",
+            "groupe": "Composant",
+            "min": 40,
+            "max": 100,
+            "pas": 1,
+            "defaut": 100,
+            "unite": "vh",
+            "attribut": "data-rouleau-hauteur",
+            "ecriture": {
+              "suffixe": "vh"
+            },
+            "aide": "Hauteur du composant (défaut : tout l'écran)."
+          },
+          {
+            "cle": "depart",
+            "type": "curseur",
+            "libelle": "Départ",
+            "groupe": "Composant",
+            "min": 0,
+            "max": 7,
+            "pas": 1,
+            "defaut": 0,
+            "attribut": "data-rouleau-depart",
+            "aide": "Le titre centré au départ (à partir de 0)."
+          },
+          {
+            "cle": "invite",
+            "type": "texte",
+            "libelle": "Invite",
+            "groupe": "Composant",
+            "defaut": "Glisser pour explorer.",
+            "max": 60,
+            "attribut": "data-rouleau-invite",
+            "aide": "Le texte en bas à droite ; vide : aucun."
+          },
+          {
+            "cle": "largeur",
+            "type": "curseur",
+            "libelle": "Largeur",
+            "groupe": "Bandeau",
+            "min": 0.2,
+            "max": 1,
+            "pas": 0.005,
+            "defaut": 0.655,
+            "auto": "0,655 ; 0,88 sous 640 px",
+            "attribut": "data-rouleau-largeur",
+            "aide": "Largeur du bandeau, en fraction de la largeur."
+          },
+          {
+            "cle": "decalage",
+            "type": "curseur",
+            "libelle": "Décalage",
+            "groupe": "Bandeau",
+            "min": -0.5,
+            "max": 0.5,
+            "pas": 0.005,
+            "defaut": 0.03,
+            "auto": "0,03 ; 0,04 sous 640 px",
+            "attribut": "data-rouleau-decalage",
+            "aide": "Décalage du centre du bandeau vers la droite."
+          },
+          {
+            "cle": "ecart",
+            "type": "curseur",
+            "libelle": "Écart",
+            "groupe": "Bandeau",
+            "min": 1,
+            "max": 4,
+            "pas": 0.05,
+            "defaut": 1.85,
+            "attribut": "data-rouleau-ecart",
+            "aide": "Écart entre deux bandeaux, en pas de titre ; 1 : collés à leur titre."
+          },
+          {
+            "cle": "respire",
+            "type": "interrupteur",
+            "libelle": "Respire",
+            "icone": "respire",
+            "groupe": "Mouvement",
+            "defaut": true,
+            "attribut": "data-rouleau-respire",
+            "ecriture": {
+              "oui": null,
+              "non": "0"
+            },
+            "aide": "Le bandeau respire au repos (sinon la boucle s'arrête tout à fait)."
+          }
+        ],
+        "demo": {
+          "racine": "[data-rouleau]",
+          "fond": "#d9d9d9",
+          "consigne": "Glissez à la verticale, molette, ou ↑ ↓ après Tab.",
+          "html": "<nav data-rouleau aria-label=\"Lieux\">\n  <a href=\"#pont\" data-rouleau-img=\"plates/pont.jpg\">Pont.</a>\n  <a href=\"#lac\" data-rouleau-img=\"plates/lac.jpg\">Lac.</a>\n  <a href=\"#dunes\" data-rouleau-img=\"plates/dunes.jpg\">Dunes.</a>\n  <a href=\"#yosemite\" data-rouleau-img=\"plates/yosemite.jpg\">Yosemite.</a>\n  <a href=\"#jardin\" data-rouleau-img=\"plates/jardin.jpg\">Jardin.</a>\n  <a href=\"#alcatraz\" data-rouleau-img=\"plates/alcatraz.jpg\">Alcatraz.</a>\n  <a href=\"#cerf\" data-rouleau-img=\"plates/cerf.jpg\">Cerf.</a>\n  <a href=\"#verre\" data-rouleau-img=\"plates/glass.jpg\">Verre.</a>\n</nav>",
+          "css": "[data-rouleau] { font-family: \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; font-variation-settings: \"wdth\" 100; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "couloir",
+        "usages": [
+          "collection",
+          "pointeur"
+        ],
+        "nom": "Couloir",
+        "categorie": "image",
+        "selecteur": "[data-couloir]",
+        "attributs": [
+          "data-couloir",
+          "data-couloir-presets",
+          "data-couloir-profondeur",
+          "data-couloir-angle",
+          "data-couloir-horizon",
+          "data-couloir-cote",
+          "data-couloir-hauteur",
+          "data-couloir-largeur",
+          "data-couloir-bande",
+          "data-couloir-ecart",
+          "data-couloir-filet",
+          "data-couloir-vitesse",
+          "data-couloir-inertie",
+          "data-couloir-pilotage",
+          "data-couloir-sens",
+          "data-couloir-sansfin",
+          "data-couloir-aberration",
+          "data-couloir-flou",
+          "data-couloir-vide",
+          "data-couloir-survol",
+          "data-couloir-ouvre",
+          "data-couloir-fond",
+          "data-couloir-mur",
+          "data-couloir-ouverture",
+          "data-couloir-mode",
+          "data-couloir-commandes",
+          "data-couloir-duree",
+          "data-couloir-courbe"
+        ],
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/couloir.ts",
+        "resume": "Un mur d'images vu en perspective fuyante, qui défile au pointeur, frangé par la vitesse.",
+        "exemple": "couloir.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 13.1,
+          "differe": 11.8
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "presets",
+            "type": "selecteur",
+            "libelle": "Base",
+            "icone": "base",
+            "groupe": "Préréglage",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucune"
+              },
+              {
+                "valeur": "micro",
+                "libelle": "Micro"
+              },
+              {
+                "valeur": "tunnel",
+                "libelle": "Tunnel"
+              },
+              {
+                "valeur": "lookbook",
+                "libelle": "Lookbook"
+              },
+              {
+                "valeur": "doux",
+                "libelle": "Doux"
+              },
+              {
+                "valeur": "rapide",
+                "libelle": "Rapide"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-couloir-presets",
+            "aide": "Un point de départ ; les autres réglages le corrigent."
+          },
+          {
+            "cle": "profondeur",
+            "type": "curseur",
+            "libelle": "Profondeur",
+            "groupe": "Perspective",
+            "min": 0.4,
+            "max": 8,
+            "pas": 0.05,
+            "defaut": 1.6,
+            "attribut": "data-couloir-profondeur",
+            "aide": "Force de la perspective, en panneaux : petit = fuite brutale."
+          },
+          {
+            "cle": "angle",
+            "type": "angle",
+            "libelle": "Angle",
+            "groupe": "Perspective",
+            "min": -30,
+            "max": 30,
+            "pas": 1,
+            "defaut": 0,
+            "boucle": false,
+            "attribut": "data-couloir-angle",
+            "aide": "Inclinaison du mur autour du point de fuite."
+          },
+          {
+            "cle": "horizon",
+            "type": "curseur",
+            "libelle": "Horizon",
+            "groupe": "Perspective",
+            "min": 5,
+            "max": 95,
+            "pas": 1,
+            "defaut": 50,
+            "attribut": "data-couloir-horizon",
+            "unite": "%"
+          },
+          {
+            "cle": "cote",
+            "type": "selecteur",
+            "libelle": "Fuite",
+            "groupe": "Perspective",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "gauche",
+                "libelle": "Vers la gauche",
+                "icone": "fleche-gauche"
+              },
+              {
+                "valeur": "droite",
+                "libelle": "Vers la droite",
+                "icone": "fleche-droite"
+              }
+            ],
+            "defaut": "droite",
+            "attribut": "data-couloir-cote"
+          },
+          {
+            "cle": "mode",
+            "type": "selecteur",
+            "libelle": "Pose",
+            "groupe": "Perspective",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "mur",
+                "libelle": "Mur",
+                "icone": "mur"
+              },
+              {
+                "valeur": "plafond",
+                "libelle": "Au sol",
+                "icone": "sol"
+              }
+            ],
+            "defaut": "mur",
+            "attribut": "data-couloir-mode"
+          },
+          {
+            "cle": "mur",
+            "type": "selecteur",
+            "libelle": "Murs",
+            "groupe": "Perspective",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "un",
+                "libelle": "Un mur",
+                "icone": "murs-un"
+              },
+              {
+                "valeur": "deux",
+                "libelle": "Deux murs (tunnel)",
+                "icone": "murs-deux"
+              },
+              {
+                "valeur": "trois",
+                "libelle": "Trois murs",
+                "icone": "murs-trois"
+              }
+            ],
+            "defaut": "un",
+            "attribut": "data-couloir-mur"
+          },
+          {
+            "cle": "ouverture",
+            "type": "curseur",
+            "libelle": "Ouverture",
+            "groupe": "Perspective",
+            "min": 0,
+            "max": 1.5,
+            "pas": 0.01,
+            "defaut": 0.35,
+            "attribut": "data-couloir-ouverture",
+            "si": {
+              "champ": "mur",
+              "valeurs": [
+                "deux",
+                "trois"
+              ]
+            },
+            "aide": "Écart entre les murs au premier plan."
+          },
+          {
+            "cle": "hauteur",
+            "type": "curseur",
+            "libelle": "Hauteur",
+            "groupe": "Panneaux",
+            "min": 0.15,
+            "max": 2.5,
+            "pas": 0.01,
+            "defaut": 1.2,
+            "attribut": "data-couloir-hauteur",
+            "aide": "Panneau de tête, × le plus petit côté."
+          },
+          {
+            "cle": "largeur",
+            "type": "curseur",
+            "libelle": "Proportion",
+            "groupe": "Panneaux",
+            "min": 0.25,
+            "max": 3,
+            "pas": 0.01,
+            "defaut": 0.8,
+            "attribut": "data-couloir-largeur",
+            "aide": "Largeur ÷ hauteur d'un panneau."
+          },
+          {
+            "cle": "bande",
+            "type": "curseur",
+            "libelle": "Bande",
+            "groupe": "Panneaux",
+            "min": 0.01,
+            "max": 0.3,
+            "pas": 0.005,
+            "defaut": 0.06,
+            "attribut": "data-couloir-bande",
+            "aide": "Hauteur de la bande lointaine."
+          },
+          {
+            "cle": "ecart",
+            "type": "curseur",
+            "libelle": "Écart",
+            "groupe": "Panneaux",
+            "min": 0,
+            "max": 40,
+            "pas": 1,
+            "defaut": 6,
+            "attribut": "data-couloir-ecart",
+            "unite": "px"
+          },
+          {
+            "cle": "filet",
+            "type": "couleur",
+            "libelle": "Filet",
+            "groupe": "Panneaux",
+            "defaut": "#ffffff",
+            "attribut": "data-couloir-filet"
+          },
+          {
+            "cle": "vide",
+            "type": "curseur",
+            "libelle": "Vides",
+            "groupe": "Panneaux",
+            "min": 0,
+            "max": 0.6,
+            "pas": 0.01,
+            "defaut": 0,
+            "attribut": "data-couloir-vide",
+            "aide": "Part de panneaux vides, gris pâle."
+          },
+          {
+            "cle": "survol",
+            "type": "curseur",
+            "libelle": "Survol",
+            "groupe": "Panneaux",
+            "min": 0,
+            "max": 0.5,
+            "pas": 0.01,
+            "defaut": 0,
+            "attribut": "data-couloir-survol",
+            "aide": "Le panneau survolé grandit de cette fraction."
+          },
+          {
+            "cle": "fond",
+            "type": "couleur",
+            "libelle": "Fond",
+            "groupe": "Panneaux",
+            "defaut": "#f2f3ef",
+            "auto": "transparent",
+            "attribut": "data-couloir-fond"
+          },
+          {
+            "cle": "vitesse",
+            "type": "curseur",
+            "libelle": "Vitesse",
+            "groupe": "Mouvement",
+            "min": 0,
+            "max": 6,
+            "pas": 0.01,
+            "defaut": 0.8,
+            "attribut": "data-couloir-vitesse",
+            "aide": "Panneaux par seconde, pointeur tout à droite."
+          },
+          {
+            "cle": "inertie",
+            "type": "curseur",
+            "libelle": "Inertie",
+            "groupe": "Mouvement",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.6,
+            "attribut": "data-couloir-inertie",
+            "aide": "0 : sec ; 1 : glisse longtemps."
+          },
+          {
+            "cle": "pilotage",
+            "type": "selecteur",
+            "libelle": "Pilotage",
+            "groupe": "Mouvement",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "pointeur glisser",
+                "libelle": "Pointeur et glisser"
+              },
+              {
+                "valeur": "pointeur glisser auto",
+                "libelle": "Pointeur, glisser, automatique"
+              },
+              {
+                "valeur": "pointeur glisser auto molette",
+                "libelle": "Pointeur, glisser, automatique, molette"
+              },
+              {
+                "valeur": "glisser molette",
+                "libelle": "Glisser et molette"
+              },
+              {
+                "valeur": "defilement",
+                "libelle": "Défilement de la page"
+              },
+              {
+                "valeur": "auto",
+                "libelle": "Automatique seulement"
+              }
+            ],
+            "defaut": "pointeur glisser",
+            "attribut": "data-couloir-pilotage"
+          },
+          {
+            "cle": "sens",
+            "type": "selecteur",
+            "libelle": "Sens",
+            "groupe": "Mouvement",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "avant",
+                "libelle": "Vers soi",
+                "icone": "sens-avant"
+              },
+              {
+                "valeur": "arriere",
+                "libelle": "Vers le fond",
+                "icone": "sens-arriere"
+              }
+            ],
+            "defaut": "avant",
+            "attribut": "data-couloir-sens"
+          },
+          {
+            "cle": "sansfin",
+            "type": "interrupteur",
+            "libelle": "Sans fin",
+            "icone": "boucle",
+            "groupe": "Mouvement",
+            "defaut": true,
+            "attribut": "data-couloir-sansfin",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            }
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "s",
+            "min": 0.05,
+            "max": 10,
+            "pas": 0.05,
+            "defaut": 0.6,
+            "auto": "amorti",
+            "attribut": "data-couloir-duree",
+            "mouvement": "duree",
+            "aide": "Aller à un panneau (flèches, boutons) en un trajet minuté."
+          },
+          {
+            "cle": "courbe",
+            "type": "courbe",
+            "libelle": "Courbe",
+            "defaut": "out",
+            "auto": "amorti",
+            "attribut": "data-couloir-courbe",
+            "mouvement": "entree",
+            "aide": "La courbe de ce trajet. Le défilement libre garde l'inertie."
+          },
+          {
+            "cle": "aberration",
+            "type": "curseur",
+            "libelle": "Franges",
+            "groupe": "Vitesse",
+            "min": 0,
+            "max": 2,
+            "pas": 0.01,
+            "defaut": 0.5,
+            "attribut": "data-couloir-aberration",
+            "aide": "Franges RVB selon la vitesse ; 0 : aucune."
+          },
+          {
+            "cle": "flou",
+            "type": "curseur",
+            "libelle": "Flou",
+            "groupe": "Vitesse",
+            "min": 0,
+            "max": 2,
+            "pas": 0.01,
+            "defaut": 0.3,
+            "attribut": "data-couloir-flou",
+            "aide": "Flou de mouvement selon la vitesse."
+          },
+          {
+            "cle": "ouvre",
+            "type": "selecteur",
+            "libelle": "Clic",
+            "groupe": "Interaction",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "non",
+                "libelle": "Rien (le lien garde son clic)",
+                "icone": "clic-aucun"
+              },
+              {
+                "valeur": "visionneuse",
+                "libelle": "Visionneuse",
+                "icone": "visionneuse"
+              }
+            ],
+            "defaut": "non",
+            "attribut": "data-couloir-ouvre"
+          }
+        ],
+        "prereglages": {
+          "cle": "presets",
+          "valeurs": {
+            "micro": {
+              "profondeur": 1.4,
+              "hauteur": 1.25,
+              "largeur": 0.8,
+              "bande": 0.055,
+              "ecart": 6,
+              "filet": "#ffffff",
+              "vitesse": 0.9,
+              "inertie": 0.55,
+              "pilotage": "pointeur glisser auto",
+              "aberration": 0.75,
+              "flou": 0.45,
+              "vide": 0.14,
+              "fond": "#f2f3ef"
+            },
+            "tunnel": {
+              "mur": "deux",
+              "ouverture": 0.42,
+              "hauteur": 0.62,
+              "profondeur": 1.05,
+              "bande": 0.035,
+              "largeur": 0.9,
+              "ecart": 4,
+              "filet": "#1c1d20",
+              "vitesse": 1.1,
+              "inertie": 0.55,
+              "pilotage": "pointeur glisser auto",
+              "aberration": 0.9,
+              "flou": 0.55,
+              "vide": 0.1,
+              "fond": "#0e0f11"
+            },
+            "lookbook": {
+              "profondeur": 2.2,
+              "hauteur": 0.98,
+              "largeur": 0.75,
+              "bande": 0.085,
+              "ecart": 10,
+              "vitesse": 0.45,
+              "inertie": 0.75,
+              "pilotage": "pointeur glisser",
+              "aberration": 0.12,
+              "flou": 0,
+              "vide": 0,
+              "survol": 0.08
+            },
+            "doux": {
+              "profondeur": 2.8,
+              "hauteur": 1.1,
+              "vitesse": 0.32,
+              "inertie": 0.85,
+              "pilotage": "pointeur glisser auto",
+              "aberration": 0.12,
+              "flou": 0.08,
+              "vide": 0.06
+            },
+            "rapide": {
+              "profondeur": 1.1,
+              "hauteur": 1.3,
+              "vitesse": 2.2,
+              "inertie": 0.3,
+              "pilotage": "pointeur glisser auto molette",
+              "aberration": 1.2,
+              "flou": 0.9,
+              "vide": 0.1
+            }
+          }
+        },
+        "demo": {
+          "racine": "[data-couloir]",
+          "fond": "#f2f3ef",
+          "consigne": "Le pointeur pilote la vitesse ; glissez, ou prenez le couloir au clavier (Tab puis flèches).",
+          "html": "<ul class=\"mur\" data-couloir aria-label=\"Paysages en couloir : flèches pour avancer\">\n  <li><img src=\"img/pont-960.webp\" width=\"960\" height=\"639\" alt=\"Le pont rouge au-dessus d'une baie, une plage et des vagues au premier plan\" /></li>\n  <li><img src=\"img/fig-960.webp\" width=\"960\" height=\"960\" alt=\"Une figue ouverte, rouge vif, posée sur un rebord de pierre au soleil\" /></li>\n  <li><img src=\"img/lac-960.webp\" width=\"960\" height=\"639\" alt=\"Un lac de montagne entre des collines sèches, sous un ciel strié\" /></li>\n  <li><img src=\"img/flower-960.webp\" width=\"960\" height=\"960\" alt=\"Une renoncule blanche, seule, sur un fond gris\" /></li>\n  <li><img src=\"img/jardin-960.webp\" width=\"960\" height=\"639\" alt=\"Un jardin fleuri de rouge devant une maison de bois, sous les pins\" /></li>\n  <li><img src=\"img/glass-960.webp\" width=\"960\" height=\"640\" alt=\"Un verre épais couché sur le flanc, reflets noirs et ambrés\" /></li>\n  <li><img src=\"img/yosemite-960.webp\" width=\"960\" height=\"639\" alt=\"Une vallée glaciaire entre des falaises de granit, des forêts au premier plan\" /></li>\n  <li><img src=\"img/dunes-960.webp\" width=\"960\" height=\"639\" alt=\"Des dunes de sable clair, une branche morte, des montagnes au loin\" /></li>\n  <li><img src=\"img/cerf-960.webp\" width=\"960\" height=\"639\" alt=\"Un cerf sur un sentier bordé de troncs, dans l'herbe verte\" /></li>\n</ul>",
+          "css": ".mur { position: absolute; inset: 0; }\n.mur:not(.couloir) { display: flex; gap: 6px; overflow-x: auto; align-items: center; padding: 0 16px; list-style: none; margin: 0; }\n.mur:not(.couloir) li { flex: 0 0 auto; height: 60vh; }\n.mur:not(.couloir) img { height: 100%; width: auto; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "logo",
+        "usages": [
+          "matiere"
+        ],
+        "nom": "Logo",
+        "categorie": "matiere",
+        "selecteur": "[data-logo]",
+        "attributs": [
+          "data-logo",
+          "data-logo-src",
+          "data-logo-texte",
+          "data-logo-police",
+          "data-logo-marge",
+          "data-logo-sans-fond",
+          "data-logo-presets",
+          "data-logo-teinte",
+          "data-logo-repetition",
+          "data-logo-adoucissement",
+          "data-logo-frange-rouge",
+          "data-logo-frange-bleue",
+          "data-logo-distorsion",
+          "data-logo-contour",
+          "data-logo-angle",
+          "data-logo-echelle",
+          "data-logo-couleurs",
+          "data-logo-interieur",
+          "data-logo-distorsion-interieure",
+          "data-logo-distorsion-exterieure",
+          "data-logo-lueur-interieure",
+          "data-logo-lueur-exterieure",
+          "data-logo-decalage",
+          "data-logo-taille",
+          "data-logo-grain",
+          "data-logo-caustique",
+          "data-logo-vagues",
+          "data-logo-couches",
+          "data-logo-bords",
+          "data-logo-reflet",
+          "data-logo-reflets",
+          "data-logo-motif",
+          "data-logo-relief",
+          "data-logo-etirement",
+          "data-logo-flou",
+          "data-logo-ombre",
+          "data-logo-ombres",
+          "data-logo-contraste",
+          "data-logo-bruit",
+          "data-logo-type",
+          "data-logo-cyan",
+          "data-logo-magenta",
+          "data-logo-jaune",
+          "data-logo-noir",
+          "data-logo-encre",
+          "data-logo-rayon",
+          "data-logo-grille",
+          "data-logo-inverse",
+          "data-logo-couleurs-image",
+          "data-logo-sombre",
+          "data-logo-pixel",
+          "data-logo-niveaux",
+          "data-logo-ecart",
+          "data-logo-dispersion",
+          "data-logo-tourbillon",
+          "data-logo-biais",
+          "data-logo-perspective",
+          "data-logo-nombre",
+          "data-logo-spectre",
+          "data-logo-centre",
+          "data-logo-bombement",
+          "data-logo-papier",
+          "data-logo-melange",
+          "data-logo-graine",
+          "data-logo-rugosite",
+          "data-logo-fibres",
+          "data-logo-plis",
+          "data-logo-froissage",
+          "data-logo-froisses",
+          "data-logo-gouttes",
+          "data-logo-feuille-coupee",
+          "data-logo-fond",
+          "data-logo-vitesse",
+          "data-logo-pause",
+          "data-logo-instant",
+          "data-logo-survol",
+          "data-logo-masque",
+          "data-logo-mouvement"
+        ],
+        "rendu": "WebGL2",
+        "statut": "stable",
+        "module": "src/presse/logo.ts",
+        "resume": "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
+        "exemple": "logos.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "lourd",
+          "js": 12.5,
+          "differe": 68.3
+        }
+      },
+      "fiche": {
+        "rendu": "Rendu WebGL2 (Paper Shaders), joué tel quel dans l'aperçu quand le navigateur a WebGL2 ; sinon le module montre le logo d'origine (ici, le mot en HTML), et en mouvement réduit une image fixe à l'« instant beau » de la matière.",
+        "parametres": [
+          {
+            "cle": "matiere",
+            "type": "selecteur",
+            "libelle": "Matière",
+            "icone": "texte",
+            "groupe": "Logo",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "liquide-metal",
+                "libelle": "Métal liquide"
+              },
+              {
+                "valeur": "gemme-fumee",
+                "libelle": "Gemme de fumée"
+              },
+              {
+                "valeur": "chaleur",
+                "libelle": "Chaleur"
+              },
+              {
+                "valeur": "eau",
+                "libelle": "Eau"
+              },
+              {
+                "valeur": "verre-cannele",
+                "libelle": "Verre cannelé"
+              },
+              {
+                "valeur": "trame-cmjn",
+                "libelle": "Trame CMJN"
+              },
+              {
+                "valeur": "trame-points",
+                "libelle": "Trame de points"
+              },
+              {
+                "valeur": "tramage",
+                "libelle": "Tramage"
+              },
+              {
+                "valeur": "lentille",
+                "libelle": "Lentille"
+              },
+              {
+                "valeur": "papier",
+                "libelle": "Papier"
+              }
+            ],
+            "defaut": "liquide-metal",
+            "attribut": "data-logo"
+          },
+          {
+            "cle": "texte",
+            "type": "texte",
+            "libelle": "Texte",
+            "groupe": "Logo",
+            "defaut": "Presse",
+            "max": 40,
+            "requis": true,
+            "attribut": "data-logo-texte",
+            "aide": "Un texte rastérisé (40 signes au plus) à la place d'un fichier."
+          },
+          {
+            "cle": "police",
+            "type": "selecteur",
+            "libelle": "Police",
+            "groupe": "Logo",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "archivo",
+                "libelle": "Archivo"
+              },
+              {
+                "valeur": "bodoni",
+                "libelle": "Bodoni"
+              }
+            ],
+            "defaut": "archivo",
+            "attribut": "data-logo-police"
+          },
+          {
+            "cle": "marge",
+            "type": "curseur",
+            "libelle": "Marge",
+            "groupe": "Logo",
+            "min": 0,
+            "max": 0.5,
+            "pas": 0.01,
+            "defaut": 0.12,
+            "attribut": "data-logo-marge",
+            "aide": "Autour du logo recadré, en part de son grand côté."
+          },
+          {
+            "cle": "masque",
+            "type": "interrupteur",
+            "libelle": "Masque",
+            "groupe": "Logo",
+            "defaut": false,
+            "auto": "selon la matière (oui pour verre, trames, tramage)",
+            "attribut": "data-logo-masque",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "L'effet est découpé à la silhouette du logo."
+          },
+          {
+            "cle": "presetsLiquideMetal",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Métal liquide",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "chrome",
+                "libelle": "Chrome"
+              },
+              {
+                "valeur": "noir",
+                "libelle": "Noir"
+              },
+              {
+                "valeur": "or",
+                "libelle": "Or"
+              },
+              {
+                "valeur": "cuivre",
+                "libelle": "Cuivre"
+              },
+              {
+                "valeur": "rayures",
+                "libelle": "Rayures"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "liquide-metal"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "liquideMetalTeinte",
+            "libelle": "Teinte du métal",
+            "groupe": "Métal liquide",
+            "attribut": "data-logo-teinte",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "liquide-metal"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "couleur",
+            "defaut": "#ffffff"
+          },
+          {
+            "cle": "liquideMetalRepetition",
+            "libelle": "Répétition",
+            "groupe": "Métal liquide",
+            "attribut": "data-logo-repetition",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "liquide-metal"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 1,
+            "max": 10,
+            "pas": 0.1,
+            "defaut": 2
+          },
+          {
+            "cle": "liquideMetalDistorsion",
+            "libelle": "Distorsion",
+            "groupe": "Métal liquide",
+            "attribut": "data-logo-distorsion",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "liquide-metal"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.07
+          },
+          {
+            "cle": "presetsGemmeFumee",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Gemme de fumée",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "fumee",
+                "libelle": "Fumée"
+              },
+              {
+                "valeur": "feu",
+                "libelle": "Feu"
+              },
+              {
+                "valeur": "fluo",
+                "libelle": "Fluorescent"
+              },
+              {
+                "valeur": "infrarouge",
+                "libelle": "Infrarouge"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "gemme-fumee"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "gemmeFumeeDistorsionInterieure",
+            "libelle": "Distorsion int.",
+            "groupe": "Gemme de fumée",
+            "attribut": "data-logo-distorsion-interieure",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "gemme-fumee"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.8
+          },
+          {
+            "cle": "gemmeFumeeLueurExterieure",
+            "libelle": "Lueur extérieure",
+            "groupe": "Gemme de fumée",
+            "attribut": "data-logo-lueur-exterieure",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "gemme-fumee"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.55
+          },
+          {
+            "cle": "presetsChaleur",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Chaleur",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "thermique",
+                "libelle": "Thermique"
+              },
+              {
+                "valeur": "sepia",
+                "libelle": "Sépia"
+              },
+              {
+                "valeur": "braise",
+                "libelle": "Braise"
+              },
+              {
+                "valeur": "givre",
+                "libelle": "Givre"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "chaleur"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "chaleurContour",
+            "libelle": "Chaleur des bords",
+            "groupe": "Chaleur",
+            "attribut": "data-logo-contour",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "chaleur"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.5
+          },
+          {
+            "cle": "chaleurLueurExterieure",
+            "libelle": "Lueur extérieure",
+            "groupe": "Chaleur",
+            "attribut": "data-logo-lueur-exterieure",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "chaleur"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.5
+          },
+          {
+            "cle": "presetsEau",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Eau",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "onde",
+                "libelle": "Onde"
+              },
+              {
+                "valeur": "courant",
+                "libelle": "Courant"
+              },
+              {
+                "valeur": "piscine",
+                "libelle": "Piscine"
+              },
+              {
+                "valeur": "abstrait",
+                "libelle": "Abstrait"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "eau"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "eauCaustique",
+            "libelle": "Caustique",
+            "groupe": "Eau",
+            "attribut": "data-logo-caustique",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "eau"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.1
+          },
+          {
+            "cle": "eauVagues",
+            "libelle": "Vagues",
+            "groupe": "Eau",
+            "attribut": "data-logo-vagues",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "eau"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.3
+          },
+          {
+            "cle": "eauTaille",
+            "libelle": "Taille du motif",
+            "groupe": "Eau",
+            "attribut": "data-logo-taille",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "eau"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0.01,
+            "max": 7,
+            "pas": 0.01,
+            "defaut": 1
+          },
+          {
+            "cle": "presetsVerreCannele",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Verre cannelé",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "prisme",
+                "libelle": "Prisme"
+              },
+              {
+                "valeur": "vagues",
+                "libelle": "Vagues"
+              },
+              {
+                "valeur": "plis",
+                "libelle": "Plis"
+              },
+              {
+                "valeur": "abstrait",
+                "libelle": "Abstrait"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "verre-cannele"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "verreCanneleTaille",
+            "libelle": "Cannelures",
+            "groupe": "Verre cannelé",
+            "attribut": "data-logo-taille",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "verre-cannele"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.55
+          },
+          {
+            "cle": "verreCanneleDistorsion",
+            "libelle": "Distorsion",
+            "groupe": "Verre cannelé",
+            "attribut": "data-logo-distorsion",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "verre-cannele"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.8
+          },
+          {
+            "cle": "verreCanneleMotif",
+            "libelle": "Motif",
+            "groupe": "Verre cannelé",
+            "attribut": "data-logo-motif",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "verre-cannele"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "selecteur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "lignes",
+                "libelle": "Lignes"
+              },
+              {
+                "valeur": "irregulier",
+                "libelle": "Lignes irrégulières"
+              },
+              {
+                "valeur": "vague",
+                "libelle": "Vague"
+              },
+              {
+                "valeur": "zigzag",
+                "libelle": "Zigzag"
+              },
+              {
+                "valeur": "motif",
+                "libelle": "Motif"
+              }
+            ],
+            "defaut": "lignes"
+          },
+          {
+            "cle": "presetsTrameCmjn",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Trame CMJN",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "quadri",
+                "libelle": "Quadri"
+              },
+              {
+                "valeur": "gouttes",
+                "libelle": "Gouttes"
+              },
+              {
+                "valeur": "ancien",
+                "libelle": "Ancien"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-cmjn"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "trameCmjnTaille",
+            "libelle": "Taille des points",
+            "groupe": "Trame CMJN",
+            "attribut": "data-logo-taille",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-cmjn"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.2
+          },
+          {
+            "cle": "trameCmjnContraste",
+            "libelle": "Contraste",
+            "groupe": "Trame CMJN",
+            "attribut": "data-logo-contraste",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-cmjn"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 2,
+            "pas": 0.01,
+            "defaut": 1
+          },
+          {
+            "cle": "trameCmjnType",
+            "libelle": "Forme des points",
+            "groupe": "Trame CMJN",
+            "attribut": "data-logo-type",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-cmjn"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "selecteur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "points",
+                "libelle": "Points"
+              },
+              {
+                "valeur": "encre",
+                "libelle": "Encre"
+              },
+              {
+                "valeur": "net",
+                "libelle": "Net"
+              }
+            ],
+            "defaut": "encre"
+          },
+          {
+            "cle": "presetsTramePoints",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Trame de points",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "encre",
+                "libelle": "Encre"
+              },
+              {
+                "valeur": "led",
+                "libelle": "Écran LED"
+              },
+              {
+                "valeur": "mosaique",
+                "libelle": "Mosaïque"
+              },
+              {
+                "valeur": "trous",
+                "libelle": "Rond et carré"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-points"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "tramePointsEncre",
+            "libelle": "Encre",
+            "groupe": "Trame de points",
+            "attribut": "data-logo-encre",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-points"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "couleur",
+            "defaut": "#2b2b2b"
+          },
+          {
+            "cle": "tramePointsTaille",
+            "libelle": "Taille de la grille",
+            "groupe": "Trame de points",
+            "attribut": "data-logo-taille",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-points"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.5
+          },
+          {
+            "cle": "tramePointsRayon",
+            "libelle": "Rayon des points",
+            "groupe": "Trame de points",
+            "attribut": "data-logo-rayon",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "trame-points"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 2,
+            "pas": 0.01,
+            "defaut": 1.25
+          },
+          {
+            "cle": "presetsTramage",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Tramage",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "encre",
+                "libelle": "Encre"
+              },
+              {
+                "valeur": "phosphore",
+                "libelle": "Phosphore"
+              },
+              {
+                "valeur": "retro",
+                "libelle": "Rétro"
+              },
+              {
+                "valeur": "bruit",
+                "libelle": "Bruit"
+              },
+              {
+                "valeur": "naturel",
+                "libelle": "Naturel"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "tramage"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "tramageEncre",
+            "libelle": "Encre",
+            "groupe": "Tramage",
+            "attribut": "data-logo-encre",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "tramage"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "couleur",
+            "defaut": "#1d2bd8"
+          },
+          {
+            "cle": "tramageType",
+            "libelle": "Trame",
+            "groupe": "Tramage",
+            "attribut": "data-logo-type",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "tramage"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "selecteur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "aleatoire",
+                "libelle": "Aléatoire"
+              },
+              {
+                "valeur": "2x2",
+                "libelle": "Bayer 2 × 2"
+              },
+              {
+                "valeur": "4x4",
+                "libelle": "Bayer 4 × 4"
+              },
+              {
+                "valeur": "8x8",
+                "libelle": "Bayer 8 × 8"
+              }
+            ],
+            "defaut": "8x8"
+          },
+          {
+            "cle": "tramagePixel",
+            "libelle": "Taille des pixels",
+            "groupe": "Tramage",
+            "attribut": "data-logo-pixel",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "tramage"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0.5,
+            "max": 20,
+            "pas": 0.5,
+            "defaut": 2
+          },
+          {
+            "cle": "presetsLentille",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Lentille",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "prisme",
+                "libelle": "Prisme"
+              },
+              {
+                "valeur": "fisheye",
+                "libelle": "Fisheye"
+              },
+              {
+                "valeur": "bichromie",
+                "libelle": "Bichromie"
+              },
+              {
+                "valeur": "fumee",
+                "libelle": "Fumée"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "lentille"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "lentilleEcart",
+            "libelle": "Écart des couleurs",
+            "groupe": "Lentille",
+            "attribut": "data-logo-ecart",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "lentille"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.25
+          },
+          {
+            "cle": "lentilleDispersion",
+            "libelle": "Dispersion",
+            "groupe": "Lentille",
+            "attribut": "data-logo-dispersion",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "lentille"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 1
+          },
+          {
+            "cle": "lentilleTourbillon",
+            "libelle": "Tourbillon",
+            "groupe": "Lentille",
+            "attribut": "data-logo-tourbillon",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "lentille"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": -1,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.35
+          },
+          {
+            "cle": "presetsPapier",
+            "type": "selecteur",
+            "libelle": "Préréglage",
+            "groupe": "Papier",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "froisse",
+                "libelle": "Froissé"
+              },
+              {
+                "valeur": "plie",
+                "libelle": "Plié"
+              },
+              {
+                "valeur": "calque",
+                "libelle": "Calque"
+              },
+              {
+                "valeur": "verge",
+                "libelle": "Vergé"
+              }
+            ],
+            "defaut": "",
+            "attribut": "data-logo-presets",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "papier"
+              ]
+            },
+            "aide": "La base de la matière ; les réglages ci-dessous la complètent."
+          },
+          {
+            "cle": "papierFroissage",
+            "libelle": "Froissage",
+            "groupe": "Papier",
+            "attribut": "data-logo-froissage",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "papier"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 1
+          },
+          {
+            "cle": "papierPlis",
+            "libelle": "Plis",
+            "groupe": "Papier",
+            "attribut": "data-logo-plis",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "papier"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.5
+          },
+          {
+            "cle": "papierDistorsion",
+            "libelle": "Suit la feuille",
+            "groupe": "Papier",
+            "attribut": "data-logo-distorsion",
+            "si": {
+              "champ": "matiere",
+              "valeurs": [
+                "papier"
+              ]
+            },
+            "auto": "selon la matière et le préréglage",
+            "type": "curseur",
+            "min": -1,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.75
+          },
+          {
+            "cle": "vitesse",
+            "type": "curseur",
+            "libelle": "Vitesse",
+            "groupe": "Animation",
+            "min": 0,
+            "max": 4,
+            "pas": 0.05,
+            "defaut": 1,
+            "attribut": "data-logo-vitesse"
+          },
+          {
+            "cle": "mouvement",
+            "type": "curseur",
+            "libelle": "Mouvement",
+            "groupe": "Animation",
+            "min": 0,
+            "max": 1,
+            "pas": 0.05,
+            "defaut": 1,
+            "attribut": "data-logo-mouvement",
+            "aide": "Le mouvement que Presse ajoute aux filtres fixes de Paper (trames, verre, lentille, papier)."
+          },
+          {
+            "cle": "pause",
+            "type": "interrupteur",
+            "libelle": "Pause",
+            "groupe": "Animation",
+            "defaut": false,
+            "attribut": "data-logo-pause",
+            "ecriture": {
+              "oui": "oui",
+              "non": null
+            },
+            "aide": "Une image fixe (à l'instant beau de la matière)."
+          },
+          {
+            "cle": "survol",
+            "type": "selecteur",
+            "libelle": "Survol",
+            "groupe": "Animation",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "aucun",
+                "libelle": "Aucun"
+              },
+              {
+                "valeur": "vitesse",
+                "libelle": "Vitesse"
+              },
+              {
+                "valeur": "distorsion",
+                "libelle": "Distorsion"
+              }
+            ],
+            "defaut": "aucun",
+            "attribut": "data-logo-survol",
+            "aide": "La vitesse ou la distorsion suit le pointeur."
+          }
+        ],
+        "demo": {
+          "racine": "[data-logo]",
+          "fond": "#151412",
+          "sombre": true,
+          "consigne": "Survol : la vitesse ou la distorsion suit le pointeur (réglage Survol).",
+          "html": "<div class=\"scene-logo\">\n  <div class=\"logo\" data-logo=\"liquide-metal\" data-logo-texte=\"Presse\" role=\"img\" aria-label=\"Presse\"></div>\n</div>",
+          "css": ".scene-logo { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.logo { width: min(640px, 90vw); aspect-ratio: 2 / 1; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "cinetique",
+        "usages": [
+          "titre"
+        ],
+        "nom": "Typographie cinétique en DOM",
+        "categorie": "texte",
+        "selecteur": "[data-cinetique], [data-roule], [data-marque], [data-defile], [data-reflet], [data-cercle], [data-coupe], [data-brouille], [data-frappe]",
+        "attributs": [
+          "data-cinetique",
+          "data-roule",
+          "data-marque",
+          "data-defile",
+          "data-reflet",
+          "data-cercle",
+          "data-coupe",
+          "data-brouille",
+          "data-frappe",
+          "data-cinetique-par",
+          "data-cinetique-quand",
+          "data-cinetique-duree",
+          "data-cinetique-delai",
+          "data-cinetique-cascade",
+          "data-cinetique-ordre",
+          "data-cinetique-sortie",
+          "data-cinetique-rejoue",
+          "data-cinetique-courbe",
+          "data-cinetique-courbe-sortie",
+          "data-roule-tempo",
+          "data-defile-rangs",
+          "data-defile-vitesse",
+          "data-defile-incline",
+          "data-defile-separateur",
+          "data-cercle-rayon",
+          "data-cercle-vitesse",
+          "data-frappe-vitesse"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/cinetique.ts",
+        "resume": "Texte animé en DOM : dix-huit entrées par ligne, mot ou lettre, et huit composants.",
+        "exemple": "cinetique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 17.3,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "preset",
+            "type": "selecteur",
+            "libelle": "Entrée",
+            "icone": "texte",
+            "groupe": "Texte",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "monte",
+                "libelle": "Monte"
+              },
+              {
+                "valeur": "doux",
+                "libelle": "Doux"
+              },
+              {
+                "valeur": "net",
+                "libelle": "Net"
+              },
+              {
+                "valeur": "approche",
+                "libelle": "Approche"
+              },
+              {
+                "valeur": "graisse",
+                "libelle": "Graisse"
+              },
+              {
+                "valeur": "balai",
+                "libelle": "Balai"
+              },
+              {
+                "valeur": "volet",
+                "libelle": "Volet"
+              },
+              {
+                "valeur": "porte",
+                "libelle": "Porte"
+              },
+              {
+                "valeur": "glisse",
+                "libelle": "Glisse"
+              },
+              {
+                "valeur": "penche",
+                "libelle": "Penche"
+              },
+              {
+                "valeur": "fonce",
+                "libelle": "Fonce"
+              },
+              {
+                "valeur": "parasite",
+                "libelle": "Parasite"
+              },
+              {
+                "valeur": "tombe",
+                "libelle": "Tombe"
+              },
+              {
+                "valeur": "eclot",
+                "libelle": "Éclot"
+              },
+              {
+                "valeur": "houle",
+                "libelle": "Houle"
+              },
+              {
+                "valeur": "etire",
+                "libelle": "Étire"
+              },
+              {
+                "valeur": "vrille",
+                "libelle": "Vrille"
+              },
+              {
+                "valeur": "essaim",
+                "libelle": "Essaim"
+              }
+            ],
+            "defaut": "monte",
+            "attribut": "data-cinetique",
+            "aide": "Le préréglage : comment chaque morceau entre."
+          },
+          {
+            "cle": "par",
+            "type": "selecteur",
+            "libelle": "Par",
+            "groupe": "Texte",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "ligne",
+                "libelle": "Par ligne",
+                "icone": "par-ligne"
+              },
+              {
+                "valeur": "mot",
+                "libelle": "Par mot",
+                "icone": "par-mot"
+              },
+              {
+                "valeur": "lettre",
+                "libelle": "Par lettre",
+                "icone": "par-lettre"
+              }
+            ],
+            "defaut": "mot",
+            "attribut": "data-cinetique-par"
+          },
+          {
+            "cle": "ordre",
+            "type": "selecteur",
+            "libelle": "Ordre",
+            "groupe": "Texte",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "debut",
+                "libelle": "Du début",
+                "icone": "ordre-debut"
+              },
+              {
+                "valeur": "fin",
+                "libelle": "De la fin",
+                "icone": "ordre-fin"
+              },
+              {
+                "valeur": "centre",
+                "libelle": "Du centre",
+                "icone": "ordre-centre"
+              },
+              {
+                "valeur": "bords",
+                "libelle": "Des bords",
+                "icone": "ordre-bords"
+              },
+              {
+                "valeur": "hasard",
+                "libelle": "Au hasard",
+                "icone": "ordre-hasard"
+              }
+            ],
+            "defaut": "debut",
+            "attribut": "data-cinetique-ordre"
+          },
+          {
+            "cle": "quand",
+            "type": "selecteur",
+            "libelle": "Quand",
+            "groupe": "Déclencheur",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "entree",
+                "libelle": "À l'entrée dans l'écran"
+              },
+              {
+                "valeur": "chargement",
+                "libelle": "Au chargement"
+              },
+              {
+                "valeur": "survol",
+                "libelle": "Au survol"
+              },
+              {
+                "valeur": "manuel",
+                "libelle": "Par script"
+              }
+            ],
+            "defaut": "entree",
+            "attribut": "data-cinetique-quand"
+          },
+          {
+            "cle": "rejoue",
+            "type": "interrupteur",
+            "libelle": "Rejoue",
+            "icone": "boucle",
+            "groupe": "Déclencheur",
+            "defaut": false,
+            "attribut": "data-cinetique-rejoue",
+            "aide": "Rejoue à chaque entrée dans l'écran."
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "s",
+            "min": 0.05,
+            "max": 4,
+            "pas": 0.05,
+            "defaut": 0.75,
+            "auto": "selon l'unité et le préréglage",
+            "attribut": "data-cinetique-duree",
+            "mouvement": "duree",
+            "aide": "Durée d'un morceau."
+          },
+          {
+            "cle": "delai",
+            "type": "temps",
+            "libelle": "Délai",
+            "unite": "s",
+            "min": 0,
+            "max": 5,
+            "pas": 0.05,
+            "defaut": 0,
+            "attribut": "data-cinetique-delai",
+            "mouvement": "delai"
+          },
+          {
+            "cle": "cascade",
+            "type": "temps",
+            "libelle": "Cascade",
+            "unite": "s",
+            "min": 0,
+            "max": 0.5,
+            "pas": 0.005,
+            "defaut": 0.06,
+            "auto": "selon l'unité",
+            "attribut": "data-cinetique-cascade",
+            "mouvement": "cascade",
+            "aide": "Écart entre deux morceaux."
+          },
+          {
+            "cle": "sortie",
+            "type": "temps",
+            "libelle": "Sortie après",
+            "unite": "s",
+            "min": 0.2,
+            "max": 10,
+            "pas": 0.1,
+            "defaut": 2,
+            "auto": "reste",
+            "attribut": "data-cinetique-sortie",
+            "mouvement": "delai",
+            "aide": "Secondes après l'arrivée au bout desquelles le texte repart."
+          },
+          {
+            "cle": "courbe",
+            "type": "courbe",
+            "libelle": "Entrée",
+            "defaut": "out",
+            "auto": "celle du préréglage",
+            "attribut": "data-cinetique-courbe",
+            "mouvement": "entree",
+            "aide": "La courbe d'entrée d'un morceau (ease-out conseillé)."
+          },
+          {
+            "cle": "courbeSortie",
+            "type": "courbe",
+            "libelle": "Sortie",
+            "defaut": "in",
+            "auto": "celle du préréglage",
+            "attribut": "data-cinetique-courbe-sortie",
+            "mouvement": "sortie",
+            "aide": "La courbe de sortie (ease-in conseillé) : au survol, avec « Sortie après » ou « Rejoue »."
+          }
+        ],
+        "demo": {
+          "racine": "[data-cinetique]",
+          "fond": "#f4f1ea",
+          "consigne": "Rejouer (R) relance l'entrée ; « Quand : au survol » se joue au pointeur (pas au focus clavier).",
+          "html": "<div class=\"scene-cinetique\">\n  <h2 class=\"titre\" data-cinetique=\"monte\" tabindex=\"0\">Livrer vendredi.<br />Dormir samedi.</h2>\n</div>",
+          "css": ".scene-cinetique { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.titre { margin: 0; font: 500 clamp(44px, 9vw, 112px)/1.02 \"Bodoni Moda Variable\", \"Bodoni Moda\", Didot, Georgia, serif; letter-spacing: -0.02em; color: #1d1b17; text-align: center; }\n.titre:focus-visible { outline: 2px solid #d9472b; outline-offset: 8px; border-radius: 4px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "dechirure",
+        "usages": [
+          "pointeur"
+        ],
+        "nom": "Déchirure",
+        "categorie": "forme",
+        "selecteur": "[data-dechirure], [data-dechirure-coupe]",
+        "attributs": [
+          "data-dechirure",
+          "data-dechirure-coupe",
+          "data-dechirure-detoure",
+          "data-dechirure-graine",
+          "data-dechirure-amplitude",
+          "data-dechirure-fibre",
+          "data-dechirure-couleur",
+          "data-dechirure-ombre",
+          "data-dechirure-retour"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/dechirure.ts",
+        "resume": "Un bord de papier déchiré entre deux blocs, ou une déchirure qui suit le pointeur.",
+        "exemple": "boutique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 4.2,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "cote",
+            "type": "selecteur",
+            "libelle": "Côté",
+            "groupe": "Bord",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "haut",
+                "libelle": "Haut",
+                "icone": "sens-avant"
+              },
+              {
+                "valeur": "bas",
+                "libelle": "Bas",
+                "icone": "sens-arriere"
+              },
+              {
+                "valeur": "gauche",
+                "libelle": "Gauche",
+                "icone": "fleche-gauche"
+              },
+              {
+                "valeur": "droite",
+                "libelle": "Droite",
+                "icone": "fleche-droite"
+              }
+            ],
+            "defaut": "haut",
+            "attribut": "data-dechirure",
+            "aide": "Le côté déchiré : le papier dépasse de ce côté, par-dessus la voisine."
+          },
+          {
+            "cle": "graine",
+            "type": "texte",
+            "libelle": "Graine",
+            "groupe": "Bord",
+            "defaut": "pied",
+            "max": 40,
+            "attribut": "data-dechirure-graine",
+            "aide": "Un nombre ou un mot : la même graine donne la même déchirure."
+          },
+          {
+            "cle": "amplitude",
+            "type": "curseur",
+            "libelle": "Amplitude",
+            "groupe": "Bord",
+            "min": 2,
+            "max": 80,
+            "pas": 1,
+            "defaut": 22,
+            "unite": "px",
+            "attribut": "data-dechirure-amplitude",
+            "aide": "Profondeur de la déchirure."
+          },
+          {
+            "cle": "fibre",
+            "type": "curseur",
+            "libelle": "Fibre",
+            "groupe": "Papier",
+            "min": 0,
+            "max": 20,
+            "pas": 0.5,
+            "defaut": 5,
+            "unite": "px",
+            "attribut": "data-dechirure-fibre",
+            "aide": "Largeur moyenne du liseré blanc ; 0 : aucun."
+          },
+          {
+            "cle": "couleur",
+            "type": "couleur",
+            "libelle": "Papier",
+            "icone": "pot",
+            "groupe": "Papier",
+            "defaut": "#1d1b17",
+            "auto": "le fond calculé de l'élément",
+            "attribut": "data-dechirure-couleur"
+          },
+          {
+            "cle": "ombre",
+            "type": "interrupteur",
+            "libelle": "Ombre",
+            "icone": "ombre",
+            "groupe": "Papier",
+            "defaut": true,
+            "attribut": "data-dechirure-ombre",
+            "ecriture": {
+              "oui": null,
+              "non": "0"
+            },
+            "aide": "L'ombre portée sur la section voisine."
+          }
+        ],
+        "demo": {
+          "racine": "[data-dechirure]",
+          "fond": "#efebe1",
+          "consigne": "Changez la graine pour tirer une autre déchirure ; le bord est recalculé au redimensionnement.",
+          "html": "<div class=\"scene-dechirure\">\n  <section class=\"haut\"><h2>Nouveautés</h2><p>Le papier du pied de page dépasse sur cette section, avec un liseré de fibre et une ombre.</p></section>\n  <footer class=\"pied\" data-dechirure=\"haut\" data-dechirure-graine=\"pied\"><p>Presse · atelier de papier</p></footer>\n</div>",
+          "css": ".scene-dechirure { min-height: 100vh; display: grid; grid-template-rows: 1fr auto; font-family: \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; }\n.scene-dechirure .haut { padding: 48px 24px; background: #efebe1; color: #1d1b17; }\n.scene-dechirure h2 { margin: 0 0 8px; font-size: 32px; }\n.scene-dechirure .pied { padding: 64px 24px; background: #1d1b17; color: #f4f1ea; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "forme",
+        "usages": [
+          "revelation"
+        ],
+        "nom": "Forme-masque",
+        "categorie": "forme",
+        "selecteur": "[data-forme]",
+        "attributs": [
+          "data-forme",
+          "data-forme-quand",
+          "data-forme-hauteur",
+          "data-forme-duree",
+          "data-forme-fin",
+          "data-forme-taille",
+          "data-forme-scene",
+          "data-forme-media"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/forme.ts",
+        "resume": "Le média vu à travers une forme qui grandit jusqu'à couvrir l'écran.",
+        "exemple": "boutique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 2.6,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "forme",
+            "type": "selecteur",
+            "libelle": "Forme",
+            "groupe": "Forme",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "eclair",
+                "libelle": "Éclair"
+              },
+              {
+                "valeur": "goutte",
+                "libelle": "Goutte"
+              },
+              {
+                "valeur": "cercle",
+                "libelle": "Cercle"
+              },
+              {
+                "valeur": "etoile",
+                "libelle": "Étoile"
+              }
+            ],
+            "defaut": "goutte",
+            "attribut": "data-forme"
+          },
+          {
+            "cle": "taille",
+            "type": "curseur",
+            "libelle": "Taille au départ",
+            "groupe": "Forme",
+            "min": 0.05,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 0.42,
+            "attribut": "data-forme-taille",
+            "aide": "Hauteur de la forme au départ, en part du petit côté de la scène."
+          },
+          {
+            "cle": "quand",
+            "type": "selecteur",
+            "libelle": "Quand",
+            "groupe": "Déclencheur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "defilement",
+                "libelle": "Au défilement"
+              },
+              {
+                "valeur": "entree",
+                "libelle": "À l'entrée"
+              }
+            ],
+            "defaut": "defilement",
+            "attribut": "data-forme-quand",
+            "aide": "Au défilement : la scène colle et la forme suit le défilement ; à l'entrée : elle grandit une fois."
+          },
+          {
+            "cle": "hauteur",
+            "type": "curseur",
+            "libelle": "Hauteur",
+            "groupe": "Déclencheur",
+            "min": 120,
+            "max": 600,
+            "pas": 10,
+            "defaut": 260,
+            "unite": "vh",
+            "attribut": "data-forme-hauteur",
+            "ecriture": {
+              "suffixe": "vh"
+            },
+            "si": {
+              "champ": "quand",
+              "valeurs": [
+                "defilement"
+              ]
+            },
+            "aide": "Longueur de défilement de la section."
+          },
+          {
+            "cle": "fin",
+            "type": "curseur",
+            "libelle": "Fin",
+            "groupe": "Déclencheur",
+            "min": 0,
+            "max": 1,
+            "pas": 0.01,
+            "defaut": 1,
+            "attribut": "data-forme-fin",
+            "si": {
+              "champ": "quand",
+              "valeurs": [
+                "entree"
+              ]
+            },
+            "aide": "Où s'arrêter : 1 couvre l'écran."
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "ms",
+            "min": 200,
+            "max": 5000,
+            "pas": 50,
+            "defaut": 1400,
+            "attribut": "data-forme-duree",
+            "mouvement": "duree",
+            "si": {
+              "champ": "quand",
+              "valeurs": [
+                "entree"
+              ]
+            }
+          }
+        ],
+        "demo": {
+          "racine": "[data-forme]",
+          "fond": "#1d1b17",
+          "sombre": true,
+          "consigne": "Faites défiler l'aperçu (mode « Au défilement ») ; « À l'entrée » se rejoue avec R.",
+          "html": "<section class=\"film\" data-forme=\"goutte\">\n  <div data-forme-scene>\n    <img data-forme-media src=\"plates/dunes.jpg\" width=\"1728\" height=\"1150\" alt=\"Des dunes de sable clair vues à travers une goutte qui grandit\" />\n    <h2 class=\"titre\">Automne</h2>\n  </div>\n</section>\n<p class=\"suite\">La suite de la page.</p>",
+          "css": ".film [data-forme-media] { width: 100%; height: 100%; object-fit: cover; }\n.film .titre { position: absolute; left: 24px; bottom: 24px; margin: 0; color: #f4f1ea; font: 700 clamp(40px, 9vw, 96px)/1 \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; opacity: calc(1 - var(--forme-p, 0)); }\n.suite { min-height: 60vh; margin: 0; padding: 48px 24px; color: #f4f1ea; font: 400 18px/1.5 \"Archivo Variable\", \"Archivo\", sans-serif; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "autocollant",
+        "usages": [
+          "pointeur"
+        ],
+        "nom": "Autocollant",
+        "categorie": "interface",
+        "selecteur": "[data-autocollant]",
+        "attributs": [
+          "data-autocollant",
+          "data-autocollant-cible",
+          "data-autocollant-forme",
+          "data-autocollant-couleur",
+          "data-autocollant-encre",
+          "data-autocollant-taille"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/autocollant.ts",
+        "resume": "Un autocollant suit le pointeur sur les cibles, avec retard et bascule.",
+        "exemple": "boutique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 4.3,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "texte",
+            "type": "texte",
+            "libelle": "Texte",
+            "icone": "texte",
+            "groupe": "Autocollant",
+            "defaut": "clic",
+            "max": 16,
+            "requis": true,
+            "attribut": "data-autocollant",
+            "aide": "Le mot imprimé sur l'autocollant."
+          },
+          {
+            "cle": "forme",
+            "type": "selecteur",
+            "libelle": "Forme",
+            "groupe": "Autocollant",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "eclair",
+                "libelle": "Éclair"
+              },
+              {
+                "valeur": "goutte",
+                "libelle": "Goutte"
+              },
+              {
+                "valeur": "cercle",
+                "libelle": "Cercle"
+              },
+              {
+                "valeur": "etoile",
+                "libelle": "Étoile"
+              }
+            ],
+            "defaut": "eclair",
+            "attribut": "data-autocollant-forme"
+          },
+          {
+            "cle": "couleur",
+            "type": "couleur",
+            "libelle": "Fond",
+            "icone": "pot",
+            "groupe": "Couleurs",
+            "defaut": "#e3122b",
+            "attribut": "data-autocollant-couleur"
+          },
+          {
+            "cle": "encre",
+            "type": "couleur",
+            "libelle": "Encre",
+            "groupe": "Couleurs",
+            "defaut": "#ffffff",
+            "attribut": "data-autocollant-encre"
+          },
+          {
+            "cle": "taille",
+            "type": "curseur",
+            "libelle": "Taille",
+            "groupe": "Autocollant",
+            "min": 32,
+            "max": 240,
+            "pas": 2,
+            "defaut": 112,
+            "unite": "px",
+            "attribut": "data-autocollant-taille"
+          }
+        ],
+        "demo": {
+          "racine": "[data-autocollant]",
+          "fond": "#efebe1",
+          "consigne": "Passez le pointeur sur une carte : l'autocollant suit, avec retard et bascule (rien au tactile).",
+          "html": "<section class=\"scene-autocollant\" data-autocollant=\"clic\" aria-label=\"Trois pièces\">\n  <a class=\"carte\" href=\"#un\" data-autocollant-cible><img src=\"plates/bowl.jpg\" width=\"1728\" height=\"1152\" alt=\"Un bol de céramique\" /><span>Bol</span></a>\n  <a class=\"carte\" href=\"#deux\" data-autocollant-cible><img src=\"plates/vanilla.jpg\" width=\"1728\" height=\"1152\" alt=\"Des gousses de vanille\" /><span>Vanille</span></a>\n  <a class=\"carte\" href=\"#trois\" data-autocollant-cible><img src=\"plates/steel.jpg\" width=\"1408\" height=\"1408\" alt=\"Un cylindre d'acier sur une ardoise\" /><span>Acier</span></a>\n</section>",
+          "css": ".scene-autocollant { min-height: 100vh; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; align-content: center; padding: 24px; font-family: \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; }\n.carte { display: grid; gap: 8px; color: #1d1b17; text-decoration: none; }\n.carte img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }\n.carte:focus-visible { outline: 2px solid #d9472b; outline-offset: 4px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "folio",
+        "usages": [
+          "collection"
+        ],
+        "nom": "Folio",
+        "categorie": "image",
+        "selecteur": "[data-folio]",
+        "attributs": [
+          "data-folio",
+          "data-folio-piste",
+          "data-folio-filtres",
+          "data-folio-famille"
+        ],
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/folio.ts",
+        "resume": "Une collection de tirages en bande, en grille ou en album, avec recherche, filtres et index de vignettes.",
+        "exemple": "folio.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 7.8,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "minimale": "La vue initiale et les filtres se règlent ici. Les figures, leurs titres et leurs notices sont le contenu HTML de la collection.",
+        "parametres": [
+          {
+            "cle": "vue",
+            "type": "selecteur",
+            "libelle": "Vue initiale",
+            "groupe": "Disposition",
+            "defaut": "bande",
+            "attribut": "data-folio",
+            "options": [
+              {
+                "valeur": "bande",
+                "libelle": "Bande"
+              },
+              {
+                "valeur": "grille",
+                "libelle": "Grille"
+              },
+              {
+                "valeur": "album",
+                "libelle": "Album"
+              }
+            ]
+          },
+          {
+            "cle": "filtres",
+            "type": "interrupteur",
+            "libelle": "Recherche et filtres",
+            "groupe": "Collection",
+            "defaut": true,
+            "attribut": "data-folio-filtres",
+            "ecriture": {
+              "oui": "",
+              "non": "non"
+            }
+          }
+        ],
+        "demo": {
+          "racine": "[data-folio]",
+          "fond": "#faf9f5",
+          "consigne": "Glissez la bande, ouvrez un tirage ou choisissez une famille.",
+          "html": "<section data-folio=\"bande\" data-folio-filtres aria-label=\"Collection de tirages\"><div data-folio-piste>\n  <figure data-folio-famille=\"Paysages\" style=\"--folio-largeur:22rem\"><img src=\"plates/pont.jpg\" width=\"1728\" height=\"1150\" alt=\"Le pont rouge\"><figcaption><h2>Le pont rouge</h2><p>La ligne du tablier rejoint la falaise au-dessus de la baie.</p></figcaption></figure>\n  <figure data-folio-famille=\"Atelier\" style=\"--folio-largeur:15rem\"><img src=\"plates/fig.jpg\" width=\"1408\" height=\"1408\" alt=\"Coupe de figue\"><figcaption><h2>Coupe de figue</h2><p>La chair ouverte tranche sur la surface mate de la pierre.</p></figcaption></figure>\n  <figure data-folio-famille=\"Paysages\" style=\"--folio-largeur:22rem\"><img src=\"plates/lac.jpg\" width=\"1728\" height=\"1150\" alt=\"Ligne d’eau\"><figcaption><h2>Ligne d’eau</h2><p>Le lac dessine une courbe entre les collines sèches.</p></figcaption></figure>\n  <figure data-folio-famille=\"Atelier\" style=\"--folio-largeur:15rem\"><img src=\"plates/steel.jpg\" width=\"1408\" height=\"1408\" alt=\"Acier poli\"><figcaption><h2>Acier poli</h2><p>Un cylindre recueille la lumière sur un fond d’ardoise.</p></figcaption></figure>\n  <figure data-folio-famille=\"Paysages\" style=\"--folio-largeur:22rem\"><img src=\"plates/jardin.jpg\" width=\"1728\" height=\"1150\" alt=\"Sous les pins\"><figcaption><h2>Sous les pins</h2><p>Le bois de la maison disparaît derrière les azalées.</p></figcaption></figure>\n  <figure data-folio-famille=\"Atelier\" style=\"--folio-largeur:15rem\"><img src=\"plates/flower.jpg\" width=\"1408\" height=\"1408\" alt=\"Renoncule\"><figcaption><h2>Renoncule</h2><p>Les pétales blancs se détachent sur le gris du fond.</p></figcaption></figure>\n</div></section>",
+          "css": "body { margin: 0; color: #25241f; font-family: 'Archivo Variable', Arial, sans-serif; } [data-folio] { padding: clamp(12px,3vw,40px); }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "rail",
+        "usages": [
+          "collection"
+        ],
+        "nom": "Rail",
+        "categorie": "interface",
+        "selecteur": "[data-rail]",
+        "attributs": [
+          "data-rail",
+          "data-rail-piste",
+          "data-rail-barre",
+          "data-rail-precedent",
+          "data-rail-suivant",
+          "data-rail-seuil",
+          "data-rail-aimant",
+          "data-rail-sansfin",
+          "data-rail-vitesse"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/rail.ts",
+        "resume": "Un rail de cartes au glisser, avec inertie, aimantation, flèches et barre de progression.",
+        "exemple": "boutique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 3.5,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "seuil",
+            "type": "curseur",
+            "libelle": "Seuil",
+            "groupe": "Geste",
+            "min": 1,
+            "max": 40,
+            "pas": 1,
+            "defaut": 6,
+            "unite": "px",
+            "attribut": "data-rail-seuil",
+            "aide": "Distance avant qu'un appui devienne un glisser : en deçà, le clic passe."
+          },
+          {
+            "cle": "aimant",
+            "type": "interrupteur",
+            "libelle": "Aimantation",
+            "groupe": "Geste",
+            "defaut": true,
+            "attribut": "data-rail-aimant",
+            "ecriture": {
+              "oui": null,
+              "non": "0"
+            },
+            "aide": "À l'arrêt, le rail se cale sur le début d'une carte."
+          },
+          {
+            "cle": "sansfin",
+            "type": "interrupteur",
+            "libelle": "Sans fin",
+            "icone": "boucle",
+            "groupe": "Défilement",
+            "defaut": false,
+            "attribut": "data-rail-sansfin",
+            "aide": "Ruban sans fin : copies inertes, défilement lent automatique (en pause au survol, au focus, hors écran)."
+          },
+          {
+            "cle": "vitesse",
+            "type": "curseur",
+            "libelle": "Vitesse",
+            "groupe": "Défilement",
+            "min": -200,
+            "max": 200,
+            "pas": 2,
+            "defaut": 36,
+            "unite": "px/s",
+            "attribut": "data-rail-vitesse",
+            "si": {
+              "champ": "sansfin",
+              "valeurs": [
+                true
+              ]
+            },
+            "aide": "Négative : vers la droite. Mouvement réduit : pas de défilement automatique."
+          }
+        ],
+        "demo": {
+          "racine": "[data-rail]",
+          "fond": "#efebe1",
+          "consigne": "Glissez (souris ou doigt), Maj + molette, ou ← → après Tab ; le seuil préserve les clics.",
+          "html": "<div class=\"scene-rail\">\n  <div class=\"rail\" data-rail role=\"region\" aria-label=\"Six photos : faites glisser ou utilisez les flèches\">\n    <ul class=\"cartes\" data-rail-piste>\n      <li><a href=\"#pont\"><img src=\"plates/pont.jpg\" width=\"1728\" height=\"1150\" alt=\"Le pont rouge au-dessus d'une baie\" /></a></li>\n      <li><a href=\"#fig\"><img src=\"plates/fig.jpg\" width=\"1408\" height=\"1408\" alt=\"Une figue ouverte sur une pierre\" /></a></li>\n      <li><a href=\"#lac\"><img src=\"plates/lac.jpg\" width=\"1728\" height=\"1150\" alt=\"Un lac entre des collines dorées\" /></a></li>\n      <li><a href=\"#flower\"><img src=\"plates/flower.jpg\" width=\"1408\" height=\"1408\" alt=\"Une renoncule blanche\" /></a></li>\n      <li><a href=\"#jardin\"><img src=\"plates/jardin.jpg\" width=\"1728\" height=\"1150\" alt=\"Un jardin japonais, azalées rouges\" /></a></li>\n      <li><a href=\"#dunes\"><img src=\"plates/dunes.jpg\" width=\"1728\" height=\"1150\" alt=\"Des dunes de sable clair\" /></a></li>\n    </ul>\n  </div>\n</div>",
+          "css": ".scene-rail { min-height: 100vh; display: grid; align-content: center; padding: 24px 0; }\n.rail { overflow: hidden; padding: 0 24px; }\n.cartes { display: flex; gap: 16px; margin: 0; padding: 0; list-style: none; }\n.cartes li { flex: 0 0 min(280px, 70vw); }\n.cartes img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; }\n.cartes a:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; display: block; border-radius: 12px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "trace",
+        "usages": [
+          "revelation"
+        ],
+        "nom": "Dessin technique",
+        "categorie": "dessin",
+        "selecteur": "[data-trace]",
+        "attributs": [
+          "data-trace",
+          "data-trace-role",
+          "data-trace-ordre",
+          "data-trace-ignore",
+          "data-trace-quand",
+          "data-trace-duree",
+          "data-trace-delai",
+          "data-trace-cascade",
+          "data-trace-rejoue",
+          "data-trace-cote",
+          "data-trace-cote-libelle",
+          "data-trace-cote-decalage",
+          "data-trace-cote-taille",
+          "data-trace-cote-fleche"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "stable",
+        "module": "src/presse/trace.ts",
+        "resume": "Un dessin technique qui se trace : construction, formes, cotes, hachures.",
+        "exemple": "boutique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 5.7,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "quand",
+            "type": "selecteur",
+            "libelle": "Quand",
+            "groupe": "Déclencheur",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "entree",
+                "libelle": "À l'entrée dans l'écran"
+              },
+              {
+                "valeur": "defilement",
+                "libelle": "Suit le défilement"
+              },
+              {
+                "valeur": "manuel",
+                "libelle": "Par script"
+              }
+            ],
+            "defaut": "entree",
+            "attribut": "data-trace-quand"
+          },
+          {
+            "cle": "rejoue",
+            "type": "interrupteur",
+            "libelle": "Rejoue",
+            "icone": "boucle",
+            "groupe": "Déclencheur",
+            "defaut": false,
+            "attribut": "data-trace-rejoue",
+            "aide": "Redessine à chaque nouvelle entrée dans l'écran."
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée",
+            "unite": "ms",
+            "min": 50,
+            "max": 4000,
+            "pas": 10,
+            "defaut": 700,
+            "attribut": "data-trace-duree",
+            "mouvement": "duree",
+            "aide": "Durée d'un élément (× 0,7 construction, × 0,9 cote, × 0,35 hachure)."
+          },
+          {
+            "cle": "delai",
+            "type": "temps",
+            "libelle": "Délai",
+            "unite": "ms",
+            "min": 0,
+            "max": 5000,
+            "pas": 10,
+            "defaut": 0,
+            "attribut": "data-trace-delai",
+            "mouvement": "delai"
+          },
+          {
+            "cle": "cascade",
+            "type": "temps",
+            "libelle": "Cascade",
+            "unite": "ms",
+            "min": 0,
+            "max": 1000,
+            "pas": 5,
+            "defaut": 90,
+            "attribut": "data-trace-cascade",
+            "mouvement": "cascade",
+            "aide": "Écart entre deux éléments d'un même rôle (× 0,35 pour les hachures)."
+          },
+          {
+            "cle": "coteTaille",
+            "type": "curseur",
+            "libelle": "Corps des cotes",
+            "groupe": "Cotes",
+            "min": 9,
+            "max": 24,
+            "pas": 1,
+            "defaut": 13,
+            "unite": "px",
+            "attribut": "data-trace-cote-taille",
+            "cible": "[data-trace-cote]"
+          },
+          {
+            "cle": "coteFleche",
+            "type": "curseur",
+            "libelle": "Flèches",
+            "groupe": "Cotes",
+            "min": 3,
+            "max": 16,
+            "pas": 0.5,
+            "defaut": 7,
+            "unite": "px",
+            "attribut": "data-trace-cote-fleche",
+            "cible": "[data-trace-cote]"
+          },
+          {
+            "cle": "coteDecalage",
+            "type": "curseur",
+            "libelle": "Décalage",
+            "groupe": "Cotes",
+            "min": -24,
+            "max": 24,
+            "pas": 1,
+            "defaut": 6,
+            "unite": "px",
+            "attribut": "data-trace-cote-decalage",
+            "cible": "[data-trace-cote]",
+            "aide": "Écart texte / ligne ; positif : à gauche du sens de tracé (au-dessus d'une ligne tracée de gauche à droite)."
+          }
+        ],
+        "demo": {
+          "racine": "[data-trace]",
+          "fond": "#f4f1ea",
+          "consigne": "Rejouer (R) redessine le plan, étape par étape : construction, formes, cotes, hachures.",
+          "html": "<div class=\"scene-trace\">\n  <svg class=\"plan\" data-trace viewBox=\"0 0 420 300\" role=\"img\" aria-labelledby=\"plan-titre\">\n    <title id=\"plan-titre\">Plan d'un bol : 180 de diamètre, 90 de hauteur</title>\n    <g data-trace-role=\"construction\"><line x1=\"210\" y1=\"20\" x2=\"210\" y2=\"250\" /><line x1=\"40\" y1=\"200\" x2=\"380\" y2=\"200\" /></g>\n    <path d=\"M120 80 Q120 200 210 200 Q300 200 300 80\" />\n    <path d=\"M110 80 H310\" />\n    <line x1=\"120\" y1=\"270\" x2=\"300\" y2=\"270\" data-trace-cote=\"180\" />\n    <line x1=\"350\" y1=\"200\" x2=\"350\" y2=\"80\" data-trace-cote=\"90\" />\n    <g data-trace-role=\"hachure\"><line x1=\"130\" y1=\"120\" x2=\"150\" y2=\"100\" /><line x1=\"140\" y1=\"140\" x2=\"170\" y2=\"110\" /><line x1=\"155\" y1=\"160\" x2=\"195\" y2=\"120\" /></g>\n  </svg>\n</div>",
+          "css": ".scene-trace { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.plan { width: min(640px, 100%); height: auto; fill: none; stroke: #1d1b17; stroke-width: 1.5; stroke-linecap: round; }\n.plan [data-trace-role=\"construction\"] { stroke: #8c8578; stroke-dasharray: 4 4; stroke-width: 1; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "douceur",
+        "usages": [
+          "commande",
+          "revelation"
+        ],
+        "nom": "Douceur",
+        "categorie": "interface",
+        "selecteur": "[data-douceur], [data-douceur-appui], [data-douceur-entree], [data-douceur-cascade], [data-douceur-revele], [data-douceur-survol], [data-douceur-maintien], [data-douceur-onglets], [data-douceur-flou]",
+        "attributs": [
+          "data-douceur",
+          "data-douceur-appui",
+          "data-douceur-entree",
+          "data-douceur-cascade",
+          "data-douceur-revele",
+          "data-douceur-survol",
+          "data-douceur-maintien",
+          "data-douceur-onglets",
+          "data-douceur-flou",
+          "data-douceur-duree",
+          "data-douceur-courbe",
+          "data-douceur-courbe-sortie",
+          "data-douceur-pas",
+          "data-douceur-defaut",
+          "data-douceur-actif",
+          "data-douceur-monte",
+          "data-douceur-fini",
+          "data-douceur-cede",
+          "data-douceur-clavier",
+          "data-douceur-reduit",
+          "data-douceur-maintien-etat",
+          "data-douceur-copie",
+          "data-douceur-flou-etat",
+          "data-douceur-sans"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "essai",
+        "module": "src/presse/douceur.ts",
+        "resume": "Micro-interactions légères et optionnelles : appui, entrée, survol, cascade, révélation, onglets, flou, maintien.",
+        "exemple": "vitrine-maison.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 5,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "niveau",
+            "type": "selecteur",
+            "libelle": "Niveau",
+            "groupe": "Douceur",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "subtil",
+                "libelle": "Subtil"
+              },
+              {
+                "valeur": "expressif",
+                "libelle": "Expressif"
+              },
+              {
+                "valeur": "non",
+                "libelle": "Aucune"
+              }
+            ],
+            "defaut": "subtil",
+            "attribut": "data-douceur",
+            "aide": "Subtil : appui, entrée, survol. Expressif : en plus cascade, révélation, onglets, flou. Le choix du visiteur (palette Ctrl+K) passe devant, sauf « non » ; l'aperçu montre la fiche."
+          },
+          {
+            "cle": "appui",
+            "type": "interrupteur",
+            "libelle": "Appui",
+            "groupe": "Micro-interactions",
+            "defaut": true,
+            "attribut": "data-douceur-appui",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "scale(.97), 160 ms, ui-sortie : boutons et liens."
+          },
+          {
+            "cle": "entree",
+            "type": "interrupteur",
+            "libelle": "Entrée",
+            "groupe": "Micro-interactions",
+            "defaut": true,
+            "attribut": "data-douceur-entree",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "scale(.95) et opacité : popover, dialog, éléments insérés ou qui arrivent à l'écran."
+          },
+          {
+            "cle": "survol",
+            "type": "interrupteur",
+            "libelle": "Survol",
+            "groupe": "Micro-interactions",
+            "defaut": true,
+            "attribut": "data-douceur-survol",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "Levée et ombre, 150 ms, pointeur fin seulement."
+          },
+          {
+            "cle": "cascade",
+            "type": "interrupteur",
+            "libelle": "Cascade",
+            "groupe": "Micro-interactions",
+            "defaut": false,
+            "attribut": "data-douceur-cascade",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "Les éléments d'une liste entrent l'un après l'autre (8 au plus)."
+          },
+          {
+            "cle": "revele",
+            "type": "interrupteur",
+            "libelle": "Révélation",
+            "groupe": "Micro-interactions",
+            "defaut": false,
+            "attribut": "data-douceur-revele",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "L'image d'une figure se découvre au défilement, une fois."
+          },
+          {
+            "cle": "onglets",
+            "type": "interrupteur",
+            "libelle": "Onglets",
+            "groupe": "Micro-interactions",
+            "defaut": false,
+            "attribut": "data-douceur-onglets",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "L'indicateur glisse d'un onglet à l'autre (clip-path)."
+          },
+          {
+            "cle": "flou",
+            "type": "interrupteur",
+            "libelle": "Flou",
+            "groupe": "Micro-interactions",
+            "defaut": false,
+            "attribut": "data-douceur-flou",
+            "auto": "selon le niveau",
+            "ecriture": {
+              "oui": "oui",
+              "non": "non"
+            },
+            "aide": "Un contenu qui change passe sous 2 px de flou."
+          },
+          {
+            "cle": "maintien",
+            "type": "interrupteur",
+            "libelle": "Maintien",
+            "groupe": "Micro-interactions",
+            "defaut": true,
+            "attribut": "data-douceur-maintien",
+            "cible": "[data-demo-maintien]",
+            "ecriture": {
+              "oui": "",
+              "non": "non"
+            },
+            "aide": "Maintenir deux secondes (ou activer deux fois) pour confirmer."
+          },
+          {
+            "cle": "duree",
+            "type": "temps",
+            "libelle": "Durée d'entrée",
+            "unite": "ms",
+            "min": 120,
+            "max": 400,
+            "pas": 10,
+            "defaut": 220,
+            "attribut": "data-douceur-duree",
+            "mouvement": "duree",
+            "aide": "Entrée ; la sortie d'une popover est 0,7 × plus courte. L'appui reste à 160 ms."
+          },
+          {
+            "cle": "pas",
+            "type": "temps",
+            "libelle": "Pas de cascade",
+            "unite": "ms",
+            "min": 30,
+            "max": 80,
+            "pas": 5,
+            "defaut": 50,
+            "attribut": "data-douceur-pas",
+            "mouvement": "cascade",
+            "aide": "Écart entre deux éléments d'une cascade (30 à 80 ms)."
+          },
+          {
+            "cle": "courbe",
+            "type": "courbe",
+            "libelle": "Courbe d'entrée",
+            "defaut": "ui-sortie",
+            "attribut": "data-douceur-courbe",
+            "mouvement": "entree"
+          },
+          {
+            "cle": "courbeSortie",
+            "type": "courbe",
+            "libelle": "Courbe de sortie",
+            "defaut": "ui-sortie",
+            "attribut": "data-douceur-courbe-sortie",
+            "mouvement": "sortie"
+          }
+        ],
+        "demo": {
+          "racine": "[data-douceur]",
+          "fond": "#f4f1ea",
+          "consigne": "Appuyez, survolez, ouvrez le menu, ajoutez une ligne, changez d'onglet, maintenez « Vider » ; Rejouer (R) rejoue les entrées. Au clavier, rien ne s'anime.",
+          "html": "<div class=\"scene-douceur\" data-douceur=\"subtil\">\n  <div class=\"dz-rangee\">\n    <button type=\"button\" class=\"dz-bouton\">Ajouter au panier</button>\n    <button type=\"button\" class=\"dz-bouton dz-second\" popovertarget=\"dz-menu\">Options</button>\n    <div popover id=\"dz-menu\" class=\"dz-menu\" aria-label=\"Options\">\n      <p>Taille : M</p>\n      <p>Livraison : demain</p>\n    </div>\n    <button type=\"button\" class=\"dz-bouton dz-danger\" data-demo-maintien data-douceur-maintien>Vider le panier</button>\n  </div>\n  <a class=\"dz-carte\" href=\"#dz-carte\">\n    <h2>Manteau de pluie</h2>\n    <p>Coton ciré, doublure chaude. 240 €</p>\n  </a>\n  <div class=\"dz-onglets\" role=\"tablist\" aria-label=\"Rayons\">\n    <button type=\"button\" role=\"tab\" aria-selected=\"true\" onclick=\"for (const t of this.parentNode.children) t.setAttribute('aria-selected', String(t === this))\">Femme</button>\n    <button type=\"button\" role=\"tab\" aria-selected=\"false\" onclick=\"for (const t of this.parentNode.children) t.setAttribute('aria-selected', String(t === this))\">Homme</button>\n    <button type=\"button\" role=\"tab\" aria-selected=\"false\" onclick=\"for (const t of this.parentNode.children) t.setAttribute('aria-selected', String(t === this))\">Enfant</button>\n  </div>\n  <p class=\"dz-compte\">Articles : <output>3</output> <button type=\"button\" class=\"dz-bouton dz-second\" onclick=\"const o = this.previousElementSibling; o.textContent = String(Number(o.textContent) + 1)\">Un de plus</button></p>\n  <ul class=\"dz-liste\">\n    <li>Écharpe en laine</li>\n    <li>Bottes de pluie</li>\n    <li>Parapluie pliant</li>\n    <li>Bonnet côtelé</li>\n  </ul>\n  <button type=\"button\" class=\"dz-bouton dz-second\" onclick=\"const li = document.createElement('li'); li.textContent = 'Nouvelle ligne'; li.setAttribute('data-douceur-entree', ''); this.previousElementSibling.append(li)\">Ajouter une ligne</button>\n  <figure class=\"dz-figure\">\n    <img src=\"plates/dunes.jpg\" alt=\"Dunes au soleil couchant\" width=\"1728\" height=\"1150\" loading=\"lazy\" />\n    <figcaption>Révélation au défilement (niveau expressif)</figcaption>\n  </figure>\n</div>",
+          "css": ".scene-douceur { min-height: 100vh; box-sizing: border-box; display: grid; gap: 28px; align-content: start; justify-items: start; max-width: 680px; margin: 0 auto; padding: 48px 24px 96px; color: #1d1b17; font: 16px/1.5 \"Archivo Variable\", system-ui, sans-serif; }\n.dz-rangee { display: flex; flex-wrap: wrap; gap: 12px; }\n.dz-bouton { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #1d1b17; color: #f4f1ea; font: inherit; font-weight: 600; cursor: pointer; }\n.dz-second { background: transparent; color: #1d1b17; box-shadow: inset 0 0 0 1.5px #1d1b17; }\n.dz-danger { background: #a3261b; color: #fff; }\n.dz-menu { margin: 0; padding: 12px 16px; border: 1px solid #1d1b17; border-radius: 12px; background: #fffdf7; color: #1d1b17; }\n.dz-menu p { margin: 4px 0; }\n.dz-carte { display: block; width: min(360px, 100%); box-sizing: border-box; padding: 18px 20px; border-radius: 16px; background: #fffdf7; color: inherit; text-decoration: none; box-shadow: 0 0 0 1px rgb(29 27 23 / 0.12); }\n.dz-carte h2 { margin: 0 0 4px; font-size: 20px; }\n.dz-carte p { margin: 0; color: #5c574d; }\n.dz-onglets { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #e7e1d3; --douceur-onglet-fond: #1d1b17; --douceur-onglet-encre: #f4f1ea; }\n.dz-onglets [role=\"tab\"] { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: #1d1b17; font: inherit; cursor: pointer; }\n.dz-compte { display: flex; align-items: center; gap: 12px; margin: 0; }\n.dz-compte output { min-width: 2ch; font-weight: 700; font-variant-numeric: tabular-nums; }\n.dz-liste { margin: 0; padding-left: 20px; }\n.dz-figure { margin: 0; width: min(560px, 100%); }\n.dz-figure img { display: block; width: 100%; height: auto; border-radius: 12px; }\n.dz-figure figcaption { margin-top: 6px; color: #5c574d; font-size: 14px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "verre",
+        "usages": [
+          "matiere",
+          "commande"
+        ],
+        "moteurOptionnel": "WebGL2",
+        "nom": "Verre",
+        "categorie": "interface",
+        "selecteur": "[data-verre], [data-verre-groupe]",
+        "attributs": [
+          "data-verre",
+          "data-verre-groupe",
+          "data-verre-moteur",
+          "data-verre-vivant",
+          "data-verre-voile",
+          "data-verre-refraction",
+          "data-verre-flou",
+          "data-verre-biseau",
+          "data-verre-ressort",
+          "data-verre-teinte",
+          "data-verre-etat",
+          "data-verre-mat",
+          "data-verre-appui",
+          "data-verre-arme",
+          "data-verre-indice",
+          "data-verre-epaisseur",
+          "data-verre-profil",
+          "data-verre-lumiere",
+          "data-verre-encre",
+          "data-verre-fusion",
+          "data-verre-optique",
+          "data-verre-encre-etat",
+          "data-verre-fondu",
+          "data-verre-lueur",
+          "data-verre-union",
+          "data-verre-gpu-actif"
+        ],
+        "manuel": true,
+        "rendu": "DOM",
+        "statut": "essai",
+        "module": "src/presse/verre.ts",
+        "resume": "Verre qui réfracte le fond, ressort à l'appui ; en option, Liquid Glass UI (WebGL2) ou l'optique physique de liquid-glass-web.",
+        "exemple": "verre-optique.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 4.8,
+          "differe": 57.6
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "materiau",
+            "type": "selecteur",
+            "libelle": "Matériau",
+            "groupe": "Verre",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "clair",
+                "libelle": "Clair"
+              },
+              {
+                "valeur": "teinte",
+                "libelle": "Teinté"
+              }
+            ],
+            "defaut": "clair",
+            "attribut": "data-verre-groupe",
+            "aide": "Clair : le fond traverse. Teinté : un voile de couleur, utile pour la lisibilité du texte."
+          },
+          {
+            "cle": "moteur",
+            "type": "selecteur",
+            "libelle": "Moteur",
+            "groupe": "Verre",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "css",
+                "libelle": "CSS"
+              },
+              {
+                "valeur": "liquide",
+                "libelle": "Liquid Glass"
+              },
+              {
+                "valeur": "optique",
+                "libelle": "Optique"
+              },
+              {
+                "valeur": "webgpu",
+                "libelle": "Scène WebGPU"
+              }
+            ],
+            "defaut": "css",
+            "attribut": "data-verre-moteur",
+            "aide": "CSS : backdrop-filter et filtre SVG, aucun canvas. Liquid Glass : le moteur WebGL2 de Liquid Glass UI (MIT), chargé à la demande ; sans WebGL2, le verre CSS reste. Optique : l'optique physique de liquid-glass-web (MIT), en filtres SVG et masques cuits. Scène WebGPU : échantillonne la scène de Presse ; voir l’exemple Verre sur vidéo dans Vitrine & Démos."
+          },
+          {
+            "cle": "vivant",
+            "type": "interrupteur",
+            "libelle": "Fond animé",
+            "groupe": "Verre",
+            "defaut": false,
+            "attribut": "data-verre-vivant",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "liquide"
+              ]
+            },
+            "ecriture": {
+              "oui": "",
+              "non": null
+            },
+            "aide": "Repeint le fond à chaque image (vidéo, canvas qui bouge derrière le verre). Plus coûteux."
+          },
+          {
+            "cle": "voile",
+            "type": "curseur",
+            "libelle": "Voile",
+            "groupe": "Verre",
+            "min": 0,
+            "max": 1,
+            "pas": 0.02,
+            "defaut": 0.6,
+            "attribut": "data-verre-voile",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "liquide"
+              ]
+            },
+            "aide": "Couvrance du voile du verre clair : 0 laisse tout passer, 1 couvre. Blanc sur une page claire, noir sur une page sombre (ou la teinte)."
+          },
+          {
+            "cle": "encre",
+            "type": "interrupteur",
+            "libelle": "Encre adaptative",
+            "groupe": "Verre",
+            "defaut": false,
+            "attribut": "data-verre-encre",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "optique"
+              ]
+            },
+            "ecriture": {
+              "oui": "auto",
+              "non": null
+            },
+            "aide": "L'encre passe au clair ou au sombre selon ce qui est derrière, avec juste assez de voile pour un contraste de 4,5:1."
+          },
+          {
+            "cle": "teinte",
+            "type": "couleur",
+            "libelle": "Teinte",
+            "groupe": "Verre",
+            "defaut": "#7aa8ff",
+            "attribut": "data-verre-teinte",
+            "si": {
+              "champ": "materiau",
+              "valeurs": [
+                "teinte"
+              ]
+            },
+            "aide": "Couleur du voile du verre teinté."
+          },
+          {
+            "cle": "refraction",
+            "type": "curseur",
+            "libelle": "Réfraction",
+            "groupe": "Lentille",
+            "min": 0,
+            "max": 80,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 44,
+            "attribut": "data-verre-refraction",
+            "aide": "Déplacement du fond au bord, en px. 0 : plus de déformation (le flou reste)."
+          },
+          {
+            "cle": "biseau",
+            "type": "curseur",
+            "libelle": "Biseau",
+            "groupe": "Lentille",
+            "min": 6,
+            "max": 48,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 18,
+            "attribut": "data-verre-biseau",
+            "aide": "Largeur de la bande du bord qui réfracte. Au centre, le fond passe sans bouger."
+          },
+          {
+            "cle": "flou",
+            "type": "curseur",
+            "libelle": "Flou",
+            "groupe": "Lentille",
+            "min": 0,
+            "max": 24,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 6,
+            "attribut": "data-verre-flou",
+            "aide": "Flou du fond, appliqué après la déformation."
+          },
+          {
+            "cle": "indice",
+            "type": "curseur",
+            "libelle": "Indice",
+            "groupe": "Optique",
+            "min": 1.15,
+            "max": 1.85,
+            "pas": 0.01,
+            "defaut": 1.5168,
+            "attribut": "data-verre-indice",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "optique"
+              ]
+            },
+            "aide": "Indice de réfraction (loi de Snell) : 1,33 l'eau, 1,52 le verre crown, 1,8 un verre très dense. Plus haut, le bord courbe davantage le fond."
+          },
+          {
+            "cle": "epaisseur",
+            "type": "curseur",
+            "libelle": "Épaisseur",
+            "groupe": "Optique",
+            "min": 8,
+            "max": 40,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 22,
+            "attribut": "data-verre-epaisseur",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "optique"
+              ]
+            },
+            "aide": "Hauteur du plateau de verre : plus épais, la lentille du bord porte plus loin et le corps s'assombrit un peu."
+          },
+          {
+            "cle": "profil",
+            "type": "selecteur",
+            "libelle": "Profil du bord",
+            "groupe": "Optique",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "cercle",
+                "libelle": "Cercle"
+              },
+              {
+                "valeur": "c2",
+                "libelle": "Continu"
+              },
+              {
+                "valeur": "superellipse",
+                "libelle": "Superellipse"
+              }
+            ],
+            "defaut": "cercle",
+            "attribut": "data-verre-profil",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "optique"
+              ]
+            },
+            "aide": "La coupe du bord : un quart de cercle, une courbure continue, ou une superellipse (le bord plus tendu, le pli plus franc)."
+          },
+          {
+            "cle": "lumiere",
+            "type": "curseur",
+            "libelle": "Lumière",
+            "groupe": "Optique",
+            "min": -180,
+            "max": 180,
+            "pas": 5,
+            "unite": "°",
+            "defaut": -125,
+            "attribut": "data-verre-lumiere",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "optique"
+              ]
+            },
+            "aide": "D'où vient la lumière du reflet de bord : −90° en haut, −125° en haut à gauche."
+          },
+          {
+            "cle": "ressort",
+            "type": "curseur",
+            "libelle": "Ressort ζ",
+            "groupe": "Appui",
+            "min": 0.2,
+            "max": 1,
+            "pas": 0.02,
+            "defaut": 0.42,
+            "attribut": "data-verre-ressort",
+            "si": {
+              "champ": "moteur",
+              "valeurs": [
+                "css"
+              ]
+            },
+            "aide": "Amortissement du retour d'appui : 0,2 rebondit, 1 revient sans dépasser. Fréquence fixe (4 Hz)."
+          }
+        ],
+        "demo": {
+          "racine": "[data-verre-groupe]",
+          "fond": "#0d1020",
+          "sombre": true,
+          "consigne": "Survolez pour le reflet, appuyez puis relâchez pour le ressort. La réfraction se voit sur les traits fins derrière le verre (moteur Chromium) ; ailleurs, le repli est un verre flou.",
+          "html": "<div class=\"scene-verre\" data-verre-groupe=\"clair\">\n  <div class=\"vr-rangee\">\n    <button type=\"button\" class=\"vr-bouton\" data-verre>Acheter</button>\n    <div class=\"vr-onglets\" role=\"tablist\" aria-label=\"Rayons\" data-verre>\n      <button type=\"button\" role=\"tab\" aria-selected=\"true\" onclick=\"for (const t of this.parentNode.children) t.setAttribute('aria-selected', String(t === this))\">Femme</button>\n      <button type=\"button\" role=\"tab\" aria-selected=\"false\" onclick=\"for (const t of this.parentNode.children) t.setAttribute('aria-selected', String(t === this))\">Homme</button>\n      <button type=\"button\" role=\"tab\" aria-selected=\"false\" onclick=\"for (const t of this.parentNode.children) t.setAttribute('aria-selected', String(t === this))\">Enfant</button>\n    </div>\n    <span class=\"vr-badge\" data-verre>Nouveau</span>\n  </div>\n  <article class=\"vr-carte\" data-verre>\n    <h2>Manteau de pluie</h2>\n    <p>Coton ciré, doublure chaude. 240 €</p>\n  </article>\n</div>",
+          "css": ".scene-verre { min-height: 100vh; box-sizing: border-box; display: grid; gap: 40px; align-content: center; justify-items: start; padding: 48px 28px; color: #fff; font: 16px/1.5 \"Archivo Variable\", system-ui, sans-serif;\n  background:\n    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.55) 0 1px, transparent 1px 28px),\n    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.28) 0 1px, transparent 1px 28px),\n    radial-gradient(circle at 18% 22%, #ff5f8d, transparent 42%),\n    radial-gradient(circle at 82% 70%, #35c8ff, transparent 46%),\n    #1b1f3a; }\n.vr-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }\n.vr-bouton { min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }\n.vr-onglets { display: flex; gap: 4px; padding: 4px; border-radius: 999px; }\n.vr-onglets [role=\"tab\"] { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }\n.vr-onglets [aria-selected=\"true\"] { background: rgb(255 255 255 / 0.28); }\n.vr-badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }\n.vr-carte { width: min(360px, 100%); box-sizing: border-box; padding: 22px 24px; border-radius: 28px; }\n.vr-carte h2 { margin: 0 0 4px; font-size: 22px; }\n.vr-carte p { margin: 0; opacity: 0.9; }"
+        }
+      }
+    }
+  ],
+  "coques": {
+    "studioEffet": {
+      "defaut": {
+        "v": 1,
+        "racine": {
+          "type": "decoupe",
+          "id": "corps",
+          "sens": "ligne",
+          "enfants": [
+            {
+              "type": "panneau",
+              "id": "centre"
+            },
+            {
+              "type": "panneau",
+              "id": "inspecteur"
+            }
+          ],
+          "tailles": [
+            null,
+            328
+          ]
+        },
+        "onglets": {
+          "code": "html"
+        },
+        "replies": []
+      },
+      "bornes": {
+        "inspecteur": {
+          "min": 260,
+          "max": 560,
+          "defaut": 328
+        }
+      },
+      "onglets": {
+        "code": [
+          "html",
+          "json"
+        ]
+      }
+    },
+    "createur": {
+      "defaut": {
+        "v": 1,
+        "racine": {
+          "type": "decoupe",
+          "id": "corps",
+          "sens": "ligne",
+          "enfants": [
+            {
+              "type": "decoupe",
+              "id": "gauche",
+              "sens": "colonne",
+              "enfants": [
+                {
+                  "type": "panneau",
+                  "id": "pages"
+                },
+                {
+                  "type": "panneau",
+                  "id": "calques"
+                }
+              ],
+              "tailles": [
+                160,
+                null
+              ]
+            },
+            {
+              "type": "panneau",
+              "id": "apercu"
+            },
+            {
+              "type": "panneau",
+              "id": "inspecteur"
+            }
+          ],
+          "tailles": [
+            272,
+            null,
+            312
+          ]
+        },
+        "onglets": {
+          "vue": "apercu",
+          "gauche": "layers",
+          "inspecteur": "block"
+        },
+        "replies": []
+      },
+      "bornes": {
+        "gauche": {
+          "min": 220,
+          "max": 480,
+          "defaut": 272
+        },
+        "pages": {
+          "min": 72,
+          "max": 480,
+          "defaut": 160
+        },
+        "inspecteur": {
+          "min": 260,
+          "max": 560,
+          "defaut": 312
+        }
+      },
+      "onglets": {
+        "vue": [
+          "gauche",
+          "apercu",
+          "inspecteur"
+        ],
+        "gauche": [
+          "layers",
+          "add"
+        ],
+        "inspecteur": [
+          "block",
+          "page"
+        ]
+      },
+      "etroit": {
+        "seuil": 860,
+        "groupe": "vue",
+        "vues": [
+          {
+            "id": "gauche",
+            "libelle": "Calques",
+            "icone": "calques"
+          },
+          {
+            "id": "apercu",
+            "libelle": "Aperçu",
+            "icone": "bureau"
+          },
+          {
+            "id": "inspecteur",
+            "libelle": "Réglages",
+            "icone": "reglages"
+          }
+        ]
+      }
+    },
+    "vitrine": {
+      "defaut": {
+        "v": 1,
+        "racine": {
+          "type": "decoupe",
+          "id": "corps",
+          "sens": "ligne",
+          "enfants": [
+            {
+              "type": "panneau",
+              "id": "sections"
+            },
+            {
+              "type": "panneau",
+              "id": "apercu"
+            },
+            {
+              "type": "panneau",
+              "id": "inspecteur"
+            }
+          ],
+          "tailles": [
+            300,
+            null,
+            340
+          ]
+        },
+        "onglets": {
+          "vue": "apercu",
+          "inspecteur": "section"
+        },
+        "replies": []
+      },
+      "bornes": {
+        "sections": {
+          "min": 220,
+          "max": 520,
+          "defaut": 300
+        },
+        "inspecteur": {
+          "min": 280,
+          "max": 600,
+          "defaut": 340
+        }
+      },
+      "onglets": {
+        "vue": [
+          "sections",
+          "apercu",
+          "inspecteur"
+        ],
+        "inspecteur": [
+          "section",
+          "style"
+        ]
+      },
+      "etroit": {
+        "seuil": 860,
+        "groupe": "vue",
+        "vues": [
+          {
+            "id": "sections",
+            "libelle": "Sections",
+            "icone": "pages"
+          },
+          {
+            "id": "apercu",
+            "libelle": "Aperçu",
+            "icone": "bureau"
+          },
+          {
+            "id": "inspecteur",
+            "libelle": "Réglages",
+            "icone": "reglages"
+          }
+        ]
+      }
+    },
+    "diapoCreateur": {
+      "defaut": {
+        "v": 1,
+        "racine": {
+          "type": "decoupe",
+          "id": "corps",
+          "sens": "ligne",
+          "enfants": [
+            {
+              "type": "panneau",
+              "id": "diapos"
+            },
+            {
+              "type": "panneau",
+              "id": "apercu"
+            },
+            {
+              "type": "panneau",
+              "id": "inspecteur"
+            }
+          ],
+          "tailles": [
+            200,
+            null,
+            300
+          ]
+        },
+        "onglets": {
+          "vue": "apercu"
+        },
+        "replies": []
+      },
+      "bornes": {
+        "diapos": {
+          "min": 130,
+          "max": 640,
+          "defaut": 200
+        },
+        "inspecteur": {
+          "min": 240,
+          "max": 560,
+          "defaut": 300
+        }
+      },
+      "onglets": {
+        "vue": [
+          "diapos",
+          "apercu",
+          "inspecteur"
+        ]
+      },
+      "etroit": {
+        "seuil": 860,
+        "groupe": "vue",
+        "vues": [
+          {
+            "id": "diapos",
+            "libelle": "Diapos",
+            "icone": "pages"
+          },
+          {
+            "id": "apercu",
+            "libelle": "Aperçu",
+            "icone": "bureau"
+          },
+          {
+            "id": "inspecteur",
+            "libelle": "Réglages",
+            "icone": "reglages"
+          }
+        ]
+      }
+    }
+  }
+}

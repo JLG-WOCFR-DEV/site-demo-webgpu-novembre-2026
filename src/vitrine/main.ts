@@ -25,10 +25,13 @@ import { monterCoque } from "../studio/coque.ts";
 import { SCHEMA_VITRINE } from "../studio/coque-plan.ts";
 import { CLES } from "../registre/stockage.ts";
 import { copier, htmlAutonome, jsonDocument, lienPartage, telecharger } from "./export.ts";
+import { creerFichierDisque } from "../presse/disque.ts";
+import { monterHubStudio } from "../studio/hub.ts";
 import { NOMS_FAMILLES, type DocumentVitrine, type Famille, type Plan, type Section } from "./types.ts";
 import type { Champ, Valeur } from "./schema.ts";
 
 mountPagesNav();
+monterHubStudio(document.querySelector(".ve-titre"), { courant: "vitrine" });
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
 const CLE_SAUVEGARDE = "vitrine:editeur";
@@ -249,6 +252,23 @@ function peindreOutils() {
 }
 $("#ve-annuler").addEventListener("click", () => voyager(-1));
 $("#ve-retablir").addEventListener("click", () => voyager(1));
+const fichierVitrine = creerFichierDisque({
+  description: "Boutique Vitrine",
+  mime: "application/json",
+  extensions: [".json"],
+  telechargerRepli: telecharger,
+});
+function nomFichierVitrine() {
+  return doc.plan.marque.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "vitrine";
+}
+function appliquerImportVitrine(texte: string, nomFichier: string) {
+  const { document: d, rapport } = migrer(texte);
+  selection = d.plan.sections[0]?.id ?? null;
+  appliquer(d, "tout");
+  const n = rapport.corrections.length + rapport.ecartees.length;
+  bulle(`« ${nomFichier} » importé${rapport.depuisVersion === 1 ? " (converti depuis la v1)" : ""}${n ? `, ${n} correction${n > 1 ? "s" : ""}` : ""}.`);
+  if (n) console.info("[vitrine] import :", rapport);
+}
 addEventListener("keydown", (ev) => {
   const t = ev.target as HTMLElement;
   if (t.matches("input[type=text], input[type=search], textarea, [contenteditable]")) return;
@@ -258,6 +278,18 @@ addEventListener("keydown", (ev) => {
   } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") {
     ev.preventDefault();
     voyager(1);
+  } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
+    ev.preventDefault();
+    if (fichierVitrine.estLie()) {
+      void fichierVitrine
+        .enregistrer(jsonDocument(doc), { nomParDefaut: `${nomFichierVitrine()}.vitrine.json` })
+        .then((res) => {
+          if (res.mode === "disque") bulle(`Enregistré sur disque : ${res.nom}.`);
+        })
+        .catch(() => bulle("Enregistrement sur disque refusé."));
+    } else {
+      bulle("Plan sauvegardé dans ce navigateur — Exporter pour créer un fichier.");
+    }
   }
 });
 
@@ -290,10 +322,16 @@ menuExport.addEventListener("click", async (ev) => {
       telecharger(`${nom}.html`, await htmlAutonome(doc, { polices: iframe.contentDocument ?? document }), "text/html");
       bulle(`${nom}.html téléchargé.`);
       break;
-    case "json":
-      telecharger(`${nom}.vitrine.json`, jsonDocument(doc), "application/json");
-      bulle(`${nom}.vitrine.json téléchargé.`);
+    case "json": {
+      try {
+        const res = await fichierVitrine.enregistrer(jsonDocument(doc), { nomParDefaut: `${nom}.vitrine.json`, forcerDialogue: true });
+        if (res.mode === "disque") bulle(`« ${res.nom} » enregistré sur disque.`);
+        else if (res.mode === "repli") bulle(`${nom}.vitrine.json téléchargé.`);
+      } catch {
+        bulle("Enregistrement sur disque refusé.");
+      }
       break;
+    }
     case "lien": {
       const l = lienPartage(doc);
       history.replaceState(null, "", l);
@@ -303,18 +341,25 @@ menuExport.addEventListener("click", async (ev) => {
   }
 });
 const fichier = $<HTMLInputElement>("#ve-fichier");
-$("#ve-importer").addEventListener("click", () => fichier.click());
+$("#ve-importer").addEventListener("click", async () => {
+  if (fichierVitrine.disponible) {
+    try {
+      const ouvert = await fichierVitrine.ouvrir();
+      if (ouvert) appliquerImportVitrine(ouvert.texte, ouvert.nom);
+    } catch (err) {
+      bulle(`Import impossible : ${(err as Error).message}`);
+    }
+    return;
+  }
+  fichier.click();
+});
 fichier.addEventListener("change", async () => {
   const f = fichier.files?.[0];
   fichier.value = "";
   if (!f) return;
   try {
-    const { document: d, rapport } = migrer(await f.text());
-    selection = d.plan.sections[0]?.id ?? null;
-    appliquer(d, "tout");
-    const n = rapport.corrections.length + rapport.ecartees.length;
-    bulle(`« ${f.name} » importé${rapport.depuisVersion === 1 ? " (converti depuis la v1)" : ""}${n ? `, ${n} correction${n > 1 ? "s" : ""}` : ""}.`);
-    if (n) console.info("[vitrine] import :", rapport);
+    fichierVitrine.delier();
+    appliquerImportVitrine(await f.text(), f.name);
   } catch (err) {
     bulle(`Import impossible : ${(err as Error).message}`);
   }

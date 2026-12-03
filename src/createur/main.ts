@@ -17,9 +17,14 @@ import { ecouterPalette } from "../nav/declencheur.ts";
 import { monterCoque } from "../studio/coque.ts";
 import { SCHEMA_CREATEUR } from "../studio/coque-plan.ts";
 import { CLES } from "../registre/stockage.ts";
+import { creerFichierDisque } from "../presse/disque.ts";
+import { monterHubStudio } from "../studio/hub.ts";
 
 // Ctrl+K / ⌘K : la palette de commandes (src/nav/), chargée à la demande — pas dans un cadre d'aperçu.
-if (window.top === window) ecouterPalette({ base: "./" });
+if (window.top === window) {
+  ecouterPalette({ base: "./" });
+  monterHubStudio(document.querySelector(".cr-logo"), { courant: "createur" });
+}
 
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
 const $$ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => [...r.querySelectorAll<T>(s)];
@@ -976,6 +981,21 @@ function download(name: string, text: string, type: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+const fichierProjet = creerFichierDisque({
+  description: "Projet Presse",
+  mime: "application/json",
+  extensions: [".json"],
+  telechargerRepli: download,
+});
+function appliquerProjetImporte(texte: string, nomFichier?: string) {
+  const next = lireProjet(texte);
+  ui.page = next.pages[0]!.id;
+  selected = "";
+  saveUi();
+  change((s) => Object.assign(s, next));
+  dialogs.export?.close();
+  toast(`« ${next.name} » ${nomFichier ? `ouvert (${nomFichier})` : "importé"} — ${next.pages.length} page(s)`);
+}
 $("[data-cr-dialog=export]").addEventListener("click", async (e) => {
   const x = (e.target as HTMLElement).closest<HTMLElement>("[data-cr-x]")?.dataset.crX;
   if (x === "zip") {
@@ -1015,7 +1035,14 @@ $("[data-cr-dialog=export]").addEventListener("click", async (e) => {
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
   }
-  else if (x === "json") download(`${slugName()}.presse.json`, JSON.stringify(site, null, 2), "application/json");
+  else if (x === "json") {
+    try {
+      const res = await fichierProjet.enregistrer(JSON.stringify(site, null, 2), { nomParDefaut: `${slugName()}.presse.json`, forcerDialogue: true });
+      if (res.mode === "disque") toast(`Enregistré sur disque : ${res.nom}`);
+    } catch {
+      toast("Enregistrement sur disque refusé");
+    }
+  }
   else if (x === "copy") {
     try {
       await navigator.clipboard.writeText(compileSite(site, doc()));
@@ -1025,17 +1052,24 @@ $("[data-cr-dialog=export]").addEventListener("click", async (e) => {
     }
   }
 });
-$<HTMLInputElement>("[data-cr-import]").addEventListener("change", async (e) => {
+const inputImport = $<HTMLInputElement>("[data-cr-import]");
+inputImport.closest("label")?.addEventListener("click", async (e) => {
+  if (!fichierProjet.disponible) return;
+  e.preventDefault();
+  try {
+    const ouvert = await fichierProjet.ouvrir();
+    if (!ouvert) return;
+    appliquerProjetImporte(ouvert.texte, ouvert.nom);
+  } catch {
+    toast("Ce fichier n'est pas un projet du Créateur");
+  }
+});
+inputImport.addEventListener("change", async (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
   try {
-    const next = lireProjet(await f.text());
-    ui.page = next.pages[0]!.id;
-    selected = "";
-    saveUi();
-    change((s) => Object.assign(s, next));
-    dialogs.export?.close();
-    toast(`« ${next.name} » importé — ${next.pages.length} page(s)`);
+    fichierProjet.delier();
+    appliquerProjetImporte(await f.text());
   } catch {
     toast("Ce fichier n'est pas un projet du Créateur");
   }
@@ -1063,7 +1097,17 @@ function key(e: KeyboardEvent) {
     dialogPops.export?.ouvrir(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   } else if (meta && e.key.toLowerCase() === "s") {
     e.preventDefault();
-    toast(sauvegarder() ? "Enregistré dans ce navigateur — Exporter pour en faire un fichier" : messageEchecSauvegarde);
+    const okLocal = sauvegarder();
+    if (fichierProjet.estLie()) {
+      void fichierProjet
+        .enregistrer(JSON.stringify(site, null, 2), { nomParDefaut: `${slugName()}.presse.json` })
+        .then((res) => {
+          if (res.mode === "disque") toast(`Enregistré sur disque : ${res.nom}`);
+        })
+        .catch(() => toast("Échec de l'enregistrement sur disque"));
+    } else {
+      toast(okLocal ? "Enregistré dans ce navigateur — Exporter pour en faire un fichier" : messageEchecSauvegarde);
+    }
   } else if (inField) return;
   else if ((e.key === "Delete" || e.key === "Backspace") && selected) {
     e.preventDefault();

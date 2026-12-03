@@ -23,6 +23,8 @@ import { moveStep, planSteps, stepMark } from "../presse/diapo-etapes.ts";
 import { zipBytes } from "../createur/zip.ts";
 import { COLORS, STYLES, STYLE_CLASSES, bakeSavedEdits, saveRunning, savedSettings, styleSheet } from "../presse/diapo-editeur.ts";
 import { SLIDE_TRANSITIONS } from "../gpu/slide-transition.ts";
+import { creerFichierDisque } from "../presse/disque.ts";
+import { monterHubStudio } from "../studio/hub.ts";
 import { TRANSITIONS } from "../state.ts";
 import { PRESETS } from "../presse/timeline.ts";
 import { monterExport } from "./exporter.ts";
@@ -1500,6 +1502,15 @@ addEventListener("keydown", (e) => {
   if ((e.target as Element).closest("input, textarea, select")) return;
   if (e.key === "Escape" && sorter) return void setSorter(false);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") (e.preventDefault(), e.shiftKey ? restore(redo, undo) : restore(undo, redo));
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    if (fichierDiapo.estLie()) void exportHtml();
+  }
+});
+const fichierDiapo = creerFichierDisque({
+  description: "Diaporama Presse",
+  mime: "text/html",
+  extensions: [".html"],
 });
 $<HTMLSelectElement>("[data-dc-doc]").addEventListener("change", (e) => (location.search = `?doc=${(e.target as HTMLSelectElement).value}`));
 
@@ -1528,6 +1539,18 @@ async function exportHtml() {
   // Les images importées encore utilisées partent avec la page, à leur place (public/conference/…).
   const used = new Set([...root.querySelectorAll("img[src], video[src]")].map((e) => (e.getAttribute("src") ?? "").replace(/^\.\//, "")));
   const files = (await listFiles(PATH)).filter((f) => used.has(f.path));
+  if (!files.length) {
+    try {
+      const res = await fichierDiapo.enregistrer(html, { nomParDefaut: file });
+      if (res.mode === "disque") {
+        const s = $("[data-dc-saved]");
+        if (s) s.textContent = `Enregistré : ${res.nom}`;
+      }
+      return;
+    } catch {
+      /* repli sur le téléchargement classique */
+    }
+  }
   let blob = new Blob([html], { type: "text/html" });
   let name = file;
   if (files.length) {
@@ -1544,6 +1567,7 @@ async function exportHtml() {
 
 /* ── Barre : les groupes secondaires (data-dc-fold, du premier replié au dernier) passent dans le menu « plus » ── */
 const bar = $(".dc-bar");
+monterHubStudio(document.querySelector(".dc-logo"), { courant: "diapo-createur" });
 const moreMenu = $("#dc-more-menu");
 const foldable = [...document.querySelectorAll<HTMLElement>("[data-dc-fold]")].sort((a, b) => Number(a.dataset.dcFold) - Number(b.dataset.dcFold));
 const homes = new Map(
