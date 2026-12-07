@@ -55,6 +55,10 @@ test("taxonomie : quatre pôles et trois types de projets dans le Studio", () =>
   for (const n of ["Logos", "Variations", "Courbes", "Studio d'effet"]) {
     assert.ok(studio.sections[1]!.entrees.some((e) => e.nom === n));
   }
+  const sites = t.find((g) => g.id === "sites")!;
+  assert.deepEqual(sites.sections.map((s) => s.nom), ["Explorer", "Boutiques", "Récits et 3D", "Diaporamas"]);
+  const labo = t.find((g) => g.id === "laboratoire")!;
+  assert.deepEqual(labo.sections.map((s) => s.nom), ["Simulations GPU", "Guides et bancs"]);
 });
 
 test("taxonomie : les effets sont DÉRIVÉS du registre (chaque manifeste une fois, dans sa catégorie)", () => {

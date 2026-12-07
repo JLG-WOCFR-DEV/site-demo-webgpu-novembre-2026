@@ -26,15 +26,15 @@ var s = () => {
 	try {
 		sessionStorage.setItem(a, JSON.stringify(o));
 	} catch {}
-}, c = {}, l = (e) => e < 1e6 ? `${Math.max(1, Math.round(e / 1e3))} Ko` : `${(e / 1e6).toFixed(1).replace(".", ",")} Mo`, u = () => {}, ee = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 7.5a3 3 0 0 1 6 0\"/><rect x=\"7\" y=\"7.5\" width=\"10\" height=\"11\" rx=\"5\"/><path d=\"M12 11v7.5M3.5 10.5 7 12M20.5 10.5 17 12M3.5 18 7 16.5M20.5 18 17 16.5M4 14h3M17 14h3\"/></svg>", te = "\n.dbg-btn {\n  display: inline-grid;\n  place-items: center;\n  width: 36px;\n  height: 36px;\n  padding: 0;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: transparent;\n  color: inherit;\n  cursor: pointer;\n}\n.dbg-btn[aria-pressed=\"true\"] { background: #c8321c; border-color: #c8321c; color: #fff; }\n.dbg-btn:focus-visible { outline: 2px solid #c8321c; outline-offset: 2px; }\n.dbg-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  min-height: 36px;\n  background: rgba(22, 17, 13, 0.72);\n  color: #efe6d2;\n  backdrop-filter: blur(6px);\n}\n.dbg-pop {\n  inset: auto;\n  margin: 0;\n  padding: 14px 16px 16px;\n  width: min(320px, calc(100vw - 24px));\n  border: 1px solid currentColor;\n  border-radius: 6px;\n  background: var(--paper, #f6f1e4);\n  color: var(--ink, #16110d);\n  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.18);\n  font: 14px/1.4 system-ui, sans-serif;\n}\n.dbg-pop h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }\n.dbg-pop fieldset { margin: 0 0 12px; padding: 0; border: 0; display: grid; gap: 6px; }\n.dbg-pop legend { margin-bottom: 4px; font-size: 12px; opacity: 0.7; }\n.dbg-pop label { display: flex; align-items: center; gap: 8px; min-height: 28px; }\n.dbg-pop input[type=\"checkbox\"] { width: 18px; height: 18px; accent-color: #c8321c; }\n.dbg-pop .dbg-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }\n.dbg-pop .dbg-field { display: grid; gap: 4px; font-size: 12px; }\n.dbg-pop select, .dbg-pop .dbg-go, .dbg-pop .dbg-link {\n  min-height: 36px; padding: 0 10px; border: 1px solid currentColor; border-radius: 4px;\n  background: transparent; color: inherit; font: inherit;\n}\n.dbg-pop .dbg-go, .dbg-pop .dbg-link { cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }\n.dbg-pop [hidden] { display: none !important; }\n.dbg-pop { color-scheme: light; }\n.dbg-pop .dbg-note { margin: 8px 0 0; font-size: 12px; opacity: 0.75; }\n.dbg-pop [aria-disabled=\"true\"] { opacity: 0.45; }\n.dbg-grid {\n  position: fixed; inset: 0; z-index: 40; pointer-events: none;\n}\n.dbg-grid .dbg-cols {\n  position: absolute; inset: 0; display: grid;\n  grid-template-columns: repeat(12, minmax(0, 1fr));\n  column-gap: var(--col-gap, 24px);\n  padding: 0 var(--gutter-r, 16px) 0 var(--gutter, 16px);\n}\n.dbg-grid .dbg-cols i { background: rgba(235, 51, 51, 0.08); border-inline: 1px solid rgba(235, 51, 51, 0.45); }\n.dbg-grid .dbg-rows {\n  position: absolute; inset: 0;\n  background: repeating-linear-gradient(to bottom, rgba(26, 115, 230, 0.3) 0 1px, transparent 1px 8px);\n}\n.dbg-grid .dbg-ctr::before, .dbg-grid .dbg-ctr::after {\n  content: \"\"; position: absolute; background: rgba(0, 158, 140, 0.85);\n}\n.dbg-grid .dbg-ctr::before { left: 50%; top: 0; bottom: 0; width: 1px; }\n.dbg-grid .dbg-ctr::after { top: 50%; left: 0; right: 0; height: 1px; }\n", d = null, f = [], p = null, m = () => {
+}, c = {}, l = (e) => e < 1e6 ? `${Math.max(1, Math.round(e / 1e3))} Ko` : `${(e / 1e6).toFixed(1).replace(".", ",")} Mo`, u = () => {}, ee = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 7.5a3 3 0 0 1 6 0\"/><rect x=\"7\" y=\"7.5\" width=\"10\" height=\"11\" rx=\"5\"/><path d=\"M12 11v7.5M3.5 10.5 7 12M20.5 10.5 17 12M3.5 18 7 16.5M20.5 18 17 16.5M4 14h3M17 14h3\"/></svg>", te = "\n.dbg-btn {\n  display: inline-grid;\n  place-items: center;\n  width: 36px;\n  height: 36px;\n  padding: 0;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: transparent;\n  color: inherit;\n  cursor: pointer;\n}\n.dbg-btn[aria-pressed=\"true\"] { background: #c8321c; border-color: #c8321c; color: #fff; }\n.dbg-btn:focus-visible { outline: 2px solid #c8321c; outline-offset: 2px; }\n.dbg-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  min-height: 36px;\n  background: rgba(22, 17, 13, 0.72);\n  color: #efe6d2;\n  backdrop-filter: blur(6px);\n}\n.dbg-pop {\n  inset: auto;\n  margin: 0;\n  padding: 14px 16px 16px;\n  width: min(320px, calc(100vw - 24px));\n  border: 1px solid currentColor;\n  border-radius: 6px;\n  background: var(--paper, #f6f1e4);\n  color: var(--ink, #16110d);\n  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.18);\n  font: 14px/1.4 system-ui, sans-serif;\n}\n.dbg-pop h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }\n.dbg-pop fieldset { margin: 0 0 12px; padding: 0; border: 0; display: grid; gap: 6px; }\n.dbg-pop legend { margin-bottom: 4px; font-size: 12px; opacity: 0.7; }\n.dbg-pop label { display: flex; align-items: center; gap: 8px; min-height: 28px; }\n.dbg-pop input[type=\"checkbox\"] { width: 18px; height: 18px; accent-color: #c8321c; }\n.dbg-pop .dbg-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }\n.dbg-pop .dbg-field { display: grid; gap: 4px; font-size: 12px; }\n.dbg-pop select, .dbg-pop .dbg-go, .dbg-pop .dbg-link {\n  min-height: 36px; padding: 0 10px; border: 1px solid currentColor; border-radius: 4px;\n  background: transparent; color: inherit; font: inherit;\n}\n.dbg-pop .dbg-go, .dbg-pop .dbg-link { cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }\n.dbg-pop [hidden] { display: none !important; }\n.dbg-pop { color-scheme: light; }\n.dbg-pop .dbg-note { margin: 8px 0 0; font-size: 12px; opacity: 0.75; }\n.dbg-pop [aria-disabled=\"true\"] { opacity: 0.45; }\n.dbg-grid {\n  position: fixed; inset: 0; z-index: 40; pointer-events: none;\n}\n.dbg-grid .dbg-cols {\n  position: absolute; inset: 0; display: grid;\n  grid-template-columns: repeat(12, minmax(0, 1fr));\n  column-gap: var(--col-gap, 24px);\n  padding: 0 var(--gutter-r, 16px) 0 var(--gutter, 16px);\n}\n.dbg-grid .dbg-cols i { background: rgba(235, 51, 51, 0.08); border-inline: 1px solid rgba(235, 51, 51, 0.45); }\n.dbg-grid .dbg-rows {\n  position: absolute; inset: 0;\n  background: repeating-linear-gradient(to bottom, rgba(26, 115, 230, 0.3) 0 1px, transparent 1px 8px);\n}\n.dbg-grid .dbg-ctr::before, .dbg-grid .dbg-ctr::after {\n  content: \"\"; position: absolute; background: rgba(0, 158, 140, 0.85);\n}\n.dbg-grid .dbg-ctr::before { left: 50%; top: 0; bottom: 0; width: 1px; }\n.dbg-grid .dbg-ctr::after { top: 50%; left: 0; right: 0; height: 1px; }\n", d = null, f = [], p = null, ne = () => {
 	if (!d) return;
 	let e = (p && p.isConnected && p.getBoundingClientRect().width ? p : f[0])?.getBoundingClientRect();
 	e && (d.style.left = `${Math.max(8, Math.min(e.left, innerWidth - d.offsetWidth - 8))}px`, d.style.top = `${Math.max(8, Math.min(e.bottom + 8, innerHeight - d.offsetHeight - 8))}px`);
 };
-function h(e) {
-	d && (p = e ?? null, d.matches(":popover-open") ? m() : d.showPopover());
+function m(e) {
+	d && (p = e ?? null, d.matches(":popover-open") ? ne() : d.showPopover());
 }
-function g(e) {
+function h(e) {
 	if (d) return;
 	let t = document.createElement("style");
 	t.textContent = te, document.head.append(t);
@@ -51,58 +51,58 @@ function g(e) {
 		t && new ResizeObserver(e).observe(t), addEventListener("resize", e);
 	}
 	f.push(n), d = document.createElement("section"), d.id = "dbg-pop", d.className = "dbg-pop", d.setAttribute("popover", ""), d.setAttribute("aria-label", "Débogage"), d.innerHTML = "\n    <h2>Débogage</h2>\n    <fieldset>\n      <legend>Rendu</legend>\n      <label data-dbg-wirelabel><input type=\"checkbox\" data-dbg=\"wire\" /> Fil de fer : ce que reçoit le GPU</label>\n    </fieldset>\n    <fieldset>\n      <legend>Mouvement</legend>\n      <div class=\"dbg-row\" role=\"radiogroup\" aria-label=\"Intensité du mouvement\">\n        <label><input type=\"radio\" name=\"dbg-motion\" value=\"sobre\" /> Sobre</label>\n        <label><input type=\"radio\" name=\"dbg-motion\" value=\"normal\" /> Normal</label>\n        <label><input type=\"radio\" name=\"dbg-motion\" value=\"expressif\" /> Expressif</label>\n      </div>\n    </fieldset>\n    <fieldset>\n      <legend>Grille</legend>\n      <label><input type=\"checkbox\" data-dbg=\"col\" /> Colonnes (12)</label>\n      <label><input type=\"checkbox\" data-dbg=\"row\" /> Rangées (8 px)</label>\n      <label><input type=\"checkbox\" data-dbg=\"ctr\" /> Centre</label>\n    </fieldset>\n    <fieldset>\n      <legend>Capture vidéo</legend>\n      <div class=\"dbg-row\">\n        <label class=\"dbg-field\">Durée <select data-dbg-sec><option value=\"3\">3 s</option><option value=\"6\" selected>6 s</option><option value=\"10\">10 s</option></select></label>\n        <label class=\"dbg-field\">Images/s <select data-dbg-fps><option value=\"30\">30</option><option value=\"60\" selected>60</option></select></label>\n        <button type=\"button\" class=\"dbg-go\" data-dbg-go>Enregistrer</button>\n        <button type=\"button\" class=\"dbg-go\" data-dbg-png>Image PNG</button>\n      </div>\n      <p class=\"dbg-note\" data-dbg-status aria-live=\"polite\"></p>\n      <a class=\"dbg-link\" data-dbg-link hidden>Télécharger la vidéo</a>\n    </fieldset>", document.body.append(d), n.setAttribute("popovertarget", d.id), n.setAttribute("aria-controls", d.id), n.addEventListener("pointerdown", () => p = n), n.addEventListener("keydown", () => p = n), d.addEventListener("toggle", (e) => {
-		e.newState === "open" && m();
+		e.newState === "open" && ne();
 	});
 	let a = document.createElement("div");
 	a.className = "dbg-grid", a.setAttribute("aria-hidden", "true"), a.innerHTML = `<div class="dbg-cols">${"<i></i>".repeat(12)}</div><div class="dbg-rows"></div><div class="dbg-ctr"></div>`, a.hidden = !0, document.body.append(a);
-	let h = a.querySelector(".dbg-cols"), g = a.querySelector(".dbg-rows"), _ = a.querySelector(".dbg-ctr");
-	addEventListener("scroll", () => g.style.backgroundPosition = `0 ${-(scrollY % 8)}px`, { passive: !0 });
-	let v = [...d.querySelectorAll("[data-dbg]")];
+	let m = a.querySelector(".dbg-cols"), h = a.querySelector(".dbg-rows"), g = a.querySelector(".dbg-ctr");
+	addEventListener("scroll", () => h.style.backgroundPosition = `0 ${-(scrollY % 8)}px`, { passive: !0 });
+	let _ = [...d.querySelectorAll("[data-dbg]")];
 	for (let e of d.querySelectorAll("input[name='dbg-motion']")) e.checked = e.value === r(), e.addEventListener("change", () => e.checked && i(e.value));
-	let y = d.querySelector("[data-dbg-status]"), b = d.querySelector("[data-dbg-link]"), x = d.querySelector("[data-dbg-go]"), S = d.querySelector("[data-dbg-wirelabel]"), C = d.querySelector("[data-dbg-png]"), w = "";
-	C.addEventListener("click", () => {
-		c.snapshot && (y.dataset.idle = "0", y.textContent = "Instantané…", c.snapshot((e) => {
-			e ? (w && URL.revokeObjectURL(w), w = URL.createObjectURL(e), b.href = w, b.download = `${c.fileName?.() ?? document.title.replace(/[^\w-]+/g, "-").toLowerCase()}.png`, b.textContent = "Télécharger l'image", b.hidden = !1, y.textContent = `Image PNG, ${l(e.size)}, à la taille réelle de l'écran.`) : y.textContent = "Instantané impossible.";
+	let v = d.querySelector("[data-dbg-status]"), y = d.querySelector("[data-dbg-link]"), b = d.querySelector("[data-dbg-go]"), x = d.querySelector("[data-dbg-wirelabel]"), S = d.querySelector("[data-dbg-png]"), C = "";
+	S.addEventListener("click", () => {
+		c.snapshot && (v.dataset.idle = "0", v.textContent = "Instantané…", c.snapshot((e) => {
+			e ? (C && URL.revokeObjectURL(C), C = URL.createObjectURL(e), y.href = C, y.download = `${c.fileName?.() ?? document.title.replace(/[^\w-]+/g, "-").toLowerCase()}.png`, y.textContent = "Télécharger l'image", y.hidden = !1, v.textContent = `Image PNG, ${l(e.size)}, à la taille réelle de l'écran.`) : v.textContent = "Instantané impossible.";
 		}));
 	}), u = () => {
-		for (let e of v) e.checked = o[e.dataset.dbg];
-		C.hidden = !c.snapshot;
-		let e = v.find((e) => e.dataset.dbg === "wire");
-		e.disabled = !c.wire, c.wire || (e.checked = !1), S.setAttribute("aria-disabled", String(!c.wire)), S.title = c.wire ? "" : "Indisponible sur cette page : son rendu n'est pas fait de plans.", c.wire?.(o.wire);
+		for (let e of _) e.checked = o[e.dataset.dbg];
+		S.hidden = !c.snapshot;
+		let e = _.find((e) => e.dataset.dbg === "wire");
+		e.disabled = !c.wire, c.wire || (e.checked = !1), x.setAttribute("aria-disabled", String(!c.wire)), x.title = c.wire ? "" : "Indisponible sur cette page : son rendu n'est pas fait de plans.", c.wire?.(o.wire);
 		let t = {
 			col: o.col,
 			row: o.row,
 			ctr: o.ctr
 		}, n = c.grid?.(t) ?? !1, r = t.col || t.row || t.ctr;
-		a.hidden = n || !r, h.hidden = !t.col, g.hidden = !t.row, _.hidden = !t.ctr;
+		a.hidden = n || !r, m.hidden = !t.col, h.hidden = !t.row, g.hidden = !t.ctr;
 		let i = o.wire || r;
 		for (let e of f) e.setAttribute("aria-pressed", String(i));
-		y.textContent && y.dataset.idle !== "1" || (y.dataset.idle = "1", y.textContent = c.record ? "À pas fixe : la vidéo est fluide même si l'écran ne l'est pas. Seul le rendu du GPU est filmé." : "En temps réel, depuis le canvas de la page. Seul le rendu du GPU est filmé.");
+		v.textContent && v.dataset.idle !== "1" || (v.dataset.idle = "1", v.textContent = c.record ? "À pas fixe : la vidéo est fluide même si l'écran ne l'est pas. Seul le rendu du GPU est filmé." : "En temps réel, depuis le canvas de la page. Seul le rendu du GPU est filmé.");
 	};
-	for (let e of v) e.addEventListener("change", () => {
+	for (let e of _) e.addEventListener("change", () => {
 		o[e.dataset.dbg] = e.checked, s(), u();
 	});
-	let T = null, E = !1, D = (e, t, n = "") => {
-		E = !1, T = null, x.textContent = "Enregistrer", y.dataset.idle = "0", e ? (w = URL.createObjectURL(e), b.href = w, b.download = `${c.fileName?.() ?? document.title.replace(/[^\w-]+/g, "-").toLowerCase()}.webm`, b.textContent = "Télécharger la vidéo", b.hidden = !1, y.textContent = `${l(e.size)}${n}.`) : y.textContent = `Capture impossible : ${t ?? "erreur inconnue"}.`;
+	let w = null, T = !1, E = (e, t, n = "") => {
+		T = !1, w = null, b.textContent = "Enregistrer", v.dataset.idle = "0", e ? (C = URL.createObjectURL(e), y.href = C, y.download = `${c.fileName?.() ?? document.title.replace(/[^\w-]+/g, "-").toLowerCase()}.webm`, y.textContent = "Télécharger la vidéo", y.hidden = !1, v.textContent = `${l(e.size)}${n}.`) : v.textContent = `Capture impossible : ${t ?? "erreur inconnue"}.`;
 	};
-	x.addEventListener("click", () => {
-		if (E) {
-			T ? T() : c.stopRecord?.();
+	b.addEventListener("click", () => {
+		if (T) {
+			w ? w() : c.stopRecord?.();
 			return;
 		}
 		let e = Number(d.querySelector("[data-dbg-sec]").value), t = Number(d.querySelector("[data-dbg-fps]").value);
-		if (b.hidden = !0, w && URL.revokeObjectURL(w), E = !0, x.textContent = "Arrêter", y.dataset.idle = "0", c.record) {
+		if (y.hidden = !0, C && URL.revokeObjectURL(C), T = !0, b.textContent = "Arrêter", v.dataset.idle = "0", c.record) {
 			c.record({
 				fps: t,
 				seconds: e,
-				onProgress: (e, t) => y.textContent = `Image ${e} / ${t}`,
-				onDone: (n, r) => D(n, r, `, ${e} s à ${t} images/s, à pas fixe`)
-			}) || D(null, "une capture est déjà en cours");
+				onProgress: (e, t) => v.textContent = `Image ${e} / ${t}`,
+				onDone: (n, r) => E(n, r, `, ${e} s à ${t} images/s, à pas fixe`)
+			}) || E(null, "une capture est déjà en cours");
 			return;
 		}
 		let n = document.querySelector("canvas");
 		if (!n || typeof MediaRecorder > "u") {
-			D(null, "pas de canvas ou pas de MediaRecorder");
+			E(null, "pas de canvas ou pas de MediaRecorder");
 			return;
 		}
 		let r = n.captureStream(t), i = [
@@ -114,63 +114,63 @@ function g(e) {
 			videoBitsPerSecond: 12e6
 		}), o = [];
 		a.ondataavailable = (e) => e.data.size && o.push(e.data), a.onstop = () => {
-			r.getTracks().forEach((e) => e.stop()), D(o.length ? new Blob(o, { type: "video/webm" }) : null, "aucune image", `, ${e} s en temps réel`);
+			r.getTracks().forEach((e) => e.stop()), E(o.length ? new Blob(o, { type: "video/webm" }) : null, "aucune image", `, ${e} s en temps réel`);
 		};
 		let s = performance.now(), l = setInterval(() => {
 			let t = (performance.now() - s) / 1e3;
-			y.textContent = `Enregistrement… ${t.toFixed(1)} / ${e} s`, t >= e && a.state === "recording" && a.stop();
+			v.textContent = `Enregistrement… ${t.toFixed(1)} / ${e} s`, t >= e && a.state === "recording" && a.stop();
 		}, 200);
-		T = () => a.state === "recording" && a.stop(), a.addEventListener("stop", () => clearInterval(l)), a.start(250);
+		w = () => a.state === "recording" && a.stop(), a.addEventListener("stop", () => clearInterval(l)), a.start(250);
 	}), u();
 }
 // src/presse/presentation.ts
-var _ = () => window.__presseMotion, v = "presse-presentation", y = "presse-presentation-arrivee", b = () => document.documentElement.classList.contains("presse-presentation"), x = () => {
+var g = () => window.__presseMotion, _ = "presse-presentation", v = "presse-presentation-arrivee", y = () => document.documentElement.classList.contains("presse-presentation"), b = () => {
 	try {
 		return localStorage.getItem("presse-animations") === "toujours";
 	} catch {
 		return !1;
 	}
 };
-function S(e) {
+function x(e) {
 	try {
-		sessionStorage.setItem(v, e ? "1" : "");
+		sessionStorage.setItem(_, e ? "1" : "");
 	} catch {}
-	document.documentElement.classList.toggle("presse-presentation", e), _()?.set(e || x(), !1), e && E();
+	document.documentElement.classList.toggle("presse-presentation", e), g()?.set(e || b(), !1), e && T();
 }
-var C = "\nhtml.presse-presentation .dbg-btn,\nhtml.presse-presentation .pages-debug,\nhtml.presse-presentation .bar .status { display: none !important; }\n.pages-settings { display: grid; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(127, 127, 127, 0.5); }\n.pages-switch {\n  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 44px;\n  padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;\n}\n.pages-switch:hover, .pages-switch:focus-visible { background: rgba(127, 127, 127, 0.14); }\n.pages-switch .pages-text { grid-column: 1; }\n.pages-switch-state {\n  grid-column: 2; grid-row: 1 / span 2; min-width: 4.6em; padding: 4px 8px; border: 1px solid currentColor; border-radius: 99px;\n  font: 500 11px/1 var(--f-mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; text-align: center;\n}\n.pages-switch[aria-pressed=\"true\"] .pages-switch-state { background: currentColor; }\n.pages-switch[aria-pressed=\"true\"] .pages-switch-state span { filter: invert(1); }\n.presse-hint {\n  position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0;\n  padding: 10px 16px; border-radius: 99px; background: rgba(22, 17, 13, 0.92); color: #efe6d2;\n  font: 500 13px/1.2 var(--f-mono, ui-monospace, monospace); letter-spacing: 0.04em; pointer-events: none;\n  transition: opacity 0.6s, translate 0.6s;\n}\n.presse-hint[data-out] { opacity: 0; translate: -50% 12px; }\n", w = null;
-function T(e) {
-	w?.remove();
+var S = "\nhtml.presse-presentation .dbg-btn,\nhtml.presse-presentation .pages-debug,\nhtml.presse-presentation .bar .status { display: none !important; }\n.pages-settings { display: grid; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(127, 127, 127, 0.5); }\n.pages-switch {\n  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 44px;\n  padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;\n}\n.pages-switch:hover, .pages-switch:focus-visible { background: rgba(127, 127, 127, 0.14); }\n.pages-switch .pages-text { grid-column: 1; }\n.pages-switch-state {\n  grid-column: 2; grid-row: 1 / span 2; min-width: 4.6em; padding: 4px 8px; border: 1px solid currentColor; border-radius: 99px;\n  font: 500 11px/1 var(--f-mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; text-align: center;\n}\n.pages-switch[aria-pressed=\"true\"] .pages-switch-state { background: currentColor; }\n.pages-switch[aria-pressed=\"true\"] .pages-switch-state span { filter: invert(1); }\n.presse-hint {\n  position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0;\n  padding: 10px 16px; border-radius: 99px; background: rgba(22, 17, 13, 0.92); color: #efe6d2;\n  font: 500 13px/1.2 var(--f-mono, ui-monospace, monospace); letter-spacing: 0.04em; pointer-events: none;\n  transition: opacity 0.6s, translate 0.6s;\n}\n.presse-hint[data-out] { opacity: 0; translate: -50% 12px; }\n", C = null;
+function w(e) {
+	C?.remove();
 	let t = document.createElement("p");
-	t.className = "presse-hint", t.setAttribute("role", "status"), t.textContent = e, document.body.append(t), w = t, setTimeout(() => t.setAttribute("data-out", ""), 3200), setTimeout(() => t.remove(), 4e3);
+	t.className = "presse-hint", t.setAttribute("role", "status"), t.textContent = e, document.body.append(t), C = t, setTimeout(() => t.setAttribute("data-out", ""), 3200), setTimeout(() => t.remove(), 4e3);
 }
-var E = () => T("Présentation · Page suiv. / → avance · Maj + → démo suivante · F plein écran · Maj + Échap quitte");
-function D() {
+var T = () => w("Présentation · Page suiv. / → avance · Maj + → démo suivante · F plein écran · Maj + Échap quitte");
+function E() {
 	if (document.fullscreenElement) {
 		document.exitFullscreen().catch(() => {});
 		return;
 	}
 	let e = document.documentElement;
-	!document.fullscreenEnabled || !e.requestFullscreen ? T("Plein écran indisponible ici : ouvrez la page dans son propre onglet (ou ⌃⌘F)") : e.requestFullscreen().catch(() => T("Plein écran refusé par le navigateur : essayez ⌃⌘F (Mac) ou F11"));
+	!document.fullscreenEnabled || !e.requestFullscreen ? w("Plein écran indisponible ici : ouvrez la page dans son propre onglet (ou ⌃⌘F)") : e.requestFullscreen().catch(() => w("Plein écran refusé par le navigateur : essayez ⌃⌘F (Mac) ou F11"));
 }
-function ne(e, t, n) {
+function re(e, t, n) {
 	let r = document.createElement("div");
 	r.className = "pages-settings";
 	let i = (e) => {
 		let t = document.createElement("button");
 		return t.type = "button", t.className = "pages-switch", t.innerHTML = "<span class=\"pages-name\"></span><span class=\"pages-text\"></span><span class=\"pages-switch-state\"><span></span></span>", t.querySelector(".pages-name").textContent = e, r.append(t), t;
 	}, a = i("Animations"), o = i("Mode présentation"), s = () => {
-		let e = _(), t = !!e?.force, n = !!e?.system;
-		a.hidden = !n && !x(), a.setAttribute("aria-pressed", String(t)), a.querySelector(".pages-text").textContent = b() ? "Rallumées par le mode présentation" : n ? t ? "Rallumées sur tout le site (votre système en demande moins)" : "Coupées : votre système demande moins d'animations" : "Comme le système", a.querySelector(".pages-switch-state span").textContent = t ? "Toujours" : "Système", a.disabled = b(), o.setAttribute("aria-pressed", String(b())), o.querySelector(".pages-text").textContent = "Animations, sans débogage ; télécommande (Page suiv., →), Maj + ← → entre les démos, F plein écran", o.querySelector(".pages-switch-state span").textContent = b() ? "Oui" : "Non";
+		let e = g(), t = !!e?.force, n = !!e?.system;
+		a.hidden = !n && !b(), a.setAttribute("aria-pressed", String(t)), a.querySelector(".pages-text").textContent = y() ? "Rallumées par le mode présentation" : n ? t ? "Rallumées sur tout le site (votre système en demande moins)" : "Coupées : votre système demande moins d'animations" : "Comme le système", a.querySelector(".pages-switch-state span").textContent = t ? "Toujours" : "Système", a.disabled = y(), o.setAttribute("aria-pressed", String(y())), o.querySelector(".pages-text").textContent = "Animations, sans débogage ; télécommande (Page suiv., →), Maj + ← → entre les démos, F plein écran", o.querySelector(".pages-switch-state span").textContent = y() ? "Oui" : "Non";
 	};
 	a.addEventListener("click", () => {
-		_()?.set(!_()?.force), s();
+		g()?.set(!g()?.force), s();
 	}), o.addEventListener("click", () => {
-		S(!b()), s();
+		x(!y()), s();
 	}), e.addEventListener("toggle", s), matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", s), s(), e.append(r);
 	let c = t.filter((e) => !e.href.startsWith("legacy/")), l = (e) => {
 		let t = location.pathname.split("/").pop() || "index.html", r = Math.max(0, c.findIndex((e) => e.href === t)), i = c[(r + e + c.length) % c.length];
 		try {
-			sessionStorage.setItem(y, e < 0 ? "fin" : "");
+			sessionStorage.setItem(v, e < 0 ? "fin" : "");
 		} catch {}
 		location.href = n + i.href;
 	}, u = () => {
@@ -181,7 +181,7 @@ function ne(e, t, n) {
 		};
 	};
 	addEventListener("keydown", (e) => {
-		if (!b() || e.altKey || e.ctrlKey || e.metaKey || !e.isTrusted) return;
+		if (!y() || e.altKey || e.ctrlKey || e.metaKey || !e.isTrusted) return;
 		let t = e.target;
 		if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
 		if (e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
@@ -190,12 +190,12 @@ function ne(e, t, n) {
 			return;
 		}
 		if (e.shiftKey && e.key === "Escape") {
-			e.preventDefault(), document.fullscreenElement && document.exitFullscreen().catch(() => {}), S(!1), T("Présentation terminée");
+			e.preventDefault(), document.fullscreenElement && document.exitFullscreen().catch(() => {}), x(!1), w("Présentation terminée");
 			return;
 		}
 		if (!e.shiftKey && (e.key === "f" || e.key === "F") && !e.repeat) {
 			if (e.defaultPrevented) return;
-			e.preventDefault(), D();
+			e.preventDefault(), E();
 			return;
 		}
 		let n = e.key === "PageDown" || e.key === "PageUp", r = !e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft");
@@ -224,14 +224,14 @@ function ne(e, t, n) {
 		}, 0);
 	});
 	try {
-		sessionStorage.getItem(y) === "fin" && (sessionStorage.removeItem(y), b() && addEventListener("load", () => requestAnimationFrame(() => scrollTo({
+		sessionStorage.getItem(v) === "fin" && (sessionStorage.removeItem(v), y() && addEventListener("load", () => requestAnimationFrame(() => scrollTo({
 			top: document.documentElement.scrollHeight,
 			behavior: "instant"
 		})), { once: !0 }));
 	} catch {}
-	b() && E();
+	y() && T();
 }
-var re = {
+var ie = {
 	source: "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
 	effets: {
 		systeme: {
@@ -366,7 +366,7 @@ var re = {
 			fichiers: ["assets/verre-D9DdH8FF.js", "assets/verre-L9dk-KCE.js"]
 		}
 	}
-}, ie = {
+}, ae = {
 	collection: "Parcourir une collection d’images ou de cartes",
 	titre: "Faire apparaître un titre",
 	matiere: "Appliquer une matière à un élément",
@@ -376,13 +376,13 @@ var re = {
 	son: "Réagir au son",
 	revelation: "Révéler un contenu",
 	theme: "Composer un thème de page"
-}, ae = re.effets, O = ({ gpu: e, ...t }) => ({
+}, D = ie.effets, O = ({ gpu: e, ...t }) => ({
 	...t,
 	accesStudio: t.accesStudio ?? (t.parametres ? "réglages" : void 0),
 	cout: {
 		gpu: e,
-		js: ae[t.id]?.js ?? null,
-		differe: ae[t.id]?.differe ?? null
+		js: D[t.id]?.js ?? null,
+		differe: D[t.id]?.differe ?? null
 	}
 });
 function k(e) {
@@ -400,7 +400,7 @@ function k(e) {
 	};
 }
 function oe(e) {
-	let t = e.usages.map((e) => ie[e]);
+	let t = e.usages.map((e) => ae[e]);
 	return t.push(e.rendu), e.repliWebGPU && t.push("fonctionne sans WebGPU", e.repliWebGPU), e.moteurOptionnel && t.push(`${e.moteurOptionnel} en option`), t;
 }
 var A = [
@@ -992,6 +992,18 @@ var A = [
 		mots: ["inspecteur", "réglages"]
 	},
 	{
+		href: "bac-a-sable.html",
+		name: "Bac à sable",
+		text: "Essayer Presse en 30 secondes : HTML modifiable à gauche, aperçu WebGPU en direct à droite",
+		groupe: "studio",
+		mots: [
+			"playground",
+			"essai",
+			"code",
+			"html"
+		]
+	},
+	{
 		href: "liquide.html",
 		name: "Liquide",
 		text: "Glisser, mélanger, filtrer : des photos en verre qui fusionne",
@@ -1307,6 +1319,16 @@ function I(e) {
 		]
 	};
 }
+var L = /* @__PURE__ */ new Set([
+	"vitrine-maison.html",
+	"vitrine-district.html",
+	"vitrine-tribus.html",
+	"boutique.html"
+]), R = /* @__PURE__ */ new Set(["conference.html", "diapo-demos.html"]), z = /* @__PURE__ */ new Set([
+	"fluide.html",
+	"tissu.html",
+	"lave.html"
+]), B = /* @__PURE__ */ new Set(["matieres.html", "atelier.html"]);
 function ce(e = M, t = A) {
 	return j.map((n) => {
 		let r = e.filter((e) => e.groupe === n.id), i = [];
@@ -1340,11 +1362,15 @@ function ce(e = M, t = A) {
 					});
 				}
 			}
-			let o = r.filter((e) => !a.has(e.href) && e.href !== "sampler-presse.html").map(F);
-			o.length && i.push({
-				id: `${n.id}:demos`,
-				nom: "Démos",
-				entrees: o
+			let o = r.filter((e) => !a.has(e.href) && e.href !== "sampler-presse.html"), s = o.filter((e) => !B.has(e.href)).map(F), c = o.filter((e) => B.has(e.href)).map(F);
+			s.length && i.push({
+				id: `${n.id}:galeries`,
+				nom: "Galeries et parcours",
+				entrees: s
+			}), c.length && i.push({
+				id: `${n.id}:matieres`,
+				nom: "Matières et 3D",
+				entrees: c
 			});
 		} else if (n.id === "sites") {
 			let e = r.filter((e) => e.href === "experiences.html").map(F);
@@ -1352,10 +1378,31 @@ function ce(e = M, t = A) {
 				id: "vitrine",
 				nom: "Explorer",
 				entrees: e
-			}), i.push({
-				id: "demos",
-				nom: "Expériences",
-				entrees: r.filter((e) => e.href !== "experiences.html").map(F)
+			});
+			let t = r.filter((e) => e.href !== "experiences.html"), n = t.filter((e) => L.has(e.href)).map(F), a = t.filter((e) => R.has(e.href)).map(F), o = t.filter((e) => !L.has(e.href) && !R.has(e.href)).map(F);
+			n.length && i.push({
+				id: "sites:boutiques",
+				nom: "Boutiques",
+				entrees: n
+			}), o.length && i.push({
+				id: "sites:recits",
+				nom: "Récits et 3D",
+				entrees: o
+			}), a.length && i.push({
+				id: "sites:diaporamas",
+				nom: "Diaporamas",
+				entrees: a
+			});
+		} else if (n.id === "laboratoire") {
+			let e = r.filter((e) => z.has(e.href)).map(F), t = r.filter((e) => !z.has(e.href)).map(F);
+			e.length && i.push({
+				id: "labo:simulations",
+				nom: "Simulations GPU",
+				entrees: e
+			}), t.length && i.push({
+				id: "labo:guides",
+				nom: "Guides et bancs",
+				entrees: t
 			});
 		} else i.push({
 			id: n.id,
@@ -1380,9 +1427,9 @@ function ue(e, t, n = M) {
 	return r[((i < 0 ? t > 0 ? -1 : 0 : i) + t + r.length) % r.length];
 }
 // src/studio/raccourcis.ts
-var L = "palette de commandes (src/nav/declencheur.ts)", de = [{
+var V = "palette de commandes (src/nav/declencheur.ts)", de = [{
 	touches: "Mod+K",
-	par: L
+	par: V
 }, {
 	touches: "Mod+Maj+K",
 	par: "réglages Presse (knobs.ts)"
@@ -1410,7 +1457,7 @@ var L = "palette de commandes (src/nav/declencheur.ts)", de = [{
 	delete: "Suppr",
 	backspace: "Retour",
 	tab: "Tab"
-}, R = /* @__PURE__ */ new Set([
+}, H = /* @__PURE__ */ new Set([
 	"?",
 	"!",
 	":",
@@ -1430,7 +1477,7 @@ var L = "palette de commandes (src/nav/declencheur.ts)", de = [{
 	"@",
 	"&"
 ]);
-function z(e) {
+function U(e) {
 	let t = e.split("+").map((e) => e.trim());
 	e.endsWith("++") && t.splice(t.length - 2, 2, "+");
 	let n = {
@@ -1452,9 +1499,9 @@ function z(e) {
 			if (!r) throw Error(`raccourci « ${e} » : touche manquante`);
 			n.touche = fe[a] ?? a;
 		}
-	}), R.has(n.touche) && (n.maj = !1), n;
+	}), H.has(n.touche) && (n.maj = !1), n;
 }
-function B(e, t) {
+function W(e, t) {
 	let n = e.ctrl || !t && e.mod;
 	return [
 		t && e.mod && "meta",
@@ -1467,7 +1514,7 @@ function B(e, t) {
 function me(e) {
 	let t = (e.key.length, e.key.toLowerCase());
 	t === "spacebar" && (t = " "), t === "esc" && (t = "escape");
-	let n = !!e.shiftKey && !R.has(t);
+	let n = !!e.shiftKey && !H.has(t);
 	return [
 		e.metaKey && "meta",
 		e.ctrlKey && "ctrl",
@@ -1476,8 +1523,8 @@ function me(e) {
 		t
 	].filter(Boolean).join("+");
 }
-function V(e, t) {
-	let n = z(e), r = [];
+function G(e, t) {
+	let n = U(e), r = [];
 	return n.mod && r.push(t ? "⌘" : "Ctrl"), n.ctrl && r.push(t ? "⌃" : "Ctrl"), n.alt && r.push(t ? "⌥" : "Alt"), n.maj && r.push(t ? "⇧" : "Maj"), r.push(pe[n.touche] ?? (n.touche.length === 1 ? n.touche.toUpperCase() : n.touche)), r;
 }
 function he(e) {
@@ -1521,12 +1568,12 @@ var _e = /* @__PURE__ */ new Set([
 function ve(e = {}) {
 	let t = e.mac ?? (typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), n = [], r = de.map((e) => ({
 		...e,
-		cle: B(z(e.touches), t)
+		cle: W(U(e.touches), t)
 	})), i = (e) => typeof e.actif == "function" ? e.actif() : e.actif !== !1, a = {
 		mac: t,
 		ajouter(i) {
 			if (n.some((e) => e.id === i.id)) throw Error(`raccourci « ${i.id} » : identifiant déjà pris`);
-			let a = B(z(i.touches), t), o = r.find((e) => e.cle === a);
+			let a = W(U(i.touches), t), o = r.find((e) => e.cle === a);
 			if (o && o.par !== e.proprietaire) throw Error(`raccourci « ${i.id} » (${i.touches}) : combinaison réservée à ${o.par}`);
 			let s = n.find((e) => e.cle === a && (e.portee ?? "") === (i.portee ?? ""));
 			if (s) throw Error(`raccourci « ${i.id} » (${i.touches}) : déjà tenu par « ${s.id} »`);
@@ -1553,7 +1600,7 @@ function ve(e = {}) {
 		},
 		touchesDe(e) {
 			let r = n.find((t) => t.id === e);
-			return r ? V(r.touches, t) : [];
+			return r ? G(r.touches, t) : [];
 		},
 		ecouter(e) {
 			let t = (e) => void a.traiter(e);
@@ -1563,9 +1610,9 @@ function ve(e = {}) {
 	return a;
 }
 // src/registre/stockage.ts
-var ye = "presse:", H = /^[a-z][a-z0-9-]*$/;
-function U(e) {
-	if (!H.test(e.domaine) || !H.test(e.nom)) throw Error(`stockage : domaine « ${e.domaine} » ou nom « ${e.nom} » mal formé (a-z, 0-9, -)`);
+var ye = "presse:", be = /^[a-z][a-z0-9-]*$/;
+function K(e) {
+	if (!be.test(e.domaine) || !be.test(e.nom)) throw Error(`stockage : domaine « ${e.domaine} » ou nom « ${e.nom} » mal formé (a-z, 0-9, -)`);
 	let t = e.version ?? 1;
 	if (!Number.isInteger(t) || t < 1) throw Error(`stockage : version ${t} (entier ≥ 1)`);
 	return {
@@ -1578,7 +1625,7 @@ function U(e) {
 		texte: `${ye}${e.domaine}.${e.nom}@${t}`
 	};
 }
-function be(e) {
+function xe(e) {
 	return (t) => {
 		let n = Number.parseFloat(t);
 		return Number.isFinite(n) && n > 0 ? JSON.stringify({
@@ -1587,81 +1634,81 @@ function be(e) {
 		}) : null;
 	};
 }
-var W = {
-	navRecents: U({
+var q = {
+	navRecents: K({
 		domaine: "nav",
 		nom: "recents"
 	}),
-	navTheme: U({
+	navTheme: K({
 		domaine: "nav",
 		nom: "theme"
 	}),
-	coqueStudioEffet: U({
+	coqueStudioEffet: K({
 		domaine: "coque",
 		nom: "studio-effet"
 	}),
-	coqueDiapoCreateur: U({
+	coqueDiapoCreateur: K({
 		domaine: "coque",
 		nom: "diapo-createur",
 		anciennes: ["presse:diapo-createur.largeur@1", "presse-diapo-createur:largeur"],
-		conversion: be("diapos")
+		conversion: xe("diapos")
 	}),
-	coqueVitrine: U({
+	coqueVitrine: K({
 		domaine: "coque",
 		nom: "vitrine"
 	}),
-	coqueCreateur: U({
+	coqueCreateur: K({
 		domaine: "coque",
 		nom: "createur"
 	}),
-	douceurNiveau: U({
+	douceurNiveau: K({
 		domaine: "douceur",
 		nom: "niveau"
 	}),
-	couloirAttributs: U({
+	couloirAttributs: K({
 		domaine: "couloir",
 		nom: "attributs",
 		anciennes: ["couloir:attributs"]
 	}),
-	logosInstantanes: U({
+	logosInstantanes: K({
 		domaine: "logos",
 		nom: "instantanes",
 		anciennes: ["logos:instantanes"]
 	}),
-	diapoNotes: U({
+	diapoNotes: K({
 		domaine: "diapo-createur",
 		nom: "notes",
 		anciennes: ["presse-diapo-createur:notes"]
 	}),
-	diapoBande: U({
+	diapoBande: K({
 		domaine: "diapo-createur",
 		nom: "bande",
 		anciennes: ["presse-diapo-createur:bande"]
 	}),
-	diapoExport: U({
+	diapoExport: K({
 		domaine: "diapo-createur",
 		nom: "export",
 		anciennes: ["presse-diapo-createur:export"]
 	}),
-	orbiteCourant: U({
+	orbiteCourant: K({
 		domaine: "orbite",
 		nom: "courant",
 		anciennes: ["presse:orbite:courant"]
 	}),
-	orbiteReglages: U({
+	orbiteReglages: K({
 		domaine: "orbite",
 		nom: "reglages",
 		anciennes: ["presse:orbite:reglages"]
 	})
 };
-function G(e) {
+function J(e) {
 	try {
 		return (e === "session" ? globalThis.sessionStorage : globalThis.localStorage) ?? null;
 	} catch {
 		return null;
 	}
 }
-var K = {
+var Y = {
 	lire(e, t) {
 		if (!e) return null;
 		try {
@@ -1684,23 +1731,23 @@ var K = {
 		} catch {}
 	}
 };
-function xe(e, t = G(e.portee)) {
-	if (!t || !e.anciennes.length || K.lire(t, e.texte) !== null) return null;
+function Se(e, t = J(e.portee)) {
+	if (!t || !e.anciennes.length || Y.lire(t, e.texte) !== null) return null;
 	for (let n of e.anciennes) {
-		let r = K.lire(t, n);
+		let r = Y.lire(t, n);
 		if (r === null) continue;
 		let i = e.conversion ? e.conversion(r, n) : r;
-		if (i === null) return K.retirer(t, n), {
+		if (i === null) return Y.retirer(t, n), {
 			cle: e.texte,
 			depuis: n,
 			resultat: "abandonnee"
 		};
-		if (!K.ecrire(t, e.texte, i) || K.lire(t, e.texte) !== i) return {
+		if (!Y.ecrire(t, e.texte, i) || Y.lire(t, e.texte) !== i) return {
 			cle: e.texte,
 			depuis: n,
 			resultat: "echec"
 		};
-		for (let n of e.anciennes) K.retirer(t, n);
+		for (let n of e.anciennes) Y.retirer(t, n);
 		return {
 			cle: e.texte,
 			depuis: n,
@@ -1709,24 +1756,24 @@ function xe(e, t = G(e.portee)) {
 	}
 	return null;
 }
-function q(e, t = G(e.portee)) {
-	xe(e, t);
-	let n = K.lire(t, e.texte);
+function X(e, t = J(e.portee)) {
+	Se(e, t);
+	let n = Y.lire(t, e.texte);
 	if (n === null) for (let n of e.anciennes) {
-		let r = K.lire(t, n);
+		let r = Y.lire(t, n);
 		if (r !== null) return e.conversion ? e.conversion(r, n) : r;
 	}
 	return n;
 }
-function J(e, t, n = G(e.portee)) {
-	return K.ecrire(n, e.texte, t);
+function Z(e, t, n = J(e.portee)) {
+	return Y.ecrire(n, e.texte, t);
 }
-function Y(e, t = G(e.portee)) {
-	K.retirer(t, e.texte);
-	for (let n of e.anciennes) K.retirer(t, n);
+function Ce(e, t = J(e.portee)) {
+	Y.retirer(t, e.texte);
+	for (let n of e.anciennes) Y.retirer(t, n);
 }
-function Se(e, t, n, r) {
-	let i = q(e, r === void 0 ? G(e.portee) : r);
+function we(e, t, n, r) {
+	let i = X(e, r === void 0 ? J(e.portee) : r);
 	if (i === null) return t;
 	try {
 		let e = JSON.parse(i);
@@ -1735,36 +1782,36 @@ function Se(e, t, n, r) {
 		return t;
 	}
 }
-function Ce(e, t, n) {
+function Te(e, t, n) {
 	let r;
 	try {
 		r = JSON.stringify(t);
 	} catch {
 		return !1;
 	}
-	return J(e, r, n === void 0 ? G(e.portee) : n);
+	return Z(e, r, n === void 0 ? J(e.portee) : n);
 }
 // src/nav/theme.ts
-var X;
-function Z() {
-	if (X !== void 0) return X;
-	let e = q(W.navTheme);
+var Q;
+function $() {
+	if (Q !== void 0) return Q;
+	let e = X(q.navTheme);
 	return e === "clair" || e === "sombre" ? e : null;
 }
-function Q() {
+function Ee() {
 	try {
 		return matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair";
 	} catch {
 		return "clair";
 	}
 }
-var we = () => Z() ?? Q();
-function $(e = Z()) {
+var De = () => $() ?? Ee();
+function Oe(e = $()) {
 	let t = document.documentElement;
 	e ? t.dataset.presseTheme = e : delete t.dataset.presseTheme;
 }
-function Te() {
-	let e = we() === "sombre" ? "clair" : "sombre", t = e === Q() ? null : e;
-	return t === null && Y(W.navTheme), X = t === null || J(W.navTheme, t) ? void 0 : t, $(t), e;
+function ke() {
+	let e = De() === "sombre" ? "clair" : "sombre", t = e === Ee() ? null : e;
+	return t === null && Ce(q.navTheme), Q = t === null || Z(q.navTheme, t) ? void 0 : t, Oe(t), e;
 }
-export { C, g as D, S as E, h as O, k as S, b as T, M as _, W as a, ue as b, q as c, L as d, V as f, P as g, j as h, we as i, Se as l, z as m, Te as n, J as o, ve as p, Z as r, Ce as s, $ as t, Y as u, ce as v, ne as w, A as x, le as y };
+export { S as C, h as D, x as E, m as O, k as S, y as T, M as _, q as a, ue as b, X as c, V as d, G as f, P as g, j as h, De as i, we as l, U as m, ke as n, Z as o, ve as p, $ as r, Te as s, Oe as t, Ce as u, ce as v, re as w, A as x, le as y };

@@ -282,14 +282,18 @@ ${commande(c, r)}${p.aide ? `\n<p class="ins-aide" id="${id}-aide">${e(p.aide)}<
 /** Les groupes repliables (`details`) ; `ouverts` : ids des groupes ouverts (défaut : tous). */
 export function htmlGroupes(groupes: readonly Groupe[], o: { ouverts?: ReadonlySet<string>; rendu?: Rendu } = {}): string {
   return groupes
-    .map(
-      (g) => `<details class="ins-groupe${g.mouvement ? " ins-groupe-mouvement" : ""}" id="${g.id}" data-groupe="${e(g.libelle)}"${!o.ouverts || o.ouverts.has(g.id) ? " open" : ""}>
-<summary class="ins-titre">${g.mouvement ? ic("mouvement", 16) : ""}<span>${e(g.libelle)}</span><span class="ins-compte">${g.controles.filter((c) => c.regle).length || ""}</span></summary>
+    .map((g) => {
+      const n = g.controles.filter((c) => c.regle).length;
+      const reset = n
+        ? `<button type="button" class="ins-mini ins-reset-groupe" data-action="defaut-groupe" data-groupe-id="${g.id}" aria-label="Réinitialiser le groupe ${e(g.libelle)}" title="Réinitialiser ce groupe (${n})">${ic("defaut", 14)}</button>`
+        : "";
+      return `<details class="ins-groupe${g.mouvement ? " ins-groupe-mouvement" : ""}" id="${g.id}" data-groupe="${e(g.libelle)}"${!o.ouverts || o.ouverts.has(g.id) ? " open" : ""}>
+<summary class="ins-titre">${g.mouvement ? ic("mouvement", 16) : ""}<span>${e(g.libelle)}</span><span class="ins-compte">${n || ""}</span>${reset}</summary>
 <div class="ins-corps">
 ${g.controles.map((c) => htmlChamp(c, o.rendu)).join("\n")}
 </div>
-</details>`,
-    )
+</details>`;
+    })
     .join("\n");
 }
 

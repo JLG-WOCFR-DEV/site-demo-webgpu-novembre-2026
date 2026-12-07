@@ -10,6 +10,7 @@ import "@fontsource-variable/bodoni-moda/opsz.css";
 import "./jetons.css";
 import "./sampler-presse.css";
 import { mountPagesNav } from "../pages-nav.ts";
+import { monterHubStudio } from "./hub.ts";
 import { EFFETS, USAGES, actionStudio, type Categorie, type Manifeste, type Usage } from "../registre/effets.ts";
 import { NOMS_CATEGORIES } from "../nav/taxonomie.ts";
 import { categoriesPli } from "../sampler-pli.ts";
@@ -23,8 +24,10 @@ const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(
 const declencheur = document.querySelector<HTMLButtonElement>("[data-pages-trigger]");
 if (declencheur) declencheur.innerHTML = ic("pages");
 mountPagesNav();
+monterHubStudio(declencheur, { courant: "sampler-presse" });
 
 let f: Filtres = lireFiltres(location.search);
+let sourceCatalogue: "" | "effets" | "pli" = "";
 const grille = document.getElementById("sp-grille")!;
 const compte = document.getElementById("sp-compte")!;
 const q = document.getElementById("sp-q") as HTMLInputElement;
@@ -61,6 +64,11 @@ const puces = (nom: string, libelle: string, options: { v: string; l: string; n?
 
 function dessinerFiltres() {
   groupes.innerHTML =
+    puces("source", "Source", [
+      { v: "", l: "Tout", n: catalogue.length },
+      { v: "effets", l: "Effets Presse", n: EFFETS.length },
+      { v: "pli", l: "Spécimens PLI", n: echantillons.length },
+    ], sourceCatalogue) +
     `<div class="sp-usage"><label for="sp-usage">Intention</label><select id="sp-usage" name="usage"><option value="">Tous les usages</option>${Object.entries(intentions).map(([cle, nom]) => `<option value="${cle}"${f.usage === cle ? " selected" : ""}>${e(nom)}</option>`).join("")}</select></div>` +
     puces("categorie", "Catégorie", [{ v: "", l: "Toutes" }, ...categories.map((c) => ({ v: c, l: NOMS_CATEGORIES[c], n: catalogue.filter((x) => x.categorie === c).length }))], f.categorie) +
     puces("rendu", "Moteur", [{ v: "", l: "Tous" }, ...rendus.map((r) => ({ v: r, l: r === "repli" ? "Repli sans WebGPU" : r === "canvas 2D" ? "Canvas 2D" : r, n: catalogue.filter((x) => correspondAuRendu(x, r)).length }))], f.rendu) +
@@ -108,10 +116,21 @@ function cartePli(m: typeof echantillons[number]) {
 }
 
 function dessiner(actualiserAdresse = true) {
-  const res = filtrer(EFFETS, f);
-  const pli = echantillons.filter((m) => correspond(m, f));
+  const res = sourceCatalogue === "pli" ? [] : filtrer(EFFETS, f);
+  const pli = sourceCatalogue === "effets" || f.studio ? [] : echantillons.filter((m) => correspond(m, f));
   const n = res.length + pli.length;
-  grille.innerHTML = n ? res.map(carte).join("") + pli.map(cartePli).join("") : `<li class="sp-vide">Aucun effet ne répond à ces filtres. <button type="button" class="sp-lien" id="sp-tout">Tout montrer</button></li>`;
+  const sep = (titre: string, sous: string, nb: number) =>
+    `<li class="sp-section-titre" role="presentation"><strong>${e(titre)}</strong> <span>${nb} · ${e(sous)}</span></li>`;
+  const parts: string[] = [];
+  if (res.length) {
+    if (pli.length) parts.push(sep("Effets Presse", "attributs data-* réutilisables et réglables", res.length));
+    parts.push(...res.map(carte));
+  }
+  if (pli.length) {
+    if (res.length) parts.push(sep("Spécimens PLI", "démonstrations isolées du banc WebGPU", pli.length));
+    parts.push(...pli.map(cartePli));
+  }
+  grille.innerHTML = n ? parts.join("") : `<li class="sp-vide">Aucun effet ne répond à ces filtres. <button type="button" class="sp-lien" id="sp-tout">Tout montrer</button></li>`;
   compte.textContent = `${n} effet${n > 1 ? "s" : ""} sur ${catalogue.length}`;
   if (actualiserAdresse) history.replaceState(history.state, "", ecrireFiltres(f, location.href));
   void majPucesRendu(grille);
@@ -120,6 +139,7 @@ function dessiner(actualiserAdresse = true) {
 groupes.addEventListener("change", (ev) => {
   const t = ev.target as HTMLInputElement;
   if (t.id === "sp-studio") f = { ...f, studio: t.checked };
+  else if (t.name === "source") sourceCatalogue = t.value as "" | "effets" | "pli";
   else if (t.name === "categorie") f = { ...f, categorie: t.value as Filtres["categorie"] };
   else if (t.name === "usage") f = { ...f, usage: t.value as Filtres["usage"] };
   else if (t.name === "rendu") f = { ...f, rendu: t.value as Filtres["rendu"] };
@@ -151,6 +171,7 @@ grille.addEventListener("click", (ev) => {
   }
   if ((ev.target as Element).closest("#sp-tout")) {
     f = { ...FILTRES_VIDES };
+    sourceCatalogue = "";
     q.value = "";
     dessinerFiltres();
     dessiner();

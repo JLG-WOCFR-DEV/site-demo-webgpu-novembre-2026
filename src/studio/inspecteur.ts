@@ -278,6 +278,20 @@ export function monterChamps(hote: HTMLElement, o: OptionsChamps): Champs {
   const surClic = (e: Event) => {
     const b = (e.target as Element).closest<HTMLButtonElement>("button");
     if (!b || !horsEditeur(b) || !hote.contains(b)) return;
+    if (b.dataset.action === "defaut-groupe") {
+      e.preventDefault();
+      e.stopPropagation();
+      const gid = b.dataset.groupeId;
+      const g = o.plan().find((x) => x.id === gid);
+      if (!g) return;
+      for (const c of g.controles) {
+        if (!c.regle || c.p.type === "liste") continue;
+        if (o.action) o.action(c.p.cle, "defaut");
+        else o.changer(c.p.cle, c.defaut, true);
+      }
+      dessiner();
+      return;
+    }
     const champ = b.closest<HTMLElement>("[data-param]");
     const cle = champ?.dataset.param;
     if (!cle || !champ) return;

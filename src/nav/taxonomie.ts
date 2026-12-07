@@ -148,6 +148,12 @@ export function versEntreeEffet(m: Manifeste): Entree {
   };
 }
 
+/** Sous-groupes thématiques des démos (séparer boutiques, récits, diaporamas, simulations et guides). */
+const BOUTIQUES = new Set(["vitrine-maison.html", "vitrine-district.html", "vitrine-tribus.html", "boutique.html"]);
+const DIAPORAMAS = new Set(["conference.html", "diapo-demos.html"]);
+const SIMULATIONS = new Set(["fluide.html", "tissu.html", "lave.html"]);
+const MATIERES_3D = new Set(["matieres.html", "atelier.html"]);
+
 /**
  * Le catalogue est dérivé du registre. Les pages qui servent déjà d’exemple y sont accessibles depuis la ligne de l’effet.
  */
@@ -169,12 +175,26 @@ export function construireTaxonomie(pages: readonly Page[] = PAGES, effets: read
         for (const e of es) couvertes.add(e.page);
         sections.push({ id: `categorie:${c}`, nom: NOMS_CATEGORIES[c], entrees: es });
       }
-      const demos = lesPages.filter((p) => !couvertes.has(p.href) && p.href !== "sampler-presse.html").map(versEntreePage);
-      if (demos.length) sections.push({ id: `${g.id}:demos`, nom: "Démos", entrees: demos });
+      const demos = lesPages.filter((p) => !couvertes.has(p.href) && p.href !== "sampler-presse.html");
+      const galeries = demos.filter((p) => !MATIERES_3D.has(p.href)).map(versEntreePage);
+      const matieres = demos.filter((p) => MATIERES_3D.has(p.href)).map(versEntreePage);
+      if (galeries.length) sections.push({ id: `${g.id}:galeries`, nom: "Galeries et parcours", entrees: galeries });
+      if (matieres.length) sections.push({ id: `${g.id}:matieres`, nom: "Matières et 3D", entrees: matieres });
     } else if (g.id === "sites") {
       const index = lesPages.filter((p) => p.href === "experiences.html").map(versEntreePage);
       if (index.length) sections.push({ id: "vitrine", nom: "Explorer", entrees: index });
-      sections.push({ id: "demos", nom: "Expériences", entrees: lesPages.filter((p) => p.href !== "experiences.html").map(versEntreePage) });
+      const autres = lesPages.filter((p) => p.href !== "experiences.html");
+      const boutiques = autres.filter((p) => BOUTIQUES.has(p.href)).map(versEntreePage);
+      const diapos = autres.filter((p) => DIAPORAMAS.has(p.href)).map(versEntreePage);
+      const recits = autres.filter((p) => !BOUTIQUES.has(p.href) && !DIAPORAMAS.has(p.href)).map(versEntreePage);
+      if (boutiques.length) sections.push({ id: "sites:boutiques", nom: "Boutiques", entrees: boutiques });
+      if (recits.length) sections.push({ id: "sites:recits", nom: "Récits et 3D", entrees: recits });
+      if (diapos.length) sections.push({ id: "sites:diaporamas", nom: "Diaporamas", entrees: diapos });
+    } else if (g.id === "laboratoire") {
+      const sims = lesPages.filter((p) => SIMULATIONS.has(p.href)).map(versEntreePage);
+      const guides = lesPages.filter((p) => !SIMULATIONS.has(p.href)).map(versEntreePage);
+      if (sims.length) sections.push({ id: "labo:simulations", nom: "Simulations GPU", entrees: sims });
+      if (guides.length) sections.push({ id: "labo:guides", nom: "Guides et bancs", entrees: guides });
     } else {
       sections.push({ id: g.id, nom: g.nom, entrees: lesPages.map(versEntreePage) });
     }
