@@ -45,6 +45,7 @@ export const PAGES: readonly Page[] = [
   { href: "sampler.html", name: "Sampler", text: "Un effet à la fois, par catégories", groupe: "laboratoire", court: "Banc PLI", mots: ["pli"] },
   { href: "sampler-presse.html", name: "Catalogue Presse", text: "Les effets du registre : filtres par catégorie, rendu et statut, recherche, lien vers le Studio", groupe: "catalogue", mots: ["sampler", "registre"] },
   { href: "studio-effet.html", name: "Studio · effet", text: "Régler un effet en direct : inspecteur généré, courbes, attributs, HTML, JSON, lien de partage", groupe: "studio", court: "Studio d'effet", mots: ["inspecteur", "réglages"] },
+  { href: "bac-a-sable.html", name: "Bac à sable", text: "Essayer Presse en 30 secondes : HTML modifiable à gauche, aperçu WebGPU en direct à droite", groupe: "studio", mots: ["playground", "essai", "code", "html"] },
   { href: "liquide.html", name: "Liquide", text: "Glisser, mélanger, filtrer : des photos en verre qui fusionne", groupe: "catalogue" },
   { href: "grille.html", name: "Grille infinie", text: "Un mur sans fin ; chaque photo ouvre sa page, l'image vole", groupe: "catalogue" },
   { href: "galerie.html", name: "Galerie", text: "Dix arrangements 3D : tonneau, cartes, film, ruban, fond dégradé…", groupe: "catalogue" },
@@ -91,6 +92,7 @@ export const EXCLUES: Readonly<Record<string, string>> = {
   "createur-site.html": "page de site rendue dans le Créateur (gabarit d'export)",
   "vitrine-apercu.html": "cadre d'aperçu de Vitrine",
   "studio-apercu.html": "cadre d'aperçu du Studio d'effet",
+  "bac-a-sable-apercu.html": "cadre d'aperçu du Bac à sable",
 };
 
 /** L'ordre des éditeurs dans le groupe Studio (nom court affiché). */

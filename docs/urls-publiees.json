@@ -2,6 +2,8 @@
   "note": "Adresses publiées du site, depuis la racine. On ajoute, on ne retire pas : voir src/nav/redirections.ts et docs/ROADMAP-STUDIO.md (E6).",
   "urls": [
     "atelier.html",
+    "bac-a-sable-apercu.html",
+    "bac-a-sable.html",
     "boutique.html",
     "cinetique.html",
     "conference.html",

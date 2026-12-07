@@ -11,7 +11,7 @@ test("hub Studio : tous les ateliers pointent vers une page déclarée dans la t
     assert.ok(!ids.has(a.id), `identifiant d'atelier en double : ${a.id}`);
     ids.add(a.id);
   }
-  assert.equal(ATELIERS_STUDIO.length, 7);
+  assert.equal(ATELIERS_STUDIO.length, 8);
 });
 
 test("hub Studio : atelierCourant résout les chemins avec requête ou ancre", () => {

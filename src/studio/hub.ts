@@ -25,6 +25,7 @@ export const ATELIERS_STUDIO: readonly AtelierStudio[] = [
   { id: "vitrine", nom: "Boutique", resume: "Éditer une boutique par sections", href: "vitrine.html", groupe: "construire" },
   { id: "diapo-createur", nom: "Diaporama", resume: "Monter un diaporama WebGPU", href: "diapo-createur.html", groupe: "construire" },
   { id: "sampler-presse", nom: "Catalogue", resume: "Parcourir les effets du registre", href: "sampler-presse.html", groupe: "regler" },
+  { id: "bac-a-sable", nom: "Bac à sable", resume: "Essayer du HTML Presse en direct", href: "bac-a-sable.html", groupe: "regler" },
   { id: "studio-effet", nom: "Effet", resume: "Régler un effet en direct", href: "studio-effet.html", groupe: "regler" },
   { id: "variations", nom: "Variations", resume: "Générer un système de design", href: "variations.html", groupe: "regler" },
   { id: "courbes", nom: "Courbes", resume: "Régler ressorts et courbes", href: "courbes.html", groupe: "regler" },

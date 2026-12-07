@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bac à sable · Essayer Presse en 30 secondes</title>
+    <meta name="description" content="Essayez Presse en direct : modifiez quelques lignes de HTML et voyez les effets WebGPU, verre optique, Goo et typographie cinétique s'armer instantanément." />
+    <meta name="theme-color" content="#1d1915" />
+    <script type="module" src="/src/bac-a-sable/main.ts"></script>
+  </head>
+  <body class="bas">
+    <a class="bas-evitement" href="#bas-code">Aller à l'éditeur</a>
+    <header class="bas-barre">
+      <div class="bas-barre-g">
+        <button type="button" class="bas-btn bas-btn--ico" data-pages-trigger aria-label="Pages du dépôt" title="Pages du dépôt">Pages ▾</button>
+        <h1 class="bas-titre">Bac à sable</h1>
+      </div>
+      <div class="bas-recettes" id="bas-recettes" role="tablist" aria-label="Recettes d'essai"></div>
+      <div class="bas-barre-d">
+        <button type="button" class="bas-btn" id="bas-rejouer" title="Rejouer l'aperçu (Ctrl/⌘ Entrée)">Rejouer</button>
+        <button type="button" class="bas-btn" id="bas-copier" title="Copier l'extrait HTML">Copier HTML</button>
+        <button type="button" class="bas-btn" id="bas-partager" title="Copier le lien partageable">Partager</button>
+        <a class="bas-btn bas-btn--fort" id="bas-studio" href="studio-effet.html?effet=verre">Ouvrir dans le Studio ↗</a>
+      </div>
+    </header>
+
+    <main class="bas-corps">
+      <section class="bas-editeur" aria-label="Code source">
+        <div class="bas-onglets" role="tablist" aria-label="Langage">
+          <button type="button" role="tab" id="bas-tab-html" data-lang="html" aria-selected="true" aria-controls="bas-code">HTML</button>
+          <button type="button" role="tab" id="bas-tab-css" data-lang="css" aria-selected="false" aria-controls="bas-code">CSS</button>
+          <button type="button" class="bas-reset" id="bas-reset" title="Revenir au code de la recette">Réinitialiser</button>
+        </div>
+        <label class="bas-sr" for="bas-code">Code de l'essai</label>
+        <textarea id="bas-code" class="bas-code" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        <div class="bas-pied-editeur">
+          <span class="bas-aide" id="bas-resume"></span>
+          <div class="bas-puces" id="bas-effets" aria-label="Effets armés en direct"></div>
+        </div>
+      </section>
+
+      <section class="bas-apercu" aria-label="Aperçu en direct">
+        <div class="bas-apercu-tete">
+          <span class="bas-consigne" id="bas-consigne"></span>
+          <span class="bas-etat-gpu" id="bas-gpu" role="status" aria-live="polite">Détection WebGPU…</span>
+        </div>
+        <div class="bas-cadre">
+          <iframe id="bas-iframe" src="bac-a-sable-apercu.html" title="Aperçu en direct du bac à sable"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <p class="bas-toast" id="bas-toast" role="status" aria-live="polite"></p>
+  </body>
+</html>
