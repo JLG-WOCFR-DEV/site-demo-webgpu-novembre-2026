@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
 import { contrasteHex } from "../presse/oklch.ts";
 import { cssJetons } from "./jetons.ts";
+import { documentDe } from "./modele.ts";
 import { PREREGLAGES } from "./prereglages.ts";
 import { fixtureMaison, rendreSite } from "./site.ts";
 
@@ -111,6 +112,35 @@ describe("vitrine/site-a11y — conformité accessibilité WCAG 2.2 AA sur le si
       assert.ok(contrasteHex(encreDouce, papier) >= 4.5, `contraste encre-douce/papier insuffisant sur ${p.id}`);
       assert.ok(contrasteHex(accentTexte, papier) >= 4.5, `contraste accent-texte/papier insuffisant sur ${p.id}`);
       assert.ok(contrasteHex(surAccent, accent) >= 4.5, `contraste bouton accent insuffisant sur ${p.id}`);
+    }
+  });
+
+  it("valide l'accessibilité structurelle (h1 unique, repères, images, contrôles) sur District, Tribus et Atelier multipages", () => {
+    for (const pr of PREREGLAGES) {
+      if (pr.id === "maison") continue;
+      const doc = documentDe(pr.plan, pr.jetons, pr.id);
+      const site = rendreSite(doc, { origine: "https://vitrine.exemple.test", base: `/${pr.id}/` });
+      // Échantillonner accueil + 1ère collection + 1ère fiche produit de chaque boutique.
+      const echantillon = [
+        site.manifeste.pages.find((p) => p.type === "accueil")!,
+        site.manifeste.pages.find((p) => p.type === "collection")!,
+        site.manifeste.pages.find((p) => p.type === "produit")!,
+      ];
+      for (const page of echantillon) {
+        const dom = parse(site.fichiers[page.fichier]!);
+        assert.equal(dom.querySelector("html")?.getAttribute("lang"), "fr");
+        assert.equal(dom.querySelectorAll("h1").length, 1, `h1 unique requis sur ${pr.id}/${page.fichier}`);
+        assert.ok(dom.querySelector('a.v-evitement[href="#v-contenu"]'), `évitement requis sur ${pr.id}/${page.fichier}`);
+        assert.ok(dom.querySelector("main#v-contenu"), `main requis sur ${pr.id}/${page.fichier}`);
+        for (const img of dom.querySelectorAll("img")) {
+          assert.notEqual(img.getAttribute("alt"), undefined, `alt requis sur ${pr.id}/${page.fichier}`);
+          assert.ok(Number(img.getAttribute("width")) > 0 && Number(img.getAttribute("height")) > 0);
+        }
+        for (const btn of dom.querySelectorAll("button")) {
+          const nom = (btn.getAttribute("aria-label") ?? btn.text).trim();
+          assert.ok(nom.length > 0, `bouton sans nom sur ${pr.id}/${page.fichier}`);
+        }
+      }
     }
   });
 });

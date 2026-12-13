@@ -4,6 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fixtureMaison, rendreSite } from "./site.ts";
+import { documentDe } from "./modele.ts";
+import { PREREGLAGES } from "./prereglages.ts";
 import {
   construireSiteVitrine,
   demarrerServeurStatique,
@@ -101,6 +103,29 @@ describe("vitrine/site-disque — écriture atomique, Rust verifier-site et serv
       assert.equal(fs.readFileSync(path.join(dossierSite, "temoin.txt"), "utf8"), "ancien-site-intact");
       const restants = fs.readdirSync(racine).filter((n) => n.startsWith(".presse-site-tmp-"));
       assert.deepEqual(restants, []);
+    } finally {
+      fs.rmSync(racine, { recursive: true, force: true });
+    }
+  });
+
+  it("génère et valide avec presse-cli les 4 boutiques préréglées (Maison, District, Tribus, Atelier)", () => {
+    const binaire = trouverBinairePresseCli();
+    const racine = dossierTemporaire("toutes-boutiques");
+    try {
+      for (const pr of PREREGLAGES) {
+        const doc = documentDe(pr.plan, pr.jetons, pr.id);
+        const dossierSite = path.join(racine, pr.id);
+        const { site, ecriture } = construireSiteVitrine(doc, dossierSite, {
+          origine: "https://vitrine.exemple.test",
+          base: `/${pr.id}/`,
+          verifierRust: binaire ? "obligatoire" : "auto",
+        });
+        assert.ok(site.manifeste.pages.length >= 10, `${pr.id} doit générer accueil + collections + fiches`);
+        assert.equal(ecriture.pages, site.manifeste.pages.length);
+        if (binaire) {
+          assert.equal(ecriture.verificationRust, "valide", `presse-cli doit valider ${pr.id}`);
+        }
+      }
     } finally {
       fs.rmSync(racine, { recursive: true, force: true });
     }
