@@ -21,7 +21,9 @@ Les noms marqués « proposé » décrivent de nouvelles interfaces.
 | **17** | Échelle typographique éditoriale responsive (5 rôles, 3 compositions) | validé (cœur pur) | `src/presse/echelle-typo.ts`, `src/presse/echelle-typo.test.ts` (`clamp(rem + vw)` pour Maison/District/Tribus, lisibilité 320 px et zoom 200 %) |
 | **18** | Profondeur et caméra à 3 plans avec calcul de marge sans bord découvert | validé (cœur pur) | `src/presse/camera-plans.ts`, `src/presse/camera-plans.test.ts` (horizon/sujet/premierPlan, couverture garantie à `p=0..1` de 320 à 1920 px, mode réduit) |
 | **19** | Matière et lumière cohérente multi-surfaces (4 matières × 3 profils + repli AA) | validé (cœur pur) | `src/gpu/lumiere-scene.ts`, `src/gpu/lumiere-scene.test.ts` (papier/verre/textile/métal sous jour/atelier/nuit, voile AA, amplitude nulle sans GPU) |
-| **20–22** | Studio (mode d'usage, contrôle de publication), 6 sites complets et distribution | à faire | Suite après les essais navigateur réels des lots 15–19 |
+| **20** | Studio : recherche par intention, vue temporelle 3 pistes et bilan de vérification | validé (cœur pur) | `src/studio/intentions.ts`, `src/studio/intentions.test.ts` (« ouvrir une fiche » → `folio`/`lightbox`, 3 pistes clavier/URL, extrait bac à sable) |
+| **21** | Extension du contrat multipage v1 au Créateur (Portfolio 4 pages validé Rust) | partiel | `src/createur/site.ts`, `src/createur/site.test.ts` (4 pages validées par `presse-cli verifier-site`) ; 6 sites vitrines complets en navigateur à poursuivre |
+| **22** | Point d'entrée public SSR sans DOM (`public.ts`) et guide de démarrage rapide | partiel | `src/presse/public.ts`, `src/presse/public.test.ts` (import Node sans DOM ni Studio), `docs/DEMARRAGE-RAPIDE.md` ; paquet npm séparé et publication restent une décision ultérieure |
 
 ## 1. La démonstration qui décide du premier cycle
 
