@@ -7,7 +7,7 @@ const g = globalThis as unknown as Record<string, unknown>;
 g.document = { hidden: false, documentElement: { dataset: {} } };
 g.devicePixelRatio = 2;
 Object.defineProperty(globalThis, "performance", { value: { now: () => T }, configurable: true });
-const { renderScale } = await import("./governor.ts");
+const { budgetDecoratif, governorState, renderScale } = await import("./governor.ts");
 
 /** n images de dt ms ; rend l'échelle finale. */
 const frames = (n: number, dt: number) => {
@@ -73,4 +73,39 @@ test("gouverneur : la cadence film au repos (une image par 24e de seconde, aprè
   // Les mêmes images, prises pour des images lentes : la netteté baisserait.
   for (let i = 0; i < 300; i++) ((T += 1000 / 24), (s = renderScale()));
   assert.ok(s < 1, `échelle ${s}`);
+});
+
+test("gouverneur (Lot 14b) : palier 165 Hz, budget décoratif réduit d'abord, mode fixe fidèle", () => {
+  // Remonter d'abord à plein sur un écran 165 Hz tenu (6,06 ms).
+  const dt165 = 1000 / 165;
+  for (let k = 0; k < 25 && (renderScale() < 1 || budgetDecoratif().palier !== "plein"); k++) {
+    T += 3000;
+    frames(400, dt165);
+  }
+  const etat165 = governorState();
+  assert.equal(etat165.hz, 165, `fréquence 165 Hz attendue, obtenu ${etat165.hz}`);
+  assert.equal(budgetDecoratif().palier, "plein");
+  assert.equal(budgetDecoratif().echelleFlou, 1);
+  assert.equal(budgetDecoratif().netteteTexte, 1);
+
+  // Intervalles aberrants (> 250 ms) : ne doivent jamais dégrader.
+  T += 800;
+  renderScale();
+  assert.equal(budgetDecoratif().palier, "plein");
+
+  // Retard soutenu (12 ms sur écran 165 Hz) : le flou décoratif baisse en premier.
+  frames(45, 12);
+  const apresFlou = budgetDecoratif();
+  assert.ok(apresFlou.echelleFlou < 1, `echelleFlou devrait baisser (${apresFlou.echelleFlou})`);
+  assert.equal(apresFlou.netteteTexte, 1);
+
+  // Mode fixe : témoin strictement figé à plein.
+  const doc = g.document as { documentElement: { dataset: Record<string, string> } };
+  doc.documentElement.dataset.presseQuality = "fixe";
+  const fixe = budgetDecoratif();
+  assert.equal(fixe.palier, "plein");
+  assert.equal(fixe.echelleFlou, 1);
+  assert.equal(fixe.echantillonsDecor, 1);
+  assert.equal(fixe.echelleRendu, 1);
+  delete doc.documentElement.dataset.presseQuality;
 });

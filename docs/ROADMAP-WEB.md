@@ -14,8 +14,10 @@ Les noms marqués « proposé » décrivent de nouvelles interfaces.
 | **11d** | Canoniques, Open Graph, JSON-LD `Product`, `sitemap.xml`, `404.html`, contrôle anti-divergence | validé | Générés depuis les mêmes objets dans `site.ts` et vérifiés automatiquement par `presse-cli verifier-site` (prix, devise, URL, stock, `noindex` sur 404) |
 | **12a** | Parcours accessibilité automatisés (sans JS, repères, focus, noms accessibles, contraste AA) | validé | `src/vitrine/site-a11y.test.ts` (saut `h1 → h3` sur les collections détecté et corrigé en `h2` dans `marchand-collection.ts` ; contrastes ≥ 4,5:1 vérifiés sur les 4 préréglages) |
 | **13a** | Signal temporel unifié `Instant`, freinage analytique multi-fréquences (60–165 Hz), CSS + GPU | validé | `src/gpu/signal.ts`, `src/gpu/signal.test.ts` (écart `< 1e-6 px` entre 60/90/120/144/165 Hz et cadence irrégulière ; pause d'onglet sans saut ; CSS + GPU identiques ; mode réduit) |
-| **13b–14b** | Description de scène, partage de ressources, coût réel et gouverneur | à faire | Après validation de 13a |
-| **15–22** | Transitions universelles, familles créatives, Studio, 6 sites, distribution | à faire | Après validation du premier cycle |
+| **13b–13c** | Description de scène déterministe et cache partagé compatible (appareil, format, taille, usages) | validé | `src/gpu/scene.ts`, `src/gpu/scene.test.ts` (détection cycle/manquant/doublon/retour temporel ; partage masque 2 consommateurs ; invalidation perte GPU et 10 cycles redim zéro fuite) |
+| **14a–14b** | Sonde de coût réel (intervalle/JS/GPU séparés) et gouverneur 165 Hz + budget décoratif d'abord | validé | `src/gpu/mesures.ts`, `src/gpu/mesures.test.ts`, `src/gpu/governor.ts` (`budgetDecoratif`, palier 165 Hz, mode fixe fidèle, texte préservé), `src/gpu/governor.test.ts` |
+| **15a–15b** | Transition partagée Maison : propriétaire unique, recadrage sans étirement, scénarimage, retour/interruption | validé | `src/vitrine/transition.ts`, `src/vitrine/transition.test.ts`, relié dans `src/vitrine/marchand-vol.ts` (zéro animation clavier, 4 phases, retour 20/50/90 %, double clic, carte filtrée) |
+| **16–22** | Familles créatives (verre, typo, profondeur), Studio, 6 sites, distribution | à faire | Après validation des captures navigateur réelles sur 15 |
 
 ## 1. La démonstration qui décide du premier cycle
 

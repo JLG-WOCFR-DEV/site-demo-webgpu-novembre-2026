@@ -34,15 +34,31 @@ const DOWN = 0.85;
 const UP = 1.1;
 
 let scale = 1;
+let decorLevel: 0 | 1 | 2 = 0;
 let interval = 1000 / 60;
 let ema = interval;
 let over = 0;
 let under = 0;
 let lastChange = 0;
+let lastDecorChange = 0;
 /** Temps d'images mesuré (ms) ; on ne baisse pas l'échelle avant WARMUP. */
 let warm = 0;
 const WARMUP = 2500;
 const subs = new Set<(s: number) => void>();
+
+export type PalierDecoratif = "plein" | "flou-reduit" | "sobre";
+
+export interface BudgetDecoratif {
+  readonly palier: PalierDecoratif;
+  /** Échelle dédiée aux flous, fluides et halos décoratifs (0,5 … 1). */
+  readonly echelleFlou: number;
+  /** Facteur d'échantillons décoratifs (0,5 … 1). */
+  readonly echantillonsDecor: number;
+  /** Échelle globale du canvas WebGPU (protégée par le plancher texte). */
+  readonly echelleRendu: number;
+  /** Netteté garantie pour les caractères, contours et commandes (toujours 1). */
+  readonly netteteTexte: 1;
+}
 
 const mins: number[] = [];
 let last = -1;
@@ -63,11 +79,11 @@ function sample(now: number) {
     }
     // Les premières secondes (pipelines compilés, images décodées, fontes) ne disent rien de la cadence.
     warm += dt;
-    // La cadence de l'écran : le plus court des intervalles récents, arrondi à un écran connu.
+    // La cadence de l'écran : le plus court des intervalles récents, arrondi à un écran connu (jusqu'à 165 Hz).
     mins.push(dt);
     if (mins.length > 120) mins.shift();
     const best = Math.min(...mins);
-    interval = [1000 / 144, 1000 / 120, 1000 / 90, 1000 / 75, 1000 / 60, 1000 / 30].find((x) => best <= x * 1.12) ?? 1000 / 30;
+    interval = [1000 / 165, 1000 / 144, 1000 / 120, 1000 / 90, 1000 / 75, 1000 / 60, 1000 / 30].find((x) => best <= x * 1.12) ?? 1000 / 30;
     ema += (dt - ema) * 0.08;
     const secs = dt / 1000;
     if (ema > interval * 1.35) ((over += secs), (under = 0));
@@ -75,6 +91,17 @@ function sample(now: number) {
     // Entre les deux : ni lent ni fluide — la série lente s'interrompt, les secondes fluides acquises restent.
     else over = 0;
     if (warm <= WARMUP) over = 0;
+    // Lot 14b : réduire d'abord les éléments décoratifs (flou/fluide puis échantillons) avant le rendu principal.
+    if (now - lastDecorChange >= 1000) {
+      if (over > 0.35 && decorLevel < 2 && warm > WARMUP) {
+        decorLevel = (decorLevel + 1) as 1 | 2;
+        lastDecorChange = now;
+      } else if (under > 5 && scale >= 1 && decorLevel > 0) {
+        decorLevel = (decorLevel - 1) as 0 | 1;
+        lastDecorChange = now;
+        under = 0;
+      }
+    }
     if (now - lastChange < 1000) return;
     let next = scale;
     const low = floor();
@@ -112,7 +139,30 @@ export function onRenderScale(fn: (s: number) => void) {
   return () => void subs.delete(fn);
 }
 
-/** Pour l'inspection : cadence estimée (Hz), temps moyen par image (ms), échelle. */
+/** Budget décoratif courant (Lot 14b) : baisse flou puis échantillons avant de toucher au rendu principal. */
+export function budgetDecoratif(): BudgetDecoratif {
+  if (typeof document !== "undefined" && document.documentElement?.dataset?.presseQuality === "fixe") {
+    return { palier: "plein", echelleFlou: 1, echantillonsDecor: 1, echelleRendu: 1, netteteTexte: 1 };
+  }
+  const palier: PalierDecoratif = decorLevel === 0 ? "plein" : decorLevel === 1 ? "flou-reduit" : "sobre";
+  return {
+    palier,
+    echelleFlou: decorLevel === 0 ? 1 : decorLevel === 1 ? 0.65 : 0.5,
+    echantillonsDecor: decorLevel < 2 ? 1 : 0.5,
+    echelleRendu: scale,
+    netteteTexte: 1,
+  };
+}
+
+/** Pour l'inspection : cadence estimée (Hz), temps moyen par image (ms), échelle et palier décoratif. */
 export function governorState() {
-  return { hz: Math.round(1000 / interval), ms: Math.round(ema * 10) / 10, scale };
+  const b = budgetDecoratif();
+  return {
+    hz: Math.round(1000 / interval),
+    ms: Math.round(ema * 10) / 10,
+    scale,
+    palier: b.palier,
+    echelleFlou: b.echelleFlou,
+    echantillonsDecor: b.echantillonsDecor,
+  };
 }

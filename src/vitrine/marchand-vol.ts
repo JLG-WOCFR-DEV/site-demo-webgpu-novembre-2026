@@ -1,6 +1,18 @@
+import { choisirProprietaireTransition } from "./transition.ts";
+
 /** Transition de la carte vers sa fiche. Les deux photos partagent un nom pendant la seule navigation au pointeur. */
 export function ouvrirAvecVol(racine: HTMLElement, depart: HTMLImageElement, clic: MouseEvent, ouvrir: () => void) {
-  if (!clic.detail || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const proprietaire = choisirProprietaireTransition({
+    declencheur: clic.detail ? "pointeur" : "clavier",
+    mouvementReduit: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    transitionNativeDisponible: typeof document.startViewTransition === "function",
+    deuxExtremitesPretes: depart.isConnected,
+    geometrieSure: false,
+    modificateur: clic.ctrlKey || clic.metaKey || clic.shiftKey || clic.altKey,
+    bouton: clic.button,
+    memeOrigine: true,
+  });
+  if (proprietaire !== "natif") {
     ouvrir();
     return;
   }
