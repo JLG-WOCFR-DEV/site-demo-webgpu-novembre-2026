@@ -7,9 +7,11 @@
 //! - `presse-cli effet <id>` : affiche le manifeste et la fiche d'un effet ;
 //! - `presse-cli chercher <terme>` : recherche dans le registre ;
 //! - `presse-cli valider-html [--json] <fichier.html...>` : valide des pages HTML ;
+//! - `presse-cli verifier-site [--json] <dossier>` : vérifie un site multipage généré ;
 //! - `presse-cli mcp` : démarre le serveur MCP natif (JSON-RPC 2.0 sur stdio).
 
 mod mcp;
+mod site;
 mod valider;
 
 use std::collections::BTreeMap;
@@ -258,6 +260,7 @@ fn usage() {
     eprintln!("  presse-cli effet <id>");
     eprintln!("  presse-cli chercher <terme>");
     eprintln!("  presse-cli valider-html [--json] <fichier.html...>");
+    eprintln!("  presse-cli verifier-site [--json] <dossier>");
     eprintln!("  presse-cli mcp");
 }
 
@@ -294,6 +297,10 @@ fn main() -> ExitCode {
             }
         },
         Some("valider-html") => valider_html_cli(&args[1..]),
+        Some("verifier-site") => {
+            let reg = charger_registre_defaut().ok();
+            site::verifier_site_cli(&args[1..], reg.as_ref())
+        }
         Some("mcp") => match charger_registre_defaut() {
             Ok(reg) => mcp::lancer_stdio(&reg),
             Err(e) => Err(e),

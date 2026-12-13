@@ -1,5 +1,7 @@
 # Presse — feuille de route du framework (moteur, mouvement, plateforme)
 
+**Suite proposée** · [Lots 11 à 22 — guide de réalisation pour Gemini et Opus](ROADMAP-WEB.md). Commencer par le parcours Maison et la mesure de référence.
+
 Rédigée le 2026-12-01, après le travail sur le repos du moteur (cadence film, sommeil) et sur Folio. Elle complète
 `docs/ROADMAP-STUDIO.md` (qui traite du Studio) : ici, le moteur de page, les primitives de mouvement et ce que le
 navigateur sait désormais faire seul. Les idées viennent d'autres frameworks (PixiJS v8, Three.js, GSAP, Motion,

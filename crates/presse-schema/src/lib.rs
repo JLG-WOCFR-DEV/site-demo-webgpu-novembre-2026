@@ -4,10 +4,12 @@
 //! - [`registre`] : manifestes d'effets (`src/registre/effets.ts`) et fiches (`src/registre/parametres/*.ts`) ;
 //! - [`coque`] : mise en page à panneaux versionnée (`src/studio/coque-plan.ts`) ;
 //! - [`createur`] : modèle de site et protocole IPC d'aperçu (`src/createur/model.ts`, `protocol.ts`) ;
-//! - [`vitrine`] : modèle de boutique (`src/vitrine/types.ts`).
+//! - [`vitrine`] : modèle de boutique (`src/vitrine/types.ts`) ;
+//! - [`publication`] : manifeste de site multipage (`src/vitrine/site.ts`).
 
 pub mod coque;
 pub mod createur;
+pub mod publication;
 pub mod registre;
 pub mod vitrine;
 

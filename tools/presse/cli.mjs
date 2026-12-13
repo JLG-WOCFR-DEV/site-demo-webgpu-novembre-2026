@@ -55,14 +55,18 @@ Diagnostic
   installer-skill [--cible <dossier>]
                                     copie .claude/skills/presse-page/ dans <dossier> (défaut : le dossier courant)
                                     et y écrit (ou complète) un .mcp.json qui déclare le serveur MCP presse
+  construire <projet> --sortie <dossier> [--origine <url>] [--base <chemin>] [--sans-rust]
+                                    génère un site vitrine multipage statique (HTML, manifeste.json, sitemap.xml,
+                                    404.html) et le vérifie avec presse-cli si disponible (<projet> : maison,
+                                    maison-fixture, district, tribus, atelier, ou chemin vers un JSON vitrine)
 
 Serveur MCP (stdio) : node tools/presse/mcp.mjs  —  dans Claude Code : claude mcp add presse -- node tools/presse/mcp.mjs
 
 Codes de sortie : 0 succès · 1 constat (erreurs, dépassement avec --strict, ajout fautif) · 2 refus (inconnu, chemin)
 · 3 introuvable (page, build) · 4 erreur interne`;
 
-const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie", "--visites", "--canal", "--delai"]);
-const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--forcer", "--aide", "-h", "--navigateur", "--defiler", "--fenetre"]);
+const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie", "--visites", "--canal", "--delai", "--sortie", "--origine", "--base"]);
+const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--sans-rust", "--forcer", "--aide", "-h", "--navigateur", "--defiler", "--fenetre"]);
 
 /** Les arguments : positionnels, drapeaux, options à valeur (`--x v` ou `--x=v`), `--option` répétable. */
 function lireArgs(argv) {
@@ -272,8 +276,62 @@ async function main() {
       afficher({ cible, skill: path.resolve(source) === path.resolve(dest) ? "déjà en place (dépôt Presse)" : dest, fichiers, commande }, () => [`Skill : ${path.resolve(source) === path.resolve(dest) ? "déjà en place" : dest}`, `MCP : ${mcpJson} (serveur « presse »)`, `Ou, sans .mcp.json : ${commande}`].join("\n"));
       return 0;
     }
+    case "construire": {
+      const projet = un("projet (maison, maison-fixture, district, tribus, atelier, ou fichier JSON)");
+      const sortie = val.get("--sortie");
+      if (!sortie) throw new coeur.ErreurPresse("usage", "construire : --sortie <dossier> est requis");
+      const origine = val.get("--origine") ?? "https://exemple.test";
+      const base = val.get("--base") ?? "/";
+      const { fixtureMaison } = await import("../../src/vitrine/site.ts");
+      const { construireSiteVitrine } = await import("../../src/vitrine/site-disque.ts");
+      const { prereglage } = await import("../../src/vitrine/prereglages.ts");
+      const { documentDe, migrer } = await import("../../src/vitrine/modele.ts");
+
+      let doc;
+      let collections;
+      if (projet === "maison-fixture") {
+        const fx = fixtureMaison();
+        doc = fx.document;
+        collections = fx.collections;
+      } else {
+        const pr = prereglage(projet);
+        if (pr) {
+          doc = documentDe(pr.plan, pr.jetons, pr.id);
+        } else {
+          const abs = path.resolve(projet);
+          if (!fs.existsSync(abs)) throw new coeur.ErreurPresse("absent", `projet introuvable : ${projet}`);
+          const brut = JSON.parse(fs.readFileSync(abs, "utf8"));
+          doc = migrer(brut).doc;
+        }
+      }
+
+      const { site, ecriture } = construireSiteVitrine(doc, path.resolve(sortie), {
+        origine,
+        base,
+        collections,
+        verifierRust: drap.has("--sans-rust") ? "desactive" : "auto",
+      });
+      afficher(
+        {
+          projet,
+          sortie: ecriture.dossier,
+          origine: site.manifeste.origine,
+          base: site.manifeste.base,
+          pages: ecriture.pages,
+          fichiers: ecriture.fichiers,
+          verificationRust: ecriture.verificationRust,
+          messageRust: ecriture.messageRust ?? null,
+        },
+        () => [
+          `Site construit : ${ecriture.dossier}`,
+          `Pages : ${ecriture.pages} · Fichiers : ${ecriture.fichiers} · Base : ${site.manifeste.origine}${site.manifeste.base}`,
+          `Vérification Rust : ${ecriture.verificationRust}${ecriture.messageRust ? ` (${ecriture.messageRust})` : ""}`,
+        ].join("\n"),
+      );
+      return 0;
+    }
     default:
-      throw new coeur.ErreurPresse("usage", `commande inconnue : ${cmd} (presse --aide)`, ["effets", "effet", "chercher", "parametres", "valider", "courbes", "budget", "audit", "doctor", "ajouter", "installer-skill"].find((c) => c.startsWith(cmd.slice(0, 3))) ?? null);
+      throw new coeur.ErreurPresse("usage", `commande inconnue : ${cmd} (presse --aide)`, ["effets", "effet", "chercher", "parametres", "valider", "courbes", "budget", "audit", "doctor", "ajouter", "installer-skill", "construire"].find((c) => c.startsWith(cmd.slice(0, 3))) ?? null);
   }
 }
 

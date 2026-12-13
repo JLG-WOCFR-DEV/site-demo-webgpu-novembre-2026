@@ -94,6 +94,8 @@ export interface Contexte {
   lienProduit(p: ProduitVitrine): string;
   /** Le lien d'une collection (`#collection-<id>` en phase 1 ; la page collection en phase 2). */
   lienCollection(id: string): string;
+  /** Le lien vers l'accueil (`#haut` en page unique ; lien relatif en site multipage). */
+  lienAccueil?: () => string;
   /** Les produits vus récemment (ids, du plus récent au plus ancien). */
   recents: readonly string[];
   /** Rendu dans l'aperçu de l'éditeur : pas de pop-up automatique, pas de lecture automatique de la vidéo. */

@@ -184,7 +184,7 @@ ${g.compte ? `<a class="v-action v-large-seul" href="#compte" aria-label="Mon co
 ${g.favoris ? `<a class="v-action" href="#favoris" data-v-ouvrir-favoris aria-label="Favoris">${action("Favoris", "coeur", ' <span class="v-compteur" data-favoris-nombre>0</span>')}</a>` : ""}
 <button type="button" class="v-action" data-v-ouvrir-panier aria-haspopup="dialog">${action("Panier", "sac", ' <span class="v-compteur" data-panier-nombre>0</span>')}<span class="v-cache"> : articles dans le panier</span></button>
 </div>`;
-  const logoHtml = `<a class="v-logo" href="#haut">${e(logo)}</a>`;
+  const logoHtml = `<a class="v-logo" href="${e(ctx.lienAccueil?.() ?? "#haut")}">${e(logo)}</a>`;
 
   let barre: string;
   if (s.variante === "centre") barre = `<div class="v-entete-barre">${burger}<div class="v-entete-gauche" aria-hidden="true"></div>${logoHtml}${actions}</div><div class="v-entete-nav">${nav}</div>`;

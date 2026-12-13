@@ -11,7 +11,8 @@ const optionsCarte: OptionsCarte = {
   badges: true, stock: false, favoris: true, achatRapide: "popover", alignement: "gauche", prixBarre: true,
   sizes: "(max-width: 700px) 48vw, 25vw",
 };
-const cartes = (ps: readonly ProduitVitrine[], ctx: Contexte) => ps.map(p => carte(p, ctx, optionsCarte)).join("");
+const cartes = (ps: readonly ProduitVitrine[], ctx: Contexte, niveau = 3) =>
+  ps.map(p => carte(p, ctx, { ...optionsCarte, niveau })).join("");
 
 export function stockVariante(p: ProduitVitrine, taille: string, couleur: string): number {
   if (p.variantes) return p.variantes.find(v => v.taille === taille && v.couleur === couleur)?.stock ?? 0;
@@ -49,8 +50,9 @@ export function rechercheCatalogue(ps: readonly ProduitVitrine[], requete: strin
   }).slice(0, limite);
 }
 
-function fil(ctx: Contexte, dernier: string, milieu?: string) {
-  return `<nav class="vm-fil" aria-label="Fil d’Ariane"><a href="#haut">${e(ctx.marque)}</a><span aria-hidden="true">/</span>${milieu ? `<a href="#collection-tout">${e(milieu)}</a><span aria-hidden="true">/</span>` : ""}<span aria-current="page">${e(dernier)}</span></nav>`;
+function fil(ctx: Contexte, dernier: string, milieu?: string, idCollectionMilieu = "tout") {
+  const accueil = ctx.lienAccueil?.() ?? "#haut";
+  return `<nav class="vm-fil" aria-label="Fil d’Ariane"><a href="${e(accueil)}">${e(ctx.marque)}</a><span aria-hidden="true">/</span>${milieu ? `<a href="${e(ctx.lienCollection(idCollectionMilieu))}">${e(milieu)}</a><span aria-hidden="true">/</span>` : ""}<span aria-current="page">${e(dernier)}</span></nav>`;
 }
 
 function groupe(nom: string, cle: string, valeurs: string[], couleurs?: Map<string,string>) {
@@ -73,7 +75,7 @@ export function htmlCollection(ctx: Contexte, ps: readonly ProduitVitrine[], id:
   <label>Trier <select data-vm-tri><option value="collection">Ordre de la collection</option><option value="croissant">Prix croissant</option>
   <option value="decroissant">Prix décroissant</option><option value="nom">Nom de A à Z</option><option value="avis">Les mieux notés</option></select></label>
   <div role="group" aria-label="Densité de la grille">${["Aérée", "Standard", "Dense"].map((s, i) => `<button type="button" class="vm-densite" data-vm-densite="${i}" aria-label="Grille ${s.toLowerCase()}" title="${s}" aria-pressed="${i === 1}">${icone(["ratio-portrait","colonnes","densite-compacte"][i]!,18)}</button>`).join("")}</div></div>
-  <div class="vm-actifs" aria-label="Filtres actifs"></div><p class="vm-compte" role="status"></p><ul class="v-grille vm-grille" aria-label="${e(titre)}">${cartes(ps, ctx)}</ul>`;
+  <div class="vm-actifs" aria-label="Filtres actifs"></div><p class="vm-compte" role="status"></p><ul class="v-grille vm-grille" aria-label="${e(titre)}">${cartes(ps, ctx, 2)}</ul>`;
 }
 
 export interface EtatCollection {
@@ -192,7 +194,7 @@ export function htmlFiche(ctx: Contexte, p: ProduitVitrine, catalogue: readonly 
     if (v.photoUrl && !vues.some(x => x.url === v.photoUrl)) vues.push({ nom: v.couleur, url: v.photoUrl });
   }
   const images = vues.map((vue,i) => img(p.photo, ctx, { alt: `${p.nom} · ${vue.nom}`, url: vue.url, sizes:"(max-width: 700px) 100vw, 56vw", chargement: i ? "lazy" : "eager", detouree: vue.detouree, cadrage:p.cadrage }));
-  return `${fil(ctx, p.nom,"Collection")}<div class="vm-fiche-grille">
+  return `${fil(ctx, p.nom, "Collection", `categorie:${p.categorie}`)}<div class="vm-fiche-grille">
   <div class="vm-galerie"><button type="button" class="vm-photo" aria-label="Agrandir la photographie" data-vm-zoom>${images.map((x,i) => `<span ${i ? "hidden" : ""}>${x}</span>`).join("")}<i aria-hidden="true">${icone("recherche",20)}</i></button>
   <div class="vm-vues" role="group" aria-label="Photographies">${vues.map((v,i) => `<button type="button" data-vm-vue="${i}" aria-pressed="${i===0}">${e(v.nom)}</button>`).join("")}</div>
   <dialog class="vm-zoom" aria-label="Photographie agrandie"><button type="button" class="v-btn" data-vm-fermer-zoom>Fermer</button><div></div></dialog></div>
