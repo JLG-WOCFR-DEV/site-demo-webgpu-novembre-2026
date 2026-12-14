@@ -31,6 +31,8 @@ import { monterHubStudio } from "./hub.ts";
 import { SCHEMA_STUDIO_EFFET } from "./coque-plan.ts";
 import { CLES } from "../registre/stockage.ts";
 import { douceurChoisie, LIBELLES_DOUCEUR } from "../nav/commandes.ts";
+import { bilanVerificationEffet } from "./intentions.ts";
+import { encoderEtat } from "../bac-a-sable/recettes.ts";
 
 /** La puce « Douceur » : le choix du visiteur (palette), pour un effet que ce choix règle (data-douceur). */
 function puceDouceur(): { texte: string; titre: string } {
@@ -91,6 +93,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
   const fiche: FicheParametres = (await m.parametres()).default;
   const rendu = puceRendu(m, true);
   const cout = puceCout(m);
+  const bilan = bilanVerificationEffet(m);
   const hic = libelleEtat(detecter());
   const lu = depuisHash(fiche, location.hash);
   let etat: Etat = lu.etat;
@@ -130,6 +133,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     ${bouton("copier-html", "copier-html", "Copier le HTML (Maj+H)")}
     ${bouton("copier-json", "copier-json", "Copier le JSON de réglages (Maj+J)")}
     ${bouton("copier-lien", "lien", "Copier le lien de partage (Maj+L)")}
+    ${bouton("ouvrir-bac", "ouvrir", "Ouvrir cet extrait dans le bac à sable")}
     <span class="st-sep" aria-hidden="true"></span>
     ${bouton("reinitialiser", "reinitialiser", "Réinitialiser les réglages (Maj+R)")}
     ${m.exemple ? `<a class="st-bouton" href="${e(m.exemple)}" aria-label="Page d'exemple : ${e(m.exemple)}" title="Page d'exemple : ${e(m.exemple)}">${ic("page")}</a>` : ""}
@@ -169,6 +173,11 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     <h2 id="st-t-attributs">Attributs</h2>
     <ul class="st-liste-attributs"></ul>
   </section>
+  <details class="st-verif">
+    <summary>Vérification</summary>
+    <p>${e(bilan.mesuresDisponibles.join(" · "))}</p>
+    <ul>${bilan.scenariosATester.map((s) => `<li>${e(s)}</li>`).join("")}</ul>
+  </details>
 </aside>
 <p class="st-statut" role="status" aria-live="polite"></p>
 <dialog class="st-aide" aria-labelledby="st-t-aide">
@@ -328,6 +337,11 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     "copier-html": () => void copierEt(texteHtml(), "HTML"),
     "copier-json": () => void copierEt(JSON.stringify(versJson(fiche, id, etat), null, 2), "JSON"),
     "copier-lien": () => void copierEt(lien(), "Lien"),
+    "ouvrir-bac": () => {
+      const hashBac = encoderEtat({ recette: m.id, html: texteHtml(), css: "" });
+      window.open(`bac-a-sable.html${hashBac}`, "_blank", "noopener");
+      dire("Extrait ouvert dans le bac à sable.");
+    },
     aide: () => ouvrirAide(),
     "fermer-aide": () => aide.close(),
   };

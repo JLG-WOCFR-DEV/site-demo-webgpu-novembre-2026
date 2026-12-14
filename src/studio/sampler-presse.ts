@@ -18,6 +18,8 @@ import { correspond, correspondAuRendu, ecrireFiltres, FAMILLES_RENDU, familleDe
 import { majPucesRendu, puceCout, puceRendu } from "./rendu.ts";
 import { ic } from "./icones.ts";
 import { vignette } from "./vignettes.ts";
+import { bilanVerificationEffet, chercherParIntention } from "./intentions.ts";
+import { encoderEtat } from "../bac-a-sable/recettes.ts";
 
 const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -82,6 +84,8 @@ function carte(m: Manifeste): string {
   const action = actionStudio(m);
   const studio = action ? `<a class="sp-action sp-action-studio" href="${e(action.href)}">${ic("studio", 18)}<span>${e(action.libelle)}</span></a>` : "";
   const exemple = m.exemple && m.exemple !== action?.href ? `<a class="sp-action" href="${e(m.exemple)}" aria-label="Page d'exemple de ${e(m.nom)} : ${e(m.exemple)}" title="Page d'exemple : ${e(m.exemple)}">${ic("page", 18)}<span>${e(m.exemple.replace(/\.html$/, ""))}</span></a>` : "";
+  const lienBac = `bac-a-sable.html${encoderEtat({ recette: m.id, html: bilanVerificationEffet(m).extraitBacASable, css: "" })}`;
+  const bac = `<a class="sp-action" href="${e(lienBac)}" aria-label="Ouvrir ${e(m.nom)} dans le bac à sable" title="Ouvrir dans le bac à sable">${ic("ouvrir", 18)}<span>Bac à sable</span></a>`;
   const vivant = m.accesStudio === "réglages" && m.parametres ? `<button class="sp-lien" type="button" value="${e(m.id)}" aria-expanded="false">Essayer ${e(m.nom)}</button>` : "";
   return `<li class="sp-carte" data-effet="${m.id}" data-rendu="${e(familleDe(m.rendu))}">
   <article aria-labelledby="sp-t-${m.id}">
@@ -97,7 +101,7 @@ function carte(m: Manifeste): string {
         <li class="sp-attr"><code>${e(m.attributs[0]!)}</code></li>
       </ul>
     </div>
-    <div class="sp-actions">${vivant}${studio}${exemple}</div>
+    <div class="sp-actions">${vivant}${studio}${exemple}${bac}</div>
   </article>
 </li>`;
 }
@@ -116,7 +120,21 @@ function cartePli(m: typeof echantillons[number]) {
 }
 
 function dessiner(actualiserAdresse = true) {
-  const res = sourceCatalogue === "pli" ? [] : filtrer(EFFETS, f);
+  let res: Manifeste[] = [];
+  if (sourceCatalogue !== "pli") {
+    const directs = filtrer(EFFETS, f);
+    if (f.q.trim()) {
+      const sansQ: Filtres = { ...f, q: "" };
+      const vus = new Set(directs.map((x) => x.id));
+      const parIntention = chercherParIntention(f.q, EFFETS)
+        .flatMap((r) => r.effets)
+        .filter((x) => !vus.has(x.id) && correspond(x, sansQ));
+      for (const x of parIntention) vus.add(x.id);
+      res = [...directs, ...parIntention];
+    } else {
+      res = directs;
+    }
+  }
   const pli = sourceCatalogue === "effets" || f.studio ? [] : echantillons.filter((m) => correspond(m, f));
   const n = res.length + pli.length;
   const sep = (titre: string, sous: string, nb: number) =>
