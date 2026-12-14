@@ -1,0 +1,32 @@
+{
+  "name": "@presse-webgpu/core",
+  "version": "0.1.0",
+  "description": "Cœur ESM pur et SSR de Presse WebGPU : génération multipage, signal temporel unifié, scène GPU déclarative, typographie et transitions.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./signal": {
+      "types": "./dist/signal.d.ts",
+      "import": "./dist/signal.js"
+    },
+    "./scene": {
+      "types": "./dist/scene.d.ts",
+      "import": "./dist/scene.js"
+    },
+    "./typo": {
+      "types": "./dist/echelle-typo.d.ts",
+      "import": "./dist/echelle-typo.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

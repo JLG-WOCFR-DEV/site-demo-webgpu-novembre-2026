@@ -19,8 +19,15 @@ La CLI `presse construire` génère un dossier autonome prêt à déposer sur n'
 # Générer la boutique Maison de démonstration sous un préfixe /maison/
 npm run -s presse -- construire maison-fixture --sortie ./tmp-site --origine https://exemple.test --base /maison/
 
-# Générer une boutique complète (maison, district, tribus, atelier ou un fichier JSON vitrine)
-npm run -s presse -- construire district --sortie ./tmp-district --origine https://exemple.test --base /district/
+# Générer une boutique complète (maison, district, tribus, atelier) ou un site vitrine (forma, chromatic, abysses, orbital, memoire)
+npm run -s presse -- construire forma --sortie ./tmp-forma --origine https://exemple.test --base /forma/
+
+# Construire et tester le paquet autonome @presse-webgpu/core dans un projet vierge
+npm run build:sdk
+npm run essai:sdk
+
+# Rejouer les scénarios navigateur réels (sans JS, clavier, 320 px, mouvement réduit, Studio)
+npm run essai:multipage
 ```
 
 Si le binaire natif `presse-cli` est compilé (`cargo build -p presse-cli`), la commande vérifie automatiquement le site généré avant sa promotion atomique sur disque :

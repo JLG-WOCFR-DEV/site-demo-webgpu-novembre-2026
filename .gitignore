@@ -4,3 +4,4 @@ dist
 /test-results
 dist-export
 /target
+packages/presse-sdk/dist

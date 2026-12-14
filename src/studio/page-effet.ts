@@ -31,7 +31,16 @@ import { monterHubStudio } from "./hub.ts";
 import { SCHEMA_STUDIO_EFFET } from "./coque-plan.ts";
 import { CLES } from "../registre/stockage.ts";
 import { douceurChoisie, LIBELLES_DOUCEUR } from "../nav/commandes.ts";
-import { bilanVerificationEffet } from "./intentions.ts";
+import {
+  ajusterPiste,
+  bilanVerificationEffet,
+  creerSequenceTroisPistes,
+  dureeTotaleSequenceMs,
+  lireSequence,
+  serialiserSequence,
+  type IdPiste,
+  type NomCourbeSimple,
+} from "./intentions.ts";
 import { encoderEtat } from "../bac-a-sable/recettes.ts";
 
 /** La puce « Douceur » : le choix du visiteur (palette), pour un effet que ce choix règle (data-douceur). */
@@ -173,6 +182,14 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     <h2 id="st-t-attributs">Attributs</h2>
     <ul class="st-liste-attributs"></ul>
   </section>
+  <details class="st-sequence">
+    <summary>Séquence · 3 pistes <span class="st-seq-total" aria-live="polite"></span></summary>
+    <div class="st-seq-corps"></div>
+    <div class="st-seq-actions">
+      <button type="button" class="st-bouton" data-seq-action="copier" aria-label="Copier la séquence temporelle" title="Copier la séquence temporelle">${ic("lien", 16)}</button>
+      <button type="button" class="st-bouton" data-seq-action="raz" aria-label="Réinitialiser la séquence temporelle" title="Réinitialiser la séquence temporelle">${ic("reinitialiser", 16)}</button>
+    </div>
+  </details>
   <details class="st-verif">
     <summary>Vérification</summary>
     <p>${e(bilan.mesuresDisponibles.join(" · "))}</p>
@@ -259,6 +276,62 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
       majSorties();
     },
   );
+
+  /* ── Séquence 3 pistes accessible au clavier (Lot 20c) ── */
+  let sequence = lireSequence(new URLSearchParams(location.search).get("seq"));
+  const seqCorps = q(".st-seq-corps");
+  const seqTotal = q(".st-seq-total");
+  const dessinerSequence = () => {
+    seqTotal.textContent = `(${dureeTotaleSequenceMs(sequence)} ms)`;
+    seqCorps.innerHTML = sequence.pistes
+      .map(
+        (p) => `<fieldset class="st-seq-piste" data-piste="${p.id}"><legend>${e(p.libelle)}</legend>
+  <button type="button" data-seq-delta="-50" aria-label="Avancer ${e(p.libelle)} de 50 ms">−50</button>
+  <label>Début <input type="number" data-seq-champ="debutMs" min="0" max="5000" step="10" value="${p.debutMs}" /> ms</label>
+  <button type="button" data-seq-delta="50" aria-label="Retarder ${e(p.libelle)} de 50 ms">+50</button>
+  <label>Durée <input type="number" data-seq-champ="dureeMs" min="50" max="3000" step="10" value="${p.dureeMs}" /> ms</label>
+  <label>Courbe <select data-seq-champ="courbe">${(["out", "in-out", "expo", "lineaire"] as const)
+    .map((c) => `<option value="${c}"${c === p.courbe ? " selected" : ""}>${c}</option>`)
+    .join("")}</select></label>
+</fieldset>`,
+      )
+      .join("");
+  };
+  dessinerSequence();
+  q(".st-sequence").addEventListener("click", (ev) => {
+    const t = ev.target as Element;
+    const btnDelta = t.closest<HTMLButtonElement>("button[data-seq-delta]");
+    if (btnDelta) {
+      const piste = btnDelta.closest<HTMLElement>("[data-piste]")?.dataset.piste as IdPiste | undefined;
+      if (piste) {
+        sequence = ajusterPiste(sequence, piste, { deltaDebutMs: Number(btnDelta.dataset.seqDelta) });
+        dessinerSequence();
+      }
+      return;
+    }
+    const btnAct = t.closest<HTMLButtonElement>("button[data-seq-action]");
+    if (!btnAct) return;
+    if (btnAct.dataset.seqAction === "raz") {
+      sequence = creerSequenceTroisPistes();
+      dessinerSequence();
+      dire("Séquence 3 pistes remise par défaut.");
+    } else if (btnAct.dataset.seqAction === "copier") {
+      const url = new URL(lien());
+      url.searchParams.set("seq", serialiserSequence(sequence));
+      void copierEt(url.toString(), "Lien avec séquence");
+    }
+  });
+  q(".st-sequence").addEventListener("change", (ev) => {
+    const champ = (ev.target as HTMLElement).closest<HTMLInputElement | HTMLSelectElement>("[data-seq-champ]");
+    if (!champ) return;
+    const piste = champ.closest<HTMLElement>("[data-piste]")?.dataset.piste as IdPiste | undefined;
+    if (!piste) return;
+    const nom = champ.dataset.seqChamp;
+    if (nom === "debutMs") sequence = ajusterPiste(sequence, piste, { debutMs: Number(champ.value) });
+    else if (nom === "dureeMs") sequence = ajusterPiste(sequence, piste, { dureeMs: Number(champ.value) });
+    else if (nom === "courbe") sequence = ajusterPiste(sequence, piste, { courbe: champ.value as NomCourbeSimple });
+    dessinerSequence();
+  });
 
   addEventListener("hashchange", () => {
     const lu = depuisHash(fiche, location.hash);

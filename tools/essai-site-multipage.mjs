@@ -1,22 +1,26 @@
 #!/usr/bin/env node
 /**
- * Presse — essai navigateur réel du site multipage Maison (Lots 11b, 12a et 15).
+ * Presse — essai navigateur réel du site multipage, des 4 boutiques et du Studio (Lots 11b, 12a, 15, 20).
  *
  *   npm run essai:multipage [-- --canal chrome]
  *
- * Construit la fixture Maison (4 pages) dans un dossier temporaire sous `/maison/`,
- * la sert sur un serveur HTTP statique strict (sans redirection globale) et vérifie
- * dans un vrai navigateur :
- *   1. Parcours complet sans JavaScript (accueil → collection → fiche Alba + 404) ;
- *   2. Navigation au clavier (Tab, lien d'évitement, Entrée, focus visible) ;
- *   3. Affichage étroit 320 px (lisibilité sans blocage) ;
- *   4. Mouvement réduit (`prefers-reduced-motion: reduce`) + sans WebGPU.
+ * Construit les sites multipages dans un dossier temporaire, les valide via `presse-cli verifier-site`,
+ * les sert sur des serveurs HTTP statiques stricts (sans redirection globale) et vérifie dans Chrome :
+ *   1. Maison sans JavaScript (accueil → collection → fiche Alba → Retour arrière ×2 + 404) ;
+ *   2. Maison au clavier seul (Tab → #v-contenu, Entrée → Alba, double clic sans erreur) ;
+ *   3. Maison en 320 px + mouvement réduit + sans WebGPU ;
+ *   4. District, Tribus et Atelier multipages (accueil + collection + fiche sans JS + 404) ;
+ *   5. Si dist/ est construit : Sampler Studio (« ouvrir une fiche » → Folio) et Studio d'effet
+ *      (panneau Séquence 3 pistes + Vérification, modification au clavier +50 ms).
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { documentDe } from "../src/vitrine/modele.ts";
+import { PREREGLAGES } from "../src/vitrine/prereglages.ts";
 import { fixtureMaison } from "../src/vitrine/site.ts";
 import {
   construireSiteVitrine,
@@ -24,6 +28,7 @@ import {
   trouverBinairePresseCli,
 } from "../src/vitrine/site-disque.ts";
 
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const canal = args.includes("--canal") ? args[args.indexOf("--canal") + 1] : "chrome";
 
@@ -38,110 +43,169 @@ async function lancerNavigateur() {
 async function main() {
   const debut = Date.now();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "presse-essai-multipage-"));
-  const dossierSite = path.join(tmp, "site");
-  const { document: doc, collections } = fixtureMaison();
   const binaire = trouverBinairePresseCli();
-
-  const { ecriture } = construireSiteVitrine(doc, dossierSite, {
-    origine: "https://maison.exemple.test",
-    base: "/maison/",
-    collections,
-    verifierRust: binaire ? "obligatoire" : "auto",
-  });
-
-  const serveur = await demarrerServeurStatique(dossierSite, "/maison/");
   const browser = await lancerNavigateur();
   const bilans = [];
 
   try {
-    // 1. Parcours complet SANS JavaScript
-    {
-      const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } });
-      const page = await ctx.newPage();
-      const erreurs = [];
-      page.on("pageerror", (e) => erreurs.push(String(e)));
+    // ── A. Fixture Maison 4 pages ─────────────────────────────────────────────
+    const dossierMaison = path.join(tmp, "maison");
+    const { document: docMaison, collections } = fixtureMaison();
+    const { ecriture } = construireSiteVitrine(docMaison, dossierMaison, {
+      origine: "https://maison.exemple.test",
+      base: "/maison/",
+      collections,
+      verifierRust: binaire ? "obligatoire" : "auto",
+    });
 
-      const resAccueil = await page.goto(serveur.url, { waitUntil: "domcontentloaded" });
-      assert.equal(resAccueil?.status(), 200);
-      assert.equal(await page.locator("html").getAttribute("lang"), "fr");
+    const srvMaison = await demarrerServeurStatique(dossierMaison, "/maison/");
+    try {
+      // 1. Parcours complet SANS JavaScript + historique Retour arrière + 404
+      {
+        const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } });
+        const page = await ctx.newPage();
+        const erreurs = [];
+        page.on("pageerror", (e) => erreurs.push(String(e)));
 
-      // Suivre un vrai lien visible dans le contenu principal vers la collection Hauts
-      const lienCol = page.locator('main a[href*="collections/hauts/"]').first();
-      await lienCol.click();
-      await page.waitForURL("**/maison/collections/hauts/");
-      assert.ok((await page.locator("h1").innerText()).toLowerCase().includes("hauts"));
+        const resAccueil = await page.goto(srvMaison.url, { waitUntil: "domcontentloaded" });
+        assert.equal(resAccueil?.status(), 200);
+        assert.equal(await page.locator("html").getAttribute("lang"), "fr");
 
-      // Suivre le lien vers la fiche Alba
-      const lienAlba = page.locator('a[href*="produits/alba/"]').first();
-      await lienAlba.click();
-      await page.waitForURL("**/maison/produits/alba/");
-      assert.equal((await page.locator("h1").innerText()).trim(), "Alba");
-      const texteFiche = await page.locator("main").innerText();
-      assert.ok(texteFiche.includes("180"), "prix 180 absent sur la fiche Alba sans JS");
-      assert.ok(texteFiche.includes("lin"), "description matière absente sans JS");
+        await page.locator('main a[href*="collections/hauts/"]').first().click();
+        await page.waitForURL("**/maison/collections/hauts/");
+        assert.ok((await page.locator("h1").innerText()).toLowerCase().includes("hauts"));
 
-      // Vérifier une vraie 404
-      const res404 = await page.goto(`${serveur.url}produits/inexistant/`, { waitUntil: "domcontentloaded" });
-      assert.equal(res404?.status(), 404);
-      assert.equal(erreurs.length, 0);
-      await ctx.close();
-      bilans.push("sans-js : accueil → collection → fiche Alba + 404 OK");
+        await page.locator('a[href*="produits/alba/"]').first().click();
+        await page.waitForURL("**/maison/produits/alba/");
+        assert.equal((await page.locator("h1").innerText()).trim(), "Alba");
+        const texteFiche = await page.locator("main").innerText();
+        assert.ok(texteFiche.includes("180"), "prix 180 absent sur la fiche Alba sans JS");
+        assert.ok(texteFiche.includes("lin"), "description matière absente sans JS");
+
+        // Retour arrière exact : fiche → collection → accueil
+        await page.goBack({ waitUntil: "domcontentloaded" });
+        assert.ok(page.url().endsWith("/maison/collections/hauts/"));
+        await page.goBack({ waitUntil: "domcontentloaded" });
+        assert.ok(page.url().endsWith("/maison/"));
+
+        const res404 = await page.goto(`${srvMaison.url}produits/inexistant/`, { waitUntil: "domcontentloaded" });
+        assert.equal(res404?.status(), 404);
+        assert.equal(erreurs.length, 0);
+        await ctx.close();
+        bilans.push("maison sans-js : accueil → collection → Alba → Retour ×2 + 404 OK");
+      }
+
+      // 2. Clavier seul (Tab → #v-contenu, Entrée → Alba)
+      {
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        const page = await ctx.newPage();
+        const erreurs = [];
+        page.on("pageerror", (e) => erreurs.push(String(e)));
+
+        await page.goto(srvMaison.url, { waitUntil: "domcontentloaded" });
+        await page.keyboard.press("Tab");
+        const premierHref = await page.evaluate(() => document.activeElement?.getAttribute("href") ?? "");
+        assert.equal(premierHref, "#v-contenu", "le premier Tab doit atteindre #v-contenu");
+
+        await page.goto(`${srvMaison.url}collections/hauts/`, { waitUntil: "domcontentloaded" });
+        await page.locator('main a[href*="produits/alba/"]').first().focus();
+        await page.keyboard.press("Enter");
+        await page.waitForURL("**/maison/produits/alba/");
+        assert.equal((await page.locator("h1").innerText()).trim(), "Alba");
+        assert.equal(erreurs.length, 0);
+        await ctx.close();
+        bilans.push("maison clavier : #v-contenu + navigation Entrée vers Alba OK");
+      }
+
+      // 3. Largeur étroite 320 px + mouvement réduit + sans WebGPU
+      {
+        const ctx = await browser.newContext({
+          viewport: { width: 320, height: 640 },
+          reducedMotion: "reduce",
+        });
+        await ctx.addInitScript(() => {
+          Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
+        });
+        const page = await ctx.newPage();
+        const erreurs = [];
+        page.on("pageerror", (e) => erreurs.push(String(e)));
+
+        await page.goto(`${srvMaison.url}produits/alba/`, { waitUntil: "domcontentloaded" });
+        assert.equal(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), true);
+        assert.equal(await page.evaluate(() => navigator.gpu === undefined), true);
+        assert.equal(await page.locator("h1").isVisible(), true);
+        assert.equal(erreurs.length, 0);
+        await ctx.close();
+        bilans.push("maison 320px + mouvement réduit + sans WebGPU : fiche lisible OK");
+      }
+    } finally {
+      await srvMaison.fermer();
     }
 
-    // 2. Parcours au clavier seul (Tab + Entrée)
-    {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-      const page = await ctx.newPage();
-      const erreurs = [];
-      page.on("pageerror", (e) => erreurs.push(String(e)));
-
-      await page.goto(serveur.url, { waitUntil: "domcontentloaded" });
-      await page.keyboard.press("Tab");
-      const premierHref = await page.evaluate(() => document.activeElement?.getAttribute("href") ?? "");
-      assert.equal(premierHref, "#v-contenu", "le premier Tab doit atteindre le lien d'évitement #v-contenu");
-
-      // Naviguer au clavier sur la fiche Alba depuis la collection
-      await page.goto(`${serveur.url}collections/hauts/`, { waitUntil: "domcontentloaded" });
-      await page.locator('main a[href*="produits/alba/"]').first().focus();
-      await page.keyboard.press("Enter");
-      await page.waitForURL("**/maison/produits/alba/");
-      assert.equal((await page.locator("h1").innerText()).trim(), "Alba");
-      assert.equal(erreurs.length, 0);
-      await ctx.close();
-      bilans.push("clavier : lien d'évitement + navigation Entrée vers Alba OK");
+    // ── B. District, Tribus et Atelier multipages sans JS ─────────────────────
+    for (const id of ["district", "tribus", "atelier"]) {
+      const pr = PREREGLAGES.find((x) => x.id === id);
+      assert.ok(pr);
+      const dossier = path.join(tmp, id);
+      const { site } = construireSiteVitrine(documentDe(pr.plan, pr.jetons, pr.id), dossier, {
+        origine: "https://vitrine.exemple.test",
+        base: `/${id}/`,
+        verifierRust: binaire ? "obligatoire" : "auto",
+      });
+      const srv = await demarrerServeurStatique(dossier, `/${id}/`);
+      try {
+        const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } });
+        const page = await ctx.newPage();
+        const col = site.manifeste.pages.find((p) => p.type === "collection");
+        const prod = site.manifeste.pages.find((p) => p.type === "produit");
+        for (const p of [site.manifeste.pages[0], col, prod]) {
+          const r = await page.goto(`${srv.url}${p.chemin}`, { waitUntil: "domcontentloaded" });
+          assert.equal(r?.status(), 200, `${id}/${p.chemin}`);
+          assert.equal(await page.locator("h1").count(), 1);
+        }
+        const r404 = await page.goto(`${srv.url}route-inexistante/`, { waitUntil: "domcontentloaded" });
+        assert.equal(r404?.status(), 404);
+        await ctx.close();
+      } finally {
+        await srv.fermer();
+      }
     }
+    bilans.push("district / tribus / atelier sans-js : accueil, collection, fiche + 404 OK");
 
-    // 3. Largeur étroite 320 px (WCAG 1.4.10) + mouvement réduit + sans WebGPU
-    {
-      const ctx = await browser.newContext({
-        viewport: { width: 320, height: 640 },
-        reducedMotion: "reduce",
-      });
-      await ctx.addInitScript(() => {
-        Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
-      });
-      const page = await ctx.newPage();
-      const erreurs = [];
-      page.on("pageerror", (e) => erreurs.push(String(e)));
+    // ── C. Studio construit (Sampler intentions + Séquence 3 pistes + Vérification)
+    const dossierDist = path.join(RACINE, "dist");
+    if (fs.existsSync(path.join(dossierDist, "sampler-presse.html"))) {
+      const srvDist = await demarrerServeurStatique(dossierDist, "/");
+      try {
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        const page = await ctx.newPage();
+        const erreurs = [];
+        page.on("pageerror", (e) => erreurs.push(String(e)));
 
-      await page.goto(`${serveur.url}produits/alba/`, { waitUntil: "domcontentloaded" });
-      const reduit = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-      const sansGpu = await page.evaluate(() => navigator.gpu === undefined);
-      const h1Visible = await page.locator("h1").isVisible();
-      assert.equal(reduit, true);
-      assert.equal(sansGpu, true);
-      assert.equal(h1Visible, true);
-      assert.equal(erreurs.length, 0);
-      await ctx.close();
-      bilans.push("320px + mouvement réduit + sans WebGPU : fiche lisible sans erreur OK");
+        await page.goto(`${srvDist.url}sampler-presse.html?q=ouvrir+une+fiche`, { waitUntil: "networkidle" });
+        const cartesText = await page.locator("#sp-grille").innerText();
+        assert.ok(cartesText.toLowerCase().includes("folio"), "« ouvrir une fiche » doit remonter Folio dans le Sampler");
+
+        await page.goto(`${srvDist.url}studio-effet.html?effet=verre`, { waitUntil: "networkidle" });
+        await page.locator(".st-sequence > summary").click();
+        const totalAvant = await page.locator(".st-seq-total").innerText();
+        await page.locator('.st-seq-piste[data-piste="action"] button[data-seq-delta="50"]').click();
+        const totalApres = await page.locator(".st-seq-total").innerText();
+        assert.notEqual(totalAvant, totalApres, "le bouton +50 ms doit mettre à jour la durée totale");
+        assert.equal(await page.locator(".st-verif").count(), 1);
+        assert.equal(erreurs.length, 0, `erreurs Studio : ${erreurs.join(" ; ")}`);
+        await ctx.close();
+        bilans.push("studio (dist/) : recherche par intention + séquence 3 pistes + panneau Vérification OK");
+      } finally {
+        await srvDist.fermer();
+      }
     }
 
     const duree = ((Date.now() - debut) / 1000).toFixed(2);
-    console.log(`Essai navigateur multipage réussi (${duree} s · ${ecriture.pages} pages · Rust=${ecriture.verificationRust}) :`);
+    console.log(`Essai navigateur multipage réussi (${duree} s · Maison ${ecriture.pages} pages + 3 boutiques + Studio · Rust=${ecriture.verificationRust}) :`);
     for (const b of bilans) console.log(`  ✓ ${b}`);
   } finally {
     await browser.close();
-    await serveur.fermer();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }

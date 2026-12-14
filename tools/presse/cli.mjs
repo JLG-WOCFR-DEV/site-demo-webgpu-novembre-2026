@@ -56,9 +56,9 @@ Diagnostic
                                     copie .claude/skills/presse-page/ dans <dossier> (défaut : le dossier courant)
                                     et y écrit (ou complète) un .mcp.json qui déclare le serveur MCP presse
   construire <projet> --sortie <dossier> [--origine <url>] [--base <chemin>] [--sans-rust]
-                                    génère un site vitrine multipage statique (HTML, manifeste.json, sitemap.xml,
-                                    404.html) et le vérifie avec presse-cli si disponible (<projet> : maison,
-                                    maison-fixture, district, tribus, atelier, ou chemin vers un JSON vitrine)
+                                    génère un site multipage statique (HTML, manifeste.json, sitemap.xml, 404.html)
+                                    et le vérifie avec presse-cli (<projet> : maison, maison-fixture, district,
+                                    tribus, atelier, forma, chromatic, abysses, orbital, memoire, ou JSON vitrine)
 
 Serveur MCP (stdio) : node tools/presse/mcp.mjs  —  dans Claude Code : claude mcp add presse -- node tools/presse/mcp.mjs
 
@@ -277,11 +277,38 @@ async function main() {
       return 0;
     }
     case "construire": {
-      const projet = un("projet (maison, maison-fixture, district, tribus, atelier, ou fichier JSON)");
+      const projet = un("projet (maison, district, tribus, atelier, forma, chromatic, abysses, orbital, memoire, ou JSON)");
       const sortie = val.get("--sortie");
       if (!sortie) throw new coeur.ErreurPresse("usage", "construire : --sortie <dossier> est requis");
       const origine = val.get("--origine") ?? "https://exemple.test";
       const base = val.get("--base") ?? "/";
+      const verifierRust = drap.has("--sans-rust") ? "desactive" : "auto";
+      const { siteReferenceParId } = await import("../../src/createur/sites-reference.ts");
+      const refCreateur = siteReferenceParId(projet);
+      if (refCreateur) {
+        const { rendreSiteCreateur } = await import("../../src/createur/site.ts");
+        const { ecrireSiteAtomique } = await import("../../src/vitrine/site-disque.ts");
+        const site = rendreSiteCreateur(refCreateur.construire(), { origine, base });
+        const ecriture = ecrireSiteAtomique(site, path.resolve(sortie), { verifierRust });
+        afficher(
+          {
+            projet,
+            sortie: ecriture.dossier,
+            origine: site.manifeste.origine,
+            base: site.manifeste.base,
+            pages: ecriture.pages,
+            fichiers: ecriture.fichiers,
+            verificationRust: ecriture.verificationRust,
+            messageRust: ecriture.messageRust ?? null,
+          },
+          () => [
+            `Site construit : ${ecriture.dossier}`,
+            `Pages : ${ecriture.pages} · Fichiers : ${ecriture.fichiers} · Base : ${site.manifeste.origine}${site.manifeste.base}`,
+            `Vérification Rust : ${ecriture.verificationRust}${ecriture.messageRust ? ` (${ecriture.messageRust})` : ""}`,
+          ].join("\n"),
+        );
+        return 0;
+      }
       const { fixtureMaison } = await import("../../src/vitrine/site.ts");
       const { construireSiteVitrine } = await import("../../src/vitrine/site-disque.ts");
       const { prereglage } = await import("../../src/vitrine/prereglages.ts");
@@ -309,7 +336,7 @@ async function main() {
         origine,
         base,
         collections,
-        verifierRust: drap.has("--sans-rust") ? "desactive" : "auto",
+        verifierRust,
       });
       afficher(
         {
