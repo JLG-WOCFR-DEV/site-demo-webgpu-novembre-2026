@@ -282,7 +282,10 @@ function V(e) {
 }
 function H(e) {
 	let t = T, n = e.canvas ?? document.createElement("canvas");
-	n.className = "metal-canvas", n.setAttribute("aria-hidden", "true"), n.isConnected || e.el.append(n), e.canvas = n, e.ctx = b() ? null : n.getContext("webgpu"), e.ctx?.configure({
+	n.className = "metal-canvas", n.setAttribute("aria-hidden", "true"), n.isConnected || Object.assign(n.style, {
+		width: "0px",
+		height: "0px"
+	}), n.isConnected || e.el.append(n), e.canvas = n, e.ctx = b() ? null : n.getContext("webgpu"), e.ctx?.configure({
 		device: t.device,
 		format: E,
 		alphaMode: "premultiplied"

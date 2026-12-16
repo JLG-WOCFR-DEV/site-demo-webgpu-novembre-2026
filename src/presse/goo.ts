@@ -624,7 +624,12 @@ class Goo {
     // La marge : l'ombre, le dépassement d'un ressort qui rebondit, la fusion.
     const o = this.ombre;
     const m = Math.ceil((o ? o.flou * 1.6 + Math.max(Math.abs(o.x), Math.abs(o.y)) : 0) + this.fusion * 0.5 + 24);
-    this.zone = { x: Math.floor(x0 - m), y: Math.floor(y0 - m), w: Math.ceil(x1 - x0 + 2 * m), h: Math.ceil(y1 - y0 + 2 * m) };
+    // Côtés bornés à la fenêtre : une marge qui dépasserait l'écran ferait défiler la page de travers (téléphone) ;
+    // ce qu'on y perd ne se voit pas.
+    const bord = this.el.getBoundingClientRect().left + this.el.clientLeft;
+    const gauche = Math.max(Math.floor(x0 - m), Math.floor(-bord));
+    const droite = Math.min(Math.ceil(x1 + m), Math.floor(document.documentElement.clientWidth - bord));
+    this.zone = { x: gauche, y: Math.floor(y0 - m), w: Math.max(1, droite - gauche), h: Math.ceil(y1 - y0 + 2 * m) };
     this.dpr = Math.min(devicePixelRatio || 1, 2);
     if (this.canvas) {
       const c = this.canvas;

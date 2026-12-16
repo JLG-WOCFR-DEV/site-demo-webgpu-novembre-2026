@@ -531,6 +531,9 @@ function brancher(m: Metal) {
   const c = m.canvas ?? document.createElement("canvas");
   c.className = "metal-canvas";
   c.setAttribute("aria-hidden", "true");
+  // Sans taille, un canvas fait 300 × 150 : posé avant la première mesure (ou jamais mesuré, hors écran), il ferait
+  // défiler la page de travers sur un téléphone. Nul jusqu'à `mesurer`.
+  if (!c.isConnected) Object.assign(c.style, { width: "0px", height: "0px" });
   if (!c.isConnected) m.el.append(c);
   m.canvas = c;
   m.ctx = modeBanc() ? null : c.getContext("webgpu");

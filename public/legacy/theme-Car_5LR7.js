@@ -258,21 +258,21 @@ var ie = {
 		"menu-organique": {
 			js: 1.4,
 			differe: 72.4,
-			fichiers: ["assets/menu-organique-B3Se-siF.js"]
+			fichiers: ["assets/menu-organique-0gnNSdAm.js"]
 		},
 		goo: {
 			js: 9.9,
 			differe: 0,
 			fichiers: [
-				"assets/goo-BzEA9c7r.js",
-				"assets/goo-CtFjuFyE.js",
+				"assets/goo-Br6s9MTW.js",
+				"assets/goo-DrgXf3Qp.js",
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
 		metal: {
 			js: 8.8,
 			differe: 0,
-			fichiers: ["assets/metal-CP5KKzie.js", "assets/metal-Dt_RX9zL.js"]
+			fichiers: ["assets/metal-CziOEeQz.js", "assets/metal-DphDEMI5.js"]
 		},
 		voix: {
 			js: 10.4,
@@ -476,7 +476,7 @@ var A = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-BeCWJWh8.js"),
+		charger: () => import("./menu-organique-BbAEKuj0.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -512,7 +512,7 @@ var A = [
 			"data-goo-duree",
 			"data-goo-courbe"
 		],
-		charger: () => import("./goo-DvlMFW5K.js"),
+		charger: () => import("./goo-LQJ4SvKX.js"),
 		armer: (e, t) => e.initGoo(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -540,7 +540,7 @@ var A = [
 			"data-metal-nom",
 			"data-metal-reflet"
 		],
-		charger: () => import("./metal-DTrrdRmH.js"),
+		charger: () => import("./metal-B4fnQwrZ.js"),
 		armer: (e, t) => e.initMetal(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -924,7 +924,7 @@ var A = [
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
 		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
-		charger: () => import("./verre-2wsma9b1.js"),
+		charger: () => import("./verre-BOF0YrNU.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",

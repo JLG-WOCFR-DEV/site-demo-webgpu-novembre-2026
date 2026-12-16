@@ -12,7 +12,7 @@
   z-index: 2;
 }
 /* Sur un téléphone, le verre ne déborde pas sur les côtés (la page défilerait de travers). */
-@media (max-width: 600px) {
+@media (max-width: 1100px) {
   .x-liquide:not([data-full]) .lq-gl {
     inset: -60px 0;
     width: 100%;

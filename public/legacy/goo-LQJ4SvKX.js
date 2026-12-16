@@ -390,11 +390,11 @@ var F = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-mo
 			e.w = s.width, e.h = s.height, e.bx = s.left - t - e.wx, e.by = s.top - n - e.wy, e.r = _(getComputedStyle(e.el).borderTopLeftRadius, e.w, e.h);
 			for (let [t, n] of [[0, 0], [e.ox, e.oy]]) r = Math.min(r, e.bx + t), i = Math.min(i, e.by + n), a = Math.max(a, e.bx + t + e.w), o = Math.max(o, e.by + n + e.h);
 		}
-		let s = this.ombre, c = Math.ceil((s ? s.flou * 1.6 + Math.max(Math.abs(s.x), Math.abs(s.y)) : 0) + this.fusion * .5 + 24);
+		let s = this.ombre, c = Math.ceil((s ? s.flou * 1.6 + Math.max(Math.abs(s.x), Math.abs(s.y)) : 0) + this.fusion * .5 + 24), l = this.el.getBoundingClientRect().left + this.el.clientLeft, u = Math.max(Math.floor(r - c), Math.floor(-l)), d = Math.min(Math.ceil(a + c), Math.floor(document.documentElement.clientWidth - l));
 		if (this.zone = {
-			x: Math.floor(r - c),
+			x: u,
 			y: Math.floor(i - c),
-			w: Math.ceil(a - r + 2 * c),
+			w: Math.max(1, d - u),
 			h: Math.ceil(o - i + 2 * c)
 		}, this.dpr = Math.min(devicePixelRatio || 1, 2), this.canvas) {
 			let e = this.canvas;

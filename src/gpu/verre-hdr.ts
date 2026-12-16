@@ -1,4 +1,4 @@
-import { fusionDe, lectureDe, reglagesDe } from "../presse/verre.ts";
+import { biseauUtile, fusionDe, lectureDe, reglagesDe } from "../presse/verre.ts";
 
 /** Chaque groupe lit la même scène HDR, avant la composition et le bloom. Le minimum lissé garde aussi la
  * normale analytique des bords : même entre trois surfaces, la zone soudée forme une seule lentille. */
@@ -22,14 +22,31 @@ struct Sommet {
   let p = mix(s.zone.xy, s.zone.zw, vec2f(f32(i & 1u), f32(i >> 1u))) / s.groupe.xy;
   return Sommet(vec4f(p * vec2f(2, -2) + vec2f(-1, 1), 0, 1), debut);
 }
+// Profondeur : le rectangle arrondi réel. Direction : le même contour arrondi au moins au biseau (borné à la
+// demi-taille), comme la carte du moteur css : elle tourne sans pli dans les coins vifs.
 fn bord(p: vec2f, s: Surface) -> vec3f {
   let delta = p - s.rect.xy;
   let q = abs(delta) - s.rect.zw + s.optique.x;
-  let dehors = max(q, vec2f(0));
+  let distance = length(max(q, vec2f(0))) + min(max(q.x, q.y), 0.0) - s.optique.x;
+  let rn = min(max(s.optique.x, s.optique.z), min(s.rect.z, s.rect.w));
+  let qn = abs(delta) - s.rect.zw + rn;
+  let dehors = max(qn, vec2f(0));
   let longueur = length(dehors);
-  let axe = select(vec2f(0, 1), vec2f(1, 0), q.x > q.y);
+  let axe = select(vec2f(0, 1), vec2f(1, 0), qn.x > qn.y);
   let normale = select(axe, dehors / max(longueur, 0.0001), longueur > 0.0001);
-  return vec3f(normale * sign(delta), longueur + min(max(q.x, q.y), 0.0) - s.optique.x);
+  return vec3f(normale * sign(delta), distance);
+}
+// Givre : neuf lectures (centre et anneau) dans le niveau réduit qui correspond au rayon : un flou large sans grain,
+// pour le coût d'un flou étroit. Le rayon est en px de la texture.
+fn givre(uv: vec2f, rayon: f32, lod: f32) -> vec3f {
+  let taille = vec2f(textureDimensions(fond));
+  var somme = textureSampleLevel(fond, filtrage, uv, lod).rgb * 0.2;
+  for (var i = 0u; i < 8u; i++) {
+    let a = f32(i) * 0.7853982;
+    let decalage = vec2f(cos(a), sin(a)) * rayon * 0.7 / taille;
+    somme += textureSampleLevel(fond, filtrage, uv + decalage, lod).rgb * 0.1;
+  }
+  return somme;
 }
 @fragment fn fs(v: Sommet) -> @location(0) vec4f {
   let premiere = surfaces[v.debut];
@@ -48,36 +65,65 @@ fn bord(p: vec2f, s: Surface) -> vec3f {
     optique = mix(s.optique, optique, h);
     voile = mix(s.voile, voile, h);
   }
-  let couverture = 1.0 - smoothstep(-0.65, 0.65, b.z);
+  // Lissage du contour sur un pixel de la texture, quelle que soit la densité de l'écran.
+  let texels = f32(textureDimensions(fond).x) / ecran.x;
+  let lissage = 0.6 / texels;
+  let couverture = 1.0 - smoothstep(-lissage, lissage, b.z);
   if (couverture <= 0.0) { discard; }
-  let bordure = 1.0 - smoothstep(0.0, optique.z, max(-b.z, 0.0));
+  let profondeur = max(-b.z, 0.0);
+  let bordure = 1.0 - smoothstep(0.0, optique.z, profondeur);
   let normale = b.xy / max(length(b.xy), 0.001);
   let deviation = bordure * optique.y;
   let refracte = uv - normale * deviation / ecran;
-  let flou = vec2f(optique.w) / ecran;
-  var couleur = textureSampleLevel(fond, filtrage, refracte, 0.0).rgb;
-  if (deviation > 0.01) {
-    // Dispersion limitée à 1,4 px CSS au biseau. Le centre garde une lecture unique et nette.
-    let dispersion = normale * min(1.4, deviation * 0.032) / ecran;
-    couleur.r = textureSampleLevel(fond, filtrage, refracte - dispersion, 0.0).r;
-    couleur.b = textureSampleLevel(fond, filtrage, refracte + dispersion, 0.0).b;
-  }
+  // Le flou se règle à part de la réfraction : niveau réduit choisi par le rayon (en px de la texture).
+  let rayonGivre = optique.w * texels;
+  let niveaux = f32(textureNumLevels(fond) - 1u);
+  let lod = clamp(log2(max(rayonGivre, 1.0)) - 1.0, 0.0, niveaux);
+  var couleur: vec3f;
   if (optique.w > 0.01) {
-    couleur = couleur * 0.4 + 0.15 * (
-      textureSampleLevel(fond, filtrage, refracte + vec2f(flou.x, 0), 0.0).rgb +
-      textureSampleLevel(fond, filtrage, refracte - vec2f(flou.x, 0), 0.0).rgb +
-      textureSampleLevel(fond, filtrage, refracte + vec2f(0, flou.y), 0.0).rgb +
-      textureSampleLevel(fond, filtrage, refracte - vec2f(0, flou.y), 0.0).rgb);
+    couleur = givre(refracte, rayonGivre, lod);
+  } else {
+    couleur = textureSampleLevel(fond, filtrage, refracte, 0.0).rgb;
   }
-  let reflet = pow(bordure, 4.0) * (0.12 + 0.28 * max(dot(normale, vec2f(-0.6, -0.8)), 0.0));
+  if (deviation > 0.01) {
+    // Dispersion limitée à 1,4 px CSS au biseau, ajoutée en écart au centre : elle garde le flou du givre.
+    let dispersion = normale * min(1.4, deviation * 0.032) / ecran;
+    let lodD = select(0.0, min(lod + 1.0, niveaux), optique.w > 0.01);
+    let centre = textureSampleLevel(fond, filtrage, refracte, lodD).rgb;
+    couleur.r += textureSampleLevel(fond, filtrage, refracte - dispersion, lodD).r - centre.r;
+    couleur.b += textureSampleLevel(fond, filtrage, refracte + dispersion, lodD).b - centre.b;
+  }
+  // Reflet du côté de la lumière, contre-reflet plus faible sur le versant opposé.
+  let reflet = pow(bordure, 4.0) * (0.12 + 0.28 * max(dot(normale, vec2f(-0.6, -0.8)), 0.0)
+    + 0.1 * max(dot(normale, vec2f(0.6, 0.8)), 0.0));
   // Concentration de lumière juste à l'intérieur du biseau, sur son versant opposé à la source.
   let distanceFoyer = (b.z + optique.z * 0.52) / max(0.9, optique.z * 0.13);
   let caustique = exp(-distanceFoyer * distanceFoyer) * max(dot(normale, vec2f(0.6, 0.8)), 0.0)
     * min(optique.y / 44.0, 1.0) * 0.12;
-  couleur = mix(couleur, voile.rgb, voile.a) + reflet + caustique;
+  // La tranche du verre retient un peu de lumière : une ombre très légère sur les premiers pixels.
+  let tranche = 1.0 - 0.05 * exp(-profondeur / max(1.0, optique.z * 0.3));
+  couleur = mix(couleur * tranche, voile.rgb, voile.a) + reflet + caustique;
   return vec4f(couleur * couverture, couverture);
 }
 `;
+
+/** Réduction de moitié d'un niveau au suivant : une lecture bilinéaire au centre de quatre texels. */
+const REDUIRE = /* wgsl */ `
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var filtrage: sampler;
+struct Sortie { @builtin(position) position: vec4f, @location(0) uv: vec2f };
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Sortie {
+  let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  return Sortie(vec4f(uv * vec2f(2, -2) + vec2f(-1, 1), 0, 1), uv);
+}
+@fragment fn fs(v: Sortie) -> @location(0) vec4f {
+  return textureSampleLevel(source, filtrage, v.uv, 0.0);
+}
+`;
+
+/** Niveaux réduits de la copie du fond : 6 suffisent au flou le plus large (24 px CSS, écran dense). */
+export const niveauxGivre = (largeur: number, hauteur: number): number =>
+  Math.max(1, Math.min(7, Math.floor(Math.log2(Math.max(1, largeur, hauteur))) + 1));
 
 const STRIDE = 20;
 type Groupe = { surfaces: number[][]; zone: [number, number, number, number]; fusion: number };
@@ -90,11 +136,21 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
     fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: melange, alpha: melange } }] },
     primitive: { topology: "triangle-strip" },
   });
+  const moduleReduire = device.createShaderModule({ label: "verre-hdr-reduire", code: REDUIRE });
+  const reduire = await device.createRenderPipelineAsync({
+    label: "verre-hdr-reduire", layout: "auto", vertex: { module: moduleReduire, entryPoint: "vs" },
+    fragment: { module: moduleReduire, entryPoint: "fs", targets: [{ format }] },
+    primitive: { topology: "triangle-list" },
+  });
   const plat = matchMedia("(prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more)");
   plat.addEventListener("change", reveiller);
   let tampon: GPUBuffer | undefined;
   let copie: GPUTexture | undefined;
   let liaison: GPUBindGroup | undefined;
+  /** Une liaison et une vue de destination par niveau réduit (niveau n lu, n + 1 écrit). */
+  let reductions: { liaison: GPUBindGroup; cible: GPUTextureView }[] = [];
+  /** Un verre au moins est dépoli : la copie du fond doit avoir ses niveaux réduits. */
+  let givre = false;
   let debuts: number[] = [];
   const capacite = Math.floor(Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize) / (STRIDE * 4));
   let actifs = new Set<HTMLElement>();
@@ -110,6 +166,7 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
     preparer(w: number, h: number, sommaire: boolean) {
       visibles = new Set();
       debuts = [];
+      givre = false;
       const groupes = new Map<Element, Groupe>();
       if (!plat.matches && !sommaire) for (const el of document.querySelectorAll<HTMLElement>("[data-verre]")) {
         const lire = lectureDe(el);
@@ -128,12 +185,14 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
           groupes.set(cle, g);
         }
         const { biseau, refraction, flou, materiau, teinte } = reglagesDe(lire);
+        const flouActif = lire("data-verre-flou") === null ? 0 : flou;
+        if (flouActif > 0) givre = true;
         const rayonCss = parseFloat(css.borderTopLeftRadius) || 0;
         const rayon = Math.min(r.width / 2, r.height / 2, css.borderTopLeftRadius.includes("%") ? rayonCss * Math.min(r.width, r.height) / 100 : rayonCss);
         const rgb = parseInt(teinte.slice(1), 16);
         const teinteActive = materiau === "teinte";
         g.surfaces.push([r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2,
-          rayon, refraction, biseau, lire("data-verre-flou") === null ? 0 : flou, (rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, teinteActive ? 0.22 : 0.025]);
+          rayon, refraction, biseauUtile(biseau, r.width / 2, r.height / 2), flouActif, (rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, teinteActive ? 0.22 : 0.025]);
         g.zone = [Math.min(g.zone[0], r.left), Math.min(g.zone[1], r.top), Math.max(g.zone[2], r.right), Math.max(g.zone[3], r.bottom)];
         visibles.add(el);
       }
@@ -160,13 +219,30 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
       if (!debuts.length || !tampon) return;
       if (!copie || copie.width !== scene.width || copie.height !== scene.height) {
         copie?.destroy();
-        copie = device.createTexture({ label: "fond-verre-hdr", size: [scene.width, scene.height], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        const mipLevelCount = niveauxGivre(scene.width, scene.height);
+        copie = device.createTexture({ label: "fond-verre-hdr", size: [scene.width, scene.height], format, mipLevelCount,
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
         liaison = undefined;
+        reductions = [];
+        for (let n = 0; n + 1 < mipLevelCount; n++) reductions.push({
+          liaison: device.createBindGroup({ layout: reduire.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: copie.createView({ baseMipLevel: n, mipLevelCount: 1 }) }, { binding: 1, resource: sampler },
+          ] }),
+          cible: copie.createView({ baseMipLevel: n + 1, mipLevelCount: 1 }),
+        });
       }
       liaison ??= device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
         { binding: 0, resource: { buffer: tampon } }, { binding: 1, resource: copie.createView() }, { binding: 2, resource: sampler },
       ] });
       enc.copyTextureToTexture({ texture: scene }, { texture: copie }, [scene.width, scene.height]);
+      // Sans verre dépoli, les niveaux réduits ne sont pas lus (lod 0 partout) : on ne les calcule pas.
+      if (givre) for (const { liaison: l, cible } of reductions) {
+        const r = enc.beginRenderPass({ label: "verre-hdr-reduire", colorAttachments: [{ view: cible, loadOp: "clear", storeOp: "store" }] });
+        r.setPipeline(reduire);
+        r.setBindGroup(0, l);
+        r.draw(3);
+        r.end();
+      }
       const etape = enc.beginRenderPass({ label: "verre-hdr", colorAttachments: [{ view: scene.createView(), loadOp: "load", storeOp: "store" }] });
       etape.setPipeline(pipeline);
       etape.setBindGroup(0, liaison);

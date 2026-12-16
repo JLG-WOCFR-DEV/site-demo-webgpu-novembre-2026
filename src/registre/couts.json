@@ -29,17 +29,17 @@
     },
     "menu-organique": {
       "js": 1.4,
-      "differe": 72.4,
+      "differe": 72.5,
       "fichiers": [
-        "assets/menu-organique-B3Se-siF.js"
+        "assets/menu-organique-BttOlMMB.js"
       ]
     },
     "goo": {
       "js": 9.9,
       "differe": 0,
       "fichiers": [
-        "assets/goo-BzEA9c7r.js",
-        "assets/goo-CtFjuFyE.js",
+        "assets/goo-Br6s9MTW.js",
+        "assets/goo-DrgXf3Qp.js",
         "assets/schema-BXzSrKdr.js"
       ]
     },
@@ -47,8 +47,8 @@
       "js": 8.8,
       "differe": 0,
       "fichiers": [
-        "assets/metal-CP5KKzie.js",
-        "assets/metal-Dt_RX9zL.js"
+        "assets/metal-CziOEeQz.js",
+        "assets/metal-DphDEMI5.js"
       ]
     },
     "voix": {
@@ -167,11 +167,11 @@
       ]
     },
     "verre": {
-      "js": 4.8,
+      "js": 4.9,
       "differe": 57.6,
       "fichiers": [
-        "assets/verre-D9DdH8FF.js",
-        "assets/verre-L9dk-KCE.js"
+        "assets/verre-Dkp3SJXt.js",
+        "assets/verre-IBd3Y562.js"
       ]
     }
   }

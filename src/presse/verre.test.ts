@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "node-html-parser";
-import { BORNES, carte, DEFAUTS, echelleCarte, etatDe, fusionDe, lectureDe, MATERIAUX, MOTEURS, moteurRefracte, optionsLiquide, optionsOptique, PROFILS, reglagesDe, ressort, ressortCss, type Lisible } from "./verre.ts";
+import { BORNES, biseauUtile, carte, DEFAUTS, echelleCarte, etatDe, fusionDe, lectureDe, MATERIAUX, MOTEURS, moteurRefracte, optionsLiquide, optionsOptique, PROFILS, rayonNormale, reglagesDe, ressort, ressortCss, type Lisible } from "./verre.ts";
 import { GLASS_VARIANTS, resolveGlassConfig } from "../vendor/liquid-glass-web/core/presets.ts";
 import { GLASS_PHYSICS } from "../vendor/liquid-glass-web/core/motion.ts";
 import { lintCss } from "../../tools/valider/mouvement-statique.ts";
@@ -168,6 +168,37 @@ test("verre : la carte est neutre au centre, pousse vers l'intérieur au bord et
   // Un coin arrondi pousse en diagonale vers l'intérieur (R et G montent).
   const coin = px(10, 10);
   assert.ok(coin[0]! > 128 && coin[1]! > 128, `coin ${coin}`);
+});
+
+test("verre : la carte ne fait aucun pli, ni en diagonale des coins ni au milieu d'une pilule fine", () => {
+  // Le plus grand écart entre deux pixels voisins, tous deux à plus d'un pixel sous le bord. Le seul écart permis est
+  // la pente du biseau (127 × 2 / biseau, le profil étant quadratique) : un pli fait sauter la direction d'un axe à
+  // l'autre, soit un écart de 20 à 150.
+  const saut = (w: number, h: number, r: number, b: number): number => {
+    const m = carte(w, h, r, b);
+    const rr = Math.min(r, w / 2, h / 2);
+    const profondeur = (i: number, j: number): number => {
+      const qx = Math.abs(i + 0.5 - w / 2) - (w / 2 - rr);
+      const qy = Math.abs(j + 0.5 - h / 2) - (h / 2 - rr);
+      return rr - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
+    };
+    let max = 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (const [i2, j2] of [[i + 1, j], [i, j + 1]] as const) {
+      if (i2 >= w || j2 >= h || profondeur(i, j) < 1 || profondeur(i2, j2) < 1) continue;
+      const a = (j * w + i) * 4;
+      const c = (j2 * w + i2) * 4;
+      max = Math.max(max, Math.hypot(m[a]! - m[c]!, m[a + 1]! - m[c + 1]!));
+    }
+    return max;
+  };
+  for (const [w, h, r, b] of [[200, 120, 12, 18], [200, 120, 0, 18], [200, 120, 30, 18], [200, 30, 15, 18], [200, 24, 12, 18], [200, 120, 4, 40]] as const) {
+    const pente = 254 / biseauUtile(b, w / 2, h / 2);
+    const s = saut(w, h, r, b);
+    assert.ok(s <= pente * 1.25, `${w}×${h}, rayon ${r}, biseau ${b} : écart ${s.toFixed(1)} > ${(pente * 1.25).toFixed(1)}`);
+  }
+  assert.equal(biseauUtile(18, 100, 12), 12, "pilule de 24 px : biseau ramené à la demi-hauteur");
+  assert.equal(rayonNormale(0, 18, 100, 60), 18, "coin vif : la direction s'arrondit au biseau");
+  assert.equal(rayonNormale(30, 18, 100, 60), 30, "coin plus rond que le biseau : inchangé");
 });
 
 test("verre : carte d'un rectangle sans rayon et dimensions limites", () => {

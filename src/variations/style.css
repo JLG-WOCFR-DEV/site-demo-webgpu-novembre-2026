@@ -383,6 +383,25 @@ kbd {
 .vr-champ-menu {
   grid-template-columns: 26px minmax(0, 1fr);
 }
+.vr-champ-pas {
+  grid-template-columns: 26px minmax(0, 1fr);
+}
+.vr-pas {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.vr-pas output {
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+.vr-pas .vr-btn-ico:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .vr-champ select,
 .vr-champ-court select {
   height: 34px;
@@ -932,6 +951,35 @@ input[type="range"] {
   font-weight: var(--presse-graisse-texte);
   font-size: var(--presse-t-1);
   line-height: var(--presse-interlignage);
+}
+/* L'échelle typographique glisse d'un cran à l'autre au lieu de sauter (but : éviter un changement brusque ;
+   déplacement à l'écran, 240 ms, ui-sortie). Les tailles sont déclarées <length> pour être interpolées. Au clavier,
+   aucun glissement (html[data-vr-clavier], posé par main.ts). */
+@property --presse-t-0 { syntax: "<length>"; inherits: true; initial-value: 12px; }
+@property --presse-t-1 { syntax: "<length>"; inherits: true; initial-value: 16px; }
+@property --presse-t-2 { syntax: "<length>"; inherits: true; initial-value: 20px; }
+@property --presse-t-3 { syntax: "<length>"; inherits: true; initial-value: 25px; }
+@property --presse-t-4 { syntax: "<length>"; inherits: true; initial-value: 31px; }
+@property --presse-t-5 { syntax: "<length>"; inherits: true; initial-value: 39px; }
+@property --presse-t-6 { syntax: "<length>"; inherits: true; initial-value: 49px; }
+.vr-compo-grand .vr-compo {
+  --vr-glisse: 240ms var(--presse-ease-sortie, cubic-bezier(0.23, 1, 0.32, 1));
+  transition:
+    --presse-t-0 var(--vr-glisse),
+    --presse-t-1 var(--vr-glisse),
+    --presse-t-2 var(--vr-glisse),
+    --presse-t-3 var(--vr-glisse),
+    --presse-t-4 var(--vr-glisse),
+    --presse-t-5 var(--vr-glisse),
+    --presse-t-6 var(--vr-glisse);
+}
+html[data-vr-clavier] .vr-compo-grand .vr-compo {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vr-compo-grand .vr-compo {
+    --vr-glisse: 120ms ease-out;
+  }
 }
 .vr-grain,
 .vr-vignette {

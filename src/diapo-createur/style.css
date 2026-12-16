@@ -157,6 +157,10 @@
 .dc-steporder output { color: var(--dim); font-size: 12px; margin-left: 4px; }
 .dc-els button i b { color: #ffd27a; font-weight: 600; }
 .dc-add-btns { display: flex; gap: 2px; }
+/* Le menu de mise en page prend toute la largeur de la colonne (son libellé dit la mise en page et un exemple). */
+.dc-add > select { grid-column: 1 / -1; }
+.dc-add > .dc-add-btns { grid-column: 1 / -1; justify-self: end; }
+.dc--strip .dc-add > .dc-add-btns { justify-self: start; }
 
 /* ───── Barre : groupes repliés dans le menu « plus » ───── */
 .dc-more { display: flex; }
@@ -216,7 +220,7 @@
 .dc-with-ic select[data-t="color"] { max-width: 96px; }
 /* La barre est dense : des menus plus étroits, des groupes plus serrés. */
 .dc-group { padding: 0 6px; }
-.dc-doc select { max-width: 150px; }
+.dc-doc select { max-width: 210px; field-sizing: content; }
 .dc-group select[data-t="style"] { max-width: 122px; }
 .dc-with-ic select[data-t="step"] { max-width: 112px; }
 

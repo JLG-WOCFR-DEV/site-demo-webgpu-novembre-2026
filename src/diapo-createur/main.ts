@@ -1647,7 +1647,7 @@ void (async () => {
   if (bakeSavedEdits(main, PATH)) persist();
   // Les modèles de nouvelle diapo : une par mise en page de la source.
   const layouts = [...new Set([...pristine.querySelectorAll<HTMLElement>(":scope > [data-diapo-slide]")].map(layoutOf).filter(Boolean))];
-  $("[data-dc-model]").innerHTML = layouts.map((c) => `<option value="${esc(c)}">${esc(c.replace(/^cf-/, ""))} — « ${esc(labelOf(pristine.querySelector<HTMLElement>(`:scope > .${CSS.escape(c)}`)!).slice(0, 34))} »</option>`).join("");
+  $("[data-dc-model]").innerHTML = layouts.map((c) => `<option value="${esc(c)}">${esc(c.replace(/^cf-/, ""))} — ${esc(labelOf(pristine.querySelector<HTMLElement>(`:scope > .${CSS.escape(c)}`)!).slice(0, 14).trim())}</option>`).join("");
   cur = Math.max(0, Math.min(slides().length - 1, (Number(location.hash.slice(1)) || 1) - 1));
   renderDeck();
   render();

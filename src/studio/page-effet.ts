@@ -123,7 +123,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     <span class="st-sep" aria-hidden="true"></span>
     <label class="sr" for="st-effet">Effet</label>
     <select id="st-effet" class="st-effet">${reglables.map((x) => `<option value="${x.id}"${x.id === id ? " selected" : ""}>${e(x.nom)}</option>`).join("")}</select>
-    <span class="st-puce">${e(NOMS_CATEGORIES[m.categorie] ?? m.categorie)}</span>
+    <span class="st-puce st-puce-categorie">${e(NOMS_CATEGORIES[m.categorie] ?? m.categorie)}</span>
     <span class="st-puce ${rendu.classe}" title="${e(rendu.titre)}" data-puce-rendu="${m.id}" data-rendu="${e(m.rendu)}">${ic(m.rendu === "DOM" || m.rendu === "canvas 2D" ? "dom" : "gpu", 14)}<span>${e(rendu.texte)}</span></span>
     <span class="st-puce ${cout.classe}" title="${e(cout.titre)}" data-puce-cout>${ic("poids", 14)}<span>${e(cout.texte)}</span></span>
     <span class="st-puce st-puce-hic" title="${e(hic.titre)}" data-puce-hic>${ic("hic", 14)}<span>${e(hic.texte)}</span></span>

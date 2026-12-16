@@ -263,6 +263,20 @@ export const ressortCss = (zeta: number, frequence?: number): string => `linear(
 /* ───────────────────────── Carte de déplacement (pure) ───────────────────────── */
 
 /**
+ * Le biseau ne dépasse pas la demi-taille : sur une pilule plus fine que deux biseaux, le déplacement s'éteint sur la
+ * ligne médiane, là où la direction s'inverse (sinon le fond y saute d'un bord à l'autre).
+ */
+export const biseauUtile = (biseau: number, demiLargeur: number, demiHauteur: number): number =>
+  Math.max(0.5, Math.min(biseau, demiLargeur, demiHauteur));
+
+/**
+ * Rayon du contour qui donne la direction de la réfraction : celui de l'élément, mais jamais moins que le biseau
+ * (dans la limite de la demi-taille). Un coin plus vif que le biseau garde sa forme ; seule la direction s'arrondit.
+ */
+export const rayonNormale = (rayon: number, biseau: number, demiLargeur: number, demiHauteur: number): number =>
+  Math.min(Math.max(rayon, biseau), demiLargeur, demiHauteur);
+
+/**
  * Carte de déplacement d'un rectangle arrondi, RGBA 8 bits : R et G = déplacement (128 = nul), B = 128, A = 255.
  * Au bord, sur `biseau` px vers l'intérieur, le fond est repris plus à l'intérieur (la lentille bombée grossit) ; le
  * profil est quadratique : fort sur le bord, nul au bout du biseau. Au centre : neutre, le fond passe sans bouger.
@@ -271,32 +285,38 @@ export const ressortCss = (zeta: number, frequence?: number): string => `linear(
 export function carte(largeur: number, hauteur: number, rayon: number, biseau: number): Uint8ClampedArray {
   const w = Math.max(1, Math.round(largeur));
   const h = Math.max(1, Math.round(hauteur));
-  const r = Math.max(0, Math.min(rayon, w / 2, h / 2));
-  const b = Math.max(1, biseau);
-  const out = new Uint8ClampedArray(w * h * 4);
   const hx = w / 2;
   const hy = h / 2;
+  const r = Math.max(0, Math.min(rayon, hx, hy));
+  const b = biseauUtile(biseau, hx, hy);
+  // La direction se lit sur un contour au moins aussi rond que le biseau est large (`rayonNormale`) : elle tourne
+  // alors sans à-coup dans les coins, et ne bascule d'un axe à l'autre que là où le biseau est déjà éteint.
+  const rn = rayonNormale(r, b, hx, hy);
+  const out = new Uint8ClampedArray(w * h * 4);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const px = i + 0.5 - hx;
       const py = j + 0.5 - hy;
-      // Distance signée à un rectangle arrondi (négative dedans) et normale sortante.
+      // Distance signée au rectangle arrondi réel (négative dedans) : la profondeur sous le bord.
       const qx = Math.abs(px) - (hx - r);
       const qy = Math.abs(py) - (hy - r);
-      const ox = Math.max(qx, 0);
-      const oy = Math.max(qy, 0);
-      const long = Math.hypot(ox, oy);
-      const d = long + Math.min(Math.max(qx, qy), 0) - r;
-      const e = -d; // profondeur sous le bord
+      const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+      const e = -d;
       let rouge = 128;
       let vert = 128;
       if (e >= 0 && e < b) {
+        // Normale sortante du contour arrondi à `rn`.
+        const nqx = Math.abs(px) - (hx - rn);
+        const nqy = Math.abs(py) - (hy - rn);
+        const ox = Math.max(nqx, 0);
+        const oy = Math.max(nqy, 0);
+        const long = Math.hypot(ox, oy);
         let nx: number;
         let ny: number;
         if (long > 1e-6) {
           nx = (ox / long) * Math.sign(px || 1);
           ny = (oy / long) * Math.sign(py || 1);
-        } else if (qx > qy) {
+        } else if (nqx > nqy) {
           nx = Math.sign(px || 1);
           ny = 0;
         } else {

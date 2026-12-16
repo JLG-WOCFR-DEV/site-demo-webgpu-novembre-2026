@@ -23,11 +23,18 @@
   border-bottom: 1px solid var(--st-filet);
 }
 .st-barre-g, .st-barre-c, .st-barre-d { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.st-barre-g { flex: 1 1 auto; gap: 6px; }
+.st-barre-g { flex: 1 1 auto; gap: 6px; overflow: clip; overflow-clip-margin: 4px; }
+.st-barre-c, .st-barre-d { flex-shrink: 0; }
+/* Le menu d'effet garde toujours un nom lisible : ce sont les puces qui cèdent la place (texte élidé, le titre de la
+   puce garde le texte entier), pas le menu. */
+.st-barre-g .st-puce { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.st-barre-g .st-puce > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.st-barre-g .st-puce > svg { flex: 0 0 auto; }
 .st-sep { width: 1px; height: 22px; background: var(--st-filet); margin: 0 4px; }
 .st-effet {
+  flex: 0 0 auto;
   min-width: 0;
-  max-width: 280px;
+  width: clamp(180px, 17vw, 260px);
   height: 36px;
   padding: 0 28px 0 10px;
   border: 1px solid var(--st-filet);
@@ -122,21 +129,35 @@ kbd { display: inline-block; min-width: 22px; padding: 3px 6px; border-radius: 5
 .st-note-rendu { display: flex; gap: 8px; align-items: flex-start; }
 .st-note-rendu svg { flex: 0 0 auto; margin-top: 1px; }
 .st-inspection .st-cadre[data-role="apres"] iframe { box-shadow: 0 0 0 2px var(--st-accent), 0 18px 48px rgba(0, 0, 0, 0.28); }
-@media (max-width: 1280px) {
-  .st-puce-hic > span, .st-puce-cout > span, .st-puce-douceur > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .st-puce-hic, .st-puce-cout, .st-puce-douceur { padding: 0 6px; }
+/* Barre moyenne : les puces passent en icônes (leur titre garde le texte), la catégorie se tait ; plus étroit encore,
+   les puces cèdent toute la place au menu d'effet et aux outils (la Vérification de l'inspecteur dit la même chose). */
+@media (max-width: 1440px) {
+  .st-barre-g .st-puce > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .st-barre-g .st-puce { padding: 0 6px; }
+  .st-puce-categorie { display: none; }
+}
+/* Entre 961 et 1100 px, la barre passe sur deux lignes : le menu d'effet et ses puces en haut, les outils dessous. */
+@media (max-width: 1100px) and (min-width: 961px) {
+  .st-barre { flex-wrap: wrap; row-gap: 4px; }
+  .st-barre-g { flex: 1 1 100%; }
+  .st-barre-g .st-puce > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .st-puce-categorie { display: inline-flex; }
+  .st-barre-c { margin-left: auto; }
+  .st-effet { width: 260px; }
 }
 
 /* ───────── Étroit : une colonne, la page défile ───────── */
 @media (max-width: 960px) {
-  .st-puce-hic > span, .st-puce-cout > span, .st-puce-douceur > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .st-barre-g .st-puce > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .st-puce-categorie { display: inline-flex; }
   .st { display: block; height: auto; overflow: visible; }
   .st .coque-poignee { display: none; }
   .st[data-coque-replie~="inspecteur"] .st-inspecteur { display: flex; }
   .st-barre { position: sticky; top: 0; z-index: 10; flex-wrap: wrap; padding: 6px 8px; }
   .st-barre-g { flex: 1 1 100%; flex-wrap: wrap; }
   .st-barre-c, .st-barre-d { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
-  .st-effet { flex: 1 1 140px; max-width: none; }
+  .st-barre-g { overflow: visible; }
+  .st-effet { flex: 1 1 140px; width: auto; max-width: none; }
   .st-scene { height: 62vh; min-height: 400px; padding: 12px; }
   .st-compare .st-scene { flex-direction: column; height: auto; }
   .st-compare .st-cadre { flex-basis: auto; width: 100%; height: 48vh; }
@@ -152,3 +173,39 @@ kbd { display: inline-block; min-width: 22px; padding: 3px 6px; border-radius: 5
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ───────── Séquence 3 pistes et Vérification : deux groupes de l'inspecteur, même tête que les autres ───────── */
+.st-sequence, .st-verif { border-bottom: 1px solid var(--st-filet); }
+.st-sequence > summary, .st-verif > summary {
+  display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; cursor: pointer; list-style: none;
+  font: 650 12px/1 var(--st-texte-police); letter-spacing: 0.04em; text-transform: uppercase; color: var(--st-doux);
+}
+.st-sequence > summary::-webkit-details-marker, .st-verif > summary::-webkit-details-marker { display: none; }
+.st-sequence > summary::after, .st-verif > summary::after {
+  content: ""; width: 8px; height: 8px; margin-left: auto; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; rotate: -45deg;
+}
+.st-sequence[open] > summary::after, .st-verif[open] > summary::after { rotate: 45deg; }
+.st-sequence > summary:focus-visible, .st-verif > summary:focus-visible { outline: 2px solid var(--st-focus); outline-offset: -2px; }
+.st-seq-total { letter-spacing: 0; text-transform: none; font-weight: 500; }
+.st-seq-corps { display: grid; gap: 10px; padding: 4px 16px 8px; }
+.st-seq-piste {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 8px;
+  margin: 0; padding: 8px 10px 10px; border: 1px solid var(--st-filet); border-radius: 8px; min-width: 0;
+}
+.st-seq-piste legend { padding: 0 4px; color: var(--st-texte); font-weight: 600; font-size: 12px; }
+.st-seq-piste label { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--st-doux); font-size: 12px; }
+.st-seq-piste label:nth-of-type(n + 2) { grid-column: 1 / -1; }
+.st-seq-piste input, .st-seq-piste select {
+  min-width: 0; width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--st-filet); border-radius: 6px;
+  background: var(--st-surface); color: var(--st-texte); font: 500 12px/1 var(--st-mono);
+}
+.st-seq-piste button {
+  height: 30px; min-width: 44px; padding: 0 8px; border: 1px solid var(--st-filet); border-radius: 6px;
+  background: var(--st-surface); color: var(--st-texte); font: 600 12px/1 var(--st-mono); cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .st-seq-piste button:hover { background: var(--st-surface-2); }
+}
+.st-seq-actions { display: flex; gap: 2px; padding: 0 12px 10px; }
+.st-verif > p, .st-verif > ul { margin: 0; padding: 0 16px 10px; color: var(--st-doux); font-size: 12px; line-height: 1.5; }
+.st-verif > ul { padding-left: 32px; }

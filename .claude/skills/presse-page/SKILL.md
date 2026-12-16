@@ -280,7 +280,7 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | **Vitrine** — le conteneur reçoit une boutique entière, rendue par sections depuis un préréglage : maison, district, tribus ou atelier | `data-vitrine` | maison, district, tribus, atelier | DOM | à importer : `src/presse/panier.ts` | vitrine-maison.html |
 | Sur l’orbite, le navigateur anime la photo vers sa vue plein écran avec @view-transition | `data-flight-natif` | — | DOM | à importer : `src/presse/vol-natif.ts` | orbite.html |
 | **Système de design** — data-systeme="…" porte un système | `data-systeme` | — | DOM | pages-nav | variations.html |
-| Le bouton qui ouvre le menu Pages | `data-pages-trigger` | — | DOM | — | boutique.html |
+| Le bouton qui ouvre le menu Pages | `data-pages-trigger` | — | DOM | — | bac-a-sable.html |
 | Rendu | `data-verre-optique` | refracte, eclaire | DOM | à importer : `src/presse/verre.ts` | — |
 
 ### Moteur, page, mouvement

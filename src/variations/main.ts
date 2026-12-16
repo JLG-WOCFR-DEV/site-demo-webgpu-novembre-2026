@@ -112,7 +112,9 @@ const ICO: Record<string, string> = {
   vignette: '<rect x="3" y="4" width="18" height="16" rx="2"/><ellipse cx="12" cy="12" rx="5.5" ry="4.5" stroke-dasharray="2 2"/>',
   look: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   ajuste: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
-  retirer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  moins: '<path d="M5 12h14"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  retirer: '<path d="M6 6l12 12M18 66 18"/>',
   b: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 8h3a2 2 0 0 1 0 4h-3zm0 4h3.5a2 2 0 0 1 0 4H9.5z"/>',
   // Familles
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-1 1.1-1.9-.6-1 .1-2.1 1.3-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
@@ -243,7 +245,8 @@ function appliquer(s: Systeme, o: { cle?: string; histoire?: boolean; animer?: b
   }
   courant = s;
   stock.ecrire(CLE_COURANT, apres);
-  rendre({ animer: o.animer ?? !o.cle });
+  // Un réglage qu'on tire (cle) : rendu léger, le reste suit au repos du geste.
+  rendre({ animer: o.animer ?? !o.cle, leger: !!o.cle });
   if (o.dire) dire(o.dire);
 }
 function annuler() {
@@ -355,6 +358,35 @@ function curseur(f: Famille, o: { id: string; label: string; icone: string; min:
   controles.push({ famille: f, el, maj });
   return el;
 }
+/**
+ * Un pas à pas − / + sur une liste courte de crans (le rapport typographique : sept intervalles nommés). Un curseur y
+ * ferait sauter la composition d'un cran à l'autre sans rien entre deux ; deux boutons disent mieux « un cran ».
+ */
+function pasAPas(f: Famille, o: { id: string; label: string; icone: string; crans: number; lire: () => number; ecrire: (i: number) => void; texte: (i: number) => string }) {
+  const el = document.createElement("div");
+  el.className = "vr-champ vr-champ-pas";
+  el.title = o.label;
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", o.label);
+  el.innerHTML = `<span class="vr-champ-lab" aria-hidden="true"><span class="vr-ico">${ico(o.icone)}</span></span>
+    <span class="vr-pas">${bouton("moins", `${o.label} : cran inférieur`, 'data-pas="-1"')}<output id="vr-${o.id}" aria-live="polite"></output>${bouton("plus", `${o.label} : cran supérieur`, 'data-pas="1"')}</span>`;
+  const out = el.querySelector("output")!;
+  const [moins, plus] = [...el.querySelectorAll<HTMLButtonElement>("[data-pas]")] as [HTMLButtonElement, HTMLButtonElement];
+  el.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>("[data-pas]");
+    if (!b || b.disabled) return;
+    const i = Math.min(o.crans - 1, Math.max(0, o.lire() + Number(b.dataset.pas)));
+    o.ecrire(i);
+  });
+  const maj = () => {
+    const i = o.lire();
+    out.textContent = o.texte(i);
+    moins.disabled = i <= 0;
+    plus.disabled = i >= o.crans - 1;
+  };
+  controles.push({ famille: f, el, maj });
+  return el;
+}
 /** Un groupe de boutons à icône, un seul choisi (radiogroup, flèches pour changer). */
 function segments<T extends string>(f: Famille, o: { label: string; choix: readonly T[]; nom: (c: T) => string; icone?: (c: T) => string; html?: (c: T) => string; lire: () => T; ecrire: (c: T) => void }) {
   const el = document.createElement("div");
@@ -412,7 +444,7 @@ function bascule(f: Famille, o: { label: string; icone: string | (() => string);
     el,
     maj: () => {
       el.setAttribute("aria-pressed", String(o.lire()));
-      el.innerHTML = ico(typeof o.icone === "function" ? o.icone() : o.icone);
+      poserHtml(el, ico(typeof o.icone === "function" ? o.icone() : o.icone));
     },
   });
   return el;
@@ -618,7 +650,7 @@ function construireFamilles() {
       c.append(l1, l2);
       const NOMS_RAPPORTS = ["seconde majeure", "tierce mineure", "tierce majeure", "quarte", "quarte augmentée", "quinte", "nombre d'or"];
       c.append(
-        curseur("typo", { id: "rapport", label: "Rapport de l'échelle typographique", icone: "rapport", min: 0, max: RAPPORTS.length - 1, pas: 1, lire: () => Math.max(0, RAPPORTS.indexOf(courant.typo.rapport as (typeof RAPPORTS)[number])), texte: (i) => `${RAPPORTS[i]} · ${NOMS_RAPPORTS[i]}`, ecrire: (i) => modifier("rapport", (s) => (s.typo.rapport = RAPPORTS[i]!)) }),
+        pasAPas("typo", { id: "rapport", label: "Rapport de l'échelle typographique", icone: "rapport", crans: RAPPORTS.length, lire: () => Math.max(0, RAPPORTS.indexOf(courant.typo.rapport as (typeof RAPPORTS)[number])), texte: (i) => `${RAPPORTS[i]} · ${NOMS_RAPPORTS[i]}`, ecrire: (i) => modifier("rapport", (s) => (s.typo.rapport = RAPPORTS[i]!)) }),
         curseur("typo", { id: "base", label: "Corps du texte", icone: "taille", min: 13, max: 22, pas: 1, lire: () => courant.typo.base, texte: (v) => `${v} px`, ecrire: (v) => modifier("base", (s) => (s.typo.base = v)) }),
         curseur("typo", { id: "graisse", label: "Graisse des titres", icone: "graisse", min: 100, max: 900, pas: 50, lire: () => courant.typo.graisseTitre, ecrire: (v) => modifier("graisse", (s) => {
           const [g0, g1] = POLICES[s.typo.titre].graisses;
@@ -737,7 +769,7 @@ function majVerrous() {
   for (const b of famillesEl.querySelectorAll<HTMLButtonElement>("[data-vr-verrou]")) {
     const on = verrous.has(b.dataset.vrVerrou as Famille);
     b.setAttribute("aria-pressed", String(on));
-    b.innerHTML = ico(on ? "verrou" : "ouvert");
+    poserHtml(b, ico(on ? "verrou" : "ouvert"));
     b.closest(".vr-famille")!.classList.toggle("est-verrouillee", on);
     const rt = b.parentElement!.querySelector<HTMLButtonElement>("[data-vr-retirer]")!;
     rt.disabled = on;
@@ -838,7 +870,7 @@ function rendrePlanche() {
     b.title = `Appliquer : ${resume(s)}`;
     habiller(li.querySelector<HTMLElement>(".vr-compo-cadre")!, s);
     const c = couleurs(s);
-    li.querySelector(".vr-tuile-pied")!.innerHTML = `<span class="vr-tuile-nom">${esc(s.nom)}</span><span class="vr-tuile-teintes">${[c.papier, c.encre, ...c.accents].map((x) => `<i style="background:${hex(x)}"></i>`).join("")}</span>`;
+    poserHtml(li.querySelector(".vr-tuile-pied")!, `<span class="vr-tuile-nom">${esc(s.nom)}</span><span class="vr-tuile-teintes">${[c.papier, c.encre, ...c.accents].map((x) => `<i style="background:${hex(x)}"></i>`).join("")}</span>`);
     const coeur = li.querySelector<HTMLButtonElement>(".vr-tuile-coeur")!;
     const garde = instantanes.some((x) => serialiser(x, 0) === serialiser(s, 0));
     coeur.setAttribute("aria-pressed", String(garde));
@@ -904,7 +936,7 @@ function basculerInstantane(s: Systeme) {
 }
 function rendreBande() {
   $("[data-vr-bande-vide]").hidden = instantanes.length > 0;
-  bande.innerHTML = instantanes
+  poserHtml(bande, instantanes
     .map((s, i) => {
       const c = couleurs(s);
       const estB = systemeB && serialiser(systemeB, 0) === serialiser(s, 0);
@@ -914,7 +946,7 @@ function rendreBande() {
         <button type="button" class="vr-btn-ico vr-mini vr-inst-retirer" aria-label="Retirer ${esc(s.nom)}" title="Retirer">${ico("retirer")}</button>
       </li>`;
     })
-    .join("");
+    .join(""));
 }
 bande.addEventListener("click", (e) => {
   const t = e.target as Element;
@@ -1027,7 +1059,7 @@ function surligner(t: string, genre: Ui["onglet"]) {
     .replace(/(#[0-9a-f]{6})\b/gi, '<i class="vr-code-pastille" style="background:$1"></i><span class="s">$1</span>');
 }
 function rendreCode() {
-  codeEl.innerHTML = surligner(texteCode(), ui.onglet);
+  poserHtml(codeEl, surligner(texteCode(), ui.onglet));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-vr-onglet]")) {
     const on = b.dataset.vrOnglet === ui.onglet;
     b.setAttribute("aria-selected", String(on));
@@ -1046,7 +1078,7 @@ function rendreContrastes() {
     ...c.accentsTexte.map((a, i) => [`Accent ${i + 1} texte / papier`, hex(a), pap, 4.5] as [string, string, string, number]),
     ...c.accents.slice(1).map((a, i) => [`Accent ${i + 2} / papier`, hex(a), pap, 3] as [string, string, string, number]),
   ];
-  $("[data-vr-contrastes]").innerHTML =
+  poserHtml($("[data-vr-contrastes]"),
     `<thead><tr><th scope="col">Paire</th><th scope="col">Brut</th><th scope="col">Look ${esc(L)}</th></tr></thead><tbody>` +
     lignes
       .map(([nom, a, b, min]) => {
@@ -1056,7 +1088,7 @@ function rendreContrastes() {
         return `<tr><th scope="row"><i style="background:${a};box-shadow:0 0 0 3px ${b}"></i>${esc(nom)}</th><td>${brut.toFixed(2)}</td><td class="${ok ? "ok" : "ko"}">${sous.toFixed(2)} <span class="sr-only">${ok ? "tenu" : "insuffisant"}</span><span aria-hidden="true">${ok ? "✓" : "✗"}</span></td></tr>`;
       })
       .join("") +
-    "</tbody>";
+    "</tbody>");
 }
 const lienPage = $<HTMLSelectElement>("[data-vr-lien-page]");
 const lien = $<HTMLAnchorElement>("[data-vr-lien]");
@@ -1148,22 +1180,43 @@ function majBarre() {
   g.setAttribute("aria-label", garde ? "Retirer des instantanés" : "Garder dans les instantanés");
   ($("[data-vr-annuler]") as HTMLButtonElement).disabled = !passe.length;
   ($("[data-vr-retablir]") as HTMLButtonElement).disabled = !futur.length;
-  $("[data-vr-retouches]").innerHTML = retouches.length
+  poserHtml($("[data-vr-retouches]"), retouches.length
     ? `<span class="vr-ico" aria-hidden="true">${ico("ajuste")}</span>Contraste tenu : le solveur a déplacé la clarté de ${retouches.map(esc).join(", ")}.`
-    : "";
+    : "");
 }
-function rendre(o: { animer?: boolean } = {}) {
+/**
+ * Deux temps. Tout de suite : la composition, les contrôles, la barre, le rideau A/B (ce que l'œil suit pendant le
+ * geste). Au repos du geste (`leger`, 140 ms sans nouveau changement) : le code, les contrastes, le lien, les
+ * instantanés et la planche — des centaines de nœuds qu'il ne sert à rien de refaire à chaque cran d'un curseur.
+ */
+let differe = 0;
+function rendreReste() {
+  clearTimeout(differe);
+  differe = 0;
+  rendreCode();
+  rendreContrastes();
+  majLien();
+  rendreBande();
+  rendrePlanche();
+}
+function rendre(o: { animer?: boolean; leger?: boolean } = {}) {
   habiller(cadreA, courant);
   if (o.animer) rejouer(cadreA);
   majControles();
   majVerrous();
   majBarre();
-  rendreCode();
-  rendreContrastes();
-  majLien();
   majAB();
-  rendreBande();
-  rendrePlanche();
+  if (o.leger) {
+    clearTimeout(differe);
+    differe = window.setTimeout(rendreReste, 140);
+  } else rendreReste();
+}
+/** N'écrit `innerHTML` que si le texte a changé : un rendu identique ne recrée aucun nœud. */
+const derniersHtml = new WeakMap<Element, string>();
+function poserHtml(el: Element, html: string) {
+  if (derniersHtml.get(el) === html) return;
+  derniersHtml.set(el, html);
+  el.innerHTML = html;
 }
 // Pour les tests et la console : l'état lu à la demande (jamais une copie périmée).
 (window as unknown as { __variations: unknown }).__variations = {
@@ -1195,6 +1248,10 @@ for (const [sel, nom] of [
 ] as const)
   $(sel).innerHTML = ico(nom);
 for (const el of document.querySelectorAll<HTMLElement>("[data-vr-ico]")) el.innerHTML = ico(el.dataset.vrIco!);
+
+// Le dernier geste : clavier ou pointeur. Au clavier, la composition ne glisse pas (style.css, html[data-vr-clavier]).
+addEventListener("keydown", () => (document.documentElement.dataset.vrClavier = ""), { capture: true });
+addEventListener("pointerdown", () => delete document.documentElement.dataset.vrClavier, { capture: true });
 
 function tirerSysteme() {
   const g = (Math.random() * 4294967296) >>> 0;

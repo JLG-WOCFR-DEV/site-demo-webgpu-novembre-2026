@@ -309,3 +309,10 @@ body.fl-nogpu .fl-panel {
 .fl-tilt-msg:empty {
   display: none;
 }
+
+/* Téléphone : la colonne des libellés cède un peu de place aux menus. */
+@media (max-width: 420px) {
+  .fl-row {
+    grid-template-columns: 5em minmax(0, 1fr) auto;
+  }
+}

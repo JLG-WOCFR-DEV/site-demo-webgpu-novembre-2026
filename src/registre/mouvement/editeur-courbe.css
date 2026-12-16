@@ -117,7 +117,7 @@
 
 /* ── Aperçu : la balle ── */
 .ec-apercu { grid-area: apercu; padding: 6px 14px; background: var(--ec-fond); border: 1px solid var(--ec-filet); border-radius: var(--ec-rayon); }
-.ec-piste { position: relative; height: 32px; margin: 0 6px; }
+.ec-piste { position: relative; height: 32px; margin: 0 6px; overflow: clip; overflow-clip-margin: 12px; }
 .ec-piste::before { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; border-top: 1px solid var(--ec-filet); }
 .ec-piste::after { content: ""; position: absolute; right: 10px; top: 8px; bottom: 8px; border-right: 1px solid rgba(21, 21, 26, 0.28); }
 .ec-rail { position: absolute; left: 0; top: 0; bottom: 0; width: calc(100% - 20px); will-change: transform; }
