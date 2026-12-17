@@ -347,7 +347,10 @@ export const nomCategorie = (id: IdCategorie) => CATEGORIES.find((c) => c.id ===
 export const nombreDans = (id: IdCategorie) => CATALOGUE.filter((p) => p.categorie === id).length;
 
 /** Recherche simple : sans accents ni casse, sur le nom, la catégorie, les couleurs et la matière. */
-export const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Les lettres que la décomposition Unicode ne sépare pas de leur signe (Đặng, Ærø, Œuvre, Straße, Łódź). */
+const LETTRES: Readonly<Record<string, string>> = { "đ": "d", "ð": "d", "æ": "ae", "œ": "oe", "ø": "o", "ß": "ss", "ł": "l", "þ": "th", "ı": "i", "ħ": "h" };
+export const sansAccents = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[đðæœøßłþıħ]/g, (c) => LETTRES[c]!);
 export function chercher(pieces: readonly Piece[], requete: string, categorie: IdCategorie | "tout" = "tout"): Piece[] {
   const mots = sansAccents(requete).split(/\s+/).filter(Boolean);
   return pieces.filter((p) => {

@@ -20,6 +20,7 @@ import { croquisSvg } from "./croquis.ts";
 import { icone } from "./icones.ts";
 import { decoderSysteme, lireSysteme } from "../presse/variations.ts";
 import { sourceFichier, sourceShopify, type SourceCatalogue } from "./source-catalogue.ts";
+import { produitsExtremes } from "./extremes.ts";
 import { e } from "./html.ts";
 import { monterCoque } from "../studio/coque.ts";
 import { SCHEMA_VITRINE } from "../studio/coque-plan.ts";
@@ -166,9 +167,20 @@ function bulle(m: string) {
 const iframe = $<HTMLIFrameElement>("#ve-iframe");
 type Api = { charger(d: DocumentVitrine): void; majSection(s: Section, p: Plan): void; majPlan(p: Plan): void; majJetons(j: Jetons): void; selectionner(id: string, defiler?: boolean): void };
 let api: Api | null = null;
+/* Données extrêmes (skill `break-ui`) : l'aperçu prend un catalogue de pire cas (noms de trois lignes, prix à huit
+   chiffres, cinquante variantes, collection vide…) le temps de repérer les débordements. Le document, l'historique et
+   la sauvegarde n'en voient rien. */
+let extremes = false;
+let catalogueExtreme: DocumentVitrine["catalogue"] | null = null;
+function vu(): DocumentVitrine {
+  if (!extremes) return doc;
+  catalogueExtreme ??= produitsExtremes();
+  return { ...doc, catalogue: catalogueExtreme };
+}
+
 function synchroniser(quoi: Quoi) {
   if (!api) return;
-  if (quoi === "tout") api.charger(doc);
+  if (quoi === "tout") api.charger(vu());
   else if (quoi === "jetons") api.majJetons(doc.jetons);
   else if (quoi === "plan") api.majPlan(doc.plan);
   else {
@@ -185,7 +197,7 @@ addEventListener("message", (ev) => {
   if (!d || typeof d !== "object") return;
   if (d.type === "vitrine:pret") {
     api = (iframe.contentWindow as unknown as { vitrineApercu: Api }).vitrineApercu;
-    api.charger(doc);
+    api.charger(vu());
     if (selection) api.selectionner(selection, false);
   } else if (d.type === "vitrine:titre" && d.id && typeof d.titre === "string") {
     const s = sectionDe(d.id);
@@ -600,6 +612,7 @@ ${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(re
     <button type="button" class="ve-btn" id="ve-catalogue-import" aria-label="Importer un catalogue JSON ou CSV" title="Importer un catalogue JSON ou CSV">${icone("importer", 18)}</button>
     <input type="file" id="ve-catalogue-fichier" accept=".json,.csv,application/json,text/csv" hidden>
     <span>Importer ou déposer un fichier JSON ou CSV</span>
+    <button type="button" class="ve-btn" id="ve-catalogue-extremes" aria-pressed="${extremes}" aria-label="Aperçu avec des données extrêmes" title="Aperçu avec des données extrêmes : noms très longs, prix à huit chiffres, cinquante variantes, collection vide (le document n'est pas modifié)">${icone("eclair", 18)}</button>
     ${doc.catalogue ? `<button type="button" class="ve-btn" id="ve-catalogue-reinit" aria-label="Rétablir le catalogue de démo" title="Rétablir le catalogue de démo">${icone("fermer", 16)}</button>` : ""}
   </div>
   <form id="ve-shopify">
@@ -661,6 +674,14 @@ ${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(re
     } catch (err) {
       bulle((err as Error).message);
     }
+  });
+  const boutonExtremes = $<HTMLButtonElement>("#ve-catalogue-extremes", insp);
+  boutonExtremes.addEventListener("click", () => {
+    extremes = !extremes;
+    boutonExtremes.setAttribute("aria-pressed", String(extremes));
+    api?.charger(vu());
+    if (selection) api?.selectionner(selection, false);
+    bulle(extremes ? "Aperçu en données extrêmes : le document n'est pas modifié." : "Aperçu revenu au catalogue du document.");
   });
   insp.querySelector("#ve-catalogue-reinit")?.addEventListener("click", () => {
     preparationCatalogue?.abort();

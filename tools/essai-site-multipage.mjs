@@ -10,6 +10,8 @@
  *   2. Maison au clavier seul (Tab → #v-contenu, Entrée → Alba, double clic sans erreur) ;
  *   3. Maison en 320 px + mouvement réduit + sans WebGPU ;
  *   4. District, Tribus et Atelier multipages (accueil + collection + fiche sans JS + 404) ;
+ *   4 bis. Maison avec les données extrêmes (src/vitrine/extremes.ts, skill break-ui) à 320 px, avec et sans
+ *      JavaScript : aucune page ne déborde, aucun texte n'est rogné hors de l'écran, la collection vide le dit ;
  *   5. Si dist/ est construit : Sampler Studio (« ouvrir une fiche » → Folio) et Studio d'effet
  *      (panneau Séquence 3 pistes + Vérification, modification au clavier +50 ms).
  */
@@ -21,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { documentDe } from "../src/vitrine/modele.ts";
 import { PREREGLAGES } from "../src/vitrine/prereglages.ts";
+import { fixtureExtremes } from "../src/vitrine/extremes.ts";
 import { fixtureMaison } from "../src/vitrine/site.ts";
 import {
   construireSiteVitrine,
@@ -140,6 +143,53 @@ async function main() {
       }
     } finally {
       await srvMaison.fermer();
+    }
+
+    // ── A bis. Données extrêmes à 320 px (avec et sans JavaScript) ───────────────
+    {
+      const dossier = path.join(tmp, "extremes");
+      const { document: docX, collections: colsX } = fixtureExtremes();
+      const { site } = construireSiteVitrine(docX, dossier, {
+        origine: "https://maison.exemple.test",
+        base: "/extremes/",
+        collections: colsX,
+        verifierRust: binaire ? "obligatoire" : "auto",
+      });
+      const srv = await demarrerServeurStatique(dossier, "/extremes/");
+      try {
+        for (const js of [false, true]) {
+          const ctx = await browser.newContext({ javaScriptEnabled: js, viewport: { width: 320, height: 640 } });
+          const page = await ctx.newPage();
+          const erreurs = [];
+          page.on("pageerror", (e) => erreurs.push(String(e)));
+          for (const p of site.manifeste.pages) {
+            await page.goto(`${srv.url}${p.chemin}`, { waitUntil: "load" });
+            // Un texte (feuille du DOM) qui sort de l'écran sans conteneur défilant : rogné ou débordant.
+            const fautes = await page.evaluate(() => {
+              const W = document.documentElement.clientWidth;
+              const out = document.documentElement.scrollWidth > W ? [`page large de ${document.documentElement.scrollWidth} px`] : [];
+              for (const el of document.querySelectorAll("body *")) {
+                if (el.children.length || !el.textContent.trim() || el.closest("[aria-hidden=true], .v-cache, .v-evitement")) continue;
+                const r = el.getBoundingClientRect();
+                if (!r.width || r.right <= W + 1) continue;
+                let defile = false;
+                for (let a = el.parentElement; a && !defile; a = a.parentElement) defile = /(auto|scroll)/.test(getComputedStyle(a).overflowX);
+                if (!defile) out.push(`« ${el.textContent.trim().slice(0, 30)} » jusqu'à ${Math.round(r.right)} px`);
+              }
+              return out;
+            });
+            assert.deepEqual(fautes, [], `extrêmes ${js ? "avec" : "sans"} JS, ${p.chemin || "accueil"} à 320 px`);
+          }
+          const vide = site.manifeste.pages.find((p) => p.chemin.includes("bijoux"));
+          await page.goto(`${srv.url}${vide.chemin}`, { waitUntil: "load" });
+          assert.match(await page.locator(".vm-vide").innerText(), /pas encore de pièce/);
+          assert.equal(erreurs.length, 0, erreurs.join(" ; "));
+          await ctx.close();
+        }
+      } finally {
+        await srv.fermer();
+      }
+      bilans.push(`données extrêmes à 320 px, avec et sans JS : ${site.manifeste.pages.length} pages sans débordement, collection vide annoncée OK`);
     }
 
     // ── B. District, Tribus et Atelier multipages sans JS ─────────────────────

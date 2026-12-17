@@ -15,14 +15,16 @@
  *   id            identifiant en double (les références par id cassent) ;
  *   mouvement     lint statique du mouvement (tools/valider/mouvement-statique.ts) : transition: all, ease-in,
  *                 scale(0), durée > 300 ms, :hover sans @media (hover: hover)… — avertissements seulement, sur les
- *                 sources propres de la page (désactivables par `presse-lint-ignore: <regle> — <raison>`).
+ *                 sources propres de la page (désactivables par `presse-lint-ignore: <regle> — <raison>`) ;
+ *   mobile        même lint, règles du téléphone (skill mobile-native) : hauteur en vh sans dvh / svh, champ de saisie
+ *                 sous 16 px (zoom iOS), barre fixée en bas sans zone sûre sur une page viewport-fit=cover.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { parse, type HTMLElement, type Node } from "node-html-parser";
 import { SCHEMAS, validate as validerComposant } from "../../presse/build/validate.ts";
 import { lireCourbe } from "../../src/registre/mouvement/courbes.ts";
-import { lintPage, texteConstat } from "./mouvement-statique.ts";
+import { familleRegle, lintPage, texteConstat } from "./mouvement-statique.ts";
 import { COLLISIONS, COMPLEMENTS, proche, toutesValeurs, type Attribut, type Catalogue, type Contexte, type Sur } from "./catalogue.ts";
 
 export type Gravite = "erreur" | "avertissement";
@@ -374,7 +376,7 @@ export function validerHtml(html: string, cat: Catalogue, opts: Options = {}): C
   if (opts.mouvement !== false) {
     const pageRel = path.relative(cat.racine, fichier).split(path.sep).join("/");
     for (const c of lintPage(fichier, cat.racine, html).constats)
-      out.push({ gravite: "avertissement", regle: "mouvement", ligne: c.fichier === pageRel ? c.ligne : 1, element: "", message: texteConstat(c) });
+      out.push({ gravite: "avertissement", regle: familleRegle(c.regle), ligne: c.fichier === pageRel ? c.ligne : 1, element: "", message: texteConstat(c) });
   }
 
   return out.sort((x, y) => x.ligne - y.ligne);

@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { lintCss, lintJs, lintPage, lintStyleAttr, lireIgnore, type RegleMouvement } from "../../tools/valider/mouvement-statique.ts";
+import { familleRegle, lintCss, lintJs, lintPage, lintStyleAttr, lireIgnore, type RegleMouvement } from "../../tools/valider/mouvement-statique.ts";
 import { lireCatalogue } from "../../tools/valider/catalogue.ts";
 import { validerHtml } from "../../tools/valider/valider.ts";
 
@@ -91,6 +91,42 @@ test("lint mouvement : keyframes-rapide — toast, bascule ; une transition non"
   a('.bascule[aria-pressed="true"] { animation: clic 150ms }', "keyframes-rapide");
   pas(".toast { transition: transform 200ms, opacity 200ms }", "keyframes-rapide");
   pas(".carte { animation: entre 200ms }", "keyframes-rapide");
+});
+
+test("lint mobile : vh-mobile — hauteur plein écran sans dvh / svh ; fractions, longueurs de défilement et paire vh + dvh permises", () => {
+  a(".x { min-height: 100vh }", "vh-mobile");
+  a(".x { max-height: calc(100vh - 64px) }", "vh-mobile");
+  a(".x { min-height: max(560px, 86vh) }", "vh-mobile");
+  pas(".x { min-height: 100vh; min-height: 100dvh }", "vh-mobile", "repli vh puis dvh");
+  pas(".x { height: 100svh }", "vh-mobile");
+  pas(".x { height: 40vh }", "vh-mobile", "une fraction d'écran");
+  pas(".x { height: 280vh }", "vh-mobile", "une longueur de défilement");
+  pas(".x { width: 100vw; padding-top: 100vh }", "vh-mobile", "pas une hauteur");
+  assert.equal(familleRegle("vh-mobile"), "mobile");
+  assert.equal(familleRegle("transition-all"), "mouvement");
+});
+
+test("lint mobile : zoom-saisie — champ sous 16 px ; 16 px, cases et curseurs, contexte souris ou remise à 16 px au doigt permis", () => {
+  a(".f input { font-size: 14px }", "zoom-saisie");
+  a(".f select { font: 500 12px/1 var(--police) }", "zoom-saisie");
+  a(".f textarea { font-size: 0.8rem }", "zoom-saisie");
+  pas(".f input { font-size: 16px }", "zoom-saisie");
+  pas(".f input { font-size: 1rem }", "zoom-saisie");
+  pas('.f input[type="range"] { font-size: 10px }', "zoom-saisie", "un curseur ne zoome pas");
+  pas(".f input + label { font-size: 12px }", "zoom-saisie", "le libellé, pas le champ");
+  pas("@media (hover: hover) and (pointer: fine) { .f input { font-size: 13px } }", "zoom-saisie", "souris seulement");
+  pas(".f input { font-size: 13px } @media (pointer: coarse) { .f input { font-size: 16px } }", "zoom-saisie", "remis à 16 px au doigt");
+  pas(".f input { font-size: var(--t) }", "zoom-saisie", "taille non fixe : invérifiable");
+});
+
+test("lint mobile : encoche — barre fixée en bas sans zone sûre, seulement sur une page viewport-fit=cover", () => {
+  const encoche = (css: string, cover = true) => lintCss(css, "essai.css", 1, { encoche: cover }).some((c) => c.regle === "encoche");
+  assert.ok(encoche(".barre { position: fixed; bottom: 0; left: 0; right: 0 }"));
+  assert.ok(encoche(".barre { position: fixed; inset: auto 0 0 0 }"));
+  assert.ok(!encoche(".barre { position: fixed; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px) }"));
+  assert.ok(!encoche(".fond { position: fixed; inset: 0 }"), "un voile plein écran couvre tout");
+  assert.ok(!encoche(".barre { position: sticky; bottom: 0 }"));
+  assert.ok(!encoche(".barre { position: fixed; bottom: 0 }", false), "sans viewport-fit=cover : le navigateur garde la marge");
 });
 
 test("lint mouvement : presse-lint-ignore — avant la règle, dans son bloc, sur une at-règle ; sans raison il ne vaut rien", () => {

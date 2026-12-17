@@ -174,6 +174,68 @@ export function evaluerSequence(seq: SequenceTroisPistes, tempsMs: number): Reco
   return out;
 }
 
+/**
+ * Le contexte d'une séquence, d'après le skill `choreograph` d'Emil Kowalski : `vitrine`, une entrée vue une fois par
+ * visite (accueil, fiche produit), a plus de place ; `interface`, un geste répété dans la journée, doit avoir fini en
+ * ~300 ms.
+ */
+export type ContexteSequence = "vitrine" | "interface";
+export const CONTEXTES_SEQUENCE: readonly ContexteSequence[] = ["vitrine", "interface"];
+
+/** Les budgets de chaque contexte : écart entre deux départs et fin de la séquence (ms). */
+export const BUDGETS_SEQUENCE: Readonly<Record<ContexteSequence, { ecartMin: number; ecartMax: number; finMax: number }>> = {
+  interface: { ecartMin: 30, ecartMax: 80, finMax: 300 },
+  vitrine: { ecartMin: 30, ecartMax: 150, finMax: 900 },
+};
+
+export type RemarqueSequence = {
+  /** `fin` : trop longue ; `ecart` : décalage hors budget ; `uniforme` : cascade de métronome ; `meneur` : la photo
+   *  ne mène pas ; `famille` : courbes de familles différentes. */
+  readonly code: "fin" | "ecart" | "uniforme" | "meneur" | "famille";
+  readonly pistes: readonly IdPiste[];
+  readonly message: string;
+};
+
+const FAMILLE: Readonly<Record<NomCourbeSimple, string>> = { out: "sortie", expo: "sortie", "in-out": "aller-retour", lineaire: "lineaire" };
+
+/**
+ * Juge une séquence selon les règles de chorégraphie (skill `choreograph`) : la photo mène (part la première, reste le
+ * plus longtemps), les deux autres suivent avec un décalage dans le budget du contexte, sans écarts égaux (une
+ * cascade régulière bat comme un métronome), dans une même famille de courbes, et l'ensemble finit dans le budget.
+ * Des conseils, pas des erreurs : la séquence reste jouable. Pure, testée.
+ */
+export function jugerSequence(seq: SequenceTroisPistes, contexte: ContexteSequence = "vitrine"): RemarqueSequence[] {
+  const b = BUDGETS_SEQUENCE[contexte];
+  const out: RemarqueSequence[] = [];
+  const [meneur, ...suivants] = seq.pistes;
+  const fin = dureeTotaleSequenceMs(seq);
+  if (fin > b.finMax) {
+    out.push({ code: "fin", pistes: [], message: `La séquence finit à ${fin} ms : au-delà de ${b.finMax} ms en contexte ${contexte}, on attend l'interface.` });
+  }
+  if (suivants.some((p) => p.debutMs < meneur.debutMs || p.dureeMs > meneur.dureeMs)) {
+    const fautifs = suivants.filter((p) => p.debutMs < meneur.debutMs || p.dureeMs > meneur.dureeMs).map((p) => p.id);
+    out.push({ code: "meneur", pistes: fautifs, message: `${meneur.libelle} mène : elle part la première et reste le plus longtemps.` });
+  }
+  const departs = [...seq.pistes].sort((a, b) => a.debutMs - b.debutMs);
+  const ecarts = departs.slice(1).map((p, i) => ({ piste: p.id, ms: p.debutMs - departs[i]!.debutMs }));
+  const horsBudget = ecarts.filter((e) => e.ms > 0 && (e.ms < b.ecartMin || e.ms > b.ecartMax));
+  if (horsBudget.length) {
+    out.push({
+      code: "ecart",
+      pistes: horsBudget.map((e) => e.piste),
+      message: `Décalage de ${horsBudget.map((e) => `${e.ms} ms`).join(" et ")} : de ${b.ecartMin} à ${b.ecartMax} ms entre deux départs en contexte ${contexte}.`,
+    });
+  }
+  if (ecarts.length === 2 && ecarts[0]!.ms > 0 && Math.abs(ecarts[0]!.ms - ecarts[1]!.ms) < 10) {
+    out.push({ code: "uniforme", pistes: ecarts.map((e) => e.piste), message: "Deux décalages égaux : la cascade bat comme un métronome. Resserrer le second, par exemple." });
+  }
+  const familles = new Set(seq.pistes.map((p) => FAMILLE[p.courbe]));
+  if (familles.size > 1) {
+    out.push({ code: "famille", pistes: seq.pistes.filter((p) => FAMILLE[p.courbe] !== FAMILLE[meneur.courbe]).map((p) => p.id), message: "Les pistes mêlent des familles de courbes : l'ensemble ne se lit plus comme un seul mouvement." });
+  }
+  return out;
+}
+
 /** Sérialise la séquence en chaîne courte compatible paramètre d'URL (`photo:0-420-out,...`). */
 export function serialiserSequence(seq: SequenceTroisPistes): string {
   return seq.pistes.map((p) => `${p.id}:${p.debutMs}-${p.dureeMs}-${p.courbe}`).join(",");

@@ -646,6 +646,10 @@ body.pd {
   font: 400 15px/1.4 system-ui, sans-serif;
   color: inherit;
 }
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .pd-iu-champ textarea { font-size: 16px; }
+}
 .pd-iu-champ button {
   flex: none;
   width: 38px;

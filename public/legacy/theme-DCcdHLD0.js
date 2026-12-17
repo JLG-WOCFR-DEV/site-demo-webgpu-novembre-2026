@@ -257,8 +257,8 @@ var ie = {
 		},
 		"menu-organique": {
 			js: 1.4,
-			differe: 72.4,
-			fichiers: ["assets/menu-organique-0gnNSdAm.js"]
+			differe: 72.5,
+			fichiers: ["assets/menu-organique-BttOlMMB.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -361,9 +361,9 @@ var ie = {
 			fichiers: ["assets/douceur-W_MUKAA-.js"]
 		},
 		verre: {
-			js: 4.8,
+			js: 4.9,
 			differe: 57.6,
-			fichiers: ["assets/verre-D9DdH8FF.js", "assets/verre-L9dk-KCE.js"]
+			fichiers: ["assets/verre-Dkp3SJXt.js", "assets/verre-IBd3Y562.js"]
 		}
 	}
 }, ae = {

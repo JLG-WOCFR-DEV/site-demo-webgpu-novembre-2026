@@ -7,6 +7,7 @@
   --gallery-radius: 10px;
   position: relative;
   height: min(80vh, 760px);
+  height: min(80svh, 760px);
   overflow: hidden;
   cursor: grab;
   touch-action: pan-y;

@@ -533,7 +533,7 @@ dialog.ouvert::backdrop { opacity: 1; }
 .lookbook { position: relative; background: var(--papier); padding: clamp(28px, 5vw, 56px) 0 0; overflow: clip; }
 .look-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding: 0 var(--marge); }
 .look-tete .titre { margin: 0; font-size: clamp(40px, 7vw, 96px); }
-.look-mur { height: min(84vh, 780px); margin: clamp(12px, 2vw, 24px) 0 0; padding: 0; list-style: none; --couloir-fond-commandes: var(--papier); --couloir-focus: var(--encre); }
+.look-mur { height: min(84vh, 780px); height: min(84svh, 780px); margin: clamp(12px, 2vw, 24px) 0 0; padding: 0; list-style: none; --couloir-fond-commandes: var(--papier); --couloir-focus: var(--encre); }
 /* Sans JavaScript : une rangée qu'on fait défiler. */
 .look-mur:not(.couloir) { display: flex; gap: 10px; overflow-x: auto; padding: 0 var(--marge) 24px; }
 .look-mur:not(.couloir) li { flex: 0 0 min(42vw, 300px); }

@@ -63,6 +63,7 @@ body.at {
   top: 60px;
   width: min(320px, calc(100vw - 32px));
   max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
   overflow: auto;
   padding: 12px 14px;
   border: 1px solid var(--ink);

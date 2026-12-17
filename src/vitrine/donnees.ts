@@ -228,10 +228,16 @@ export const PAYS: readonly { id: string; nom: string; devise: Devise }[] = [
 /** Taux fictifs, fixes (une démonstration n'appelle pas de service de change). */
 export const TAUX: Readonly<Record<Devise, number>> = { EUR: 1, CHF: 0.94, GBP: 0.85, USD: 1.08 };
 
-const formats = new Map<Devise, Intl.NumberFormat>();
-/** « 54 € », « CHF 51 », « £46 » : les centimes restent visibles pour les prix fractionnaires et les conversions. */
+const formats = new Map<string, Intl.NumberFormat>();
+/**
+ * « 54 € », « CHF 51 », « £46 » ; un montant qui a des centimes les montre toujours tous les deux (« 12 345 678,90 € »,
+ * jamais « 678,9 € »), conversions comprises.
+ */
 export function formaterMontant(euros: number, devise: Devise = "EUR") {
-  let f = formats.get(devise);
-  if (!f) formats.set(devise, (f = new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise, maximumFractionDigits: 2, minimumFractionDigits: 0 })));
-  return f.format(Math.round(euros * TAUX[devise] * 100) / 100);
+  const montant = Math.round(euros * TAUX[devise] * 100) / 100;
+  const decimales = Number.isInteger(montant) ? 0 : 2;
+  const cle = `${devise}:${decimales}`;
+  let f = formats.get(cle);
+  if (!f) formats.set(cle, (f = new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise, maximumFractionDigits: decimales, minimumFractionDigits: decimales })));
+  return f.format(montant);
 }

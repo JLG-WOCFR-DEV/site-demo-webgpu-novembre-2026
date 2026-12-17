@@ -16,6 +16,14 @@
  *   keyframes-rapide     `@keyframes` sur un élément à déclenchement rapide (toast, bascule) : une transition garde
  *                        sa vitesse quand on l'interrompt, une keyframe repart de zéro (à vérifier).
  *
+ * Règles mobiles (skill `mobile-native` d'Emil Kowalski ; famille « mobile », rangées à part par le validateur) :
+ *   vh-mobile            une hauteur plein écran (80 à 100vh) sans `dvh` / `svh` dans la même règle (sur téléphone,
+ *                        `100vh` est la hauteur sans la barre d'adresse : la page déborde, le bouton du bas passe dessous) ;
+ *   zoom-saisie          un champ de saisie (input texte, textarea, select) en police de moins de 16 px hors d'un
+ *                        contexte souris : iOS zoome la page au focus et ne dézoome pas ;
+ *   encoche              une barre fixée en bas sans `env(safe-area-inset-bottom)`, sur une page en
+ *                        `viewport-fit=cover` (sans ce réglage le navigateur garde déjà la marge : rien à faire).
+ *
  * Sources lues pour une page : ses `<style>`, ses attributs `style=""`, ses feuilles liées locales, et les CSS / TS que
  * ses propres scripts importent statiquement (ceux du dossier de son script d'entrée : `src/boutique/…` pour
  * boutique.html) ; les feuilles partagées (src/presse, src/components…) sont lues une fois par l'audit
@@ -42,10 +50,16 @@ export const REGLES_MOUVEMENT = {
   "origine-centre": "Une popover, un menu ou une infobulle sort de son déclencheur : transform-origin du côté du déclencheur (une modale, elle, garde le centre).",
   "propriete-animee": "N'animer que transform, opacity, filter, clip-path et les couleurs : le reste recalcule la mise en page ou repeint à chaque image.",
   "keyframes-rapide": "Élément déclenché vite (toast, bascule) : une transition garde sa vitesse si on l'interrompt, une keyframe repart de zéro (à vérifier).",
+  "vh-mobile": "Sur téléphone, vh est la hauteur sans la barre d'adresse : l'élément déborde au chargement. dvh pour une coquille d'application, svh pour un premier écran (vh peut rester en repli, la ligne d'avant).",
+  "zoom-saisie": "Police de moins de 16 px dans un champ de saisie : iOS zoome la page au focus et ne revient pas. 16 px au moins, ou seulement sous @media (pointer: coarse) ; jamais maximum-scale=1.",
+  "encoche": "Barre fixée en bas d'une page viewport-fit=cover : sans padding-bottom: env(safe-area-inset-bottom), elle passe sous la barre d'accueil de l'iPhone.",
   "ignore-sans-raison": "presse-lint-ignore sans raison : il ne désactive rien (« presse-lint-ignore: regle — pourquoi »).",
   "ignore-inconnue": "presse-lint-ignore : règle inconnue.",
 } as const;
 export type RegleMouvement = keyof typeof REGLES_MOUVEMENT;
+/** Les règles de la famille « mobile » (skill mobile-native) : le validateur les range sous « mobile », pas « mouvement ». */
+export const REGLES_MOBILE: ReadonlySet<RegleMouvement> = new Set<RegleMouvement>(["vh-mobile", "zoom-saisie", "encoche"]);
+export const familleRegle = (r: RegleMouvement): "mobile" | "mouvement" => (REGLES_MOBILE.has(r) ? "mobile" : "mouvement");
 const NOMS_REGLES = Object.keys(REGLES_MOUVEMENT).filter((r) => !r.startsWith("ignore-")) as RegleMouvement[];
 
 export type ConstatMouvement = {
@@ -426,15 +440,47 @@ const ENCADRE = /modal|modale|tiroir|drawer|dialog|toast|sheet/i;
 const POPOVER = /popover|menu|tooltip|infobulle|dropdown|deroulant|bulle|role=["']?(menu|tooltip|listbox)/i;
 const RAPIDE = /toast|bascule|toggle|switch|interrupteur|notification|snackbar|aria-pressed|aria-checked|:checked/i;
 const HOVER_MEDIA = /\(\s*(any-)?hover\s*:\s*hover\s*\)/i;
+/* Mobile. */
+const HAUTEURS = /^(height|min-height|max-height|block-size|min-block-size|max-block-size)$/;
+/** Une hauteur « plein écran » : 80 à 100vh (`100vh`, `calc(100vh - 64px)`, `max(560px, 86vh)`). Les fractions
+ *  (40vh) et les longueurs de défilement (280vh) ne tombent pas dans le piège de la barre d'adresse. */
+const EN_VH = /(^|[^\d.a-z-])(8\d|9\d|100)(\.\d+)?vh\b/i;
+const VH_MOBILE = /\d(dvh|svh|lvh)\b/i;
+/** Le dernier composé d'un sélecteur vise un champ où l'on tape (pas une case, un curseur, un bouton). */
+const SAISIE = /(^|[\s>+~(])(input|textarea|select)(?![\w-])[^\s>+~]*$/i;
+const PAS_SAISIE = /type\s*=\s*["']?(range|checkbox|radio|color|button|submit|reset|file|image|hidden)\b/i;
+const SOURIS = /\(\s*pointer\s*:\s*fine\s*\)|\(\s*(any-)?hover\s*:\s*hover\s*\)|min-width\s*:\s*(\d{3,})px/i;
+/** La taille de police en px d'une valeur (`font-size` ou raccourci `font`) ; null si elle n'est pas fixe (var, calc, em, %). */
+function policePx(prop: string, valeur: string): number | null {
+  const v = valeur.trim();
+  const taille = prop === "font" ? /(?:^|\s)(\d*\.?\d+)(px|rem)(?:\/|\s)/.exec(` ${v} `) : /^(\d*\.?\d+)(px|rem)$/.exec(v);
+  if (!taille) return null;
+  const n = Number(taille[1]);
+  return taille[2] === "rem" ? n * 16 : n;
+}
+/** Le côté bas d'un `inset` (1 à 4 valeurs). */
+function basDeInset(v: string): { haut: string; bas: string } | null {
+  const m = mots(v);
+  if (!m.length || m.length > 4) return null;
+  return { haut: m[0]!, bas: m.length >= 3 ? m[2]! : m[0]! };
+}
 /** scale(0), scale(0, 0), scale3d(0, 0, …) : pas scaleX(0) (un trait qui se dessine depuis un bord, c'est voulu). */
 const SCALE_ZERO = /(^|[\s(])(scale\(\s*0*\.?0+\s*(,\s*0*\.?0+\s*)?\)|scale3d\(\s*0*\.?0+\s*,\s*0*\.?0+\s*,)/i;
 const animee = (p: string | null) => p !== null && p !== "?" && p !== "all" && p !== "none" && !p.startsWith("--");
 
-const court = (s: string) => (s.length > 90 ? `${s.slice(0, 87)}…` : s);
+const court = (brut: string) => {
+  const s = brut.replace(/\s+/g, " ").trim();
+  return s.length > 90 ? `${s.slice(0, 87)}…` : s;
+};
 const ignoree = (ignores: Ignore[], regle: RegleMouvement) => ignores.some((ig) => ig.regles.has(regle));
 
 /** Juge une feuille lue. `ou` du constat : le sélecteur. */
-export function jugerFeuille(f: FeuilleLue, fichier: string): ConstatMouvement[] {
+export type OptionsLint = {
+  /** La page est en `viewport-fit=cover` : les barres fixées en bas doivent garder la zone sûre (règle `encoche`). */
+  encoche?: boolean;
+};
+
+export function jugerFeuille(f: FeuilleLue, fichier: string, opts: OptionsLint = {}): ConstatMouvement[] {
   const out: ConstatMouvement[] = [...f.constats];
   const dire = (regle: RegleMouvement, ignores: Ignore[], ligne: number, ou: string, extrait: string, plus = "") => {
     if (ignoree(ignores, regle)) return;
@@ -442,6 +488,13 @@ export function jugerFeuille(f: FeuilleLue, fichier: string): ConstatMouvement[]
   };
   const utilisees = new Map<string, RegleCss[]>();
   for (const r of f.regles) for (const a of animations(r)) if (a.nom) utilisees.set(a.nom, [...(utilisees.get(a.nom) ?? []), r]);
+  // Les sélecteurs de saisie remis à 16 px ou plus sous @media (pointer: coarse) : la règle zoom-saisie les laisse.
+  const parties = (sel: string) => sel.split(",").map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const gros = new Set(
+    f.regles
+      .filter((r) => /\(\s*pointer\s*:\s*coarse\s*\)/i.test(r.contextes.join(" ")) && r.decls.some((d) => (d.prop === "font-size" || d.prop === "font") && (policePx(d.prop, d.valeur) ?? 0) >= 16))
+      .flatMap((r) => parties(r.selecteur)),
+  );
 
   for (const r of f.regles) {
     const sel = r.selecteur;
@@ -480,6 +533,30 @@ export function jugerFeuille(f: FeuilleLue, fichier: string): ConstatMouvement[]
       if (d.prop === "transform-origin" && /^(center|center center|50%|50% 50%|50% 50% 0)$/i.test(d.valeur) && POPOVER.test(sel) && !/modal|modale|dialog/i.test(sel)) dire("origine-centre", r.ignores, d.ligne, sel, `transform-origin: ${d.valeur}`);
     // 9. @keyframes sur un élément à déclenchement rapide.
     if (RAPIDE.test(sel)) for (const a of as) if (a.nom) dire("keyframes-rapide", r.ignores, a.ligne, sel, a.brut);
+    // 10. Mobile : une hauteur en vh sans son équivalent dvh / svh dans la règle.
+    const dynamiques = new Set(r.decls.filter((d) => HAUTEURS.test(d.prop) && VH_MOBILE.test(d.valeur)).map((d) => d.prop));
+    for (const d of r.decls)
+      if (HAUTEURS.test(d.prop) && EN_VH.test(d.valeur) && !dynamiques.has(d.prop) && !/@supports\s+not/i.test(ctx)) dire("vh-mobile", r.ignores, d.ligne, sel, `${d.prop}: ${d.valeur}`);
+    // 11. Mobile : police de moins de 16 px dans un champ de saisie, hors contexte souris.
+    const champs = parties(sel).filter((part) => SAISIE.test(part) && !PAS_SAISIE.test(part) && !gros.has(part));
+    if (!SOURIS.test(ctx) && champs.length) {
+      for (const d of r.decls) {
+        if (d.prop !== "font-size" && d.prop !== "font") continue;
+        const px = policePx(d.prop, d.valeur);
+        if (px !== null && px < 16) dire("zoom-saisie", r.ignores, d.ligne, sel, `${d.prop}: ${d.valeur}`, `(${Math.round(px * 10) / 10} px)`);
+      }
+    }
+    // 12. Mobile : barre fixée en bas sans la zone sûre (pages viewport-fit=cover seulement).
+    if (opts.encoche) {
+      const val = (p: string) => r.decls.filter((d) => d.prop === p).at(-1)?.valeur.trim();
+      if (val("position") === "fixed") {
+        const inset = val("inset") ? basDeInset(val("inset")!) : null;
+        const bas = val("bottom") ?? inset?.bas;
+        const haut = val("top") ?? inset?.haut;
+        const zero = (v?: string) => v !== undefined && /^0(px|rem|em|%)?$/.test(v);
+        if (zero(bas) && !zero(haut) && !r.decls.some((d) => /safe-area-inset-bottom/.test(d.valeur))) dire("encoche", r.ignores, r.ligne, sel, `position: fixed; bottom: ${bas}`);
+      }
+    }
   }
   // Keyframes : propriétés animées, départ depuis scale(0).
   for (const k of f.keyframes) {
@@ -499,8 +576,8 @@ export function jugerFeuille(f: FeuilleLue, fichier: string): ConstatMouvement[]
 }
 
 /** Lit et juge du CSS. */
-export function lintCss(css: string, fichier = "feuille.css", ligneDepart = 1): ConstatMouvement[] {
-  return jugerFeuille(lireCss(css, fichier, ligneDepart), fichier);
+export function lintCss(css: string, fichier = "feuille.css", ligneDepart = 1, opts: OptionsLint = {}): ConstatMouvement[] {
+  return jugerFeuille(lireCss(css, fichier, ligneDepart), fichier, opts);
 }
 
 /** Un attribut `style=""` : une règle sans sélecteur, nommée par l'élément. */
@@ -652,10 +729,11 @@ export function lintPage(fichier: string, racine: string, html = fs.readFileSync
   const nomPage = rel(racine, fichier);
   const out: ConstatMouvement[] = [];
   const tous = doc.querySelectorAll("*") as HTMLElement[];
+  const opts: OptionsLint = { encoche: /viewport-fit\s*=\s*cover/i.test(doc.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? "") };
   // <style> : le texte brut, numéroté depuis sa ligne dans la page.
   for (const s of doc.querySelectorAll("style")) {
     const debut = html.indexOf(s.rawText, s.range[0]);
-    out.push(...lintCss(s.rawText, nomPage, ligneDe(debut >= 0 ? debut : s.range[0])));
+    out.push(...lintCss(s.rawText, nomPage, ligneDe(debut >= 0 ? debut : s.range[0]), opts));
   }
   // style="" : avec le commentaire qui précède l'élément.
   for (const el of tous) {
@@ -699,7 +777,7 @@ export function lintPage(fichier: string, racine: string, html = fs.readFileSync
   for (const f of propres) {
     if (!fs.existsSync(f)) continue;
     const t = fs.readFileSync(f, "utf8");
-    out.push(...(/\.css$/.test(f) ? lintCss(t, rel(racine, f)) : lintJs(t, rel(racine, f))));
+    out.push(...(/\.css$/.test(f) ? lintCss(t, rel(racine, f), 1, opts) : lintJs(t, rel(racine, f))));
   }
   return { constats: out, sources: { feuilles: [...g.feuilles].map((f) => rel(racine, f)), scripts: [...g.scripts].map((f) => rel(racine, f)), propres: propres.map((f) => rel(racine, f)) } };
 }
@@ -720,6 +798,9 @@ export const PRIORITES_MOUVEMENT: Readonly<Record<RegleMouvement, 1 | 2 | 3>> = 
   "keyframes-rapide": 2,
   "duree-longue": 3,
   "survol-sans-hover": 3,
+  "zoom-saisie": 2,
+  "vh-mobile": 2,
+  "encoche": 3,
   "ignore-sans-raison": 2,
   "ignore-inconnue": 2,
 };

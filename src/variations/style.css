@@ -263,6 +263,10 @@ kbd {
   color: var(--fg);
   font: 500 12px/1 var(--mono);
 }
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .vr-graine input { font-size: 16px; }
+}
 .vr-barre-outils {
   display: flex;
   align-items: center;
@@ -412,6 +416,11 @@ kbd {
   background: var(--bg);
   color: var(--fg);
   font: 500 12px/1 var(--sans);
+}
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .vr-champ select,
+  .vr-champ-court select { font-size: 16px; }
 }
 .vr-champ-court {
   display: inline-flex;

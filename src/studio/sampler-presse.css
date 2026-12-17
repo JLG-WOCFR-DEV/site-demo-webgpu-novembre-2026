@@ -17,6 +17,10 @@
   color: var(--st-texte);
   font: 500 15px/1 var(--st-texte-police);
 }
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .sp-recherche input { font-size: 16px; }
+}
 .sp-recherche input::placeholder { color: var(--st-doux); }
 .sp-recherche input:focus-visible { outline: 2px solid var(--st-focus); outline-offset: 0; }
 .sp-filtres > * { min-width: 0; }

@@ -24,6 +24,8 @@
 .vm-facettes input[type=number] { width: 100%; }
 .vm-facettes fieldset:has(input[type=number]) label { display: block; }
 .vm-compte { margin: 12px 0 20px; color: var(--v-encre-douce); }
+.vm-vide { display: grid; justify-items: start; gap: 16px; margin-block: 32px 64px; padding-block: 24px; border-block-start: 1px solid var(--v-filet); color: var(--v-encre-douce); }
+.vm-vide p { margin: 0; max-width: 46ch; }
 .vm-grille { --v-cols: 4; --v-cols-m: 2; --v-ecart: clamp(10px,2vw,24px); }
 .vm-grille[data-densite="0"] { --v-cols: 2; --v-cols-m: 1; }
 .vm-grille[data-densite="2"] { --v-cols: 6; --v-cols-m: 3; }
@@ -44,8 +46,10 @@
 .vm-associes { margin-top: clamp(28px,6vw,80px); }
 .vm-associes h2 { margin-bottom: 20px; }
 .vm-achat-collant { position: sticky; z-index: 5; bottom: max(12px,env(safe-area-inset-bottom)); width: fit-content; max-width: 100%; margin: 24px auto 0; padding: 8px 10px 8px 18px; border: 1px solid var(--v-filet); border-radius: var(--v-rayon-petit); background: color-mix(in srgb,var(--v-papier) 92%,transparent); backdrop-filter: blur(12px); color: var(--v-encre); box-shadow: 0 8px 28px #0002; display: flex; align-items: center; gap: 18px; }
-.vm-achat-collant > div { display: grid; }
-.vm-achat-collant strong { font-size: var(--v-t-0); }
+.vm-achat-collant > div { display: grid; min-width: 0; }
+/* Barre compacte : un nom trop long se termine en « … » (il est entier dans le titre), le bouton garde sa place. */
+.vm-achat-collant strong { font-size: var(--v-t-0); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vm-achat-collant > .v-btn { flex-shrink: 0; }
 .vm-page-panier { max-width: 720px; margin: 24px auto 0; }
 .vm-conditions, .vm-commande, .vm-recap { display: grid; gap: 12px; margin-block: 18px; }
 .vm-conditions label, .vm-conditions form, .vm-mode { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

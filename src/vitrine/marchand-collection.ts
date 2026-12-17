@@ -61,6 +61,12 @@ function groupe(nom: string, cle: string, valeurs: string[], couleurs?: Map<stri
 
 export function htmlCollection(ctx: Contexte, ps: readonly ProduitVitrine[], id: string, requete?: string) {
   const titre = requete === undefined ? collection(id).nom : `Résultats pour « ${requete} »`;
+  // Aucune pièce : ni filtres ni tri sur du vide, un état qui le dit et un chemin pour repartir.
+  if (!ps.length) {
+    const texte = requete === undefined ? "Cette collection n’a pas encore de pièce." : `Aucune pièce ne correspond à « ${requete} ».`;
+    return `${fil(ctx, titre)}<h1 class="v-titre" tabindex="-1">${e(titre)}</h1>
+  <div class="vm-vide"><p>${e(texte)}</p><a class="v-btn" href="${e(ctx.lienAccueil?.() ?? "#haut")}">Revenir à l’accueil</a></div>`;
+  }
   const couleurs = new Map(ps.flatMap(p => p.couleurs.map(c => [c.nom,c.hex] as const)));
   const plafond = Math.max(1,...ps.map(p => Math.ceil(prixCatalogue(p))));
   return `${fil(ctx, titre)}<h1 class="v-titre" tabindex="-1">${e(titre)}</h1>
@@ -85,7 +91,9 @@ export interface EtatCollection {
 }
 
 export function armerCollection(el: HTMLElement, ps: readonly ProduitVitrine[], memoire: EtatCollection) {
-  const form = el.querySelector<HTMLFormElement>("[data-vm-facettes]")!;
+  const facettes = el.querySelector<HTMLFormElement>("[data-vm-facettes]");
+  if (!facettes) return; // collection vide : rien à filtrer
+  const form = facettes;
   const liste = el.querySelector<HTMLElement>(".vm-grille")!;
   const noeuds = new Map([...liste.children].map(c => [(c as HTMLElement).dataset.vProduit!, c as HTMLElement]));
   const tri = el.querySelector<HTMLSelectElement>("[data-vm-tri]")!;

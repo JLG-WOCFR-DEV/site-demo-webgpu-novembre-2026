@@ -6,9 +6,11 @@ import {
   bilanVerificationEffet,
   chercherParIntention,
   creerSequenceTroisPistes,
+  BUDGETS_SEQUENCE,
   dureeTotaleSequenceMs,
   evaluerSequence,
   INTENTIONS_STUDIO,
+  jugerSequence,
   lireSequence,
   serialiserSequence,
 } from "./intentions.ts";
@@ -55,6 +57,32 @@ describe("studio/intentions — recherche par intention, séquence 3 pistes et v
     assert.equal(evFin.photo, 1);
     assert.equal(evFin.titre, 1);
     assert.equal(evFin.action, 1);
+  });
+
+  it("juge la chorégraphie de la séquence : meneur, budget du contexte, cascade irrégulière, une seule famille de courbes", () => {
+    const depart = creerSequenceTroisPistes();
+    // Le défaut est une entrée de vitrine correcte, mais trop longue et trop étalée pour un geste d'interface.
+    assert.deepEqual(jugerSequence(depart, "vitrine"), []);
+    assert.deepEqual(jugerSequence(depart, "interface").map((r) => r.code), ["fin", "ecart"]);
+
+    // Une entrée d'interface qui tient dans 300 ms avec des décalages de 60 puis 40 ms : rien à redire.
+    let ui = ajusterPiste(depart, "photo", { dureeMs: 220 });
+    ui = ajusterPiste(ui, "titre", { debutMs: 60, dureeMs: 200 });
+    ui = ajusterPiste(ui, "action", { debutMs: 100, dureeMs: 180, courbe: "out" });
+    assert.deepEqual(jugerSequence(ui, "interface"), []);
+
+    // Le titre part avant la photo : elle ne mène plus.
+    const meneur = jugerSequence(ajusterPiste(depart, "titre", { debutMs: 0, dureeMs: 500 }));
+    assert.deepEqual(meneur.find((r) => r.code === "meneur")?.pistes, ["titre"]);
+
+    // Deux décalages égaux (100 puis 100 ms) : métronome.
+    const metronome = ajusterPiste(ajusterPiste(depart, "titre", { debutMs: 100 }), "action", { debutMs: 200 });
+    assert.ok(jugerSequence(metronome).some((r) => r.code === "uniforme"));
+
+    // Une piste en aller-retour au milieu de sorties : deux familles.
+    const famille = jugerSequence(ajusterPiste(depart, "action", { courbe: "in-out" }));
+    assert.deepEqual(famille.find((r) => r.code === "famille")?.pistes, ["action"]);
+    assert.deepEqual(BUDGETS_SEQUENCE.interface, { ecartMin: 30, ecartMax: 80, finMax: 300 });
   });
 
   it("produit un bilan de vérification honnête et un extrait minimal exportable vers le bac à sable", () => {

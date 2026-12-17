@@ -51,6 +51,12 @@
   color: var(--st-texte);
   font: 500 12.5px/1 var(--st-texte-police);
 }
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .ins-ligne select,
+  .ins-ligne input[type="text"],
+  .ins-ligne textarea { font-size: 16px; }
+}
 .ins-ligne select:focus-visible, .ins-ligne input[type="text"]:focus-visible, .ins-ligne textarea:focus-visible { outline: 2px solid var(--st-focus); outline-offset: 0; }
 .ins-hex { flex: 0 1 96px !important; font-family: var(--st-mono) !important; text-transform: lowercase; }
 .ins-ligne input[type="color"] { flex: 0 0 auto; width: 36px; height: 32px; padding: 2px; border: 1px solid var(--st-filet); border-radius: 6px; background: var(--st-surface); cursor: pointer; }

@@ -91,6 +91,27 @@ const PLANS = {
     avant: ".carte:hover { translate: 0 -2px; }",
     apres: "@media (hover: hover) and (pointer: fine) {\n  .carte:hover { translate: 0 -2px; }\n}",
   },
+  "vh-mobile": {
+    titre: "Doubler chaque hauteur plein écran d'une ligne en dvh ou svh",
+    pourquoi: "Sur téléphone, `100vh` est la hauteur barre d'adresse repliée : au chargement, l'élément déborde et le bouton du bas passe dessous.",
+    comment: ["Coquille d'application, dialogue, panneau : `dvh` (suit la barre). Premier écran, bloc de page : `svh` (stable, ne déborde jamais).", "Garder la ligne `vh` juste avant, en repli pour les vieux navigateurs."],
+    avant: ".scene { min-height: 100vh; }",
+    apres: ".scene { min-height: 100vh; min-height: 100dvh; }",
+  },
+  "zoom-saisie": {
+    titre: "16 px au moins dans les champs de saisie, au doigt",
+    pourquoi: "iOS zoome la page quand le focus arrive dans un champ en police de moins de 16 px, et ne revient pas : la mise en page reste rognée.",
+    comment: ["Remettre 16 px sous `@media (pointer: coarse)` en reprenant les mêmes sélecteurs ; la taille d'origine reste à la souris.", "Jamais `maximum-scale=1` ni `user-scalable=no` : c'est retirer le zoom à tout le monde."],
+    avant: ".champ input { font-size: 13px; }",
+    apres: ".champ input { font-size: 13px; }\n@media (pointer: coarse) {\n  .champ input { font-size: 16px; }\n}",
+  },
+  encoche: {
+    titre: "Garder la zone sûre sous une barre fixée en bas",
+    pourquoi: "Avec `viewport-fit=cover`, la page passe sous la barre d'accueil de l'iPhone : le contenu d'une barre fixée en bas y disparaît.",
+    comment: ["Le fond descend jusqu'au bord, le contenu remonte : `padding-bottom: env(safe-area-inset-bottom, 0px)` (ou `calc(1rem + env(…))`)."],
+    avant: ".barre { position: fixed; inset: auto 0 0 0; }",
+    apres: ".barre { position: fixed; inset: auto 0 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }",
+  },
   "ignore-sans-raison": { titre: "Donner sa raison à chaque presse-lint-ignore", pourquoi: "Sans raison, l'ignorance ne vaut rien.", comment: ["`/* presse-lint-ignore: regle — pourquoi */`."], avant: "/* presse-lint-ignore: duree-longue */", apres: "/* presse-lint-ignore: duree-longue — révélation au défilement */" },
   "ignore-inconnue": { titre: "Corriger le nom de la règle ignorée", pourquoi: "Une faute de frappe n'ignore rien.", comment: [`Règles : ${Object.keys(REGLES_MOUVEMENT).filter((r) => !r.startsWith("ignore-")).join(", ")}.`], avant: "", apres: "" },
 };

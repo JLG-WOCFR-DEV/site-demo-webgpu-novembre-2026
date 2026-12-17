@@ -96,11 +96,18 @@ export function normaliserOrigine(brut: string): string {
   return `${u.protocol}//${u.host}`;
 }
 
+/** Longueur au-delà de laquelle un segment d'URL est coupé entre deux mots (un nom de produit de trois lignes). */
+export const SLUG_MAX = 60;
+
 /** Convertit un libellé en segment d'URL ASCII sûr, en évitant les noms réservés Windows. */
 export function normaliserSlug(brut: string, repli = "element"): string {
-  const s = sansAccents(brut)
+  let s = sansAccents(brut)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  if (s.length > SLUG_MAX) {
+    const coupe = s.lastIndexOf("-", SLUG_MAX);
+    s = s.slice(0, coupe > SLUG_MAX / 2 ? coupe : SLUG_MAX).replace(/-+$/, "");
+  }
   const base = s || repli;
   return NOMS_RESERVES.has(base) ? `${base}-page` : base;
 }

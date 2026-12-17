@@ -372,7 +372,10 @@ et les CSS / TS que les scripts propres de la page importent (le dossier de son 
 **avertissements** (règle « mouvement » de `npm run valider`, `--sans-mouvement` pour s'en passer) : `transition-all`,
 `ease-in`, `scale-zero`, `duree-longue` (plus de 300 ms hors modale, tiroir, dialog, toast, drawer), `survol-sans-hover`,
 `clavier-anime` (heuristique : à vérifier), `origine-centre` (popover, menu, infobulle), `propriete-animee`,
-`keyframes-rapide`. Désactiver une règle là où elle est écrite, **avec sa raison** : `/* presse-lint-ignore: duree-longue —
+`keyframes-rapide` ; et, rangées sous « mobile » (skill `mobile-native`), `vh-mobile` (hauteur de 80 à 100vh sans `dvh` /
+`svh` : la barre d'adresse la fait déborder), `zoom-saisie` (champ de saisie sous 16 px hors d'un contexte souris : iOS
+zoome au focus ; remettre 16 px sous `@media (pointer: coarse)`), `encoche` (barre fixée en bas d'une page
+`viewport-fit=cover` sans `env(safe-area-inset-bottom)`). Désactiver une règle là où elle est écrite, **avec sa raison** : `/* presse-lint-ignore: duree-longue —
 révélation au défilement */` (CSS : juste avant la règle ou dans son bloc), `// presse-lint-ignore: clavier-anime — …`
 (JS : sur l'une des trois lignes avant le gestionnaire), `<!-- presse-lint-ignore: … -->` (HTML : juste avant
 l'élément) ; sans raison, il ne vaut rien et se signale. Limite : une durée écrite en `var()` n'est pas jugée.

@@ -119,6 +119,7 @@ body[data-preset="film"] .x-galerie {
   right: 16px;
   bottom: 70px;
   max-height: calc(100vh - 200px);
+  max-height: calc(100dvh - 200px);
   overflow: auto;
   font: 12px/1.4 var(--f-mono);
 }

@@ -102,6 +102,7 @@
 .ve-item--masque .ve-item-textes, .ve-item--masque .ve-item-choisir > svg { opacity: 0.45; }
 .ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--e-filet); border-radius: 8px; background: var(--e-panneau); font-weight: 600; }
 .ve-btn:hover { background: var(--e-survol); }
+.ve-btn[aria-pressed="true"] { color: var(--e-accent); border-color: var(--e-accent); background: color-mix(in oklab, var(--e-accent) 10%, var(--e-panneau)); }
 .ve-btn--ajouter { border-style: dashed; color: var(--e-accent); border-color: color-mix(in oklab, var(--e-accent) 50%, white); }
 
 /* Aperçu */
@@ -161,6 +162,12 @@
 .ve-inspecteur-corps .ins-mini { width: 32px; height: 32px; }
 .ve-inspecteur-corps .ins-ligne select, .ve-inspecteur-corps .ins-ligne input[type="text"] { height: 40px; font-size: 14px; background: #fff; }
 .ve-inspecteur-corps .ins-ligne textarea { font-size: 14px; background: #fff; }
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .ve-inspecteur-corps .ins-ligne select,
+  .ve-inspecteur-corps .ins-ligne input[type="text"],
+  .ve-inspecteur-corps .ins-ligne textarea { font-size: 16px; }
+}
 .ve-bulle { position: fixed; z-index: 60; left: 50%; bottom: 18px; translate: -50% 0; margin: 0; padding: 10px 16px; border-radius: 10px; background: var(--e-encre); color: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); max-width: calc(100vw - 32px); }
 
 /* Écrans étroits : la barre passe sur deux lignes (les panneaux, eux, passent en onglets : la coque). */

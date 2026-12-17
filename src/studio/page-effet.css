@@ -105,7 +105,7 @@
 /* ───────── Statut, aide ───────── */
 .st-statut { position: fixed; left: 50%; bottom: 16px; z-index: 30; max-width: min(560px, calc(100vw - 32px)); margin: 0; translate: -50% 0; padding: 0; border-radius: 8px; background: var(--st-texte); color: var(--st-fond); font-weight: 550; pointer-events: none; }
 .st-statut:not(:empty) { padding: 10px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
-.st-aide { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--st-filet); border-radius: 12px; background: var(--st-panneau); color: var(--st-texte); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+.st-aide { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); padding: 0; border: 1px solid var(--st-filet); border-radius: 12px; background: var(--st-panneau); color: var(--st-texte); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
 .st-aide::backdrop { background: rgba(0, 0, 0, 0.5); }
 .st-aide-tete { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 18px; border-bottom: 1px solid var(--st-filet); }
 .st-aide-tete h2 { margin: 0; font: 650 15px/1.2 var(--st-texte-police); }
@@ -206,6 +206,22 @@ kbd { display: inline-block; min-width: 22px; padding: 3px 6px; border-radius: 5
 @media (hover: hover) and (pointer: fine) {
   .st-seq-piste button:hover { background: var(--st-surface-2); }
 }
+.st-seq-contexte { display: flex; align-items: center; gap: 8px; padding: 0 16px 6px; color: var(--st-doux); font-size: 12px; }
+.st-seq-contexte select {
+  flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--st-filet); border-radius: 6px;
+  background: var(--st-surface); color: var(--st-texte); font: 500 12px/1 var(--st-texte-police);
+}
+/* Au doigt, 16 px au moins dans les champs : iOS ne zoome plus la page au focus (skill mobile-native). */
+@media (pointer: coarse) {
+  .st-seq-piste input,
+  .st-seq-piste select,
+  .st-seq-contexte select { font-size: 16px; }
+}
+.st-seq-piste[data-seq-avis] { border-color: var(--st-attention); }
+.st-seq-avis { display: grid; gap: 6px; margin: 0; padding: 0 16px 8px; list-style: none; }
+.st-seq-avis:empty { display: none; }
+.st-seq-avis li { display: flex; align-items: flex-start; gap: 6px; color: var(--st-doux); font-size: 12px; line-height: 1.45; }
+.st-seq-avis svg { flex: 0 0 auto; margin-top: 1px; color: var(--st-attention); }
 .st-seq-actions { display: flex; gap: 2px; padding: 0 12px 10px; }
 .st-verif > p, .st-verif > ul { margin: 0; padding: 0 16px 10px; color: var(--st-doux); font-size: 12px; line-height: 1.5; }
 .st-verif > ul { padding-left: 32px; }

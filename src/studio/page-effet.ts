@@ -34,10 +34,13 @@ import { douceurChoisie, LIBELLES_DOUCEUR } from "../nav/commandes.ts";
 import {
   ajusterPiste,
   bilanVerificationEffet,
+  CONTEXTES_SEQUENCE,
   creerSequenceTroisPistes,
   dureeTotaleSequenceMs,
+  jugerSequence,
   lireSequence,
   serialiserSequence,
+  type ContexteSequence,
   type IdPiste,
   type NomCourbeSimple,
 } from "./intentions.ts";
@@ -184,7 +187,12 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
   </section>
   <details class="st-sequence">
     <summary>Séquence · 3 pistes <span class="st-seq-total" aria-live="polite"></span></summary>
+    <label class="st-seq-contexte">Contexte <select data-seq-contexte>
+      <option value="vitrine">Vitrine : une entrée vue une fois</option>
+      <option value="interface">Interface : un geste répété</option>
+    </select></label>
     <div class="st-seq-corps"></div>
+    <ul class="st-seq-avis" aria-live="polite"></ul>
     <div class="st-seq-actions">
       <button type="button" class="st-bouton" data-seq-action="copier" aria-label="Copier la séquence temporelle" title="Copier la séquence temporelle">${ic("lien", 16)}</button>
       <button type="button" class="st-bouton" data-seq-action="raz" aria-label="Réinitialiser la séquence temporelle" title="Réinitialiser la séquence temporelle">${ic("reinitialiser", 16)}</button>
@@ -279,13 +287,21 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
 
   /* ── Séquence 3 pistes accessible au clavier (Lot 20c) ── */
   let sequence = lireSequence(new URLSearchParams(location.search).get("seq"));
+  const contexteLu = new URLSearchParams(location.search).get("seq-contexte");
+  let contexte: ContexteSequence = (CONTEXTES_SEQUENCE as readonly string[]).includes(contexteLu ?? "") ? (contexteLu as ContexteSequence) : "vitrine";
   const seqCorps = q(".st-seq-corps");
   const seqTotal = q(".st-seq-total");
+  const seqAvis = q(".st-seq-avis");
+  q<HTMLSelectElement>("[data-seq-contexte]").value = contexte;
   const dessinerSequence = () => {
     seqTotal.textContent = `(${dureeTotaleSequenceMs(sequence)} ms)`;
+    // Les conseils de chorégraphie (skill choreograph) : la piste en cause est marquée, le conseil écrit dessous.
+    const avis = jugerSequence(sequence, contexte);
+    const enCause = new Set(avis.flatMap((a) => a.pistes));
+    seqAvis.innerHTML = avis.map((a) => `<li>${ic("attention", 14)}<span>${e(a.message)}</span></li>`).join("");
     seqCorps.innerHTML = sequence.pistes
       .map(
-        (p) => `<fieldset class="st-seq-piste" data-piste="${p.id}"><legend>${e(p.libelle)}</legend>
+        (p) => `<fieldset class="st-seq-piste" data-piste="${p.id}"${enCause.has(p.id) ? " data-seq-avis" : ""}><legend>${e(p.libelle)}</legend>
   <button type="button" data-seq-delta="-50" aria-label="Avancer ${e(p.libelle)} de 50 ms">−50</button>
   <label>Début <input type="number" data-seq-champ="debutMs" min="0" max="5000" step="10" value="${p.debutMs}" /> ms</label>
   <button type="button" data-seq-delta="50" aria-label="Retarder ${e(p.libelle)} de 50 ms">+50</button>
@@ -318,10 +334,17 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     } else if (btnAct.dataset.seqAction === "copier") {
       const url = new URL(lien());
       url.searchParams.set("seq", serialiserSequence(sequence));
+      if (contexte !== "vitrine") url.searchParams.set("seq-contexte", contexte);
       void copierEt(url.toString(), "Lien avec séquence");
     }
   });
   q(".st-sequence").addEventListener("change", (ev) => {
+    const choixContexte = (ev.target as HTMLElement).closest<HTMLSelectElement>("[data-seq-contexte]");
+    if (choixContexte) {
+      contexte = choixContexte.value as ContexteSequence;
+      dessinerSequence();
+      return;
+    }
     const champ = (ev.target as HTMLElement).closest<HTMLInputElement | HTMLSelectElement>("[data-seq-champ]");
     if (!champ) return;
     const piste = champ.closest<HTMLElement>("[data-piste]")?.dataset.piste as IdPiste | undefined;
