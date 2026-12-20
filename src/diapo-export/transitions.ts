@@ -75,6 +75,10 @@ export const TABLE_TRANSITIONS: readonly Correspondance[] = [
   C("rayons", "deux-images", "Balayer (vers la droite)", { element: "wipe", attributs: { dir: "r" } }, "proche"),
   C("marbrure", "deux-images", "Fondu", fondu, "repli"),
   C("trouee", "deux-images", "Cercle", { element: "circle" }, "proche"),
+  C("verre-brise", "deux-images", "Prisme", { element: "prism", p14: true }, "proche"),
+  C("verre-trempe", "deux-images", "Dissoudre", { element: "dissolve" }, "proche"),
+  C("verre-feuillete", "deux-images", "Découvrir (vers le bas)", { element: "pull", attributs: { dir: "d" } }, "proche"),
+  C("verre-rebond", "deux-images", "Fondu", fondu, "repli"),
   // Magic Move : en images, rien ne peut voler (Morphose demande des objets) : fondu.
   C("deplacement", "deplacement", "Fondu", fondu, "repli"),
 ];

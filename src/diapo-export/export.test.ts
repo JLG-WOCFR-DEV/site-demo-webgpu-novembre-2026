@@ -158,7 +158,7 @@ test("transitions : les replis sont des fondus avec avertissement ; les autres n
     } else assert.equal(a, null, c.nom);
     assert.ok(c.libelle.length > 0);
   }
-  assert.deepEqual(replis.sort(), ["bascule", "deplacement", "marbrure", "parasite", "pli", "quadri"]);
+  assert.deepEqual(replis.sort(), ["bascule", "deplacement", "marbrure", "parasite", "pli", "quadri", "verre-rebond"]);
   // Fidèles : le même geste.
   assert.equal(correspondance("enchaine").native?.element, "fade");
   assert.equal(correspondance("fondu").qualite, "fidele");

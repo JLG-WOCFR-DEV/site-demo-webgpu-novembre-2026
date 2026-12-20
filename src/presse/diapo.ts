@@ -16,7 +16,7 @@
  *     </section>
  *   </main>
  *
- * Transitions entre deux diapos (`data-transition`, SLIDE_TRANSITIONS, 20 styles, dont enchaine, feuille, bavure, mosaique, fonte,
+ * Transitions entre deux diapos (`data-transition`, SLIDE_TRANSITIONS, dont les quatre bris de verre, enchaine, feuille, bavure, mosaique, fonte,
  * onde, portes, points et trouee) : l'image de la diapo qui part est gardée et redessinée par-dessus la suivante
  * (src/gpu/slide-transition.ts). `data-transition="deplacement"` : Magic Move — chaque `[data-move="id"]` vole de sa
  * place dans la diapo précédente à sa place dans celle-ci ; le reste entre en fondu.
@@ -33,15 +33,15 @@
  * synchronisée), ? l'aide. L'adresse garde la diapo (#7) : un rechargement reprend au même endroit.
  */
 import "./diapo.css";
-import { settings, TRANSITIONS } from "../state.ts";
-import { SLIDE_TRANSITIONS, SLIDE_TRANSITION_DUREES, type SlideTransition, type VagueOptions } from "../gpu/slide-transition.ts";
-import { animOf, parseAnim, Timeline } from "./timeline.ts";
+import { motion, settings, TRANSITIONS } from "../state.ts";
+import { estBris, SLIDE_TRANSITIONS, SLIDE_TRANSITION_DUREES, type SlideTransition, type VagueOptions } from "../gpu/slide-transition.ts";
+import { animOf, parseAnim, reducedMotion, Timeline } from "./timeline.ts";
 import { planSteps, type StepPlan } from "./diapo-etapes.ts";
 
 type Api = {
   replay: () => void;
   relayout: () => void;
-  engine?: { slideTransition?: (style: string, dur: number, opts?: VagueOptions) => Promise<void>; relayout?: () => void } | null;
+  engine?: { slideTransition?: (style: string, dur: number, opts?: VagueOptions) => Promise<void>; annulerBris?: () => void; relayout?: () => void } | null;
 } | null;
 type Step = { el: HTMLElement; tl: Timeline };
 type Slide = { el: HTMLElement; steps: Step[]; enter: Timeline; title: string; notes: string; transition: number; overlay: SlideTransition | null; move: boolean; dur: number; duree: number };
@@ -401,18 +401,23 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
 
   let busy = false;
   let arrivee: (() => void) | null = null;
-  const go = async (i: number, atEnd = false) => {
+  const go = async (i: number, atEnd = false, clavier = false) => {
     arrivee = null;
     const k = Math.max(0, Math.min(n - 1, i));
     if (k === cur && !atEnd) return;
     const target = slides[k]!;
     const eng = api?.engine;
+    const bris = target.overlay && estBris(target.overlay);
+    if (clavier || motion.reduced || reducedMotion()) {
+      eng?.annulerBris?.();
+      if (bris) return render(k, atEnd, true);
+    }
     // Transition à deux images : le moteur garde celle qui part, puis on change de diapo (une image plus tard).
     if (cur >= 0 && k !== cur && target.overlay && eng?.slideTransition && !busy) {
       busy = true;
       // La vague part d'une source : le bas de la diapo (verticale), son bord gauche (horizontale) ou son centre ;
       // elle reste dans le cadre de la diapo (data-vague-type="horizontale|centre", data-vague-palette="ocean…").
-      let opts: VagueOptions | undefined;
+      let opts: VagueOptions | undefined = bris ? { retour: k < cur } : undefined;
       if (target.overlay === "vague") {
         const b = target.el.getBoundingClientRect().width ? target.el.getBoundingClientRect() : slides[cur]!.el.getBoundingClientRect();
         const dpr = devicePixelRatio || 1;
@@ -439,7 +444,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     }
     render(k, atEnd);
   };
-  const next = () => {
+  const next = (clavier = false) => {
     // Un nouvel appui s'applique à la diapo demandée, même si sa capture attend encore le GPU.
     arrivee?.();
     const s = slides[cur]!;
@@ -449,10 +454,10 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
       publish();
       return;
     }
-    if (cur < n - 1) go(cur + 1);
+    if (cur < n - 1) go(cur + 1, false, clavier);
     // Dernière diapo : rien ne s'affiche devant le public (la vue présentateur indique « Fin »).
   };
-  const prev = () => {
+  const prev = (clavier = false) => {
     arrivee?.();
     const s = slides[cur]!;
     if (step > 0) {
@@ -461,7 +466,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
       publish();
       return;
     }
-    if (cur > 0) go(cur - 1, true);
+    if (cur > 0) go(cur - 1, true, clavier);
   };
 
   /* ───── Pointeur laser (L) et loupe (Z) ───── */
@@ -551,7 +556,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     if (!relayed && t?.closest?.("input, textarea, select, [contenteditable]")) return;
     const k = e.key;
     // Sur un lien du menu de sortie, Entrée et Espace l'activent (ils n'avancent pas le diaporama).
-    if (!relayed && t?.closest?.(".diapo-menu") && (k === "Enter" || k === " ")) return;
+    if (!relayed && t?.closest?.(".diapo-menu, .diapo-choix") && (k === "Enter" || k === " ")) return;
     let used = true;
     if (!help.hidden && (k === "Escape" || k === "?")) help.hidden = true;
     else if (!black.hidden && (k === "b" || k === "B" || k === "." || k === "Escape")) black.hidden = true;
@@ -559,7 +564,7 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
       typed = (typed + k).slice(-3);
       say(`Aller à ${typed}…`, 2400);
     } else if (k === "Enter" && typed) {
-      go(Number(typed) - 1);
+      go(Number(typed) - 1, false, true);
       typed = "";
     } else if (k === "Escape" && !typed && !embedded && !document.fullscreenElement) {
       // Échap, sans rien à fermer : le menu de sortie paraît et reste (un second Échap le range).
@@ -569,10 +574,10 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     } else if (k === "Escape" && typed) {
       typed = "";
       say("Annulé", 800);
-    } else if (NAV_FWD.has(k) && !(k === " " && e.shiftKey)) next();
-    else if (NAV_BACK.has(k) || (k === " " && e.shiftKey)) prev();
-    else if (k === "Home") go(0);
-    else if (k === "End") go(n - 1);
+    } else if (NAV_FWD.has(k) && !(k === " " && e.shiftKey)) next(true);
+    else if (NAV_BACK.has(k) || (k === " " && e.shiftKey)) prev(true);
+    else if (k === "Home") go(0, false, true);
+    else if (k === "End") go(n - 1, false, true);
     else if (k === "f" || k === "F") toggleFullscreen();
     else if (k === "b" || k === "B" || k === ".") black.hidden = false;
     else if (k === "p" || k === "P") openPresenter();
@@ -640,9 +645,9 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
     const m = ev.data;
     if (m.type === "hello") publish();
     else if (m.type === "cmd") {
-      if (m.cmd === "next") next();
-      else if (m.cmd === "prev") prev();
-      else if (m.cmd === "goto" && typeof m.i === "number") go(m.i);
+      if (m.cmd === "next") next(true);
+      else if (m.cmd === "prev") prev(true);
+      else if (m.cmd === "goto" && typeof m.i === "number") go(m.i, false, true);
     }
   }
   channel?.addEventListener("message", recevoirCommande);
@@ -659,6 +664,17 @@ export function mountDiapo(root: HTMLElement, ready: Promise<Api>) {
   for (const s of slides) {
     s.el.setAttribute("aria-hidden", "true");
     s.el.inert = true;
+  }
+  // Accès direct aux diapos de démonstration, y compris au toucher.
+  const choix = document.querySelector<HTMLElement>(".diapo-choix");
+  if (choix && !embedded) {
+    choix.hidden = false;
+    for (const bouton of choix.querySelectorAll<HTMLButtonElement>("button[aria-controls]")) {
+      const i = slides.findIndex(s => s.el.id === bouton.getAttribute("aria-controls"));
+      if (i < 0) continue;
+      bouton.onclick = e => void go(i, false, e.detail === 0);
+      addEventListener("diapo:change", () => bouton.setAttribute("aria-pressed", String(cur === i)));
+    }
   }
   go((numeroDansAdresse() ?? 1) - 1);
   // L'export (src/diapo-export/page.ts) demande un état précis, figé : la diapo `i` après `step` appuis.

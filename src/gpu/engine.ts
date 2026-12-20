@@ -2011,6 +2011,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       post.setBindGroup(1, boxBind);
       post.draw(4, nBoxes);
     }
+    if (reduced || mqReduit.matches) slideTr.annulerBris();
     slideTr.draw(post, now, w, h, dpr);
     post.end();
     slideTr.capture(enc, outTex, now);
@@ -2188,6 +2189,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     },
     /** Diaporama : garde l'image en cours, puis la fait partir par-dessus la suivante (style, durée en s). Changez le
      *  DOM quand la promesse est tenue. */
+    annulerBris: () => slideTr.annulerBris(),
     slideTransition: (style: string, dur: number, opts?: VagueOptions) => {
       reveiller();
       return slideTr.request(style, dur, opts);

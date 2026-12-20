@@ -12,6 +12,7 @@
  * GPU (src/variations/planche-gpu.ts), avec repli sur le DOM.
  */
 import "@fontsource-variable/archivo/wdth.css";
+import { NOMS_BRIS } from "../gpu/slide-transition.ts";
 import "@fontsource-variable/bodoni-moda/index.css";
 import "@fontsource/cormorant-garamond/400.css";
 import "@fontsource/cormorant-garamond/500.css";
@@ -686,7 +687,7 @@ function construireFamilles() {
       c.append(
         l1,
         menu("mouvement", { id: "transition-page", label: "Transition de page (data-presse-transition)", icone: "transitionPage", choix: TRANSITIONS_PAGE.map((t) => [t, t[0]!.toUpperCase() + t.slice(1)] as const), lire: () => courant.mouvement.transitionPage, ecrire: (v) => modifier("transition-page", (s) => (s.mouvement.transitionPage = v)) }),
-        menu("mouvement", { id: "transition-diapo", label: "Transition de diapo (data-transition)", icone: "transitionDiapo", choix: TRANSITIONS_DIAPO.map((t) => [t, t[0]!.toUpperCase() + t.slice(1)] as const), lire: () => courant.mouvement.transitionDiapo, ecrire: (v) => modifier("transition-diapo", (s) => (s.mouvement.transitionDiapo = v)) }),
+        menu("mouvement", { id: "transition-diapo", label: "Transition de diapo (data-transition)", icone: "transitionDiapo", choix: TRANSITIONS_DIAPO.map((t) => [t, NOMS_BRIS[t] ?? t[0]!.toUpperCase() + t.slice(1)] as const), lire: () => courant.mouvement.transitionDiapo, ecrire: (v) => modifier("transition-diapo", (s) => (s.mouvement.transitionDiapo = v)) }),
       );
     },
     look: (c) => {

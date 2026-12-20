@@ -22,7 +22,7 @@ import { docKey, listFiles, notesParas, putFile, readDoc, tagIds, type SavedDoc 
 import { moveStep, planSteps, stepMark } from "../presse/diapo-etapes.ts";
 import { zipBytes } from "../createur/zip.ts";
 import { COLORS, STYLES, STYLE_CLASSES, bakeSavedEdits, saveRunning, savedSettings, styleSheet } from "../presse/diapo-editeur.ts";
-import { SLIDE_TRANSITIONS } from "../gpu/slide-transition.ts";
+import { BRIS, NOMS_BRIS, SLIDE_TRANSITIONS, estBris } from "../gpu/slide-transition.ts";
 import { creerFichierDisque } from "../presse/disque.ts";
 import { monterHubStudio } from "../studio/hub.ts";
 import { TRANSITIONS } from "../state.ts";
@@ -120,7 +120,7 @@ const TEXT = "[data-gl-text], p, h1, h2, h3, li, figcaption";
 const PICK = `${TEXT}, img, video, figure[data-capture]`;
 const PARA = "p, h1, h2, h3";
 const STEP_CHOICES: [string, string][] = [["", "Avec la diapo"], ...Object.keys(PRESETS).map((k): [string, string] => [k, k]), ["mots", "mot à mot"], ["lettres", "lettre à lettre"]];
-const TR_LABEL: Record<string, string> = { enchaine: "enchaîné (fondu)", deplacement: "déplacement (Magic Move)" };
+const TR_LABEL: Record<string, string> = { ...NOMS_BRIS, enchaine: "enchaîné (fondu)", deplacement: "déplacement (Magic Move)" };
 
 /* ───────────────────────── Modèle ───────────────────────── */
 
@@ -794,7 +794,8 @@ function renderSlide() {
       "transition",
       "Transition d'arrivée",
       `<select data-dc-champ="transition"><option value=""${tr ? "" : " selected"}>défaut (${esc(main.dataset.transition ?? "impression")})</option>
-        ${group("À deux images", SLIDE_TRANSITIONS)}
+        ${group("À deux images", SLIDE_TRANSITIONS.filter((t) => !estBris(t)))}
+        ${group("Bris de verre", BRIS)}
         ${group("Impression", TRANSITIONS)}
         ${group("Éléments partagés", ["deplacement"])}</select>`,
     )}

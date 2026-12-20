@@ -235,14 +235,14 @@ var ie = {
 	source: "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
 	effets: {
 		systeme: {
-			js: 17.2,
-			differe: .3,
+			js: 18,
+			differe: 2.6,
 			fichiers: [
-				"assets/slide-transition-Cu84pgtm.js",
+				"assets/slide-transition-Dh0FS1q0.js",
 				"assets/state-CqJ8_sSg.js",
-				"assets/systeme-CkvgGGJX.js",
-				"assets/systeme-pz5ZBLMi.js",
-				"assets/variations-DRRSaQ0u.js"
+				"assets/systeme-BA_KdPKP.js",
+				"assets/systeme-DwJdKq_u.js",
+				"assets/variations-Dciq4Fw-.js"
 			]
 		},
 		lightbox: {
@@ -412,7 +412,7 @@ var A = [
 		categorie: "page",
 		selecteur: "[data-systeme]",
 		attributs: ["data-systeme", "data-systeme-actif"],
-		charger: () => import("./systeme-KNUtffRs.js"),
+		charger: () => import("./systeme-byU38T9g.js"),
 		armer: (e) => e.initSysteme(),
 		parametre: "systeme",
 		tot: !0,
@@ -1139,6 +1139,12 @@ var A = [
 		groupe: "sites"
 	},
 	{
+		href: "bris-de-verre.html",
+		name: "Bris de verre",
+		text: "Diaporama · verre brisé, trempé, feuilleté et rebond",
+		groupe: "sites"
+	},
+	{
 		href: "goo.html",
 		name: "Goo",
 		text: "Des pièces d'interface qui fusionnent comme une pâte : menu en gouttes, onglets, goutte suiveuse",
@@ -1324,7 +1330,11 @@ var L = /* @__PURE__ */ new Set([
 	"vitrine-district.html",
 	"vitrine-tribus.html",
 	"boutique.html"
-]), R = /* @__PURE__ */ new Set(["conference.html", "diapo-demos.html"]), z = /* @__PURE__ */ new Set([
+]), R = /* @__PURE__ */ new Set([
+	"conference.html",
+	"diapo-demos.html",
+	"bris-de-verre.html"
+]), z = /* @__PURE__ */ new Set([
 	"fluide.html",
 	"tissu.html",
 	"lave.html"

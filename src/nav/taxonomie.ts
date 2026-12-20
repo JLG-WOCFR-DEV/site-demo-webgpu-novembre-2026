@@ -65,6 +65,7 @@ export const PAGES: readonly Page[] = [
   { href: "kerguehennec-styles.html", name: "Huit regards", text: "Le domaine en 3D, rendu de huit façons", groupe: "sites", mots: ["kerguéhennec"] },
   { href: "conference.html", name: "Conférence", text: "Un diaporama Presse : la 3D et l'IA, au clavier (F plein écran, P présentateur)", groupe: "sites", mots: ["diaporama"] },
   { href: "diapo-demos.html", name: "Diaporama · démos", text: "Transitions à deux images, Magic Move, mot à mot, chiffres, laser et loupe", groupe: "sites" },
+  { href: "bris-de-verre.html", name: "Bris de verre", text: "Diaporama · verre brisé, trempé, feuilleté et rebond", groupe: "sites" },
   { href: "goo.html", name: "Goo", text: "Des pièces d'interface qui fusionnent comme une pâte : menu en gouttes, onglets, goutte suiveuse", groupe: "catalogue" },
   { href: "metal.html", name: "Métal", text: "Boutons, lettres et badges en chrome liquide, cinq métaux, reflet sur le voisin", groupe: "catalogue", mots: ["chrome"] },
   { href: "verre-optique.html", name: "Verre optique", text: "Le verre en optique physique : trois moteurs comparés, deux verres qui fusionnent, une encre qui suit le fond", groupe: "laboratoire", mots: ["liquid glass", "réfraction"] },
@@ -150,7 +151,7 @@ export function versEntreeEffet(m: Manifeste): Entree {
 
 /** Sous-groupes thématiques des démos (séparer boutiques, récits, diaporamas, simulations et guides). */
 const BOUTIQUES = new Set(["vitrine-maison.html", "vitrine-district.html", "vitrine-tribus.html", "boutique.html"]);
-const DIAPORAMAS = new Set(["conference.html", "diapo-demos.html"]);
+const DIAPORAMAS = new Set(["conference.html", "diapo-demos.html", "bris-de-verre.html"]);
 const SIMULATIONS = new Set(["fluide.html", "tissu.html", "lave.html"]);
 const MATIERES_3D = new Set(["matieres.html", "atelier.html"]);
 

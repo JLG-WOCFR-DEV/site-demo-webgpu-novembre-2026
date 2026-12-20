@@ -2,14 +2,14 @@
   "source": "dist/.vite/manifest.json — node tools/mesurer-effets.mjs (gzip -9, ko)",
   "effets": {
     "systeme": {
-      "js": 17.2,
-      "differe": 0.3,
+      "js": 18,
+      "differe": 2.6,
       "fichiers": [
-        "assets/slide-transition-Cu84pgtm.js",
+        "assets/slide-transition-Dh0FS1q0.js",
         "assets/state-CqJ8_sSg.js",
-        "assets/systeme-CkvgGGJX.js",
-        "assets/systeme-pz5ZBLMi.js",
-        "assets/variations-DRRSaQ0u.js"
+        "assets/systeme-BA_KdPKP.js",
+        "assets/systeme-DwJdKq_u.js",
+        "assets/variations-Dciq4Fw-.js"
       ]
     },
     "lightbox": {

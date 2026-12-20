@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr" data-presse-transition="aucune">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bris de verre · Diaporama Presse</title>
+    <meta name="description" content="Essayez quatre transitions WebGPU sur les paysages de Californie. La photo se fend, tombe en grains, se plie ou rebondit." />
+    <script type="module" src="/src/conference/main.ts"></script>
+    <style>
+      .cf.verre [data-diapo-slide] { width: 100%; height: 100%; padding: 0; gap: 0; }
+      .verre [data-diapo-slide] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .verre .diapo-choix:not([hidden]) {
+        position: fixed !important; z-index: 64 !important; left: 50%; translate: -50% 0;
+        bottom: max(24px, env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 24px);
+        display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px;
+        padding: 5px; background: rgb(15 17 20 / 80%); color: white; backdrop-filter: blur(16px);
+        border: 1px solid #fff4; border-radius: 28px; box-sizing: border-box;
+      }
+      .diapo-choix h1 { font: 500 11px var(--mono); letter-spacing: .09em; text-transform: uppercase; margin: 0 18px; }
+      .diapo-choix button {
+        appearance: none; border: 0; border-radius: 24px; min-height: 44px; cursor: pointer;
+        font: 500 clamp(13px, 1.4vw, 16px) var(--sans); padding: 0 clamp(8px, 1.55vw, 24px);
+        color: inherit; background: transparent;
+      }
+      @media (hover: hover) and (pointer: fine) { .diapo-choix button:hover { background: #ffffff24; } }
+      .cf.verre [data-diapo-slide]::before, .cf.verre [data-diapo-slide]::after { content: none; }
+      .diapo-choix button[aria-pressed="true"] { background: #fff; color: #141618; }
+      .diapo-choix button:focus-visible { outline: 3px solid #ffdb70; outline-offset: 1px; }
+      @media (max-width: 640px) { .diapo-choix h1 { width: 100%; text-align: center; margin: 8px 0 2px; } }
+    </style>
+  </head>
+  <body class="cf verre">
+    <main data-diapo aria-label="Bris de verre en Californie">
+      <section data-diapo-slide data-gl-print="page" data-transition="aucune" aria-label="Le jardin japonais">
+        <img data-gl-img src="./plates/jardin.jpg" width="1728" height="1150" alt="Azalées rouges et lanterne de pierre sous les pins du jardin japonais." />
+      </section>
+      <section data-diapo-slide id="brise" data-gl-print="page" data-transition="verre-brise" aria-label="Verre brisé">
+        <img data-gl-img src="./plates/yosemite.jpg" width="1728" height="1150" alt="Une cascade entre les parois de granit de la vallée de Yosemite." />
+      </section>
+      <section data-diapo-slide id="trempe" data-gl-print="page" data-transition="verre-trempe" aria-label="Verre trempé">
+        <img data-gl-img src="./plates/dunes.jpg" width="1728" height="1150" alt="Un bois mort sur les dunes de la vallée de la Mort." />
+      </section>
+      <section data-diapo-slide id="feuillete" data-gl-print="page" data-transition="verre-feuillete" aria-label="Verre feuilleté">
+        <img data-gl-img src="./plates/pont.jpg" width="1728" height="1150" alt="Le pont du Golden Gate vu de la falaise." />
+      </section>
+      <section data-diapo-slide id="rebond" data-gl-print="page" data-transition="verre-rebond" aria-label="Verre et rebond">
+        <img data-gl-img src="./plates/lac.jpg" width="1728" height="1150" alt="Les collines dorées autour du lac de barrage." />
+      </section>
+    </main>
+    <nav class="diapo-choix" aria-label="Choisir la transition d’arrivée" hidden>
+      <h1>Bris de verre</h1>
+      <button type="button" aria-controls="brise">Brisé</button>
+      <button type="button" aria-controls="trempe">Trempé</button>
+      <button type="button" aria-controls="feuillete">Feuilleté</button>
+      <button type="button" aria-controls="rebond">Rebond</button>
+    </nav>
+  </body>
+</html>

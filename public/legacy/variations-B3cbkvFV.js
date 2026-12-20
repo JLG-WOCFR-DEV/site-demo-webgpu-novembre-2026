@@ -17,7 +17,6 @@ var r = [
 	"tri"
 ];
 typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-// src/gpu/slide-transition.ts
 var i = [
 	"enchaine",
 	"feuille",
@@ -38,7 +37,11 @@ var i = [
 	"sable",
 	"rayons",
 	"marbrure",
-	"trouee"
+	"trouee",
+	"verre-brise",
+	"verre-trempe",
+	"verre-feuillete",
+	"verre-rebond"
 ], a = (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4, o = (e) => e <= .0031308 ? 12.92 * e : 1.055 * e ** (1 / 2.4) - .055;
 function s([e, t, n]) {
 	let r = t * Math.cos(n * Math.PI / 180), i = t * Math.sin(n * Math.PI / 180), a = (e + .3963377774 * r + .2158037573 * i) ** 3, o = (e - .1055613458 * r - .0638541728 * i) ** 3, s = (e - .0894841775 * r - 1.291485548 * i) ** 3;

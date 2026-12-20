@@ -28,6 +28,15 @@
  * `SLIDE_TRANSITION_DUREES`.
  */
 
+export const BRIS = ["verre-brise", "verre-trempe", "verre-feuillete", "verre-rebond"] as const;
+export const NOMS_BRIS: Record<string, string> = {
+  "verre-brise": "Verre brisé",
+  "verre-trempe": "Verre trempé",
+  "verre-feuillete": "Verre feuilleté",
+  "verre-rebond": "Verre · rebond",
+};
+export const estBris = (style: string) => (BRIS as readonly string[]).includes(style);
+
 export const SLIDE_TRANSITIONS = [
   "enchaine",
   "feuille",
@@ -49,6 +58,7 @@ export const SLIDE_TRANSITIONS = [
   "rayons",
   "marbrure",
   "trouee",
+  ...BRIS,
 ] as const;
 export type SlideTransition = (typeof SLIDE_TRANSITIONS)[number];
 
@@ -65,6 +75,10 @@ export const SLIDE_TRANSITION_DUREES: Partial<Record<SlideTransition, number>> =
   rayons: 0.8,
   marbrure: 0.9,
   trouee: 0.72,
+  "verre-brise": 1.05,
+  "verre-trempe": 1.1,
+  "verre-feuillete": 1.25,
+  "verre-rebond": 1.35,
 };
 
 export const VAGUE_TYPES = ["verticale", "horizontale", "centre"] as const;
@@ -671,6 +685,9 @@ export class SlideTransitionPass {
   private data = new Float32Array(24);
   private prev: GPUTexture | null = null;
   private bind: GPUBindGroup | null = null;
+  private verre?: { pipeline: GPURenderPipeline; fracturer: typeof import("./bris.ts").fracturer };
+  private preparation?: Promise<void>;
+  private maillage?: { tampon: GPUBuffer; nombre: number; x: number; y: number; variante: number };
   private want: { style: number; dur: number; opts?: VagueOptions; resolve: () => void } | null = null;
   private run: { style: number; dur: number; t0: number; seed: number; opts?: VagueOptions } | null = null;
 
@@ -686,7 +703,7 @@ export class SlideTransitionPass {
     const mod = device.createShaderModule({ label: "slide-transition", code: WGSL });
     this.layout = device.createBindGroupLayout({
       entries: [
-        { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX, buffer: { type: "uniform" } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
         { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
       ],
@@ -709,10 +726,32 @@ export class SlideTransitionPass {
         () => (this.sansPipe = true),
       );
     this.ubuf = device.createBuffer({ size: this.data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    if (typeof document !== "undefined" && document.querySelector('[data-diapo] [data-transition^="verre-"],[data-diapo][data-transition^="verre-"]')) this.preparerVerre();
+  }
+
+  /** Seuls les diaporamas utilisant le verre ont besoin de la géométrie et du second shader. */
+  private preparerVerre() {
+    this.preparation ??= import("./bris.ts").then(async ({ BRIS_WGSL, fracturer }) => {
+      const module = this.device.createShaderModule({ label: "bris-de-verre", code: BRIS_WGSL });
+      const pipeline = await this.device.createRenderPipelineAsync({
+        label: "bris-de-verre",
+        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.layout] }),
+        vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: 24, attributes: [
+          { shaderLocation: 0, offset: 0, format: "float32x4" },
+          { shaderLocation: 1, offset: 16, format: "float32x2" },
+        ] }] },
+        fragment: { module, entryPoint: "fs", targets: [{ format: this.format, blend: {
+          color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+          alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+        } }] },
+      });
+      this.verre = { pipeline, fracturer };
+    }).catch(() => { /* Le fondu reste disponible si la compilation ou le chargement échoue. */ });
   }
 
   /** Demande la transition : l'image en cours sera gardée ; la promesse est tenue quand elle l'est (changez le DOM alors). */
   request(style: string, dur: number, opts?: VagueOptions): Promise<void> {
+    if (estBris(style)) this.preparerVerre();
     const s = Math.max(0, SLIDE_TRANSITIONS.indexOf(style as SlideTransition));
     this.want?.resolve();
     return new Promise((resolve) => (this.want = { style: s, dur: Math.max(0.05, dur), opts, resolve }));
@@ -756,7 +795,17 @@ export class SlideTransitionPass {
     const w = this.want;
     this.want = null;
     // La transition part à l'image suivante (la première où la nouvelle diapo est en place).
-    this.run = { style: w.style, dur: w.dur * 1000, t0: now + 16, seed: Math.random() * 100, opts: w.opts };
+    this.libererEclats();
+    const seed = Math.random() * 100;
+    const variante = w.style - (SLIDE_TRANSITIONS.length - BRIS.length);
+    if (variante >= 0 && this.verre) {
+      const { sommets, x, y } = this.verre.fracturer(out.width / out.height, seed, variante === 1, !!w.opts?.retour);
+      const tampon = this.device.createBuffer({ label: "éclats", size: sommets.byteLength, usage: GPUBufferUsage.VERTEX, mappedAtCreation: true });
+      new Float32Array(tampon.getMappedRange()).set(sommets);
+      tampon.unmap();
+      this.maillage = { tampon, nombre: sommets.length / 6, x, y, variante };
+    }
+    this.run = { style: variante >= 0 ? 0 : w.style, dur: w.dur * 1000, t0: now + 16, seed, opts: w.opts };
     queueMicrotask(w.resolve);
   }
 
@@ -767,6 +816,17 @@ export class SlideTransitionPass {
     const p = Math.max(0, (now - r.t0) / r.dur);
     if (p >= 1) {
       this.run = null;
+      this.libererEclats();
+      return;
+    }
+    if (this.maillage && this.verre) {
+      const m = this.maillage;
+      this.data.set([w, h, dpr, 0, p, m.variante, r.seed, r.opts?.retour ? 1 : 0, m.x, m.y, 0, 0]);
+      this.device.queue.writeBuffer(this.ubuf, 0, this.data);
+      pass.setPipeline(this.verre.pipeline);
+      pass.setBindGroup(0, this.bind);
+      pass.setVertexBuffer(0, m.tampon);
+      pass.draw(m.nombre);
       return;
     }
     const o = r.opts ?? {};
@@ -782,7 +842,26 @@ export class SlideTransitionPass {
     pass.draw(3);
   }
 
+  private libererEclats() {
+    // Lors d'une interruption, le dessin précédent attend encore la soumission de cette image.
+    const tampon = this.maillage?.tampon;
+    if (tampon) queueMicrotask(() => tampon.destroy());
+    this.maillage = undefined;
+  }
+
+  annulerBris() {
+    if (this.maillage) {
+      this.libererEclats();
+      this.run = null;
+    }
+    if (this.want && this.want.style >= SLIDE_TRANSITIONS.length - BRIS.length) {
+      this.want.resolve();
+      this.want = null;
+    }
+  }
+
   destroy() {
+    this.libererEclats();
     this.prev?.destroy();
     this.ubuf.destroy();
     this.want?.resolve();

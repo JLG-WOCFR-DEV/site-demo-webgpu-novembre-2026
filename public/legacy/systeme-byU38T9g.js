@@ -1,5 +1,5 @@
 import { n as e } from "./look-BnXlF57J.js";
-import { attributs as t, css as n, decoderSysteme as r } from "./variations-Beecriw1.js";
+import { attributs as t, css as n, decoderSysteme as r } from "./variations-B3cbkvFV.js";
 // src/presse/systeme.ts
 var i = {
 	archivo: () => [Promise.resolve({         })],

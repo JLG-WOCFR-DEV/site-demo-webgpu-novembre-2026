@@ -288,15 +288,15 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | Intention | Attribut(s) | Valeurs documentées | Rendu | Armement | Exemple |
 |---|---|---|---|---|---|
 | Repeint par le GPU, lettre par lettre | `data-gl-text` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
-| Plan GPU, avec coins et ombre calculés par pixel | `data-gl-img` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
+| Plan GPU, avec coins et ombre calculés par pixel | `data-gl-img` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | bris-de-verre.html |
 | État lu par le CSS, posé par le moteur après rendu d’une vidéo | `data-gl-video-active` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | — |
 | lentille, poussiere, dechirure, flammes, nuages, toile, gouttes, givre, trame, filtre | `data-gl-material` | lentille, poussiere, dechirure, flammes, nuages, toile, gouttes, givre… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | presse.html |
 | Un filtre d'image de Paper Shaders 0.0.82, porté en WGSL : halftone-dots, halftone-cmyk, image-dithering,… | `data-gl-filter` | halftone-dots, trame, halftone-cmyk, cmjn, image-dithering, tramage, fluted-glass, cannele… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | presse.html |
-| Imprimée au défilement, avec la transition choisie | `data-gl-print` | page | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
-| Une ouverture organique découvre l’image suivante depuis le centre | `data-transition` | enchaine, feuille, bavure, mosaique, fonte, onde, portes, points… | DOM | pages-nav (toujours) | conference.html |
+| Imprimée au défilement, avec la transition choisie | `data-gl-print` | page | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | bris-de-verre.html |
+| Une ouverture organique découvre l’image suivante depuis le centre | `data-transition` | enchaine, feuille, bavure, mosaique, fonte, onde, portes, points… | DOM | pages-nav (toujours) | bris-de-verre.html |
 | luxe-verre, organique, editorial, studio | `data-presse-ambiance` | luxe-verre, organique, editorial, studio | DOM | pages-nav (toujours) | — |
 | L'image peut céder la place à une source animée | `data-gl-source` | — | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | sampler.html |
-| impression, trame, quadri, buvard, massicot, fondu, rouleau, composition, ligne, revelateur, pli, tri, aucune | `data-presse-transition` | impression, trame, quadri, buvard, massicot, fondu, rouleau, composition… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
+| impression, trame, quadri, buvard, massicot, fondu, rouleau, composition, ligne, revelateur, pli, tri, aucune | `data-presse-transition` | impression, trame, quadri, buvard, massicot, fondu, rouleau, composition… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | bris-de-verre.html |
 | loupe, rvb, trame, bloom, grain, courbure | `data-presse-effects` | loupe, rvb, trame, bloom, grain, courbure | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | conference.html |
 | sobre, normal, expressif | `data-presse-motion` | sobre, normal, expressif | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | — |
 | Un effet sur toute la page, d'après Canvas UI : ondes, vhs, glitch, pli, tuiles, ascii, tramage, deplacement, champ,… | `data-presse-canvas-ui` | ondes, vhs, glitch, pli, tuiles, ascii, tramage, deplacement… | WebGPU (moteur) | moteur (`src/presse/auto.ts` ou `site.ts`) | — |
