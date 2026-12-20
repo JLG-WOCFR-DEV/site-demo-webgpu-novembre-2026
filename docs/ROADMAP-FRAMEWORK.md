@@ -1,6 +1,6 @@
 # Presse — feuille de route du framework (moteur, mouvement, plateforme)
 
-**Suite proposée** · [Lots 11 à 22 — guide de réalisation pour Gemini et Opus](ROADMAP-WEB.md). Commencer par le parcours Maison et la mesure de référence.
+**Feuille de route active** · [Bilan des lots 11 à 22 et programme 23 à 28](ROADMAP-WEB.md). Priorités immédiates, export Maison autonome et types du SDK.
 
 Rédigée le 2026-12-01, après le travail sur le repos du moteur (cadence film, sommeil) et sur Folio. Elle complète
 `docs/ROADMAP-STUDIO.md` (qui traite du Studio) : ici, le moteur de page, les primitives de mouvement et ce que le

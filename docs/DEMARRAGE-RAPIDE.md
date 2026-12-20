@@ -13,7 +13,11 @@ npm install
 
 ## 2. Produire un premier site multipage statique
 
-La CLI `presse construire` génère un dossier autonome prêt à déposer sur n'importe quel hébergeur statique (avec `index.html`, pages collections, fiches produits, `manifeste.json`, `sitemap.xml`, `404.html`, balises canoniques, Open Graph et JSON-LD `Product`).
+La CLI `presse construire` génère les pages HTML, le manifeste, le sitemap et la page 404.
+Sur `1db4594`, l'export Maison de démonstration omet les médias locaux et le script d'interaction.
+Utiliser un dossier de sortie neuf et dédié, car la commande peut remplacer son contenu.
+Le SDK fonctionne en JavaScript côté serveur. Les déclarations TypeScript de l'archive 0.1.0 renvoient à des sources absentes.
+Voir les [contrôles et corrections prévus aux lots 23 et 24](ROADMAP-WEB.md#suite).
 
 ```powershell
 # Générer la boutique Maison de démonstration sous un préfixe /maison/
@@ -71,7 +75,9 @@ const { document, collections } = fixtureMaison();
 const site = rendreSite(document, { origine: "https://exemple.test", base: "/", collections });
 ```
 
-## 4. Matrice des capacités et replis
+## 4. Capacités et replis visés
+
+Cette matrice décrit les objectifs du parcours interactif. Les vérifier sur le dossier exporté avant toute diffusion.
 
 | Capacité | Avec WebGPU | Sans WebGPU | Sans JavaScript | Mouvement réduit (`prefers-reduced-motion`) |
 |---|---|---|---|---|

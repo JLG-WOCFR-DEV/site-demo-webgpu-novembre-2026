@@ -1,31 +1,44 @@
-# Presse pour le Web — guide de réalisation des lots 11 à 22
+# Presse pour le Web — de la démo au site publié
 
-Plan proposé le 13 décembre 2026 à partir de `5c10490`. Les chemins et symboles de départ correspondent à cette révision.
-Les noms marqués « proposé » décrivent de nouvelles interfaces.
+Revue du 17 décembre 2026 sur `1db4594`. Le premier cycle a fourni la génération HTML, des composants graphiques,
+un Studio et un SDK. **Le prochain jalon consiste à livrer Maison dans un dossier autonome, utilisable hors du dépôt.**
+La seconde priorité est de rendre le SDK utilisable dans un projet TypeScript vierge. Ces deux chantiers sont indépendants.
 
-## État d'avancement
+[Ordre de travail et lots 23 à 28](#suite) · [Contrôles locaux](#controles) · [Missions Gemini et Opus](#missions) · [Prise en main](DEMARRAGE-RAPIDE.md)
 
-| Sous-lot | Objet | Statut | Preuves / notes |
-|---|---|---|---|
-| **0** | Témoin reproductible (`5c10490`, Node `v22.23.4`, Rust `1.98.0`) | validé | Témoin négatif encodé dans `site.test.ts` (contexte mono-page produit `#apercu-`/`#collection-`) ; 2 fragments en dur corrigés (`haut.ts`, `marchand-collection.ts`) |
-| **11a** | `planifierSite` + `rendreSite` (4 pages Maison en mémoire, zéro fragment) | validé | `src/vitrine/site.ts`, `src/vitrine/site.test.ts` (7/7 tests : 4 pages, liens relatifs sans fragment, déterminisme, `/maison/`, homonymes, noms réservés, catalogue vide) |
-| **11b** | Manifeste versionné (TS + Rust), écriture atomique, `presse construire`, `presse-cli verifier-site` | validé | `crates/presse-schema/src/publication.rs`, `crates/presse-cli/src/site.rs` (4 pages, 138 liens en 27 ms), `src/vitrine/site-disque.ts`, `site-disque.test.ts` (HTTP 200/404 sous `/maison/`, rollback atomique), `presse construire` |
-| **11c** | Hydratation sans reconstruire le DOM existant (`armer` sur HTML pré-rendu) | validé | `estPrerendu` et `hydrater` dans `src/vitrine/page.ts` (conserve les nœuds pré-rendus et arme collection/fiche sans réécrire `innerHTML`) |
-| **11d** | Canoniques, Open Graph, JSON-LD `Product`, `sitemap.xml`, `404.html`, contrôle anti-divergence | validé | Générés depuis les mêmes objets dans `site.ts` et vérifiés par `presse-cli verifier-site` sur les 4 boutiques complètes (Maison, District, Tribus, Atelier) |
-| **12a** | Parcours accessibilité automatisés (sans JS, repères, focus, noms accessibles, contraste AA, navigateur) | validé | `src/vitrine/site-a11y.test.ts` + `npm run essai:multipage` (Chrome réel : Maison sans JS + Retour ×2 + 404, clavier `#v-contenu`/Entrée, 320 px + réduit + sans GPU, District/Tribus/Atelier sans JS, Studio `dist/`) |
-| **13a** | Signal temporel unifié `Instant`, freinage analytique multi-fréquences (60–165 Hz), CSS + GPU | validé | `src/gpu/signal.ts`, `src/gpu/signal.test.ts` (écart `< 1e-6 px` entre 60/90/120/144/165 Hz et cadence irrégulière ; pause d'onglet sans saut ; CSS + GPU identiques ; mode réduit) |
-| **13b–13c** | Description de scène déterministe et cache partagé compatible (appareil, format, taille, usages) | validé | `src/gpu/scene.ts`, `src/gpu/scene.test.ts` (détection cycle/manquant/doublon/retour temporel ; partage masque 2 consommateurs ; invalidation perte GPU et 10 cycles redim zéro fuite) |
-| **14a–14b** | Sonde de coût réel (intervalle/JS/GPU séparés) et gouverneur 165 Hz + budget décoratif d'abord | validé | `src/gpu/mesures.ts`, `src/gpu/mesures.test.ts`, `src/gpu/governor.ts` (`budgetDecoratif`, palier 165 Hz, mode fixe fidèle, texte préservé), `src/gpu/governor.test.ts` |
-| **15a–15b** | Transition partagée Maison : propriétaire unique, recadrage sans étirement, scénarimage, retour/interruption | validé | `src/vitrine/transition.ts`, `src/vitrine/transition.test.ts`, relié dans `src/vitrine/marchand-vol.ts` (zéro animation clavier, 4 phases, retour 20/50/90 %, double clic, carte filtrée) |
-| **16** | Verre sur commande (repli AA garanti) et lentille de navigation organique | validé (cœur pur) | `src/presse/lentille-nav.ts`, `src/presse/lentille-nav.test.ts` (contraste ≥ 4,5:1 tous fonds/sans GPU/couleurs forcées ; glissement 60–144 Hz invariant ; statique au clavier/réduit/tactile) |
-| **17** | Échelle typographique éditoriale responsive (5 rôles, 3 compositions) | validé (cœur pur) | `src/presse/echelle-typo.ts`, `src/presse/echelle-typo.test.ts` (`clamp(rem + vw)` pour Maison/District/Tribus, lisibilité 320 px et zoom 200 %) |
-| **18** | Profondeur et caméra à 3 plans avec calcul de marge sans bord découvert | validé (cœur pur) | `src/presse/camera-plans.ts`, `src/presse/camera-plans.test.ts` (horizon/sujet/premierPlan, couverture garantie à `p=0..1` de 320 à 1920 px, mode réduit) |
-| **19** | Matière et lumière cohérente multi-surfaces (4 matières × 3 profils + repli AA) | validé (cœur pur) | `src/gpu/lumiere-scene.ts`, `src/gpu/lumiere-scene.test.ts` (papier/verre/textile/métal sous jour/atelier/nuit, voile AA, amplitude nulle sans GPU) |
-| **20** | Studio : recherche par intention, vue temporelle 3 pistes, bilan de vérification et lien bac à sable | validé | `src/studio/intentions.ts`, `intentions.test.ts`, branché dans `sampler-presse.ts` (recherche par intention + lien bac à sable) et `page-effet.ts` (bouton bac à sable, panneau Vérification, séquence 3 pistes accessible au clavier) ; vérifié en Chrome via `essai:multipage` |
-| **21** | Six sites vitrines multipages de référence (Maison, Forma, Chromatic, Abysses, Orbital, Mémoire) | validé | `src/createur/site.ts`, `sites-reference.ts`, `sites-reference.test.ts` (tous validés par `presse-cli verifier-site` + a11y sans JS) + `presse construire <nom>` |
-| **22** | Paquet autonome `@presse-webgpu/core`, test consommateur vierge et documentation | validé | `packages/presse-sdk/`, `tools/build-sdk.mjs`, `tools/essai-sdk-consommateur.mjs` (`npm run essai:sdk` : 11 fichiers, 405 ko, consommé sans DOM ni Studio), `docs/DEMARRAGE-RAPIDE.md` |
+## Point de départ vérifié
 
-## 1. La démonstration qui décide du premier cycle
+| Essai sur la version actuelle | Résultat observé | Conséquence |
+|---|---|---|
+| `presse construire maison-fixture` sous `/maison/` | Rust accepte 4 pages et 138 liens. Le dossier contient 5 HTML dont la 404, un manifeste et un sitemap | Les liens et les fichiers multimédias ont besoin de contrôles distincts |
+| Même dossier, servi seul dans Chrome 159 | 4 réponses HTML 200. Sur chaque parcours, 40 éléments image sur 40 indécodables et 22 chemins en 404, tous présents sous `public/` | **23a bloque la diffusion autonome** |
+| HTML des 4 pages | Aucun script exécutable. `hydrater` existe dans `src/vitrine/page.ts` | L'interactivité du site exporté reste à brancher et à tester en 23b |
+| Archive `@presse-webgpu/core` 0.1.0 | `essai:sdk` réussit en Node. TypeScript strict signale 4 modules absents et 2 exports introuvables dans l'essai décrit plus bas | **24 bloque la distribution TypeScript** |
+
+Mesure des médias en Chrome sans fenêtre, 320 × 800 à densité 2 puis 1280 × 800 à densité 1. Pour chaque largeur,
+ouvrir les quatre adresses du manifeste, forcer le chargement de toutes les images, attendre leur décodage et compter
+les chemins HTTP 404 distincts, vidéo comprise. Une même photo peut être utilisée plusieurs fois. Cette mesure concerne
+le petit export CLI servi seul. Les démos de Vite et l'artefact Claude ont des ressources et des conditions différentes.
+
+## Ce qui existe et ce qui reste à prouver
+
+Les dossiers techniques des lots 11 à 22 restent en sections 3 à 8. Ils décrivent les exigences initiales.
+**Le tableau ci-dessous fait foi pour la reprise.** Une fonction testée seule, une commande réellement exécutée
+et un parcours validé chez un utilisateur sont trois niveaux de preuve distincts.
+
+| Lots | Acquis dans le dépôt | Preuve manquante ou prochaine décision |
+|---|---|---|
+| 0, 11a–d | Plan, rendu, routes, métadonnées et contrôle Rust dans `src/vitrine/site.ts`, `site-disque.ts` et `crates/presse-cli/src/site.rs` | 23 · dossier complet, protection de la destination et activation des commandes |
+| 12 | Tests structurels et navigateur, jeu de données extrêmes à 320 px, alertes mobiles | 23 et 25 · interactions actives, zoom, lecteur d'écran et appareil tactile réel |
+| 13 | `signal.ts` et `scene.ts` testent le temps, les dépendances et la compatibilité des ressources | 26 · deux vrais consommateurs de la même texture, coût mesuré avant et après |
+| 14 | Le gouverneur calcule un budget décoratif et reconnaît 165 Hz. `mesures.ts` distingue les temps | 26 · constater un changement effectif du travail GPU et du nombre d'images manquées |
+| 15 | `marchand-vol.ts` utilise le choix de transition dans la boutique dynamique. Le scénarimage a des tests unitaires | 25 · prouver la continuité d'un document HTML à l'autre, y compris au retour |
+| 16–19 | Coins et dépoli du verre améliorés. Lentille, échelle typo, caméra et lumière disposent de calculs testés | 26–27 · exposer et éprouver chaque composition sur une page réelle |
+| 20 | Recherche par intention, bac à sable, séquence de trois pistes et avertissements selon le contexte | 27 · rejouer les réglages partagés à l'identique sur la démo et l'export |
+| 21 | Maison et cinq modèles du Créateur sont générables via la CLI | 28 · montrer la scène propre à chaque site, son repli et sa seconde page |
+| 22 | Paquet ESM, essai consommateur Node et guide de démarrage | 24 · types embarqués, projet Vite et essais depuis l'archive isolée |
+
+## 1. Maison Brume, parcours de référence
 
 **Maison Brume** doit permettre de choisir un produit dans une collection, d'ouvrir sa fiche, de partager son URL
 et de revenir exactement à sa carte. Une personne qui reçoit le lien doit retrouver la même pièce, son image,
@@ -37,9 +50,8 @@ la grille s'efface, puis le nom de la pièce prend la place du titre de collecti
 Au retour, la même carte réapparaît à sa position. Une navigation interrompue garde une page lisible et utilisable.
 Le panier reste une simulation clairement signalée. Aucune commande réelle, collecte ni intégration de paiement.
 
-**Premier jalon livrable** — une collection, deux produits, quatre pages HTML dont l'accueil, un test sans script,
-un test au clavier et un essai graphique isolé. Le premier jalon peut sortir avec une navigation classique.
-Ajouter ensuite la transition et comparer son apport avec ce témoin. Une scène plus ambitieuse attend que ce trajet fonctionne.
+**Témoin existant** — `maison-fixture` comprend une collection et deux pièces, Alba et Nacre.
+Les tests de navigation HTML servent de référence pour ajouter les médias, les interactions puis la transition.
 
 ### Ce qu'il faut conserver
 
@@ -53,29 +65,123 @@ Ajouter ensuite la transition et comparer son apport avec ce témoin. Une scène
 - Tests et documents en français. Aucune modification manuelle de `public/legacy/` ou du code tiers.
   Laisser les décisions de publication, de commit et de déploiement à la demande en cours. Aucun workflow GitHub à créer.
 
-## 2. Ordre et responsabilité
+<a id="suite"></a>
+## 2. Ordre de livraison des lots 23 à 28
 
-La répartition est interchangeable. Avec un seul agent, suivre les lignes dans l'ordre et relire le diff après chaque sous-lot.
-Avec deux, utiliser des copies isolées issues du même commit. Désigner une seule personne pour intégrer les changements communs.
-
-| Étape | Gemini, parcours public et Studio | Opus, moteur et mesures | Condition pour avancer |
+| Priorité | Travail | Dépendance | Décision de sortie |
 |---|---|---|---|
-| 0 | Relever le HTML et les liens de Maison | Établir le témoin GPU et les règles de mesure | Même révision, scénarios et machines documentés |
-| 1 | 11a puis 11b, export minimal | 13a, signal pur et tests de temps | Les deux expériences sont indépendantes |
-| 2 | 11c–d puis 12, navigation et accessibilité | 13b–c puis 14, rendu et adaptation | Vérifier le contrat Maison ensemble |
-| 3 | Vérifier liens, historique et focus du lot 15 | Réaliser le mouvement du lot 15 | Trajet complet validé avec et sans effet |
-| 4 | 17 puis 18, typographie et espace | 16 puis 19, verre et matières | Une démo isolée et un repli par famille |
-| 5 | 20, puis 21 site par site | 22a, paquet local, puis aide aux mesures du 21 | Studio et site consommateur indépendants |
-| 6 | Vérifier la prise en main depuis un dossier vierge | 22b, documenter la distribution | Aucun envoi à un registre sans demande explicite |
+| P0 | 23a · Export autonome et sûr | Aucune | Site copiable et test négatif sur un média absent |
+| P0 | 24 · SDK autonome et typé | Aucune, en parallèle de 23a | L'archive seule suffit pour Node, TypeScript et Vite |
+| P0 | 23b · Activer les commandes | 23a | Lecture sans script, achat simulé avec script, même HTML |
+| P1 | 25 · Transition Maison et geste tactile | 23b pour le parcours multipage | Le retour et l'annulation fonctionnent au clavier et au pointeur |
+| P1 | 26 · Coût du verre et partage GPU | Témoin du lot 0, indépendant de 25 | Conserver seulement les optimisations dont le gain est mesuré |
+| P2 | 27 · Studio et scènes isolées | Une première scène de 25 ou 26 | Un réglage partagé reproduit le même état |
+| P2 | 28 · Six sites et sélection publique | 23a, puis 27 pour chaque scène | Chaque lien proposé conduit à une expérience complète |
 
-Le lot 12 commence par ses tests dès 11a. Le lot 14 peut mesurer avant 13b. Le lot 15 attend 11c, 12 et 13a.
-Les lots 16 à 19 ne dépendent du graphe 13c que s'ils consomment une texture commune. Le lot 20 peut présenter
-les premiers effets validés sans attendre toutes les familles. Le lot 22a peut démarrer dès que l'API du lot 15 est stable.
+Un seul agent peut suivre le tableau. À deux, Gemini prend Vitrine et les tests de navigation, Opus le SDK puis
+le moteur. Un seul intégrateur régénère les coûts et les fichiers communs. Séparer les répertoires de sortie.
+Un défaut d'accessibilité, une perte de document ou une navigation cassée suspend la livraison concernée.
 
-**Intégration.** Gemini garde `src/vitrine/`, Opus garde `src/gpu/`. Pour le lot 15, Opus livre un contrôleur
-de mouvement testé sur un exemple isolé. Gemini branche ce contrôleur aux liens de Vitrine. Un seul intégrateur
-modifie les fichiers partagés tels que `package.json`, `vite.config.ts`, `PRESSE.md`, le registre et ses coûts.
-Régénérer les fichiers dérivés après intégration. Éviter deux builds dans la même copie.
+### 23a · Garantir un dossier autonome
+
+1. **Reproduire** dans `tools/essai-site-multipage.mjs` avec `demarrerServeurStatique`. Servir uniquement le dossier
+   produit, sans secours vers le dépôt. Tester `/` puis `/maison/`. Journaliser la page, l'URL demandée, le statut,
+   les échecs réseau et les images dont le décodage échoue. Autoriser uniquement la 404 provoquée par le test.
+2. **Recenser** les ressources à partir du HTML final, des feuilles de style et des variantes générées par le code.
+   Inclure `srcset`, `source`, affiches vidéo, polices, variantes de produit, images de partage et chemins CSS.
+   Le champ `ressources` de la page d'accueil est actuellement vide. Tester aussi les candidats non sélectionnés par Chrome.
+   Déclarer les médias distants séparément sans télécharger automatiquement un catalogue tiers.
+3. **Écrire** dans `src/vitrine/site-disque.ts` les médias binaires nécessaires dans le dossier de préparation.
+   Conserver `rendreSite` importable sans disque ni navigateur. Résoudre chaque URL par rapport au document émetteur.
+   Dédupliquer les fichiers, contrôler leur emplacement et leurs types MIME. Mesurer nombre de fichiers et octets.
+4. **Protéger la destination** avant le renommage. La routine actuelle remplace un répertoire existant après vérification.
+   Tester dans un dossier temporaire le refus d'une sortie étrangère contenant un fichier témoin. En cas d'échec,
+   comparer les empreintes des fichiers du site précédent. Tester aussi un remplacement réussi d'un export identifié.
+5. **Bloquer un export incomplet** dans `crates/presse-cli/src/site.rs` et dans le chemin TS utilisé sans Rust.
+   Retirer volontairement une image de la préparation. Vérifier un code non nul et un diagnostic nommant la page et la ressource.
+   Toute évolution du manifeste conserve la lecture de la version 1 ou fournit une migration testée.
+
+**Sortie** — 4 pages accessibles aux deux bases et aux deux largeurs, zéro média local manquant et zéro image cassée.
+Conserver les identifiants des produits et les images attendues, même après déplacement du dossier. Une image générique
+réservée à une démonstration limitée ne valide pas l'export marchand. Étendre ensuite aux quatre boutiques et au catalogue extrême.
+
+### 23b · Faire fonctionner la boutique exportée
+
+Préparer avec Vite une entrée publique légère qui lit les données de la page, appelle `hydrater` une seule fois
+et conserve les liens de navigation. Un état local de panier ne doit pas intégrer le HTML public.
+Avec JS, tester sélection de variante, état épuisé, zoom, ajout unique, fermeture du panier et restitution du focus.
+Sans JS, garder le contenu, les prix et les liens, retirer les commandes inertes. Lorsque le script est retardé,
+vérifier que le nœud du titre et la photo principale survivent au montage. Provoquer aussi une erreur de chargement du script.
+
+**Sortie** — un clic produit exactement un ajout. Le retour et la recharge directe retrouvent le bon article.
+Le test avec JS doit échouer si le script est retiré. Rejouer la matrice du lot 12, dont les données extrêmes.
+Les contrôles mobiles du validateur complètent les essais sur appareil et avec lecteur d'écran.
+
+### 24 · Vérifier le SDK tel qu'il sera installé
+
+1. Dans `tools/essai-sdk-consommateur.mjs`, réutiliser le dossier vierge et le véritable fichier `.tgz`.
+   Ajouter un consommateur `.mts` important `rendreSite`, `creerSignal`, `sceneMaisonLumiere` et `cssEchelleTypo`
+   depuis les entrées racine, `/signal`, `/scene` et `/typo`. Exécuter TypeScript en mode strict avec
+   `module: NodeNext` et `skipLibCheck: false`. Le témoin échoue avec TS2307 sur les quatre déclarations
+   et TS2305 pour les deux imports nommés du premier essai.
+2. Dans `tools/build-sdk.mjs`, remplacer les renvois vers `../../../src/` par des déclarations générées
+   et distribuées avec toutes leurs dépendances de types. Contrôler chaque chemin des `exports` dans le paquet extrait.
+3. Faire construire un petit projet Vite depuis la même archive. Vérifier l'import sans DOM en Node,
+   le fonctionnement d'un réglage typographique en navigateur et les dépendances transitives de l'entrée `/signal`.
+   Conserver le seuil de taille du test existant et fournir la taille réelle, déclarations comprises.
+
+**Sortie** — aucun accès aux sources du dépôt, aucune erreur de types et un import volontairement invalide refusé.
+Le paquet local reste distinct d'une publication npm.
+
+### 25 · Rendre le parcours Maison réversible
+
+- **25a** — Appliquer le scénarimage du lot 15 entre deux vraies URL. Vérifier photo et titre à cinq instants,
+  puis interrompre à 20, 50 et 90 %. Vérifier la carte d'origine, le focus, le défilement et l'absence de copie résiduelle.
+  Conserver le lien natif si la destination ou l'image est indisponible. Tester les onglets et le clic modifié.
+- **25b** — Sur le tiroir de navigation de Vitrine, tester le suivi direct du doigt et la décision au relâchement
+  avec `src/presse/gesture.ts`. Combiner projection, distance et sens du geste. Comparer un lancer court, un déplacement
+  lent, un arrêt puis lâcher et un changement de direction. Préserver le défilement vertical, `pointercancel`, Échap,
+  le bouton de fermeture et le focus. N'étendre au diaporama qu'après validation du premier usage sur écran tactile.
+- **25c** — Comparer la même séquence en mode vitrine et en mode interface dans le Studio. Les limites de 900 et 300 ms
+  servent de conseils dans leur contexte. Le clavier accède directement à l'état final.
+
+### 26 · Mesurer sur un vrai rendu WebGPU
+
+- **26a** — Sur `experiences.html`, déclencher le bouton d'essai et vérifier que les lentilles sont actives.
+  Comparer sans verre, verre net et dépoli de 14 px, avec une puis trois lentilles. Dénombrer les niveaux réduits calculés,
+  les soumissions et les octets estimés. Vérifier les coins vifs et la pilule fine. Inclure les deux shaders de
+  `src/gpu/verre-hdr.ts` dans le contrôle de compilation si le parcours automatique ne les atteint pas.
+- **26b** — Brancher un premier consommateur de `budgetDecoratif()` sur le flou. Prouver que le palier change
+  les dimensions de travail ou le nombre d'échantillons. Comparer au mode fixe avec le protocole de la section 9.
+  Conserver le réglage si le p95 s'améliore au-delà de la variabilité du témoin et si le texte reste net.
+- **26c** — Brancher le masque partagé du lot 13 sur deux usages réels. Vérifier l'absence de calcul en double,
+  la reprise après perte de l'appareil et les dix cycles de redimensionnement. Documenter séparément les résultats
+  sur D3D12, Metal et Vulkan lorsque les machines sont disponibles. Une simulation à 165 Hz vérifie la physique du geste.
+
+### 27 · Passer d'un exemple isolé à une composition partageable
+
+Commencer par une paire photo et titre. Dans le Studio, proposer l'original, l'effet seul et la composition au même
+instant. Faire varier un seul paramètre, réinitialiser son groupe puis rouvrir le lien dans un profil vierge.
+Comparer les valeurs et le résultat dans le bac à sable et le site exporté. Rendre visibles la cause du repli,
+les avertissements de chorégraphie et le coût mesuré quand il existe. Tester aussi la sauvegarde après activation
+des données extrêmes. Le document exporté doit conserver le catalogue initial.
+
+Livrer ensuite quatre exemples séparés selon les sections 16 à 19, lentille de menu, typographie, caméra et lumière.
+Chaque exemple comporte un réglage significatif, une commande de réinitialisation et un repli démontrable.
+
+### 28 · Tester les six sites et préparer une sélection partageable
+
+Suivre l'ordre du lot 21. Pour chaque modèle, fournir une scène distinctive, une deuxième page et une navigation
+testée avec et sans GPU. Mesurer séparément la version complète et toute sélection allégée.
+Générer le sommaire de la sélection depuis les routes réellement incluses. Vérifier les liens du menu global,
+les médias calculés à l'exécution et les formats acceptés par la cible. Si la limite de 511 fichiers s'applique,
+compter aussi l'accueil et les substituts. Signaler chaque substitution et exclure les démos inutilisables.
+La vérification locale, le déploiement et l'accès effectif du public sont trois résultats à consigner séparément.
+
+---
+
+**Cahier de référence du premier cycle** · Les sections 3 à 8 conservent les scénarios et les critères détaillés
+des lots 11 à 22, conçus à partir de `5c10490`. Réutiliser les fonctions déjà présentes avant de créer une nouvelle API.
 
 ## 3. Lot 0 — établir un témoin reproductible
 
@@ -102,7 +208,7 @@ Le contexte utilise actuellement `#apercu-…` et `#collection-…`. Le routeur 
 
 1. Créer une fixture locale déterministe à partir de Maison, avec deux identifiants stables, une collection,
    une variante épuisée et une image locale par pièce. Utiliser des données fictives. Ne contacter aucune boutique.
-2. Isoler une fonction pure proposée `planifierSite(document, options)` sous `src/vitrine/`. Elle retourne
+2. Réutiliser la fonction pure `planifierSite(document, options)` dans `src/vitrine/site.ts`. Elle retourne
    des routes avec type, identifiant, chemin, titre, description et références de ressources. L'origine publique
    et la base de déploiement sont explicites. Distinguer le chemin URL et le chemin disque.
 3. Rendre sous Node l'accueil, la collection et les deux fiches avec les fonctions existantes. Séparer les imports
@@ -111,11 +217,11 @@ Le contexte utilise actuellement `#apercu-…` et `#collection-…`. Le routeur 
 4. Tester le résultat en mémoire avec `node-html-parser`. Suivre chaque lien depuis l'accueil, comparer les identifiants,
    les prix et les descriptions à la fixture. Chaque fiche doit avoir un titre principal et une image dimensionnée.
 
-**Sortie attendue pour la fixture** (exemples de noms proposés).
+**Routes de la fixture actuelle**
 
 ```text
 index.html
-collections/assises/index.html
+collections/hauts/index.html
 produits/alba/index.html
 produits/nacre/index.html
 ```
@@ -156,7 +262,7 @@ le même résultat. Aucun changement de format des documents Vitrine n'est néce
   validation HTML (`valider.rs`), existence sur disque de chaque page et de chaque lien interne relatif, absence de
   collision de casse ou de traversée de dossier, URL canoniques exactes (jamais de double préfixe `base`), cohérence
   des prix entre manifeste et HTML, et présence de `sitemap.xml`. Un test commun accepte et refuse les mêmes exemples en TS et en Rust.
-- Prévoir dans `tools/presse/cli.mjs` une commande **proposée** `presse construire <projet> --sortie <dossier> --origine <url> --base /maison/`.
+- La commande de `tools/presse/cli.mjs` est `presse construire <projet> --sortie <dossier> --origine <url> --base /maison/`.
   Documenter les prérequis, les codes de sortie et le diagnostic si le binaire Rust est absent. Le build normal du dépôt
   doit continuer à fonctionner indépendamment de cette commande.
 - Utiliser un dossier de préparation dédié. Refuser les chemins absolus, les sorties du dossier, les collisions de casse,
@@ -168,7 +274,7 @@ le même résultat. Aucun changement de format des documents Vitrine n'est néce
 
 ### 11c · Ajouter les interactions sans perdre le HTML
 
-Dans `src/vitrine/page.ts`, le montage reconstruit actuellement la racine. Prévoir un chemin séparé qui attache
+Dans `src/vitrine/page.ts`, privilégier `hydrater` pour le site exporté. Ce chemin doit attacher
 `armer`, `armerCollection` ou `armerFiche` à la vue déjà rendue, une seule fois. Dans `armer.ts`, distinguer
 la fiche navigable, l'aperçu rapide et l'ajout au panier. Préserver le clic modifié, le bouton milieu, le menu contextuel
 et le comportement de Retour. La navigation native doit fonctionner même si un module graphique ne charge jamais.
@@ -231,19 +337,21 @@ Lire `src/gpu/clock.ts`, `src/presse/timeline.ts`, `gesture.ts` et `scroll.ts`. 
 la recherche temporelle et le défilement natif existent. Partir d'une progression de collection qui pilote à la fois
 le recadrage CSS d'une photo et un paramètre lumineux GPU. L'exemple doit rester utilisable en CSS seul.
 
-- Interface interne proposée pour un instant donné, en lecture seule.
+- Champs de l'interface `Instant` de `src/gpu/signal.ts`, en lecture seule.
 
 ```ts
 type Instant = Readonly<{
   tempsMs: number
   deltaS: number
+  position: number
+  cible: number
   progression: number
   vitesseParSeconde: number
   mouvementReduit: boolean
 }>
 ```
 
-- Implémenter dans `src/gpu/signal.ts` (testé par `src/gpu/signal.test.ts`) :
+- Conserver les garanties de `src/gpu/signal.ts` et de `src/gpu/signal.test.ts`.
   - Échantillonner une fois par image active. Lire la géométrie avant les écritures. Partager la même valeur
     entre CSS (`--signal-p`, `--signal-v`) et WGSL (rappel GPU). Arrêter les abonnements au démontage. Aucun deuxième moteur de temps ni réveil permanent.
   - Intégrer le freinage exponentiel analytiquement sur l'intervalle `[0, dt]` :
@@ -397,9 +505,9 @@ un relevé du lot 14 et une courte explication des réglages. Éviter de charger
 
 ### 22 · Distribution locale puis documentation
 
-**22a** — Le paquet racine `pli` est privé et expose actuellement des sources TS. Examiner `package.json`,
-`src/presse/index.ts`, `src/vitrine/public.ts` et les licences. Préparer un paquet de test distinct avec modules ESM,
-types, styles et ressources versionnées. Vérifier les chemins d'images, de fontes et de shaders dans le paquet réel.
+**22a** — Le paquet racine `pli` est privé et expose des sources TS. Le paquet distinct `packages/presse-sdk/`
+expose le cœur ESM défini dans `src/presse/public.ts`. Corriger ses types au lot 24. Pour tout ajout d'une entrée
+graphique, vérifier les licences et les chemins d'images, de fontes et de shaders dans le paquet réel.
 Tester `npm pack --dry-run` puis l'archive locale dans un projet Vite vierge et une page HTML simple avec la distribution
 compilée. Vérifier que charger un seul effet n'embarque ni le Studio ni tous les modèles. Vérifier aussi l'import
 côté serveur sans accès au DOM au niveau du module public.
@@ -409,12 +517,21 @@ de mise à niveau. Un testeur doit pouvoir partir d'un dossier vide, installer l
 un réglage, construire et lire le résultat sans GPU. Nom définitif, licence de distribution, publication npm et déploiement
 public restent des décisions séparées.
 
+<a id="controles"></a>
 ## 9. Contrôles communs et décisions
 
 ### Commandes existantes
 
+Sur `1db4594`, le 17 décembre 2026, la compilation TypeScript et le build réussissent. Après build, les 667 tests
+réussissent sans exclusion. Le validateur relève 0 erreur et 453 avertissements sur 47 pages. Ces contrôles généraux
+restent verts malgré les deux défauts reproduits en tête du document. Ajouter leurs régressions aux essais dédiés.
+
 Depuis la racine, Node ≥ 22.18, dépendances installées. Lancer les commandes séparément et relever chaque code de sortie.
 Le build régénère `public/legacy/`. Préférer une copie isolée pour les mesures et comparer les fichiers générés au témoin.
+Exécuter les contrôles en local. Pour les essais navigateur, imposer Playwright sans fenêtre, `headless: true`,
+`channel: "chrome"` et les arguments `--enable-unsafe-webgpu`, `--ignore-gpu-blocklist`. Vérifier l'adaptateur
+effectif et relever les écarts de configuration des scripts. Lire l'état via `page.evaluate`. Réserver les captures
+aux contrôles visuels nécessaires ou à l'analyse d'un échec.
 
 ```powershell
 npx tsc --noEmit -p .
@@ -431,6 +548,8 @@ avec `$env:Path += ';C:\Program Files\Git\usr\bin'`. Consigner les tests ignoré
 
 | Changement | Contrôles supplémentaires |
 |---|---|
+| Export | `cargo build -p presse-cli` puis `npm run essai:multipage` après le build web. Ajouter le contrôle des médias du lot 23a |
+| SDK | `npm run essai:sdk` reconstruit le paquet et teste Node. Compléter par les contrôles TypeScript et Vite du lot 24 |
 | Effet | Après build, `npm run mesurer:effets`, `npm run skill:tableau`, vérifier les écarts puis rejouer les tests |
 | Rust | `cargo clippy --workspace --all-targets -- -D warnings` et `cargo test --workspace` |
 | WGSL | `node --experimental-strip-types tools/verifier-wgsl-rust.mjs` et `npm run gpu:verifier`. Vérifier que le nouveau module fait partie de chaque inventaire concerné |
@@ -465,31 +584,33 @@ Documenter l'absence de données de terrain. Ne pas installer de collecte sans c
 - **À reprendre** si le contenu disparaît, le focus se perd, un lien casse, le repos régresse ou le résultat diffère
   selon le chemin de navigation. Revenir au comportement de référence dans le périmètre du lot et garder la régression.
 
+<a id="missions"></a>
 ## 10. Consignes à copier dans Gemini ou Opus
 
-### Gemini — premier travail, lot 11a
+### Gemini — lot 23a, médias et protection du dossier
 
-> Lis AGENTS.md et docs/ROADMAP-WEB.md, sections 1 à 4 et 9. Relève le témoin Maison du lot 0.
-> Réalise uniquement 11a. Utilise une collection et deux pièces locales et commence par un test de parcours
-> qui détecte un lien limité à un fragment. Réutilise les rendus Vitrine, produis quatre pages en mémoire
-> et vérifie leur contenu sans navigateur. Préserve l'édition et l'export autonome. Écris les tests sous src/vitrine/
-> ou tools/presse/ pour qu'ils soient découverts. Limite les modifications à ces répertoires. Présente le contrat
-> de routes retenu, les preuves et les points à transmettre à 11b. N'entreprends aucune opération de publication.
+> Lis AGENTS.md et les sections 2, 4 et 9 de docs/ROADMAP-WEB.md. Travaille sur 23a uniquement.
+> Reproduis les médias absents sur maison-fixture dans un dossier neuf, sous / puis /maison/. Commence
+> par un test navigateur qui échoue sur le témoin. Corrige l'inventaire, la copie binaire et les contrôles
+> TS et Rust. Préserve l'export autonome existant et le rendu pur en mémoire. Vérifie le refus d'une sortie
+> étrangère et la restauration après échec dans un dossier temporaire dédié. Donne les nombres de pages,
+> images décodées, chemins en erreur, fichiers et octets avant et après. Ne modifie ni le SDK ni les shaders.
+> Termine par le verdict et les informations nécessaires à 23b. Aucune publication.
 
-### Opus — premier travail, lot 13a
+### Opus — lot 24, paquet TypeScript
 
-> Lis AGENTS.md et docs/ROADMAP-WEB.md, sections 1 à 3, 6 et 9. Relève le témoin moteur du lot 0.
-> Réalise uniquement 13a. Appuie-toi sur clock.ts, timeline.ts et gesture.ts. Démontre avec l'horloge manuelle
-> qu'un seul signal entraîne le recadrage et la lumière aux cinq fréquences prévues. Ajoute une démonstration
-> isolée sur une image locale, vérifie le repli CSS, le repos et le démontage. Privilégie src/gpu/ et un essai
-> sous tools/ sans modifier Vitrine ni l'API publique. Mesure les écarts et distingue simulations et matériel réel.
-> Arrête-toi avant le graphe de rendu. Fournis le contrat et les preuves, sans publication.
+> Lis AGENTS.md et les sections 2 et 9 de docs/ROADMAP-WEB.md. Travaille uniquement sur le paquet local,
+> tools/build-sdk.mjs et tools/essai-sdk-consommateur.mjs. Fais échouer le consommateur TypeScript strict
+> sur les quatre entrées de l'archive actuelle, puis livre les déclarations autonomes. Vérifie l'archive réelle
+> depuis un répertoire vierge en Node et dans une petite application Vite. Conserve le seuil de taille, mesure
+> les dépendances de l'import signal et donne les erreurs avant et après. Préserve l'API publique et l'export
+> Vitrine. Aucune publication npm.
 
 ### Avec un seul agent
 
-> Exécute le lot 0 puis 11a. Donne le verdict de 11a avant d'enchaîner sur 13a. Traite les autres sous-lots
-> dans l'ordre de la section 2 quand ils te sont confiés. Ne réécris pas les primitives qui existent déjà.
-> Si une expérience ne démontre aucun bénéfice, livre les mesures et la décision de l'abandonner.
+> Commence par 23a, puis 24 et 23b. Rends un verdict distinct pour chaque lot confié. Pour toute nouvelle
+> mesure, conserve le scénario, la révision, le mode de rendu et les limites. Suis ensuite les dépendances
+> de la section 2. Les points 11a et 13a servent de témoins existants.
 
 ### Format du compte rendu à chaque relève
 
