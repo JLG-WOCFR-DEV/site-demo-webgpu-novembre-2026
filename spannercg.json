@@ -1,0 +1,7 @@
+{
+  "exclude": [
+    "src/vendor/",
+    "public/legacy/",
+    "dist/"
+  ]
+}
