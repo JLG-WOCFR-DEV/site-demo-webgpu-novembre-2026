@@ -245,6 +245,7 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | **Goo** — ses [data-goo-item] sont réunis en une seule pâte par un champ de distance et un minimum lissé, dessinés par un… | `data-goo` | — | WebGPU | pages-nav | goo.html |
 | Trajet minuté au lieu du ressort : durée en ms, courbe comme data-anim-ease | `data-goo-duree`, `data-goo-courbe` | — | DOM | à importer : `src/presse/goo.ts` | — |
 | **Métal** — chrome liquide en WebGPU — bandes de reflets qui coulent, franges de couleur, halo qui fait le tour, le pointeur… | `data-metal`, `data-metal-texte`, `data-metal-badge` | chromatique, argent, or, cuivre, noir | WebGPU | pages-nav | metal.html |
+| **Textures procédurales** — huit surfaces générées en WebGPU sans fichier image — papier, beton, marbre, bois, lin, cuir, metal-brosse, carbone | `data-texture` | papier, beton, marbre, bois, lin, cuir, metal-brosse, carbone | WebGPU | pages-nav | — |
 | **La voix** — une lueur colorée monte du bas d'un champ avec le niveau du micro, puis balaie pendant la réponse | `data-voix` | — | WebGPU | pages-nav | voix.html |
 | **Ruban** — une bande d'images dessinée en WebGPU, qu'on fait défiler au glisser, à la molette ou aux flèches, avec inertie, en… | `data-ruban` | torsade, accordeon, barillet, lentille, roue | WebGPU | pages-nav | ruban.html |
 | **Typographie cinétique** — etire, sphere, encre, trace, eclats, fragments | `data-typo` | etire, sphere, encre, trace, eclats, fragments | DOM + WebGPU | pages-nav | typo.html |
