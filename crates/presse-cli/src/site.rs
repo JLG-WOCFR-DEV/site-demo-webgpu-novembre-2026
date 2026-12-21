@@ -1,9 +1,11 @@
 //! Vérification native d'un site multipage généré (`presse-cli verifier-site <dossier>`).
 //!
 //! Contrôle le manifeste `manifeste.json`, la validité HTML de chaque page,
-//! la résolution des liens internes relatifs, les URL canoniques, `sitemap.xml`
+//! la résolution des liens internes relatifs, la présence de chaque ressource locale
+//! (images et variantes `srcset`, vidéos, feuilles, polices), les URL canoniques, `sitemap.xml`
 //! et la cohérence des données structurées JSON-LD `Product` avec le manifeste.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -12,6 +14,7 @@ use presse_schema::ClicheRegistre;
 use presse_schema::publication::{ManifestePublication, TypePagePubliee, verifier_manifeste};
 use serde::Serialize;
 
+use crate::ressources::{adresses_css, adresses_html, adresses_json_ld};
 use crate::valider;
 
 #[derive(Debug, Serialize)]
@@ -19,11 +22,13 @@ pub struct RapportSite {
     pub dossier: String,
     pub pages: usize,
     pub liens_internes: usize,
+    /// Fichiers locaux distincts demandés par les pages (images, vidéos, feuilles, polices).
+    pub ressources: usize,
     pub erreurs: Vec<String>,
     pub duree_ms: f64,
 }
 
-fn dechaper_html(s: &str) -> String {
+pub(crate) fn dechaper_html(s: &str) -> String {
     s.replace("&amp;", "&")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
@@ -32,7 +37,7 @@ fn dechaper_html(s: &str) -> String {
 }
 
 /// Lit un attribut `nom="valeur"` ou `nom='valeur'` dans le contenu d'une balise ouvrante.
-fn lire_attribut(balise: &str, nom_cible: &str) -> Option<String> {
+pub(crate) fn lire_attribut(balise: &str, nom_cible: &str) -> Option<String> {
     let bytes = balise.as_bytes();
     let n = bytes.len();
     let mut i = 0usize;
@@ -271,6 +276,88 @@ fn resoudre_lien_interne(
     Ok(Some(resultat))
 }
 
+/// Décode les `%XX` d'un chemin d'URL ; `None` si le résultat n'est pas de l'UTF-8.
+fn decoder_pourcents(s: &str) -> Option<String> {
+    let octets = s.as_bytes();
+    let mut sortie = Vec::with_capacity(octets.len());
+    let mut i = 0usize;
+    while i < octets.len() {
+        let code = (octets[i] == b'%')
+            .then(|| s.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        if let Some(c) = code {
+            sortie.push(c);
+            i += 3;
+        } else {
+            sortie.push(octets[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(sortie).ok()
+}
+
+/// Contrôle les ressources d'une page (et, par les feuilles CSS du site, leurs polices et images).
+struct ControleRessources<'a> {
+    dossier: &'a Path,
+    racine_publique: String,
+    base: &'a str,
+    vues: BTreeSet<String>,
+}
+
+impl ControleRessources<'_> {
+    /// `source` : le document ou la feuille d'où l'adresse se résout ; `page` : celle à nommer dans l'erreur.
+    fn controler(&mut self, page: &str, source: &str, adresses: Vec<String>, vues_page: &mut BTreeSet<String>, erreurs: &mut Vec<String>) {
+        for brut in adresses {
+            let adresse = brut.trim();
+            // Une image de partage est absolue : sous l'adresse publique du site, c'est un fichier du dossier.
+            let (locale, depuis) = match adresse.strip_prefix(self.racine_publique.as_str()) {
+                Some(reste) => (reste, ""),
+                None => (adresse, source),
+            };
+            if locale.starts_with("//") || locale.contains("://") || locale.starts_with("blob:") || locale.starts_with("about:") {
+                continue;
+            }
+            let cible = match resoudre_lien_interne(depuis, locale, self.base) {
+                Ok(Some(c)) => c,
+                Ok(None) => continue,
+                Err(e) => {
+                    erreurs.push(format!("ressource refusée dans « {page} » : {e}"));
+                    continue;
+                }
+            };
+            let Some(cible) = decoder_pourcents(&cible) else {
+                erreurs.push(format!("ressource mal encodée dans « {page} » : « {brut} »"));
+                continue;
+            };
+            if cible.contains('\\') || cible.split('/').any(|s| s == "..") {
+                erreurs.push(format!("ressource refusée dans « {page} » : « {brut} »"));
+                continue;
+            }
+            if !vues_page.insert(cible.clone()) {
+                continue;
+            }
+            self.vues.insert(cible.clone());
+            let chemin = self.dossier.join(&cible);
+            match fs::metadata(&chemin) {
+                Ok(m) if m.is_file() && m.len() > 0 => {}
+                Ok(m) if m.is_file() => {
+                    erreurs.push(format!("ressource locale vide dans « {page} » : « {cible} »"));
+                }
+                _ => {
+                    erreurs.push(format!("ressource locale manquante dans « {page} » : « {cible} »"));
+                    continue;
+                }
+            }
+            if cible.ends_with(".css")
+                && let Ok(css) = fs::read_to_string(&chemin)
+            {
+                self.controler(page, &cible, adresses_css(&css), vues_page, erreurs);
+            }
+        }
+    }
+}
+
 /// Vérifie un dossier de site multipage complet et renvoie le rapport structuré.
 pub fn analyser_site(dossier: &Path, registre: Option<&ClicheRegistre>) -> Result<RapportSite, String> {
     let debut = Instant::now();
@@ -282,6 +369,12 @@ pub fn analyser_site(dossier: &Path, registre: Option<&ClicheRegistre>) -> Resul
 
     let mut erreurs = verifier_manifeste(&manifeste);
     let mut liens_internes = 0usize;
+    let mut controle = ControleRessources {
+        dossier,
+        racine_publique: format!("{}{}", manifeste.origine, manifeste.base),
+        base: &manifeste.base,
+        vues: BTreeSet::new(),
+    };
 
     // Vérifier sitemap.xml.
     let chemin_sitemap = dossier.join("sitemap.xml");
@@ -333,6 +426,17 @@ pub fn analyser_site(dossier: &Path, registre: Option<&ClicheRegistre>) -> Resul
         }
 
         let (canoniques, hrefs, jsonlds) = collecter_balises_et_jsonld(&html);
+
+        // Vérifier les ressources : celles du HTML, puis celles que le manifeste déclare en plus.
+        let mut vues_page = BTreeSet::new();
+        let mut adresses = adresses_html(&html);
+        for bloc in &jsonlds {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(bloc) {
+                adresses_json_ld(&v, &mut adresses);
+            }
+        }
+        controle.controler(&page.fichier, &page.fichier, adresses, &mut vues_page, &mut erreurs);
+        controle.controler(&page.fichier, "", page.ressources.clone(), &mut vues_page, &mut erreurs);
 
         // Vérifier la balise <link rel="canonical">.
         if canoniques.len() != 1 {
@@ -448,10 +552,16 @@ pub fn analyser_site(dossier: &Path, registre: Option<&ClicheRegistre>) -> Resul
         }
     }
 
+    // La 404 n'est pas au manifeste, mais elle charge aussi ses feuilles.
+    if let Ok(html) = fs::read_to_string(dossier.join("404.html")) {
+        controle.controler("404.html", "404.html", adresses_html(&html), &mut BTreeSet::new(), &mut erreurs);
+    }
+
     Ok(RapportSite {
         dossier: dossier.display().to_string(),
         pages: manifeste.pages.len(),
         liens_internes,
+        ressources: controle.vues.len(),
         erreurs,
         duree_ms: debut.elapsed().as_secs_f64() * 1000.0,
     })
@@ -472,8 +582,8 @@ pub fn verifier_site_cli(args: &[String], registre: Option<&ClicheRegistre>) -> 
         );
     } else if rapport.erreurs.is_empty() {
         println!(
-            "Site valide : {} page(s), {} lien(s) interne(s) vérifié(s) ({:.1} ms).",
-            rapport.pages, rapport.liens_internes, rapport.duree_ms
+            "Site valide : {} page(s), {} lien(s) interne(s) et {} ressource(s) vérifié(s) ({:.1} ms).",
+            rapport.pages, rapport.liens_internes, rapport.ressources, rapport.duree_ms
         );
     } else {
         for e in &rapport.erreurs {
@@ -562,6 +672,47 @@ mod tests {
         assert_eq!(r.pages, 2);
         assert_eq!(r.liens_internes, 2);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// L'accueil avec une image à deux tailles, une affiche, une feuille et sa police, une image de partage, une distante.
+    fn ecrire_medias(dir: &Path) {
+        fs::write(
+            dir.join("index.html"),
+            r#"<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maison</title><link rel="canonical" href="https://maison.exemple.test/maison/"><meta property="og:image" content="https://maison.exemple.test/maison/img/a.jpg"><link rel="stylesheet" href="polices/p.css"></head><body><main><h1>Maison</h1><img src="img/a-600.jpg" srcset="img/a-600.jpg 600w, img/a.jpg 1200w" alt=""><video poster="img/affiche%20une.jpg"></video><img src="https://cdn.exemple.test/b.jpg" alt=""><img src="data:image/gif;base64,R0" alt=""><!-- <img src="img/commentaire.jpg"> --></main></body></html>"#,
+        )
+        .unwrap();
+        fs::create_dir_all(dir.join("img")).unwrap();
+        fs::create_dir_all(dir.join("polices")).unwrap();
+        for f in ["img/a.jpg", "img/a-600.jpg", "img/affiche une.jpg", "polices/x.woff2"] {
+            fs::write(dir.join(f), "octets").unwrap();
+        }
+        fs::write(dir.join("polices/p.css"), "/* url(non.woff2) */ @font-face { src: url('x.woff2') }").unwrap();
+    }
+
+    #[test]
+    fn accepte_les_ressources_presentes_et_ignore_les_distantes() {
+        let dir = dossier_temp("medias");
+        ecrire_site_valide(&dir);
+        ecrire_medias(&dir);
+        let r = analyser_site(&dir, None).expect("analyse");
+        assert!(r.erreurs.is_empty(), "erreurs inattendues : {:?}", r.erreurs);
+        assert_eq!(r.ressources, 5);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn refuse_une_ressource_absente_en_nommant_la_page() {
+        // Un candidat de srcset que le navigateur ne choisirait pas, une police atteinte par la feuille, une affiche encodée.
+        for absent in ["img/a.jpg", "polices/x.woff2", "img/affiche une.jpg"] {
+            let dir = dossier_temp("media-absent");
+            ecrire_site_valide(&dir);
+            ecrire_medias(&dir);
+            fs::remove_file(dir.join(absent)).unwrap();
+            let r = analyser_site(&dir, None).expect("analyse");
+            let attendu = format!("ressource locale manquante dans « index.html » : « {absent} »");
+            assert_eq!(r.erreurs, vec![attendu]);
+            let _ = fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

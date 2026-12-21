@@ -24,6 +24,7 @@ import {
   type PagePubliee,
   type SiteRendu,
 } from "../vitrine/site.ts";
+import { inscrireRessources } from "../vitrine/ressources.ts";
 
 export interface OptionsSiteCreateur {
   /** Origine publique sans chemin, ex. `"https://folio.exemple.test"`. */
@@ -95,7 +96,7 @@ function rendre404(site: Site, manifeste: ManifestePublication): string {
 <main id="contenu">
 <h1>Page introuvable</h1>
 <p>Cette adresse ne correspond à aucune page de ${esc(site.name)}.</p>
-<p><a href="./">Retour à l'accueil</a></p>
+<p><a href="${esc(manifeste.base)}">Retour à l'accueil</a></p>
 </main>
 </body>
 </html>
@@ -140,6 +141,7 @@ export function rendreSiteCreateur(site: Site, options: OptionsSiteCreateur): Si
     const page = pages[i]!;
     fichiers[page.fichier] = htmlPageCreateur(site, doc, page, manifeste);
   });
+  inscrireRessources(manifeste, fichiers);
   fichiers["manifeste.json"] = `${JSON.stringify(manifeste, null, 2)}\n`;
   fichiers["sitemap.xml"] = rendreSitemap(manifeste);
   fichiers["404.html"] = rendre404(site, manifeste);

@@ -62,7 +62,8 @@ describe("vitrine/site — génération multipage (Lots 11a et 11d)", () => {
         const href = a.getAttribute("href") ?? "";
         const cible = resoudreFichier(page.fichier, href);
         if (cible) {
-          assert.ok(cible in site.fichiers, `lien mort « ${href} » (→ ${cible}) depuis ${page.fichier}`);
+          // Une photo en grand est un média du site : elle est inscrite au manifeste, pas rendue ici.
+          assert.ok(cible in site.fichiers || page.ressources.includes(cible), `lien mort « ${href} » (→ ${cible}) depuis ${page.fichier}`);
         }
       }
     }

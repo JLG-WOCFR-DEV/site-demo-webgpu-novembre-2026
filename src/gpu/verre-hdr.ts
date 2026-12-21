@@ -1,4 +1,5 @@
 import { biseauUtile, fusionDe, lectureDe, reglagesDe } from "../presse/verre.ts";
+import { budgetDecoratif, type PalierDecoratif } from "./governor.ts";
 
 /** Chaque groupe lit la même scène HDR, avant la composition et le bloom. Le minimum lissé garde aussi la
  * normale analytique des bords : même entre trois surfaces, la zone soudée forme une seule lentille. */
@@ -108,7 +109,7 @@ fn givre(uv: vec2f, rayon: f32, lod: f32) -> vec3f {
 `;
 
 /** Réduction de moitié d'un niveau au suivant : une lecture bilinéaire au centre de quatre texels. */
-const REDUIRE = /* wgsl */ `
+export const REDUIRE = /* wgsl */ `
 @group(0) @binding(0) var source: texture_2d<f32>;
 @group(0) @binding(1) var filtrage: sampler;
 struct Sortie { @builtin(position) position: vec4f, @location(0) uv: vec2f };
@@ -124,6 +125,49 @@ struct Sortie { @builtin(position) position: vec4f, @location(0) uv: vec2f };
 /** Niveaux réduits de la copie du fond : 6 suffisent au flou le plus large (24 px CSS, écran dense). */
 export const niveauxGivre = (largeur: number, hauteur: number): number =>
   Math.max(1, Math.min(7, Math.floor(Math.log2(Math.max(1, largeur, hauteur))) + 1));
+
+/**
+ * Niveaux réduits modulés par `budgetDecoratif().echelleFlou` (Lot 26b) :
+ * en palier « flou-reduit » ou « sobre », moins de niveaux réduits sont calculés sans jamais
+ * abaisser la netteté du texte (`netteteTexte === 1`).
+ */
+export function niveauxGivreBudget(largeur: number, hauteur: number, echelleFlou: number): number {
+  const plein = niveauxGivre(largeur, hauteur);
+  if (echelleFlou >= 0.99) return plein;
+  if (echelleFlou >= 0.6) return Math.max(2, Math.min(plein, Math.max(2, plein - 2)));
+  return Math.max(2, Math.min(plein, 3));
+}
+
+/** Estime les octets VRAM de la texture `fond-verre-hdr` (niveaux réduits inclus) et du tampon de surfaces. */
+export function estimerOctetsVerreHdr(
+  largeur: number,
+  hauteur: number,
+  niveaux: number,
+  surfaces: number,
+  octetsParPixel = 8,
+): number {
+  let pixels = 0;
+  let w = Math.max(1, Math.round(largeur));
+  let h = Math.max(1, Math.round(hauteur));
+  for (let i = 0; i < Math.max(1, niveaux); i++) {
+    pixels += w * h;
+    w = Math.max(1, w >> 1);
+    h = Math.max(1, h >> 1);
+  }
+  return pixels * octetsParPixel + Math.max(0, surfaces) * STRIDE * 4;
+}
+
+export interface MesureVerreHdr {
+  readonly lentillesActives: number;
+  readonly groupesActifs: number;
+  readonly givre: boolean;
+  readonly niveauxReduits: number;
+  readonly soumissions: number;
+  readonly octetsEstimes: number;
+  readonly palierDecoratif: PalierDecoratif;
+  readonly echelleFlou: number;
+  readonly netteteTexte: 1;
+}
 
 const STRIDE = 20;
 type Groupe = { surfaces: number[][]; zone: [number, number, number, number]; fusion: number };
@@ -152,9 +196,27 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
   /** Un verre au moins est dépoli : la copie du fond doit avoir ses niveaux réduits. */
   let givre = false;
   let debuts: number[] = [];
+  let derniereMesure: MesureVerreHdr = {
+    lentillesActives: 0,
+    groupesActifs: 0,
+    givre: false,
+    niveauxReduits: 0,
+    soumissions: 0,
+    octetsEstimes: 0,
+    palierDecoratif: "plein",
+    echelleFlou: 1,
+    netteteTexte: 1,
+  };
+  let echelleFlouCourante = 1;
+  let palierCourant: PalierDecoratif = "plein";
   const capacite = Math.floor(Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize) / (STRIDE * 4));
   let actifs = new Set<HTMLElement>();
   let visibles = new Set<HTMLElement>();
+
+  function publierMesure(m: MesureVerreHdr) {
+    derniereMesure = m;
+    (globalThis as { __presseVerreMesure?: MesureVerreHdr }).__presseVerreMesure = m;
+  }
 
   function marquer(suivants: Set<HTMLElement>) {
     for (const el of actifs) if (!suivants.has(el)) el.removeAttribute("data-verre-gpu-actif");
@@ -167,6 +229,9 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
       visibles = new Set();
       debuts = [];
       givre = false;
+      const budget = budgetDecoratif();
+      echelleFlouCourante = budget.echelleFlou;
+      palierCourant = budget.palier;
       const groupes = new Map<Element, Groupe>();
       if (!plat.matches && !sommaire) for (const el of document.querySelectorAll<HTMLElement>("[data-verre]")) {
         const lire = lectureDe(el);
@@ -185,7 +250,8 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
           groupes.set(cle, g);
         }
         const { biseau, refraction, flou, materiau, teinte } = reglagesDe(lire);
-        const flouActif = lire("data-verre-flou") === null ? 0 : flou;
+        const flouBrut = lire("data-verre-flou") === null ? 0 : flou;
+        const flouActif = flouBrut > 0 ? flouBrut * echelleFlouCourante : 0;
         if (flouActif > 0) givre = true;
         const rayonCss = parseFloat(css.borderTopLeftRadius) || 0;
         const rayon = Math.min(r.width / 2, r.height / 2, css.borderTopLeftRadius.includes("%") ? rayonCss * Math.min(r.width, r.height) / 100 : rayonCss);
@@ -196,7 +262,20 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
         g.zone = [Math.min(g.zone[0], r.left), Math.min(g.zone[1], r.top), Math.max(g.zone[2], r.right), Math.max(g.zone[3], r.bottom)];
         visibles.add(el);
       }
-      if (!visibles.size) return;
+      if (!visibles.size) {
+        publierMesure({
+          lentillesActives: 0,
+          groupesActifs: 0,
+          givre: false,
+          niveauxReduits: 0,
+          soumissions: 0,
+          octetsEstimes: 0,
+          palierDecoratif: palierCourant,
+          echelleFlou: echelleFlouCourante,
+          netteteTexte: 1,
+        });
+        return;
+      }
       const donnees = new Float32Array(visibles.size * STRIDE);
       let i = 0;
       for (const g of groupes.values()) {
@@ -236,7 +315,10 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
       ] });
       enc.copyTextureToTexture({ texture: scene }, { texture: copie }, [scene.width, scene.height]);
       // Sans verre dépoli, les niveaux réduits ne sont pas lus (lod 0 partout) : on ne les calcule pas.
-      if (givre) for (const { liaison: l, cible } of reductions) {
+      // Avec budgetDecoratif() (Lot 26b), le nombre de niveaux réduits diminue en palier réduit/sobre.
+      const niveauxVoulus = givre ? Math.min(reductions.length, Math.max(1, niveauxGivreBudget(scene.width, scene.height, echelleFlouCourante) - 1)) : 0;
+      for (let idx = 0; idx < niveauxVoulus; idx++) {
+        const { liaison: l, cible } = reductions[idx]!;
         const r = enc.beginRenderPass({ label: "verre-hdr-reduire", colorAttachments: [{ view: cible, loadOp: "clear", storeOp: "store" }] });
         r.setPipeline(reduire);
         r.setBindGroup(0, l);
@@ -248,7 +330,19 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
       etape.setBindGroup(0, liaison);
       for (const debut of debuts) etape.draw(4, 1, 0, debut);
       etape.end();
+      publierMesure({
+        lentillesActives: visibles.size,
+        groupesActifs: debuts.length,
+        givre,
+        niveauxReduits: niveauxVoulus,
+        soumissions: niveauxVoulus + 1,
+        octetsEstimes: estimerOctetsVerreHdr(scene.width, scene.height, givre ? niveauxVoulus + 1 : 1, visibles.size, format === "rgba16float" ? 8 : 4),
+        palierDecoratif: palierCourant,
+        echelleFlou: echelleFlouCourante,
+        netteteTexte: 1,
+      });
     },
+    mesure(): MesureVerreHdr { return derniereMesure; },
     afficher() { marquer(visibles); },
     detruire() {
       plat.removeEventListener("change", reveiller);

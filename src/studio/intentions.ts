@@ -236,6 +236,64 @@ export function jugerSequence(seq: SequenceTroisPistes, contexte: ContexteSequen
   return out;
 }
 
+export interface BilanContexteSequence {
+  readonly contexte: ContexteSequence;
+  readonly budgetFinMs: number;
+  readonly dansBudgetFin: boolean;
+  readonly avis: readonly RemarqueSequence[];
+}
+
+export interface ComparaisonContextesSequence {
+  readonly dureeTotaleMs: number;
+  readonly vitrine: BilanContexteSequence;
+  readonly interface: BilanContexteSequence;
+}
+
+/**
+ * Compare la même séquence simultanément en contexte vitrine (900 ms) et interface (300 ms) (Lot 25c).
+ * Les seuils restent des conseils non bloquants.
+ */
+export function comparerContextesSequence(seq: SequenceTroisPistes): ComparaisonContextesSequence {
+  const dureeTotaleMs = dureeTotaleSequenceMs(seq);
+  const evaluer = (contexte: ContexteSequence): BilanContexteSequence => {
+    const budgetFinMs = BUDGETS_SEQUENCE[contexte].finMax;
+    return {
+      contexte,
+      budgetFinMs,
+      dansBudgetFin: dureeTotaleMs <= budgetFinMs,
+      avis: jugerSequence(seq, contexte),
+    };
+  };
+  return {
+    dureeTotaleMs,
+    vitrine: evaluer("vitrine"),
+    interface: evaluer("interface"),
+  };
+}
+
+/**
+ * Résout l'état initial d'une lecture selon le déclencheur (Lot 25c) :
+ * au clavier, on accède directement à l'état final (0 ms, aucune animation déclenchée par une touche).
+ */
+export function resoudreLectureSequence(
+  seq: SequenceTroisPistes,
+  declencheur: "pointeur" | "clavier",
+  mouvementReduit = false,
+): { immediat: boolean; dureeEffectiveMs: number; etat: Record<IdPiste, number> } {
+  if (declencheur === "clavier" || mouvementReduit) {
+    return {
+      immediat: true,
+      dureeEffectiveMs: 0,
+      etat: { photo: 1, titre: 1, action: 1 },
+    };
+  }
+  return {
+    immediat: false,
+    dureeEffectiveMs: dureeTotaleSequenceMs(seq),
+    etat: evaluerSequence(seq, 0),
+  };
+}
+
 /** Sérialise la séquence en chaîne courte compatible paramètre d'URL (`photo:0-420-out,...`). */
 export function serialiserSequence(seq: SequenceTroisPistes): string {
   return seq.pistes.map((p) => `${p.id}:${p.debutMs}-${p.dureeMs}-${p.courbe}`).join(",");

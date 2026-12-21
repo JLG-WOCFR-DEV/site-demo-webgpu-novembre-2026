@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { dedupliquer, formaterRapport, resumer } from "./gpu-verifier/coeur.ts";
 import { capturer } from "./gpu-verifier/capture.mjs";
 import { ouvrirDawn, compiler } from "./gpu-verifier/dawn.mjs";
+import { VERRE_HDR, REDUIRE as VERRE_HDR_REDUIRE } from "../src/gpu/verre-hdr.ts";
 
 const args = process.argv.slice(2);
 const opt = (nom, defaut) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : defaut);
@@ -35,6 +36,8 @@ try {
   }
   const pages = opt("--pages", null)?.split(",") ?? fs.readdirSync(racine).filter((f) => f.endsWith(".html")).sort();
   const capture = await capturer({ racine, pages, attente: Number(opt("--attente", 1800)) });
+  // Lot 26a : inclure toujours les deux shaders de verre-hdr.ts même si le parcours automatique ne déclenche pas le bouton d'essai.
+  capture["src/gpu/verre-hdr.ts"] = { codes: [VERRE_HDR, VERRE_HDR_REDUIRE], erreursPage: 0 };
   // Dawn ne s'ouvre qu'ici : Chromium est déjà parti (cf. sonde.mjs).
   const dawn = await ouvrirDawn();
   if (!dawn.adaptateur) throw new Error(`Dawn indisponible après la sonde : ${dawn.raison}`);

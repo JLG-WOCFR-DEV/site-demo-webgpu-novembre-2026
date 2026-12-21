@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   choisirProprietaireTransition,
   creerControleurTransition,
+  evaluerCinqInstants,
   evaluerScenarioMaison,
+  INSTANTS_SCENARIO_MAISON,
   interpolerCadreSansEtirement,
 } from "./transition.ts";
 
@@ -122,5 +124,34 @@ describe("vitrine/transition — transition partagée Maison (Lot 15)", () => {
     assert.equal(retFiltree.statut, "terminee");
     assert.equal(retFiltree.voileActif, false);
     assert.equal(retFiltree.copieActive, false);
+    assert.deepEqual(ctrl.obligationsActives(), []);
+  });
+
+  it("évalue les 5 instants en sens aller et retour et libère toutes les obligations linéaires", () => {
+    const aller = evaluerCinqInstants("aller");
+    const retour = evaluerCinqInstants("retour");
+    assert.equal(aller.length, INSTANTS_SCENARIO_MAISON.length);
+    assert.equal(retour.length, 5);
+    assert.equal(aller[0]!.cadreProgression, 0);
+    assert.equal(aller[4]!.cadreProgression, 1);
+    assert.equal(aller[4]!.copieActive, false);
+    assert.equal(retour[0]!.cadreProgression, 1);
+    assert.equal(retour[4]!.cadreProgression, 0);
+    assert.equal(retour[4]!.copieActive, false);
+
+    const ctrl = creerControleurTransition();
+    ctrl.demarrer("/produits/alba/", {
+      declencheur: "pointeur",
+      mouvementReduit: false,
+      transitionNativeDisponible: false,
+      deuxExtremitesPretes: true,
+      geometrieSure: true,
+    });
+    assert.deepEqual(ctrl.obligationsActives(), ["copie-volante", "voile"]);
+    ctrl.avancer(0.5);
+    ctrl.interrompre("echap");
+    assert.deepEqual(ctrl.obligationsActives(), []);
+    assert.equal(ctrl.etat()?.statut, "interrompue");
+    assert.ok(ctrl.traceObligations().length >= 4);
   });
 });

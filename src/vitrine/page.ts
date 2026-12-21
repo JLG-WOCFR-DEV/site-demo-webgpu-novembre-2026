@@ -8,7 +8,7 @@ import { poserMatiereBoutique, retirerMatiereBoutique } from "./matiere.ts";
 import { chargerPolices } from "../presse/systeme.ts";
 import { cssJetons, systemeDe, type Jetons } from "./jetons.ts";
 import { PRODUITS } from "./donnees.ts";
-import { armerCollection, armerFiche, selectionCollection } from "./marchand-collection.ts";
+import { armerPagePrerendue } from "./hydratation.ts";
 import { contexte, htmlPage, rendreSection } from "./rendu.ts";
 import { armer, devisePreferee, lireRecents, type Armement, type OptionsArmer } from "./armer.ts";
 import type { Contexte, DocumentVitrine, Plan, Section } from "./types.ts";
@@ -62,18 +62,8 @@ export function monter(
     racine.innerHTML = htmlPage(doc.plan, ctx);
   }
   const armement = armer(racine, ctx, o);
-  let libererPage: (() => void) | undefined;
-  if (prerendu) {
-    const main = racine.querySelector<HTMLElement>("main");
-    const typePage = racine.dataset.vPage;
-    const idPage = racine.dataset.vId ?? "";
-    if (main && typePage === "collection" && main.querySelector("[data-vm-facettes]")) {
-      armerCollection(main, selectionCollection(catalogue, idPage), {});
-    } else if (main && typePage === "produit" && main.querySelector("[data-vm-zoom]")) {
-      const p = catalogue.find((x) => x.id === idPage);
-      if (p) libererPage = armerFiche(main, p);
-    }
-  }
+  if (prerendu) delete document.documentElement.dataset.vInerte;
+  const libererPage = prerendu ? armerPagePrerendue(racine, armement, catalogue) : undefined;
   racine.addEventListener("vitrine:vue", matiere);
   matiere();
   return {

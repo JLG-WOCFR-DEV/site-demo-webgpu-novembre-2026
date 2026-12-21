@@ -1,4 +1,4 @@
-import { aDetoure, collection, empreinte, formaterMontant, prixCatalogue, sansAccents, type ProduitVitrine } from "./donnees.ts";
+import { aDetoure, cheminPhoto, collection, empreinte, formaterMontant, prixCatalogue, sansAccents, type ProduitVitrine } from "./donnees.ts";
 import { COTES_GABARIT, LIBELLES_COTES, pieceParId } from "../boutique/catalogue.ts";
 import { collectionImportee, e, img, prix } from "./html.ts";
 import { icone } from "./icones.ts";
@@ -202,18 +202,22 @@ export function htmlFiche(ctx: Contexte, p: ProduitVitrine, catalogue: readonly 
     if (v.photoUrl && !vues.some(x => x.url === v.photoUrl)) vues.push({ nom: v.couleur, url: v.photoUrl });
   }
   const images = vues.map((vue,i) => img(p.photo, ctx, { alt: `${p.nom} · ${vue.nom}`, url: vue.url, sizes:"(max-width: 700px) 100vw, 56vw", chargement: i ? "lazy" : "eager", detouree: vue.detouree, cadrage:p.cadrage }));
+  // Sur une vraie page, la photo est un lien vers le fichier en grand : sans script, elle s'agrandit quand même.
+  const attributsPhoto = 'class="vm-photo" aria-label="Agrandir la photographie" data-vm-zoom';
+  const ouvrirPhoto = ctx.lienAccueil ? `<a ${attributsPhoto} href="${e(p.photoUrl ?? ctx.base + cheminPhoto(p.photo, p.photo.grand))}">` : `<button type="button" ${attributsPhoto}>`;
+  const fermerPhoto = ctx.lienAccueil ? "</a>" : "</button>";
   return `${fil(ctx, p.nom, "Collection", `categorie:${p.categorie}`)}<div class="vm-fiche-grille">
-  <div class="vm-galerie"><button type="button" class="vm-photo" aria-label="Agrandir la photographie" data-vm-zoom>${images.map((x,i) => `<span ${i ? "hidden" : ""}>${x}</span>`).join("")}<i aria-hidden="true">${icone("recherche",20)}</i></button>
+  <div class="vm-galerie">${ouvrirPhoto}${images.map((x,i) => `<span ${i ? "hidden" : ""}>${x}</span>`).join("")}<i aria-hidden="true">${icone("loupe",20)}</i>${fermerPhoto}
   <div class="vm-vues" role="group" aria-label="Photographies">${vues.map((v,i) => `<button type="button" data-vm-vue="${i}" aria-pressed="${i===0}">${e(v.nom)}</button>`).join("")}</div>
   <dialog class="vm-zoom" aria-label="Photographie agrandie"><button type="button" class="v-btn" data-vm-fermer-zoom>Fermer</button><div></div></dialog></div>
   <div class="vm-fiche-texte"><p class="v-surtitre">${e(p.nomCategorie)}</p><h1 class="v-titre" tabindex="-1">${e(p.nom)}</h1><p class="v-phare-prix" data-v-prix-choix>${prix(p,ctx)}</p><p>${e(p.description)}</p><p class="v-phare-matiere">${e(p.matiere)}</p>
-  ${formulaireAchat(p,"vm-fiche",ctx)}<p data-vm-stock role="status"></p><details class="vm-guide"><summary>Guide des tailles</summary>${guide(p,!!ctx.catalogue)}</details></div></div>
+  ${formulaireAchat(p,"vm-fiche",ctx)}${ctx.lienAccueil ? '<p class="v-sans-script">L’achat simulé a besoin de JavaScript.</p>' : ""}<p data-vm-stock role="status"></p><details class="vm-guide"><summary>Guide des tailles</summary>${guide(p,!!ctx.catalogue)}</details></div></div>
   ${associes.length ? `<section class="vm-associes"><h2 class="v-titre">Porter avec</h2><ul class="v-grille vm-grille">${cartes(associes,ctx)}</ul></section>` : ""}
   <aside class="v-achat-collant vm-achat-collant" aria-label="Achat de la pièce"><div><strong>${e(p.nom)}</strong><span data-vm-prix-collant data-v-prix="${prixCatalogue(p)}">${e(formaterMontant(prixCatalogue(p),ctx.devise))}</span></div><button type="button" class="v-btn" data-vm-acheter>Choisir ma taille</button></aside>`;
 }
 
 export function armerFiche(el: HTMLElement, p: ProduitVitrine) {
-  const photo = el.querySelector<HTMLButtonElement>("[data-vm-zoom]")!;
+  const photo = el.querySelector<HTMLElement>("[data-vm-zoom]")!;
   const dlg = el.querySelector<HTMLDialogElement>(".vm-zoom")!;
   let vue = 0;
   const boutons = [...el.querySelectorAll<HTMLButtonElement>("[data-vm-vue]")];
@@ -225,7 +229,10 @@ export function armerFiche(el: HTMLElement, p: ProduitVitrine) {
   boutons.forEach((b,i) => { b.onclick = () => montrer(i); });
   let loupe: AbortController | undefined;
   dlg.addEventListener("close", () => loupe?.abort());
-  photo.onclick = () => {
+  photo.onclick = ev => {
+    // Un lien garde ses gestes : nouvel onglet, nouvelle fenêtre, téléchargement.
+    if (photo.matches("a") && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) return;
+    ev.preventDefault();
     const originale = photo.querySelectorAll("img")[vue]!.cloneNode() as HTMLImageElement;
     originale.sizes = "100vw";
     dlg.querySelector("div")!.replaceChildren(originale);
@@ -249,10 +256,32 @@ export function armerFiche(el: HTMLElement, p: ProduitVitrine) {
       if (i !== -1) montrer(i);
     }
   });
+  const barreCollante = el.querySelector<HTMLElement>(".vm-achat-collant");
+  const boutonPrincipal = achat.querySelector<HTMLButtonElement>("[type=submit]");
+  let obsCollant: IntersectionObserver | undefined;
+  if (barreCollante && boutonPrincipal && typeof IntersectionObserver === "function") {
+    const reglerVisibilite = (principalVisible: boolean) => {
+      barreCollante.toggleAttribute("data-vm-masquee", principalVisible);
+      if (principalVisible) barreCollante.setAttribute("aria-hidden", "true");
+      else barreCollante.removeAttribute("aria-hidden");
+      barreCollante.inert = principalVisible;
+    };
+    obsCollant = new IntersectionObserver(
+      (entries) => {
+        const derniere = entries[entries.length - 1];
+        if (derniere) reglerVisibilite(derniere.isIntersecting);
+      },
+      { threshold: 0.1 },
+    );
+    obsCollant.observe(boutonPrincipal);
+  }
   b.onclick = () => {
     if (new FormData(achat).get("taille")) achat.requestSubmit();
     else achat.querySelector<HTMLInputElement>('input[name="taille"]:not(:disabled)')?.focus();
   };
   actualiser();
-  return () => loupe?.abort();
+  return () => {
+    obsCollant?.disconnect();
+    loupe?.abort();
+  };
 }

@@ -1,13 +1,18 @@
 /**
- * Vitrine — écriture atomique d'un site multipage sur disque, vérification Rust (`presse-cli verifier-site`)
- * et serveur HTTP statique de test sans redirection globale (Lot 11b).
+ * Vitrine — écriture atomique d'un site multipage sur disque avec ses médias et ses polices (Lot 23a), vérification Rust
+ * (`presse-cli verifier-site`) et serveur HTTP statique de test sans redirection globale (Lot 11b).
+ *
+ * Le dossier produit se suffit : il se copie ailleurs, se sert seul, et un média absent fait échouer la construction.
  */
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { rendreSite, type OptionsSite, type SiteRendu } from "./site.ts";
+import { POLICES, type Police } from "../presse/variations.ts";
+import { policesDe, type Jetons } from "./jetons.ts";
+import { estLocale, ressourcesPage } from "./ressources.ts";
+import { rendreSite, type ManifestePublication, type OptionsSite, type SiteRendu } from "./site.ts";
 import type { DocumentVitrine } from "./types.ts";
 
 const DOSSIER_VITRINE = path.dirname(fileURLToPath(import.meta.url));
@@ -18,11 +23,20 @@ export interface OptionsEcritureSite {
   verifierRust?: "auto" | "obligatoire" | "desactive";
   /** Chemin explicite du binaire `presse-cli` (optionnel). */
   binaireRust?: string;
+  /** Dossiers où chercher les médias que les pages demandent, dans l'ordre. Défaut : `public/` du dépôt. */
+  racinesMedias?: readonly string[];
+  /** Fichiers binaires à joindre : chemin dans le site → fichier source sur le disque (les polices). */
+  joints?: Readonly<Record<string, string>>;
 }
 
 export interface ResultatEcritureSite {
   dossier: string;
+  /** Tout ce que contient le dossier : pages, manifeste, médias, polices. */
   fichiers: number;
+  /** Les fichiers binaires copiés (images, vidéos, polices). */
+  medias: number;
+  /** Le poids total du dossier. */
+  octets: number;
   pages: number;
   verificationRust: "valide" | "absent" | "desactive";
   messageRust?: string;
@@ -48,6 +62,130 @@ export function verifierCheminsSite(fichiers: Readonly<Record<string, string>>):
   }
 }
 
+/** Les premiers octets attendus : une page d'erreur enregistrée sous un nom d'image ne passe pas pour une image. */
+const SIGNATURES: Readonly<Record<string, (b: Buffer) => boolean>> = {
+  ".jpg": (b) => b[0] === 0xff && b[1] === 0xd8,
+  ".jpeg": (b) => b[0] === 0xff && b[1] === 0xd8,
+  ".png": (b) => b.toString("latin1", 1, 4) === "PNG",
+  ".gif": (b) => b.toString("latin1", 0, 3) === "GIF",
+  ".webp": (b) => b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP",
+  ".avif": (b) => b.toString("latin1", 4, 8) === "ftyp",
+  ".mp4": (b) => b.toString("latin1", 4, 8) === "ftyp",
+  ".webm": (b) => b.readUInt32BE(0) === 0x1a45dfa3,
+  ".woff2": (b) => b.toString("latin1", 0, 4) === "wOF2",
+  ".woff": (b) => b.toString("latin1", 0, 4) === "wOFF",
+};
+
+/** Le défaut d'un média sur le disque (absent, vide, contenu qui n'est pas celui de son extension), ou `null`. */
+function defautMedia(abs: string): string | null {
+  const infos = fs.statSync(abs, { throwIfNoEntry: false });
+  if (!infos?.isFile()) return "absent";
+  if (!infos.size) return "vide";
+  const signature = SIGNATURES[path.extname(abs).toLowerCase()];
+  if (!signature) return null;
+  const tete = Buffer.alloc(16);
+  const f = fs.openSync(abs, "r");
+  try { fs.readSync(f, tete, 0, 16, 0); } finally { fs.closeSync(f); }
+  return signature(tete) ? null : `illisible (le contenu n'est pas du ${path.extname(abs).slice(1)})`;
+}
+
+/**
+ * Contrôle, sur le disque, que chaque page d'un site trouve toutes ses ressources dans le dossier. Rend une phrase par
+ * défaut, avec la page et la ressource. C'est le contrôle du chemin sans Rust ; `presse-cli verifier-site` fait le même.
+ */
+export function verifierRessourcesDossier(dossier: string): string[] {
+  const manifeste = JSON.parse(fs.readFileSync(path.join(dossier, "manifeste.json"), "utf8")) as ManifestePublication;
+  const fautes: string[] = [];
+  const lire = (f: string) => {
+    const abs = path.join(dossier, f);
+    return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : undefined;
+  };
+  const fichiers = manifeste.pages.map((p) => p.fichier);
+  if (lire("404.html") !== undefined) fichiers.push("404.html");
+  for (const fichier of fichiers) {
+    const html = lire(fichier);
+    if (html === undefined) {
+      fautes.push(`page absente « ${fichier} »`);
+      continue;
+    }
+    const r = ressourcesPage(fichier, html, manifeste, lire);
+    for (const x of r.invalides) fautes.push(`ressource refusée dans « ${fichier} » : « ${x.brut} » (${x.motif})`);
+    for (const chemin of r.locales) {
+      const defaut = defautMedia(path.join(dossier, chemin));
+      if (defaut) fautes.push(`ressource locale manquante dans « ${fichier} » : « ${chemin} » ${defaut}`);
+    }
+  }
+  return fautes;
+}
+
+const refuserSiFautes = (fautes: readonly string[]) => {
+  if (!fautes.length) return;
+  const suite = fautes.length > 12 ? `\n  … et ${fautes.length - 12} autres` : "";
+  throw new Error(`Export incomplet, rien n'a été écrit :\n  ${fautes.slice(0, 12).join("\n  ")}${suite}`);
+};
+
+/** Copie dans `dossier` les médias que demandent les pages et qui n'y sont pas encore. Un absent est une erreur. */
+function copierMedias(site: SiteRendu, dossier: string, racines: readonly string[]): void {
+  const fautes: string[] = [];
+  const faits = new Set(Object.keys(site.fichiers));
+  for (const page of site.manifeste.pages) {
+    for (const chemin of page.ressources.filter(estLocale)) {
+      if (faits.has(chemin) || fs.existsSync(path.join(dossier, chemin))) continue;
+      faits.add(chemin);
+      const source = racines.map((r) => path.resolve(r, chemin)).find((f) => fs.existsSync(f));
+      const defaut = source ? defautMedia(source) : "absent";
+      if (!source || defaut) {
+        fautes.push(`ressource locale manquante dans « ${page.fichier} » : « ${chemin} » ${defaut}`);
+        continue;
+      }
+      verifierCheminsSite({ [chemin]: "" });
+      const dest = path.join(dossier, chemin);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(source, dest);
+    }
+  }
+  refuserSiFautes(fautes);
+}
+
+/** Tous les fichiers d'un dossier, chemins relatifs avec des `/`. */
+function listerFichiers(dossier: string): string[] {
+  return fs
+    .readdirSync(dossier, { recursive: true, withFileTypes: true })
+    .filter((f) => !f.isDirectory())
+    .map((f) => path.relative(dossier, path.join(f.parentPath, f.name)).split(path.sep).join("/"));
+}
+
+/** Les fichiers que le système pose de lui-même dans un dossier ouvert. */
+const FICHIERS_SYSTEME = /(?:^|\/)(?:\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
+
+/**
+ * Refuse de remplacer un dossier qui n'est pas un export de Presse. Sont acceptés : un dossier absent, un dossier vide,
+ * et un export précédent dont tous les fichiers sont connus de son manifeste (rien d'autre ne serait effacé).
+ */
+export function verifierDestination(dossierCible: string): void {
+  const cible = path.resolve(dossierCible);
+  const infos = fs.statSync(cible, { throwIfNoEntry: false });
+  if (!infos) return;
+  if (!infos.isDirectory()) throw new Error(`La sortie « ${cible} » est un fichier, pas un dossier.`);
+  const presents = listerFichiers(cible).filter((f) => !FICHIERS_SYSTEME.test(f));
+  if (!presents.length) return;
+
+  let manifeste: ManifestePublication | undefined;
+  try {
+    manifeste = JSON.parse(fs.readFileSync(path.join(cible, "manifeste.json"), "utf8")) as ManifestePublication;
+  } catch { /* pas de manifeste lisible : ce n'est pas un export */ }
+  if (manifeste?.version !== 1 || !Array.isArray(manifeste.pages) || typeof manifeste.origine !== "string")
+    throw new Error(`La sortie « ${cible} » contient déjà des fichiers et n'est pas un export de Presse : choisir un dossier vide ou nouveau.`);
+
+  const connus = new Set(["manifeste.json", "sitemap.xml", "404.html"]);
+  for (const p of manifeste.pages) for (const f of [p.fichier, ...(p.ressources ?? [])]) connus.add(f);
+  const etrangers = presents.filter((f) => !connus.has(f));
+  if (etrangers.length)
+    throw new Error(
+      `La sortie « ${cible} » contient ${etrangers.length} fichier(s) étranger(s) à l'export, qui seraient effacés : ${etrangers.slice(0, 5).join(", ")}${etrangers.length > 5 ? "…" : ""}. Les déplacer, ou choisir un autre dossier.`,
+    );
+}
+
 /** Cherche un binaire `presse-cli` déjà compilé dans `target/`. */
 export function trouverBinairePresseCli(racine = RACINE_DEPOT): string | null {
   const ext = process.platform === "win32" ? ".exe" : "";
@@ -70,8 +208,8 @@ export function verifierSiteAvecRust(dossier: string, binaire: string): string {
 }
 
 /**
- * Écrit un `SiteRendu` dans un dossier temporaire frère, le vérifie, puis le promeut vers `dossierCible`.
- * En cas d'échec, l'ancien `dossierCible` reste intact et le dossier temporaire est supprimé.
+ * Écrit un `SiteRendu` et ses médias dans un dossier temporaire frère, le vérifie, puis le promeut vers `dossierCible`.
+ * Un dossier étranger n'est jamais remplacé (`verifierDestination`). En cas d'échec, l'ancien `dossierCible` reste intact et le dossier temporaire est supprimé.
  */
 export function ecrireSiteAtomique(
   site: SiteRendu,
@@ -81,6 +219,7 @@ export function ecrireSiteAtomique(
   verifierCheminsSite(site.fichiers);
 
   const cibleAbs = path.resolve(dossierCible);
+  verifierDestination(cibleAbs);
   const parent = path.dirname(cibleAbs);
   fs.mkdirSync(parent, { recursive: true });
 
@@ -90,6 +229,8 @@ export function ecrireSiteAtomique(
 
   let verificationRust: ResultatEcritureSite["verificationRust"] = "desactive";
   let messageRust: string | undefined;
+  let ecrits: string[] = [];
+  let octets = 0;
 
   try {
     fs.mkdirSync(tmpDir, { recursive: true });
@@ -102,6 +243,16 @@ export function ecrireSiteAtomique(
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, contenu, "utf8");
     }
+    for (const [rel, source] of Object.entries(options.joints ?? {})) {
+      verifierCheminsSite({ [rel]: "" });
+      const dest = path.join(tmpDir, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(source, dest);
+    }
+    copierMedias(site, tmpDir, options.racinesMedias ?? [path.join(RACINE_DEPOT, "public")]);
+    refuserSiFautes(verifierRessourcesDossier(tmpDir));
+    ecrits = listerFichiers(tmpDir);
+    octets = ecrits.reduce((s, f) => s + fs.statSync(path.join(tmpDir, f)).size, 0);
 
     const modeRust = options.verifierRust ?? "auto";
     if (modeRust !== "desactive") {
@@ -141,7 +292,9 @@ export function ecrireSiteAtomique(
 
   return {
     dossier: cibleAbs,
-    fichiers: Object.keys(site.fichiers).length,
+    fichiers: ecrits.length,
+    medias: ecrits.length - Object.keys(site.fichiers).length,
+    octets,
     pages: site.manifeste.pages.length,
     verificationRust,
     messageRust,
@@ -155,15 +308,85 @@ export function lireCssVitrineAutonome(): string {
   return `${cssVitrine}\n${cssMarchand}`;
 }
 
-/** Rend un `DocumentVitrine` en multipage puis l'écrit de manière atomique sur disque. */
+/** Les feuilles fontsource de chaque police, comme les charge `src/presse/systeme.ts`. */
+const FEUILLES_POLICES: Readonly<Record<Police, readonly string[]>> = {
+  archivo: ["@fontsource-variable/archivo/wdth.css"],
+  bodoni: ["@fontsource-variable/bodoni-moda/index.css"],
+  cormorant: [400, 500, 700].map((g) => `@fontsource/cormorant-garamond/${g}.css`),
+  plex: [400, 500, 600].map((g) => `@fontsource/ibm-plex-mono/${g}.css`),
+};
+
+/**
+ * Les polices d'une boutique, prêtes à joindre : une feuille `polices/polices.css` et ses fichiers WOFF2. Latin et latin
+ * étendu seulement ; la feuille garde les `unicode-range`, le navigateur ne charge donc que ce que le texte emploie.
+ */
+export function policesAutonomes(jetons: Jetons): { feuilles: Record<string, string>; joints: Record<string, string> } {
+  const joints: Record<string, string> = {};
+  const regles: string[] = [];
+  for (const police of policesDe(jetons)) {
+    for (const feuille of FEUILLES_POLICES[police]) {
+      const source = path.join(RACINE_DEPOT, "node_modules", feuille);
+      for (const [regle] of fs.readFileSync(source, "utf8").matchAll(/@font-face\s*\{[^}]*\}/g)) {
+        const url = /url\((\.\/files\/[^)]+\.woff2)\)/.exec(regle)?.[1];
+        if (!url || !/-latin(?:-ext)?-/.test(url)) continue;
+        const nom = path.basename(url);
+        joints[`polices/${nom}`] = path.resolve(path.dirname(source), url);
+        regles.push(regle.replace(/src:[^;]+;/, `src: url("${nom}") format("woff2");`));
+      }
+    }
+    if (!regles.length) throw new Error(`Police introuvable dans node_modules : ${POLICES[police].nom} (npm install)`);
+  }
+  return { feuilles: { "polices/polices.css": `${regles.join("\n")}\n` }, joints };
+}
+
+let scriptCompile: Promise<NonNullable<OptionsSite["script"]>> | undefined;
+
+/**
+ * Compile le script des pages exportées (`src/vitrine/site-client.ts`) avec Vite : un fichier d'entrée stable et des
+ * morceaux chargés à la demande (matières, loupe). Une seule compilation par processus ; à passer à `script`.
+ */
+export function compilerScriptBoutique(): Promise<NonNullable<OptionsSite["script"]>> {
+  scriptCompile ??= (async () => {
+    const { build } = await import("vite");
+    const resultat = await build({
+      root: RACINE_DEPOT,
+      base: "./",
+      configFile: false,
+      publicDir: false,
+      logLevel: "silent",
+      build: {
+        write: false,
+        target: "es2022",
+        modulePreload: { polyfill: false },
+        rollupOptions: {
+          input: path.join(DOSSIER_VITRINE, "site-client.ts"),
+          output: { entryFileNames: "scripts/boutique.js", chunkFileNames: "scripts/[name]-[hash].js", assetFileNames: "scripts/[name]-[hash][extname]" },
+        },
+      },
+    });
+    const sortie = Array.isArray(resultat) ? resultat[0]! : resultat;
+    if (!("output" in sortie)) throw new Error("Compilation du script de boutique interrompue.");
+    const fichiers: Record<string, string> = {};
+    for (const f of sortie.output) {
+      const contenu = f.type === "chunk" ? f.code : f.source;
+      if (typeof contenu !== "string") throw new Error(`Le script de boutique embarque un fichier binaire : ${f.fileName}`);
+      fichiers[f.fileName] = contenu;
+    }
+    return { entree: "scripts/boutique.js", fichiers };
+  })();
+  return scriptCompile;
+}
+
+/** Rend un `DocumentVitrine` en multipage, médias et polices compris, puis l'écrit de manière atomique sur disque. */
 export function construireSiteVitrine(
   doc: DocumentVitrine,
   dossierCible: string,
   options: OptionsSite & OptionsEcritureSite,
 ): { site: SiteRendu; ecriture: ResultatEcritureSite } {
   const cssExtra = options.cssExtra ?? lireCssVitrineAutonome();
-  const site = rendreSite(doc, { ...options, cssExtra });
-  const ecriture = ecrireSiteAtomique(site, dossierCible, options);
+  const polices = policesAutonomes(doc.jetons);
+  const site = rendreSite(doc, { ...options, cssExtra, feuilles: { ...polices.feuilles, ...options.feuilles } });
+  const ecriture = ecrireSiteAtomique(site, dossierCible, { ...options, joints: { ...polices.joints, ...options.joints } });
   return { site, ecriture };
 }
 
@@ -177,6 +400,12 @@ const TYPES_MIME: Readonly<Record<string, string>> = {
   ".webp": "image/webp",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".woff2": "font/woff2",
 };
 
 /**

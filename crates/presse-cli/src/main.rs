@@ -11,6 +11,7 @@
 //! - `presse-cli mcp` : démarre le serveur MCP natif (JSON-RPC 2.0 sur stdio).
 
 mod mcp;
+mod ressources;
 mod site;
 mod valider;
 

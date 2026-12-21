@@ -46,6 +46,9 @@
 .vm-associes { margin-top: clamp(28px,6vw,80px); }
 .vm-associes h2 { margin-bottom: 20px; }
 .vm-achat-collant { position: sticky; z-index: 5; bottom: max(12px,env(safe-area-inset-bottom)); width: fit-content; max-width: 100%; margin: 24px auto 0; padding: 8px 10px 8px 18px; border: 1px solid var(--v-filet); border-radius: var(--v-rayon-petit); background: color-mix(in srgb,var(--v-papier) 92%,transparent); backdrop-filter: blur(12px); color: var(--v-encre); box-shadow: 0 8px 28px #0002; display: flex; align-items: center; gap: 18px; }
+.vm-achat-collant[data-vm-masquee] { visibility: hidden; opacity: 0; pointer-events: none; }
+.v-copie-volante { position: fixed; z-index: 60; overflow: hidden; pointer-events: none; border-radius: var(--v-rayon-petit, 4px); will-change: left, top, width, height; }
+.v-copie-volante > img { display: block; max-width: none; pointer-events: none; user-select: none; }
 .vm-achat-collant > div { display: grid; min-width: 0; }
 /* Barre compacte : un nom trop long se termine en « … » (il est entier dans le titre), le bouton garde sa place. */
 .vm-achat-collant strong { font-size: var(--v-t-0); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

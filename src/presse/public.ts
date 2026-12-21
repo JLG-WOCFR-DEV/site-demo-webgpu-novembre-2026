@@ -25,6 +25,14 @@ export {
 } from "../vitrine/site.ts";
 
 export {
+  estLocale,
+  inscrireRessources,
+  ressourcesPage,
+  type AdresseSite,
+  type RessourcesPage,
+} from "../vitrine/ressources.ts";
+
+export {
   rendreSiteCreateur,
   type OptionsSiteCreateur,
 } from "../createur/site.ts";

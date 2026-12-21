@@ -55,7 +55,7 @@ Diagnostic
   installer-skill [--cible <dossier>]
                                     copie .claude/skills/presse-page/ dans <dossier> (défaut : le dossier courant)
                                     et y écrit (ou complète) un .mcp.json qui déclare le serveur MCP presse
-  construire <projet> --sortie <dossier> [--origine <url>] [--base <chemin>] [--sans-rust]
+  construire <projet> --sortie <dossier> [--origine <url>] [--base <chemin>] [--sans-rust] [--sans-script]
                                     génère un site multipage statique (HTML, manifeste.json, sitemap.xml, 404.html)
                                     et le vérifie avec presse-cli (<projet> : maison, maison-fixture, district,
                                     tribus, atelier, forma, chromatic, abysses, orbital, memoire, ou JSON vitrine)
@@ -66,7 +66,7 @@ Codes de sortie : 0 succès · 1 constat (erreurs, dépassement avec --strict, a
 · 3 introuvable (page, build) · 4 erreur interne`;
 
 const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie", "--visites", "--canal", "--delai", "--sortie", "--origine", "--base"]);
-const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--sans-rust", "--forcer", "--aide", "-h", "--navigateur", "--defiler", "--fenetre"]);
+const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--sans-rust", "--sans-script", "--forcer", "--aide", "-h", "--navigateur", "--defiler", "--fenetre"]);
 
 /** Les arguments : positionnels, drapeaux, options à valeur (`--x v` ou `--x=v`), `--option` répétable. */
 function lireArgs(argv) {
@@ -310,12 +310,13 @@ async function main() {
         return 0;
       }
       const { fixtureMaison } = await import("../../src/vitrine/site.ts");
-      const { construireSiteVitrine } = await import("../../src/vitrine/site-disque.ts");
+      const { compilerScriptBoutique, construireSiteVitrine } = await import("../../src/vitrine/site-disque.ts");
       const { prereglage } = await import("../../src/vitrine/prereglages.ts");
       const { documentDe, migrer } = await import("../../src/vitrine/modele.ts");
 
       let doc;
       let collections;
+      let racinesMedias;
       if (projet === "maison-fixture") {
         const fx = fixtureMaison();
         doc = fx.document;
@@ -328,6 +329,8 @@ async function main() {
           const abs = path.resolve(projet);
           if (!fs.existsSync(abs)) throw new coeur.ErreurPresse("absent", `projet introuvable : ${projet}`);
           const brut = JSON.parse(fs.readFileSync(abs, "utf8"));
+          // Les images d'un projet se trouvent à côté de lui, sinon dans la photothèque du dépôt.
+          racinesMedias = [path.dirname(abs), path.join(racine, "public")];
           doc = migrer(brut).doc;
         }
       }
@@ -337,6 +340,8 @@ async function main() {
         base,
         collections,
         verifierRust,
+        script: drap.has("--sans-script") ? undefined : await compilerScriptBoutique(),
+        ...(racinesMedias ? { racinesMedias } : {}),
       });
       afficher(
         {

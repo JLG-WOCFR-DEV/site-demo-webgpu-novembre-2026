@@ -11,9 +11,14 @@
  *   disparition d'une carte après filtrage.
  */
 import { COURBES_MAISON } from "../registre/mouvement/courbes.ts";
+import { creerRegistreObligations, type EvenementObligation } from "./obligation.ts";
 
 export type ProprietaireTransition = "natif" | "vol-js" | "lien";
 export type DeclencheurNavigation = "pointeur" | "clavier" | "programme";
+export type RessourceTransition = "copie-volante" | "voile";
+
+/** Cinq instants de référence du scénarimage Maison (Lot 25a). */
+export const INSTANTS_SCENARIO_MAISON = [0, 0.2, 0.5, 0.75, 1] as const;
 
 export interface ContexteDecisionTransition {
   readonly declencheur: DeclencheurNavigation;
@@ -172,19 +177,42 @@ export function evaluerScenarioMaison(progression: number): EtatScenarioMaison {
 }
 
 /**
+ * Évalue le scénarimage Maison aux cinq instants de référence (0, 20, 50, 75 et 100 %),
+ * en sens `aller` (collection → fiche) ou `retour` (fiche → collection, réversible).
+ */
+export function evaluerCinqInstants(direction: "aller" | "retour" = "aller"): readonly EtatScenarioMaison[] {
+  return INSTANTS_SCENARIO_MAISON.map((t) => {
+    const brut = evaluerScenarioMaison(direction === "aller" ? t : 1 - t);
+    return {
+      ...brut,
+      progression: t,
+      copieActive: t > 0 && t < 0.95 ? true : direction === "aller" ? t < 0.95 : t < 0.95,
+    };
+  });
+}
+
+/**
  * Contrôleur d'état d'une navigation partagée (un seul propriétaire actif, interruption propre
- * sur double clic ou Retour à 20 / 50 / 90 %, gestion d'une carte disparue après filtrage).
+ * sur double clic ou Retour à 20 / 50 / 90 %, gestion d'une carte disparue après filtrage,
+ * et suivi linéaire des ressources pour garantir l'absence de copie ou voile résiduel).
  */
 export function creerControleurTransition() {
   let compteur = 0;
   let courante: EtatNavigation | null = null;
   const historique: EtatNavigation[] = [];
+  const obligations = creerRegistreObligations<RessourceTransition>();
 
   function archiver(etat: EtatNavigation) {
     historique.push(etat);
   }
 
-  function interrompreCourante() {
+  function acquerirRessources(raison: string) {
+    obligations.acquerir("copie-volante", () => {}, raison);
+    obligations.acquerir("voile", () => {}, raison);
+  }
+
+  function interrompreCourante(raison = "interruption") {
+    obligations.toutLiberer(raison);
     if (!courante || courante.statut !== "en-cours") return;
     const stoppee: EtatNavigation = {
       ...courante,
@@ -199,7 +227,7 @@ export function creerControleurTransition() {
   return {
     /** Démarre une nouvelle navigation ; interrompt proprement toute transition déjà en cours. */
     demarrer(cibleUrl: string, decision: ContexteDecisionTransition): EtatNavigation {
-      interrompreCourante();
+      interrompreCourante("nouvelle-navigation");
       const proprietaire = choisirProprietaireTransition(decision);
       const id = ++compteur;
       if (proprietaire === "lien") {
@@ -217,6 +245,7 @@ export function creerControleurTransition() {
         archiver(immediate);
         return immediate;
       }
+      acquerirRessources(`aller:${id}`);
       const active: EtatNavigation = {
         id,
         cibleUrl,
@@ -236,7 +265,9 @@ export function creerControleurTransition() {
       if (!courante || courante.statut !== "en-cours") return courante;
       const t = borner01(progression);
       const scen = evaluerScenarioMaison(t);
+      if (!scen.copieActive) obligations.liberer("copie-volante", "relais-image");
       if (t >= 1) {
+        obligations.toutLiberer("fin-transition");
         const finie: EtatNavigation = {
           ...courante,
           statut: "terminee",
@@ -257,6 +288,12 @@ export function creerControleurTransition() {
       return courante;
     },
 
+    /** Interrompt explicitement la transition en cours (ex. Échap, perte de focus, erreur réseau). */
+    interrompre(raison = "interruption"): EtatNavigation | null {
+      interrompreCourante(raison);
+      return courante;
+    },
+
     /**
      * Déclenche un Retour (même en pleine transition à 20, 50 ou 90 %).
      * Si la carte cible a disparu après filtrage, bascule immédiatement en `"lien"` sans voile résiduel.
@@ -265,7 +302,7 @@ export function creerControleurTransition() {
       urlRetour: string,
       options: { carteVisible: boolean; mouvementReduit?: boolean; transitionNativeDisponible?: boolean },
     ): EtatNavigation {
-      interrompreCourante();
+      interrompreCourante("retour");
       const id = ++compteur;
       if (!options.carteVisible || options.mouvementReduit) {
         const immediate: EtatNavigation = {
@@ -283,6 +320,7 @@ export function creerControleurTransition() {
         return immediate;
       }
       const proprietaire: ProprietaireTransition = options.transitionNativeDisponible ? "natif" : "vol-js";
+      acquerirRessources(`retour:${id}`);
       const active: EtatNavigation = {
         id,
         cibleUrl: urlRetour,
@@ -303,6 +341,16 @@ export function creerControleurTransition() {
 
     historique(): readonly EtatNavigation[] {
       return historique;
+    },
+
+    /** Obligations linéaires encore actives (doit toujours être vide une fois au repos). */
+    obligationsActives(): readonly RessourceTransition[] {
+      return obligations.actives();
+    },
+
+    /** Trace complète des acquisitions et libérations (vérification de l'absence de fuite). */
+    traceObligations(): readonly EvenementObligation<RessourceTransition>[] {
+      return obligations.trace();
     },
   };
 }

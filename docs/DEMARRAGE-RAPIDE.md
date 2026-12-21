@@ -13,11 +13,19 @@ npm install
 
 ## 2. Produire un premier site multipage statique
 
-La CLI `presse construire` génère les pages HTML, le manifeste, le sitemap et la page 404.
-Sur `1db4594`, l'export Maison de démonstration omet les médias locaux et le script d'interaction.
-Utiliser un dossier de sortie neuf et dédié, car la commande peut remplacer son contenu.
-Le SDK fonctionne en JavaScript côté serveur. Les déclarations TypeScript de l'archive 0.1.0 renvoient à des sources absentes.
-Voir les [contrôles et corrections prévus aux lots 23 et 24](ROADMAP-WEB.md#suite).
+La commande `presse construire` écrit un dossier complet, à copier tel quel chez un hébergeur de fichiers statiques :
+les pages HTML, leurs images, leurs polices, le manifeste, le sitemap et la page 404.
+
+- **Boutiques** : le script des commandes est inclus (tailles, couleurs, panier simulé, recherche, filtres, zoom).
+  Sans JavaScript, les pages se lisent et ne montrent aucune commande sans effet. `--sans-script` l'omet.
+- **Sites du Créateur** : le HTML et les images. Les effets ne sont pas encore dans l'export.
+- **Dossier de sortie** : neuf, vide, ou un export précédent de Presse, qui est alors remplacé. Tout autre dossier est
+  refusé, sans y toucher.
+- **Image manquante** : l'export s'arrête et nomme la page et le fichier. Les images d'un projet JSON se cherchent
+  à côté du JSON, puis dans `public/`.
+- **`--origine` et `--base`** : l'adresse publique et le sous-dossier du site. La page 404 dépend de la base.
+
+Sous Git Bash, `--base /maison/` est réécrit en chemin Windows et refusé : lancer la commande depuis PowerShell.
 
 ```powershell
 # Générer la boutique Maison de démonstration sous un préfixe /maison/
@@ -77,7 +85,8 @@ const site = rendreSite(document, { origine: "https://exemple.test", base: "/", 
 
 ## 4. Capacités et replis visés
 
-Cette matrice décrit les objectifs du parcours interactif. Les vérifier sur le dossier exporté avant toute diffusion.
+Cette matrice décrit les objectifs du parcours interactif. `npm run essai:multipage` en vérifie les replis dans Chrome.
+Un lecteur d'écran et un appareil tactile réels restent à essayer avant une diffusion.
 
 | Capacité | Avec WebGPU | Sans WebGPU | Sans JavaScript | Mouvement réduit (`prefers-reduced-motion`) |
 |---|---|---|---|---|

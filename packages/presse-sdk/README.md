@@ -9,6 +9,11 @@ Paquet ESM autonome (Lot 22a) compilé depuis `src/presse/public.ts`, utilisable
 - `@presse-webgpu/core/scene` : uniquement le graphe de scène et le cache de ressources compatibles (`planifierScene`, `creerCacheRessources`).
 - `@presse-webgpu/core/typo` : uniquement l'échelle typographique éditoriale responsive (`COMPOSITIONS_TYPO`, `cssEchelleTypo`, `clampRole`).
 
+Les déclarations TypeScript sont dans l'archive, sans dépendance externe. Elles passent en mode strict, `NodeNext` ou
+`bundler`, sans `skipLibCheck`. L'entrée `/signal` seule ajoute 3,8 ko à une application.
+
+Pour savoir ce qu'un site charge avant de l'écrire : `ressourcesPage`, `inscrireRessources` et `estLocale`.
+
 ## Construction et vérification locale
 
 Depuis la racine du dépôt Presse-WebGPU :

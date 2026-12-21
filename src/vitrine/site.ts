@@ -11,11 +11,15 @@
  */
 import { cheminPhoto, collection, prixCatalogue, PRODUITS, sansAccents, type Devise, type ProduitVitrine } from "./donnees.ts";
 import { e, remettreUid } from "./html.ts";
-import { cssJetons } from "./jetons.ts";
+import { variables } from "../presse/variations.ts";
+import { cssJetons, systemeDe } from "./jetons.ts";
 import { htmlCollection, htmlFiche, selectionCollection } from "./marchand-collection.ts";
 import { documentDe } from "./modele.ts";
 import { prereglage } from "./prereglages.ts";
 import { contexte, groupes, htmlPage, htmlSection } from "./rendu.ts";
+import { inscrireRessources } from "./ressources.ts";
+import type { DonneesBoutique } from "./hydratation.ts";
+import { CSS_SANS_SCRIPT } from "./sans-script.ts";
 import type { Contexte, DocumentVitrine } from "./types.ts";
 
 export type TypePagePubliee = "accueil" | "collection" | "produit";
@@ -37,6 +41,7 @@ export interface PagePubliee {
   titre: string;
   description: string;
   canonique: string;
+  /** Ce que la page charge : fichiers du site (chemins depuis sa racine) puis adresses distantes. La première sert au partage. */
   ressources: string[];
   produit?: OffreProduitPubliee;
 }
@@ -70,6 +75,13 @@ export interface OptionsSite {
   anciensSlugs?: Readonly<Record<string, string>>;
   /** Feuille CSS supplémentaire (inline) pour le rendu autonome des pages. */
   cssExtra?: string;
+  /** Feuilles CSS du site (chemins depuis sa racine), liées par chaque page : le contenu est à joindre au dossier. */
+  feuilles?: Readonly<Record<string, string>>;
+  /**
+   * Le script compilé qui active les commandes (`src/vitrine/site-client.ts`) : ses fichiers, et celui que les pages
+   * chargent. Sans lui, les pages se lisent et se parcourent, et ne montrent aucune commande sans effet.
+   */
+  script?: { entree: string; fichiers: Readonly<Record<string, string>> };
 }
 
 export interface SiteRendu {
@@ -87,6 +99,7 @@ const NOMS_RESERVES = new Set([
 /** Normalise une base de déploiement : commence et finit par `/`, jamais de `//`. */
 export function normaliserBase(brut = "/"): string {
   const propre = brut.trim().replace(/^\/+|\/+$/g, "");
+  if (/[\s:\\?#]/.test(propre)) throw new Error(`Base de déploiement invalide : « ${brut} » (attendu un chemin d'URL, ex. « /maison/ »)`);
   return propre ? `/${propre}/` : "/";
 }
 
@@ -205,7 +218,7 @@ export function planifierSite(doc: DocumentVitrine, options: OptionsSite): Manif
     const chemin = `collections/${slug}/`;
     const fichier = `${chemin}index.html`;
     const pieces = selectionCollection(ps, colId);
-    const ressources = [...new Set(pieces.map((p) => p.photoUrl ?? cheminPhoto(p.photo, 600)))];
+    const ressources = [...new Set(pieces.map((p) => p.photoUrl ?? cheminPhoto(p.photo, p.photo.petit)))];
     pages.push({
       type: "collection",
       id: colId,
@@ -229,7 +242,7 @@ export function planifierSite(doc: DocumentVitrine, options: OptionsSite): Manif
       throw new Error(`collision de chemin sur ${fichier}`);
     }
     cheminsPris.add(fichier.toLowerCase());
-    const imagePrincipale = p.photoUrl ?? cheminPhoto(p.photo, 1000);
+    const imagePrincipale = p.photoUrl ?? cheminPhoto(p.photo, p.photo.grand);
     const ressources = [imagePrincipale];
     for (const v of p.variantes ?? []) {
       if (v.photoUrl && !ressources.includes(v.photoUrl)) ressources.push(v.photoUrl);
@@ -282,6 +295,19 @@ function jsonLdProduit(page: PagePubliee, p: ProduitVitrine, origine: string, ba
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 }
 
+const FICHIER_DONNEES = "scripts/donnees.js";
+
+/** Le module des données que lit le script des pages. Le plan n'y est pas : ses sections masquées ne se publient pas. */
+function moduleDonnees(doc: DocumentVitrine, manifeste: ManifestePublication): string {
+  const routes: Record<string, string> = {};
+  for (const p of manifeste.pages) {
+    if (p.type === "produit") routes[`fiche-${p.id}`] = p.chemin;
+    if (p.type === "collection") routes[`collection-${p.id}`] = p.chemin;
+  }
+  const donnees: DonneesBoutique = { marque: doc.plan.marque, jetons: doc.jetons, catalogue: doc.catalogue, routes };
+  return `export default ${JSON.stringify(donnees)};\n`;
+}
+
 function enveloppeHtml(
   page: PagePubliee,
   corps: string,
@@ -289,16 +315,23 @@ function enveloppeHtml(
   manifeste: ManifestePublication,
   extraHead = "",
   avecCanonique = true,
-  cssExtra = "",
+  options: Pick<OptionsSite, "cssExtra" | "feuilles" | "script"> = {},
 ): string {
   const css = cssJetons(doc.jetons, ".vitrine");
   const ogImage = page.ressources[0]
     ? `\n<meta property="og:image" content="${e(new URL(page.ressources[0], `${manifeste.origine}${manifeste.base}`).href)}">`
     : "";
   const ligneCanonique = avecCanonique ? `\n<link rel="canonical" href="${e(page.canonique)}">` : "";
-  const blocCssExtra = cssExtra ? `\n${cssExtra}` : "";
+  const blocCssExtra = options.cssExtra ? `\n${options.cssExtra}` : "";
+  // La 404 répond à n'importe quelle adresse, à n'importe quelle profondeur : ses feuilles partent de la base.
+  const racine = avecCanonique ? prefixeVersRacine(page.fichier) : manifeste.base;
+  const liensFeuilles = Object.keys(options.feuilles ?? {}).map((f) => `\n<link rel="stylesheet" href="${e(racine + f)}">`).join("");
+  // Les données se préchargent : le script les importe dès qu'il s'exécute.
+  const scripts = options.script
+    ? `<link rel="modulepreload" href="${e(racine + FICHIER_DONNEES)}">\n<script type="module" src="${e(racine + options.script.entree)}" onerror="document.documentElement.dataset.vInerte=''"></script>\n`
+    : "";
   return `<!doctype html>
-<html lang="${e(manifeste.langue)}">
+<html lang="${e(manifeste.langue)}"${options.script ? "" : " data-v-inerte"}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -307,12 +340,17 @@ function enveloppeHtml(
 <meta property="og:type" content="${page.type === "produit" ? "product" : "website"}">
 <meta property="og:title" content="${e(page.titre)}">
 <meta property="og:description" content="${e(page.description)}">
-<meta property="og:url" content="${e(page.canonique)}">${ogImage}
+<meta property="og:url" content="${e(page.canonique)}">${ogImage}${liensFeuilles}
 <style>
 ${css}
+/* La hauteur de l'en-tête avant que le script ne la mesure : le hero posé dessous ne bouge pas au montage. */
+.vitrine { --v-entete-hauteur: 77px; }
+@media (max-width: 1023px) { .vitrine { --v-entete-hauteur: 61px; } }
+html, body { margin: 0; background: ${variables(systemeDe(doc.jetons).systeme)["--presse-papier"]}; }
 .v-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }${blocCssExtra}
+${CSS_SANS_SCRIPT}
 </style>
-${extraHead}</head>
+${scripts}${extraHead}</head>
 <body>
 <div class="vitrine" data-v-bouton="${e(doc.jetons.bouton)}" data-v-page="${e(page.type)}" data-v-id="${e(page.id)}">
 ${corps}
@@ -332,7 +370,10 @@ function construireContextePage(
   const routesCollection = new Map(manifeste.pages.filter((p) => p.type === "collection").map((p) => [p.id, p.chemin]));
   const premiereCollection = manifeste.pages.find((p) => p.type === "collection")?.chemin ?? "";
   const baseRessources = prefixeVersRacine(page.fichier);
-  return contexte(doc.plan, {
+  // Hors de l'accueil, pas de hero sous l'en-tête : il ne doit être ni transparent, ni posé sur le contenu.
+  const { haut, bas } = groupes(doc.plan);
+  const plan = page.type === "accueil" ? doc.plan : { ...doc.plan, sections: [...haut, ...bas] };
+  return contexte(plan, {
     devise: options.devise ?? "EUR",
     base: baseRessources,
     catalogue: doc.catalogue,
@@ -355,7 +396,7 @@ function rendreSitemap(manifeste: ManifestePublication): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-function rendre404(doc: DocumentVitrine, manifeste: ManifestePublication): string {
+function rendre404(doc: DocumentVitrine, manifeste: ManifestePublication, options: OptionsSite): string {
   const faussePage: PagePubliee = {
     type: "accueil",
     id: "404",
@@ -366,8 +407,8 @@ function rendre404(doc: DocumentVitrine, manifeste: ManifestePublication): strin
     canonique: `${manifeste.origine}${manifeste.base}`,
     ressources: [],
   };
-  const corps = `<main id="v-contenu" class="v-contenu"><h1>Page introuvable</h1><p>Cette adresse ne correspond à aucune page de ${e(doc.plan.marque)}.</p><p><a href="./">Retour à l'accueil</a></p></main>`;
-  return enveloppeHtml(faussePage, corps, doc, manifeste, `<meta name="robots" content="noindex">\n`, false);
+  const corps = `<main id="v-contenu" class="v-contenu"><div class="v-conteneur vm-page"><h1>Page introuvable</h1><p>Cette adresse ne correspond à aucune page de ${e(doc.plan.marque)}.</p><p><a href="${e(manifeste.base)}">Retour à l'accueil</a></p></div></main>`;
+  return enveloppeHtml(faussePage, corps, doc, manifeste, `<meta name="robots" content="noindex">\n`, false, options);
 }
 
 /**
@@ -392,21 +433,28 @@ export function rendreSite(doc: DocumentVitrine, options: OptionsSite): SiteRend
       const pieces = selectionCollection(ps, page.id);
       const haut = g.haut.map((s) => htmlSection(s, ctx)).join("\n");
       const bas = g.bas.map((s) => htmlSection(s, ctx)).join("\n");
-      corps = `<a class="v-evitement" href="#v-contenu">Aller au contenu</a>\n${haut}\n<main id="v-contenu" class="v-contenu" tabindex="-1">${htmlCollection(ctx, pieces, page.id)}</main>\n${bas}`;
+      corps = `<a class="v-evitement" href="#v-contenu">Aller au contenu</a>\n${haut}\n<main id="v-contenu" class="v-contenu" tabindex="-1"><div class="v-conteneur vm-page">${htmlCollection(ctx, pieces, page.id)}</div></main>\n${bas}`;
     } else {
       remettreUid();
       const p = parId.get(page.id)!;
       const haut = g.haut.map((s) => htmlSection(s, ctx)).join("\n");
       const bas = g.bas.map((s) => htmlSection(s, ctx)).join("\n");
-      corps = `<a class="v-evitement" href="#v-contenu">Aller au contenu</a>\n${haut}\n<main id="v-contenu" class="v-contenu" tabindex="-1">${htmlFiche(ctx, p, ps)}</main>\n${bas}`;
+      corps = `<a class="v-evitement" href="#v-contenu">Aller au contenu</a>\n${haut}\n<main id="v-contenu" class="v-contenu" tabindex="-1"><div class="v-conteneur vm-page">${htmlFiche(ctx, p, ps)}</div></main>\n${bas}`;
       extraHead = `${jsonLdProduit(page, p, manifeste.origine, manifeste.base)}\n`;
     }
-    fichiers[page.fichier] = enveloppeHtml(page, corps, doc, manifeste, extraHead, true, options.cssExtra ?? "");
+    fichiers[page.fichier] = enveloppeHtml(page, corps, doc, manifeste, extraHead, true, options);
   }
+
+  Object.assign(fichiers, options.feuilles);
+  if (options.script) Object.assign(fichiers, options.script.fichiers, { [FICHIER_DONNEES]: moduleDonnees(doc, manifeste) });
+  inscrireRessources(manifeste, fichiers);
+  // Les morceaux que le script charge à la demande ne se lisent pas dans le HTML : chaque page peut en avoir besoin.
+  const morceaux = Object.keys(options.script?.fichiers ?? {});
+  for (const page of manifeste.pages) page.ressources = [...new Set([...page.ressources, ...morceaux])];
 
   fichiers["manifeste.json"] = `${JSON.stringify(manifeste, null, 2)}\n`;
   fichiers["sitemap.xml"] = rendreSitemap(manifeste);
-  fichiers["404.html"] = rendre404(doc, manifeste);
+  fichiers["404.html"] = rendre404(doc, manifeste, options);
 
   return { manifeste, fichiers };
 }

@@ -43,8 +43,8 @@ export function parcoursPanier(
   const ligneMontant = (nom: string, c: number) => `<div><dt>${nom}</dt><dd>${e(montant(c))}</dd></div>`;
   function html(pleinePage: boolean) {
     const etat = magasin.etat();
-    if (etape === "confirmee") return `<section class="vm-commande"><h2 tabindex="-1" data-vm-etape>Commande simulée confirmée</h2><p>${e(confirmation)}</p><p>Aucun paiement ni envoi ne sera effectué.</p><a class="v-btn" href="#collection-tout">Revenir à la collection</a></section>`;
-    if (!etat.lignes.length) { etape = "panier"; return `<p class="v-panier-vide">Votre panier est vide.</p><a class="v-btn" href="#collection-tout">Découvrir la collection</a>`; }
+    if (etape === "confirmee") return `<section class="vm-commande"><h2 tabindex="-1" data-vm-etape>Commande simulée confirmée</h2><p>${e(confirmation)}</p><p>Aucun paiement ni envoi ne sera effectué.</p><a class="v-btn" href="${e(ctx.lienCollection("tout"))}">Revenir à la collection</a></section>`;
+    if (!etat.lignes.length) { etape = "panier"; return `<p class="v-panier-vide">Votre panier est vide.</p><a class="v-btn" href="${e(ctx.lienCollection("tout"))}">Découvrir la collection</a>`; }
     const depassement = etat.lignes.some(l => {
       const p = produits.get(l.id);
       return !p || l.qte > stockVariante(p,l.taille,l.couleur);

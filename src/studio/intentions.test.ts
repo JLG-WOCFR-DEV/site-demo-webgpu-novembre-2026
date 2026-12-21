@@ -5,6 +5,7 @@ import {
   ajusterPiste,
   bilanVerificationEffet,
   chercherParIntention,
+  comparerContextesSequence,
   creerSequenceTroisPistes,
   BUDGETS_SEQUENCE,
   dureeTotaleSequenceMs,
@@ -12,6 +13,7 @@ import {
   INTENTIONS_STUDIO,
   jugerSequence,
   lireSequence,
+  resoudreLectureSequence,
   serialiserSequence,
 } from "./intentions.ts";
 
@@ -93,5 +95,25 @@ describe("studio/intentions — recherche par intention, séquence 3 pistes et v
     assert.ok(bilan.scenariosATester.some((s) => s.includes("clavier")));
     assert.ok(bilan.scenariosATester.some((s) => s.includes("WebGPU")));
     assert.ok(bilan.extraitBacASable.includes("<section"));
+  });
+
+  it("compare la même séquence en contexte vitrine (900 ms) et interface (300 ms), avec accès direct clavier (Lot 25c)", () => {
+    const seq = creerSequenceTroisPistes(); // 500 ms par défaut
+    const cmp = comparerContextesSequence(seq);
+    assert.equal(cmp.dureeTotaleMs, 500);
+    assert.equal(cmp.vitrine.budgetFinMs, 900);
+    assert.equal(cmp.vitrine.dansBudgetFin, true);
+    assert.equal(cmp.interface.budgetFinMs, 300);
+    assert.equal(cmp.interface.dansBudgetFin, false);
+    assert.ok(cmp.interface.avis.some((a) => a.code === "fin"));
+
+    const clavier = resoudreLectureSequence(seq, "clavier");
+    assert.equal(clavier.immediat, true);
+    assert.equal(clavier.dureeEffectiveMs, 0);
+    assert.deepEqual(clavier.etat, { photo: 1, titre: 1, action: 1 });
+
+    const pointeur = resoudreLectureSequence(seq, "pointeur");
+    assert.equal(pointeur.immediat, false);
+    assert.equal(pointeur.dureeEffectiveMs, 500);
   });
 });

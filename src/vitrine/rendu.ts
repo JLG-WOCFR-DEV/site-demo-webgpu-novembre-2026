@@ -10,22 +10,8 @@
 import { definition } from "./bibliotheque.ts";
 import { e, remettreUid } from "./html.ts";
 import type { Contexte, Plan, Section } from "./types.ts";
-import type { Devise } from "./donnees.ts";
 
-/** Le contexte de rendu par défaut (phase 1) : liens produit vers l'aperçu rapide, liens de collection en ancres. */
-export function contexte(plan: Plan, o: Partial<Contexte> = {}): Contexte {
-  return {
-    marque: plan.marque,
-    devise: "EUR" as Devise,
-    base: "",
-    lienProduit: (p) => `#apercu-${p.id}`,
-    lienCollection: (id) => `#collection-${id.replace(":", "-")}`,
-    recents: [],
-    edition: false,
-    plan,
-    ...o,
-  };
-}
+export { contexte } from "./contexte.ts";
 
 export function htmlSection(s: Section, ctx: Contexte): string {
   const d = definition(s.type);

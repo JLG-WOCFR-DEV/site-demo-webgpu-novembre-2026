@@ -21,6 +21,7 @@ import { COLLECTIONS, formaterMontant, IDS_PRODUITS, PAYS, prixCatalogue, prixVa
 import { armerCollection, armerFiche, htmlCollection, htmlFiche, rechercheCatalogue, selectionCollection, stockVariante, type EtatCollection } from "./marchand-collection.ts";
 import { ouvrirAvecVol } from "./marchand-vol.ts";
 import { margeVariante, parcoursPanier } from "./marchand-panier.ts";
+import { armerGesteTiroir } from "./tiroir-geste.ts";
 import { e, img, prix } from "./html.ts";
 import { icone } from "./icones.ts";
 import { formulaireAchat } from "./sections/avant.ts";
@@ -79,12 +80,19 @@ export interface OptionsArmer {
   ouvrirPanier?: (declencheur?: HTMLElement | null) => void;
   /** Remplace l’ouverture de la fiche ou de l’aperçu rapide. */
   ouvrirProduit?: (id: string, declencheur?: HTMLElement | null) => void;
+  /**
+   * Site à plusieurs pages : la vraie adresse d'une route interne (`#fiche-…`, `#collection-…`), ou `null` si la page
+   * l'affiche elle-même (panier, recherche).
+   */
+  adresseDe?: (route: string) => string | null;
 }
 
 export interface Armement {
   magasin: Magasin & { rafraichir(): void };
   armerSection(el: HTMLElement): () => void;
   desarmerSection(id: string): void;
+  /** Arme les formulaires d'achat d'une portion de page hors section (une fiche déjà rendue). */
+  armerAchat(portee: ParentNode, source: string): () => void;
   /** Applique une devise à tous les prix rendus (`data-v-prix`). */
   appliquerDevise(d: Devise): void;
   ouvrirPanier(declencheur?: HTMLElement | null): void;
@@ -626,11 +634,15 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     const burger = el.querySelector<HTMLElement>("[data-v-ouvrir-tiroir]");
     if (tiroir && burger) {
       const p = creerPopup(tiroir, { modal: true, sansPosition: true, declencheur: burger, focusInitial: [".v-tiroir-liste a, .v-tiroir-liste summary"] });
+      const libererGeste = armerGesteTiroir(tiroir, () => p.fermer("programme"));
       burger.addEventListener("click", () => p.ouvrir(burger));
       tiroir.addEventListener("click", (ev) => {
         if ((ev.target as Element).closest("[data-v-fermer], a[href^='#']:not([data-v-ouvrir-favoris])")) p.fermer("programme");
       });
-      n.push(() => p.detruire());
+      n.push(() => {
+        libererGeste();
+        p.detruire();
+      });
     }
     // Recherche à suggestions.
     const panneauR = el.querySelector<HTMLElement>("[data-v-recherche]");
@@ -1117,6 +1129,8 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     else ouvrir();
   }
   function naviguer(hash: string) {
+    const adresse = o.adresseDe?.(hash);
+    if (adresse) return location.assign(adresse);
     if (location.hash !== hash && !ctx.edition) history.pushState(null, "", hash);
     afficherRoute(hash);
   }
@@ -1176,6 +1190,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     magasin,
     armerSection,
     desarmerSection,
+    armerAchat,
     appliquerDevise,
     ouvrirPanier,
     ouvrirApercu,
