@@ -586,6 +586,7 @@ var A = [
 		statut: "stable",
 		module: "src/presse/texture.ts",
 		resume: "Huit surfaces procédurales WebGPU sans image (papier, béton, marbre, bois, lin, cuir, métal brossé, carbone) avec relief et lumière.",
+		exemple: "texture.html",
 		parametres: () => import("./texture-Bax4hs8W.js")
 	}),
 	O({
@@ -1194,6 +1195,21 @@ var A = [
 		text: "Boutons, lettres et badges en chrome liquide, cinq métaux, reflet sur le voisin",
 		groupe: "catalogue",
 		mots: ["chrome"]
+	},
+	{
+		href: "texture.html",
+		name: "Textures",
+		text: "Huit surfaces procédurales WebGPU sans image, lumière partagée et export PNG",
+		groupe: "catalogue",
+		mots: [
+			"papier",
+			"béton",
+			"marbre",
+			"bois",
+			"lin",
+			"cuir",
+			"carbone"
+		]
 	},
 	{
 		href: "verre-optique.html",

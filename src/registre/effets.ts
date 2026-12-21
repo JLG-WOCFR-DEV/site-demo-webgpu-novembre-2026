@@ -280,6 +280,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
     statut: "stable",
     module: "src/presse/texture.ts",
     resume: "Huit surfaces procédurales WebGPU sans image (papier, béton, marbre, bois, lin, cuir, métal brossé, carbone) avec relief et lumière.",
+    exemple: "texture.html",
     parametres: () => import("./parametres/texture.ts"),
   }),
   effet({
