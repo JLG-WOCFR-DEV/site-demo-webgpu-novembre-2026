@@ -1,10 +1,8 @@
 # Presse pour le Web — de la démo au site publié
 
-Revue du 21 décembre 2026. Les lots 23a, 23b, 24, 25, 26 et 27 sont faits : `presse construire` livre une boutique
-autonome avec transition multipage réversible (25a–c), le SDK est autonome et typé (24), le verre HDR et le masque
-partagé sont mesurés sur WebGPU réel (26), et le Studio expose la composition partageable photo + titre et les quatre
-exemples 16–19 (27).
-**Le prochain jalon est la sélection partageable des six sites (lot 28).**
+Revue du 21 décembre 2026. Les lots 23a, 23b, 24, 25, 26, 27 et 28 sont faits : toute la feuille de route Web
+(lots 23 à 28) est livrée et vérifiée localement (vérification locale réussie ; déploiement et accès public restent
+des décisions explicites séparées).
 
 [Ordre de travail et lots 23 à 28](#suite) · [Contrôles locaux](#controles) · [Missions Gemini et Opus](#missions) · [Prise en main](DEMARRAGE-RAPIDE.md)
 
@@ -83,7 +81,7 @@ Les tests de navigation HTML servent de référence pour ajouter les médias, le
 | Fait | 25 · Transition Maison et geste tactile | 23b pour le parcours multipage | Le retour et l'annulation fonctionnent au clavier et au pointeur |
 | Fait | 26 · Coût du verre et partage GPU | Témoin du lot 0, indépendant de 25 | Conserver seulement les optimisations dont le gain est mesuré |
 | Fait | 27 · Studio et scènes isolées | Une première scène de 25 ou 26 | Un réglage partagé reproduit le même état |
-| P2 | 28 · Six sites et sélection publique | 23a, puis 27 pour chaque scène | Chaque lien proposé conduit à une expérience complète |
+| Fait | 28 · Six sites et sélection publique | 23a, puis 27 pour chaque scène | Chaque lien proposé conduit à une expérience complète |
 
 Un seul agent peut suivre le tableau. À deux, Gemini prend Vitrine et les tests de navigation, Opus le SDK puis
 le moteur. Un seul intégrateur régénère les coûts et les fichiers communs. Séparer les répertoires de sortie.
@@ -219,6 +217,14 @@ Livrer ensuite quatre exemples séparés selon les sections 16 à 19, lentille d
 Chaque exemple comporte un réglage significatif, une commande de réinitialisation et un repli démontrable.
 
 ### 28 · Tester les six sites et préparer une sélection partageable
+
+> **Fait.** Générateur pur dans `src/createur/selection-publique.ts` (tests dans `selection-publique.test.ts`) et
+> vérification Chrome sans fenêtre dans `tools/essai-lot28.mjs` : les 6 sites dans l'ordre du lot 21 (`maison`,
+> `forma`, `chromatic`, `abysses`, `orbital`, `memoire`) sont générés et testés (accueil + deuxième page, avec GPU et
+> sans GPU, 0 erreur JS, HTTP 200). Sommaire généré uniquement depuis les routes incluses, contrôle des formats cibles,
+> signalement des substitutions, exclusion des démos inutilisables et plafond 511 fichiers vérifié (version complète et
+> sélection : 76 fichiers au total dont 38 texte + 38 médias, 222 ko HTML/manifeste). Constats consignés séparément :
+> vérification locale réussie, déploiement non effectué, accès public non vérifié.
 
 Suivre l'ordre du lot 21. Pour chaque modèle, fournir une scène distinctive, une deuxième page et une navigation
 testée avec et sans GPU. Mesurer séparément la version complète et toute sélection allégée.
