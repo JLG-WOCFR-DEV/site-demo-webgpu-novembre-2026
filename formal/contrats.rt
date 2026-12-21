@@ -1,0 +1,34 @@
+// Contrats Rattle (.rt) des invariants arithmétiques de disposition mémoire WGSL
+// (miroir formel de src/gpu/disposition.ts).
+
+#[total]
+pub fn taille_vecteur(n: u32, taille_scalaire: u32) -> u32
+    requires { 2 ≤ n }
+    requires { n ≤ 4 }
+    requires { taille_scalaire ≤ 4 }
+    ensures { result ≤ 16 }
+{
+    n * taille_scalaire
+}
+
+#[total]
+pub fn fin_champ(decalage: u32, taille: u32, capacite: u32) -> u32
+    requires { decalage < capacite }
+    requires { taille ≤ 65536 }
+    requires { capacite ≤ 65536 }
+    ensures { decalage ≤ result }
+{
+    decalage + taille
+}
+
+#[total]
+pub fn taille_tableau(nombre: u32, pas: u32) -> u32
+    requires { 0 < nombre }
+    requires { nombre ≤ 1024 }
+    requires { 0 < pas }
+    requires { pas ≤ 256 }
+    ensures { 0 < result }
+    ensures { result ≤ 262144 }
+{
+    nombre * pas
+}

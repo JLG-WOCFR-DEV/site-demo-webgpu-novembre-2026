@@ -8,3 +8,6 @@ description = "Validation statique et réflexion des dispositions mémoire WGSL 
 
 [dependencies]
 naga = { workspace = true }
+
+[dev-dependencies]
+proptest = "1"
