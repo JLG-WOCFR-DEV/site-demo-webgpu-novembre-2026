@@ -39,4 +39,26 @@ function i() {
 function a(e) {
 	return t.add(e), () => t.delete(e);
 }
-export { a as n, i as t };
+function o(e, t, n) {
+	let r = null, i = !1, o = [], s = () => e().then((e) => {
+		if (i) return e.stop?.();
+		r = e, t(e);
+	}).catch((e) => n?.(e)), c = a(() => {
+		r?.stop?.(), r = null;
+		let e = performance.now();
+		for (; o.length && e - o[0] > 6e4;) o.shift();
+		if (i || o.length >= 3) return;
+		o.push(e);
+		let t = () => {
+			if (!i) {
+				if (document.hidden) return void document.addEventListener("visibilitychange", t, { once: !0 });
+				s();
+			}
+		};
+		setTimeout(t, 250);
+	});
+	return s(), { stop() {
+		i = !0, c(), r?.stop?.(), r = null;
+	} };
+}
+export { a as n, o as r, i as t };

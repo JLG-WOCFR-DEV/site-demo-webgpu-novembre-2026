@@ -20,6 +20,11 @@ export interface ModeleSiteReference {
   readonly construire: () => Site;
 }
 
+const image = (nom: string) => {
+  const p = photo(`./plates/${nom}.jpg`)!;
+  return { src: p.src, alt: p.alt };
+};
+
 function construireSiteMulti(o: {
   nom: string;
   description: string;
@@ -30,7 +35,8 @@ function construireSiteMulti(o: {
   titreHero: string;
   accroche: string;
   chapitres: readonly { title: string; slug: string; src: string; kicker: string; body: string }[];
-  blocSpecifique?: ReturnType<typeof makeBlock>;
+  /** La scène centrale, juste sous l'ouverture. */
+  scene: ReturnType<typeof makeBlock>;
 }): Site {
   const page = {
     ...DEFAULT_PAGE,
@@ -58,6 +64,7 @@ function construireSiteMulti(o: {
       kinetic: "",
       stage: "",
     }),
+    o.scene,
     makeBlock(
       "projets",
       { kicker: "Parcours", title: "Pages du site", anchor: "travaux", cols: o.chapitres.length },
@@ -69,7 +76,6 @@ function construireSiteMulti(o: {
         alt: photo(c.src)!.alt,
       })),
     ),
-    ...(o.blocSpecifique ? [o.blocSpecifique] : []),
     makeBlock("pied", { brand: o.nom, legal: `© 2026 ${o.nom} — site de démonstration Presse` }, [
       { label: "Accueil", href: "./index.html" },
       ...o.chapitres.map((c) => ({ label: c.title, href: `./${c.slug}.html` })),
@@ -107,6 +113,13 @@ export const SITES_REFERENCE: readonly ModeleSiteReference[] = [
         surtitre: "Architecture · 2026",
         titreHero: "Forma\nEspaces construits",
         accroche: "Du plan géométral à la grille éditoriale : chaque projet possède sa page et ses coupes.",
+        scene: makeBlock("plan", { kicker: "Pavillon Nord · rez-de-chaussée", title: "Le plan devient la page", largeur: "18,40 m", hauteur: "11,20 m", anchor: "plan" }, [
+          { title: "Séjour", note: "42 m²", piece: "0 0 46 62", porte: "bas 70", ...image("pont"), page: "./pavillon-nord.html" },
+          { title: "Atelier", note: "24 m²", piece: "46 0 30 40", porte: "gauche 60", ...image("steel"), page: "./galerie-minerale.html" },
+          { title: "Serre", note: "14 m²", piece: "76 0 24 62", porte: "bas 40", ...image("flower"), page: "" },
+          { title: "Patio", note: "20 m²", piece: "0 62 58 38", porte: "droite 40", ...image("jardin"), page: "" },
+          { title: "Galerie", note: "31 m²", piece: "58 62 42 38", porte: "haut 25", ...image("glass"), page: "" },
+        ]),
         chapitres: [
           {
             title: "Pavillon Nord",
@@ -140,6 +153,12 @@ export const SITES_REFERENCE: readonly ModeleSiteReference[] = [
         surtitre: "Revue · Numéro 04",
         titreHero: "Chromatic\nÉtudes de teintes",
         accroche: "Deux cahiers visuels sur la lumière colorée, navigables lien par lien sans script.",
+        scene: makeBlock("teintes", { kicker: "Nuancier", title: "Quatre teintes", anchor: "nuancier" }, [
+          { title: "Outremer", text: "Un bleu profond, celui de l'eau sans vent.", ...image("lac"), page: "./cahier-outremer.html", paper: "#14318c", ink: "#f5efe0", spot: "#ffc266" },
+          { title: "Ocre", text: "Le sable à la dernière heure, ombres longues.", ...image("dunes"), page: "./cahier-ocre.html", paper: "#e3a63c", ink: "#24140a", spot: "#7a1a0c" },
+          { title: "Garance", text: "Le rouge des azalées, posé contre la pierre.", ...image("jardin"), page: "", paper: "#9c1f1f", ink: "#fbeee0", spot: "#ffd08a" },
+          { title: "Mousse", text: "Un vert sourd, entre l'herbe et l'ombre.", ...image("cerf"), page: "", paper: "#24452f", ink: "#f1ecd8", spot: "#f2bf6a" },
+        ]),
         chapitres: [
           {
             title: "Cahier Outremer",
@@ -173,6 +192,12 @@ export const SITES_REFERENCE: readonly ModeleSiteReference[] = [
         surtitre: "Expédition · Chapitres",
         titreHero: "Abysses\nSous la surface",
         accroche: "Une descente en paliers lumineux qui reste intégralement lisible comme un récit linéaire.",
+        scene: makeBlock("descente", { title: "La descente", anchor: "descente" }, [
+          { title: "La surface", metres: 0, text: "Le jour entre en biais. Le rouge s'éteint le premier, dès les quinze premiers mètres.", page: "./palier-epipelagique.html" },
+          { title: "Zone crépusculaire", metres: 200, text: "Il reste trop peu de lumière pour les plantes. Au-dessus, la vie se nourrit du soleil ; ici, de ce qui en tombe.", page: "" },
+          { title: "Zone de minuit", metres: 1000, text: "Plus aucun jour. La seule lumière est celle que les êtres vivants fabriquent.", page: "" },
+          { title: "Plaine abyssale", metres: 4000, text: "Une eau à quelques degrés, un fond de vase fine, et une neige lente qui ne cesse jamais.", page: "./fosse-de-granit.html" },
+        ]),
         chapitres: [
           {
             title: "Palier Épipélagique",
@@ -206,7 +231,7 @@ export const SITES_REFERENCE: readonly ModeleSiteReference[] = [
         surtitre: "Objets · Édition",
         titreHero: "Orbital\nFormes tournées",
         accroche: "Chaque pièce associe une vue 3D optionnelle à ses photographies et cotes exactes.",
-        blocSpecifique: makeBlock("objet", { model: "vase-glb", kicker: "Vue 3D", title: "Le vase, sous tous ses angles", body: "Le verre courbe ce qui se trouve derrière lui. Glissez pour le tourner ; ses photographies et ses cotes sont sur sa page." }),
+        scene: makeBlock("objet", { model: "vase-glb", kicker: "Vue 3D", title: "Le vase, sous tous ses angles", body: "Le verre courbe ce qui se trouve derrière lui. Glissez pour le tourner ; ses photographies et ses cotes sont sur sa page." }),
         chapitres: [
           {
             title: "Vase Soufflé",
@@ -239,7 +264,15 @@ export const SITES_REFERENCE: readonly ModeleSiteReference[] = [
         look: "argentique",
         surtitre: "Archives · Fonds",
         titreHero: "Mémoire\nFonds & notices",
-        accroche: "Chaque notice d'archive dispose de son adresse permanente, de ses dates et de ses sources.",
+        accroche: "Un fonds imaginaire, pour l'exemple : chaque notice y a son adresse, sa date et sa cote.",
+        scene: makeBlock("fonds", { kicker: "Le fonds", title: "Carte et notices", graine: 2, anchor: "fonds" }, [
+          { title: "La vallée, vue du belvédère", annee: 1912, cat: "Terre", cote: "A 12", lieu: "72 22", ...image("yosemite"), text: "Tirage de repérage, annoté au dos.", page: "" },
+          { title: "Dunes, relevé d'automne", annee: 1926, cat: "Terre", cote: "A 31", lieu: "86 58", ...image("dunes"), text: "Une planche d'une série de quatre.", page: "" },
+          { title: "Mise en eau du barrage", annee: 1938, cat: "Eau", cote: "B 07", lieu: "46 44", ...image("lac"), text: "Prise depuis la rive est, avant la crue.", page: "" },
+          { title: "L'île et son phare", annee: 1951, cat: "Eau", cote: "B 19", lieu: "18 66", ...image("alcatraz"), text: "Vue du large, retirée en 1970.", page: "" },
+          { title: "Le pavillon de thé", annee: 1968, cat: "Jardin", cote: "C 02", lieu: "34 24", ...image("jardin"), text: "Relevé du jardin et inventaire des plantes.", page: "./notice-1968.html" },
+          { title: "Renoncule, planche 9", annee: 1984, cat: "Jardin", cote: "C 44", lieu: "60 78", ...image("flower"), text: "Herbier, spécimen photographié à plat.", page: "./notice-1984.html" },
+        ]),
         chapitres: [
           {
             title: "Notice 1968 · Jardin",

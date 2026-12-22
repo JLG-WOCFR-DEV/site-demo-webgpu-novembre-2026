@@ -393,6 +393,29 @@ export const EFFETS: readonly Manifeste<any>[] = [
     exemple: "couloir.html",
     parametres: () => import("./parametres/couloir.ts"),
   }),
+  // Quatre scènes racontées par le défilement (plan, teintes, descente, fonds) ; l'eau de la descente est en WebGPU.
+  effet({
+    id: "recit",
+    usages: ["revelation", "collection", "theme"],
+    nom: "Récit",
+    categorie: "page",
+    selecteur: "[data-recit]",
+    attributs: [
+      "data-recit", "data-recit-cadre", "data-recit-grille", "data-recit-piece", "data-recit-teinte", "data-recit-compte",
+      "data-recit-fond", "data-recit-palier", "data-recit-jauge", "data-recit-ancres", "data-recit-carte",
+      "data-recit-lieu", "data-recit-annee", "data-recit-date", "data-recit-actif",
+    ],
+    charger: () => import("../presse/recit.ts"),
+    armer: (m, racine) => m.initRecit(racine),
+    rendu: "DOM + WebGPU",
+    repliWebGPU: "Un dégradé remplace l'eau ; les trois autres scènes n'emploient pas le GPU.",
+    gpu: "léger",
+    statut: "essai",
+    module: "src/presse/recit.ts",
+    resume: "Des scènes au défilement : un plan qui devient une grille, une palette par diapositive, une descente sous l'eau, une carte d'archives.",
+    exemple: "createur.html",
+    parametres: () => import("./parametres/recit.ts"),
+  }),
   // Une matière animée (Paper Shaders, WebGL2) sur un logo ; le rendu se charge à la demande.
   effet({
     id: "logo",

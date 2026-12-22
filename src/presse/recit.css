@@ -1,0 +1,811 @@
+/*
+ * Presse — les récits (src/presse/recit.ts) : plan, teintes, descente, fonds.
+ *
+ * Chaque scène a d'abord sa forme sans script : une grille, une rangée qui défile, des chapitres, une carte et sa liste.
+ * Les classes est-… sont posées par le module.
+ */
+
+/* ───── Plan : les murs deviennent une grille ───── */
+.ps-plan-cadre {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(16px, 2.4vw, 32px);
+  max-width: var(--ps-max);
+  margin-inline: auto;
+  padding-block: clamp(64px, 9vh, 96px) clamp(24px, 4vh, 48px);
+}
+.ps-plan-tete .ps-h2 {
+  margin: 0;
+}
+.ps-plan-grille {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: minmax(220px, auto);
+  gap: clamp(14px, 1.8vw, 26px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ps-plan-grille > li {
+  --recit-e: 1;
+  --recit-photo: 1;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  grid-column: span 3;
+  min-width: 0;
+}
+.ps-plan-grille > li:nth-child(1) {
+  grid-column: span 5;
+  grid-row: span 2;
+}
+.ps-plan-grille > li:nth-child(2),
+.ps-plan-grille > li:nth-child(5) {
+  grid-column: span 4;
+}
+.ps-plan-grille > li:nth-child(4):last-child {
+  grid-column: span 7;
+}
+.ps-plan-mots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) calc(var(--recit-e) * 100%), transparent);
+  line-height: 1.25;
+}
+.ps-plan-mots b {
+  font-family: var(--ps-f-display);
+  font-variation-settings: "wdth" 110;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding-block: 4px;
+}
+.ps-plan-mots a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.ps-plan-note {
+  font: 400 13px/1.3 var(--ps-f-mono);
+  color: var(--ink-soft);
+}
+.ps-plan-photo {
+  margin: 0;
+  min-height: 0;
+  overflow: clip;
+  border-radius: min(var(--ps-radius), 4px);
+  clip-path: inset(calc((1 - var(--recit-photo)) * 100%) 0 0 0);
+}
+.ps-plan-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scale: calc(1.12 - 0.12 * var(--recit-photo));
+}
+.ps-plan-porte,
+.ps-plan-cotes {
+  display: none;
+}
+
+.ps-plan.est-plan {
+  height: 300vh;
+}
+.est-plan .ps-plan-cadre {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+.est-plan .ps-plan-grille {
+  grid-auto-rows: minmax(0, 1fr);
+}
+.est-plan:not(.est-mesure) .ps-plan-grille > li {
+  --trait: calc((1 - var(--recit-e)) * var(--mur) / 2);
+  position: absolute;
+  padding: calc((1 - var(--recit-e)) * (12px + var(--mur) / 2));
+  /* Moitié dehors, moitié dedans : un mur mitoyen n'est pas plus épais qu'une façade. */
+  box-shadow:
+    0 0 0 var(--trait) var(--ink),
+    inset 0 0 0 var(--trait) var(--ink);
+}
+/* Une porte : le mur s'ouvre, le battant décrit son quart de cercle. */
+.est-plan .ps-plan-porte {
+  --porte: clamp(26px, 4vw, 46px);
+  position: absolute;
+  z-index: 1;
+  display: block;
+  width: var(--porte);
+  height: var(--porte);
+  opacity: calc(1 - var(--recit-e) * 5);
+  border: 1px solid var(--ink);
+  border-width: 1px 0 0 1px;
+  border-top-left-radius: 100%;
+  pointer-events: none;
+}
+.est-plan .ps-plan-porte::before {
+  content: "";
+  position: absolute;
+  background: var(--paper);
+}
+.est-plan .ps-plan-porte[data-cote="bas"] {
+  left: var(--a);
+  bottom: calc(var(--mur) / 2);
+}
+.est-plan .ps-plan-porte[data-cote="haut"] {
+  left: var(--a);
+  top: calc(var(--mur) / 2);
+  scale: 1 -1;
+}
+.est-plan .ps-plan-porte:is([data-cote="bas"], [data-cote="haut"])::before {
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(var(--mur) + 1px);
+}
+.est-plan .ps-plan-porte[data-cote="droite"] {
+  top: var(--a);
+  right: calc(var(--mur) / 2);
+}
+.est-plan .ps-plan-porte[data-cote="gauche"] {
+  top: var(--a);
+  left: calc(var(--mur) / 2);
+  scale: -1 1;
+}
+.est-plan .ps-plan-porte:is([data-cote="droite"], [data-cote="gauche"])::before {
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: calc(var(--mur) + 1px);
+}
+/* Les cotes : la longueur en bas, la profondeur à gauche ; elles s'effacent quand le plan se défait. */
+.est-plan .ps-plan-cotes {
+  display: block;
+  position: absolute;
+  inset: auto 0 clamp(24px, 4vh, 48px);
+  height: 0;
+  margin: 0;
+  font: 500 12px/1 var(--ps-f-mono);
+  opacity: calc(1 - (var(--recit-p, 0) - 0.08) * 12);
+  pointer-events: none;
+}
+.est-plan .ps-plan-cotes span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.est-plan .ps-plan-cotes span::before,
+.est-plan .ps-plan-cotes span::after {
+  content: "";
+  flex: 1;
+  height: 9px;
+  background: linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat;
+}
+.est-plan .ps-plan-cotes span::before {
+  border-left: 1px solid var(--ink);
+}
+.est-plan .ps-plan-cotes span::after {
+  border-right: 1px solid var(--ink);
+}
+.est-plan:not(.est-tourne) .ps-plan-cotes span:first-child,
+.est-tourne .ps-plan-cotes span:last-child {
+  left: 28px;
+  right: 0;
+  bottom: 0;
+}
+.est-plan:not(.est-tourne) .ps-plan-cotes span:last-child,
+.est-tourne .ps-plan-cotes span:first-child {
+  left: 12px;
+  bottom: 28px;
+  width: var(--recit-haut, 50vh);
+  transform-origin: 0 50%;
+  rotate: -90deg;
+}
+@media (max-width: 760px) {
+  .ps-plan-grille {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(160px, auto);
+  }
+  .ps-plan-grille > li:nth-child(n) {
+    grid-column: span 1;
+    grid-row: auto;
+  }
+  .ps-plan-grille > li:first-child,
+  .ps-plan-grille > li:nth-child(4):last-child {
+    grid-column: span 2;
+  }
+}
+
+/* ───── Teintes : le rail donne sa palette à la page ───── */
+.ps-sec.ps-teintes {
+  --n: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100svh;
+  padding: clamp(64px, 9vh, 96px) 0 clamp(20px, 4vh, 44px);
+  overflow: clip;
+}
+.ps-teintes-tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 24px;
+  padding: 0 var(--ps-gutter) clamp(16px, 2.6vh, 28px);
+}
+.ps-teintes-tete .ps-h2 {
+  margin: 0;
+}
+.ps-teintes-commandes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 500 13px/1 var(--ps-f-mono);
+  white-space: nowrap;
+}
+.ps-teintes-commandes span {
+  margin-right: 8px;
+}
+.ps-teintes-commandes button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    opacity 150ms ease,
+    scale 120ms ease-out;
+}
+.ps-teintes-commandes button[hidden] {
+  display: none;
+}
+.ps-teintes-commandes button:active {
+  scale: 0.96;
+}
+.ps-teintes-commandes button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ps-teintes-rail:not(.ps-teintes.est-rail *) {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: var(--ps-gutter);
+}
+.ps-teintes-rail > ol {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--ps-gutter);
+  list-style: none;
+}
+/* La dernière teinte peut venir en tête comme les autres. */
+.est-rail .ps-teintes-rail > ol::after {
+  content: "";
+  flex: 0 0 calc(100% - 78vw);
+}
+.ps-teinte {
+  --d: max(calc(var(--rail-p, 0) * var(--n) - var(--i)), calc(var(--i) - var(--rail-p, 0) * var(--n)));
+  --k: min(1, var(--d));
+  position: relative;
+  flex: 0 0 78vw;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 2.1fr);
+  gap: clamp(14px, 2.4vh, 28px) clamp(18px, 2.6vw, 44px);
+  padding-right: clamp(20px, 4vw, 64px);
+  scroll-snap-align: start;
+}
+.ps-teintes:not(.est-rail) .ps-teinte {
+  padding: 24px;
+  background: var(--t-papier);
+  color: var(--t-encre);
+}
+.ps-teinte-photo {
+  grid-area: 1 / 2 / 2 / 3;
+  margin: 0;
+  min-height: 46vh;
+  overflow: clip;
+  border-radius: min(var(--ps-radius), 4px);
+}
+.ps-teinte-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 72vh;
+  object-fit: cover;
+  user-select: none;
+}
+/* Le titre mord sur la photo ; il est grand en tête, plus petit quand sa teinte s'éloigne. */
+.ps-teinte-titre {
+  grid-area: 1 / 1 / 2 / 3;
+  align-self: end;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--ps-f-display);
+  font-variation-settings: "wdth" var(--ps-display-wdth);
+  font-weight: var(--ps-display-wght);
+  font-size: clamp(56px, 13.5vw, 230px);
+  line-height: 0.86;
+  letter-spacing: var(--ps-display-track);
+  color: var(--ink);
+  transform-origin: 0 100%;
+}
+.ps-teintes:not(.est-rail) .ps-teinte-titre {
+  color: inherit;
+}
+.est-rail .ps-teinte-titre {
+  scale: calc(1 - 0.42 * var(--k));
+}
+.ps-teinte-titre a {
+  text-decoration: none;
+}
+.ps-teinte-mots {
+  grid-area: 2 / 1 / 3 / 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 32px;
+}
+.ps-teinte-mots p {
+  margin: 0;
+  max-width: 44ch;
+}
+.ps-nuancier {
+  display: flex;
+  align-items: center;
+  font: 400 13px/1.3 var(--ps-f-mono);
+}
+.ps-nuancier i {
+  width: 22px;
+  height: 22px;
+  margin-right: -6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.ps-nuancier span {
+  margin-left: 16px;
+}
+@media (max-width: 760px) {
+  .ps-teinte {
+    flex-basis: 84vw;
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  }
+  .est-rail .ps-teintes-rail > ol::after {
+    flex-basis: calc(100% - 84vw);
+  }
+  .ps-teinte-photo {
+    grid-area: 1 / 1;
+  }
+  .ps-teinte-titre {
+    grid-area: 2 / 1;
+    margin-top: -0.62em;
+    font-size: 17.5vw;
+  }
+  .ps-teinte-mots {
+    grid-area: 3 / 1;
+  }
+}
+
+/* ───── Descente : des chapitres sur une eau fixe ───── */
+.ps-sec.ps-descente {
+  position: relative;
+  padding: 0;
+  color: #f2eee4;
+  background: linear-gradient(#0d4c69, #06304c 22%, #031627 48%, #03080f 80%, var(--paper));
+}
+.ps-descente.est-gpu {
+  background: none;
+}
+.ps-descente-fond {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  margin-bottom: -100svh;
+}
+.ps-descente-fond canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ps-palier {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  min-height: 100svh;
+  padding: 18vh calc(var(--ps-gutter) + clamp(0px, 6vw, 96px));
+}
+.ps-palier:nth-of-type(even) {
+  padding-left: max(38vw, calc(var(--ps-gutter) + 24px));
+}
+.ps-palier-cote {
+  margin: 0 0 14px;
+  font: 500 14px/1.3 var(--ps-f-mono);
+  color: #9fd4de;
+}
+.ps-palier h2 {
+  margin: 0;
+  max-width: 11ch;
+  font-family: var(--ps-f-display);
+  font-variation-settings: "wdth" var(--ps-display-wdth);
+  font-weight: var(--ps-display-wght);
+  font-size: clamp(44px, 7.6vw, 124px);
+  line-height: 0.94;
+  letter-spacing: var(--ps-display-track);
+  text-wrap: balance;
+}
+.ps-palier-texte {
+  max-width: 38ch;
+  margin: 24px 0 0;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.5;
+}
+.ps-palier-lien {
+  display: inline-block;
+  margin-top: 20px;
+  padding-block: 10px;
+  text-underline-offset: 0.25em;
+}
+.ps-descente-ancres {
+  position: sticky;
+  z-index: 2;
+  top: 50svh;
+  float: right;
+  height: 0;
+  margin-right: clamp(12px, 2vw, 28px);
+  display: grid;
+  align-content: center;
+  justify-items: end;
+}
+.ps-descente-ancres a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font: 400 12px/1.2 var(--ps-f-mono);
+  color: #f2eee4;
+  text-decoration: none;
+  opacity: 0.72;
+}
+.ps-descente-ancres a::after {
+  content: "";
+  width: 14px;
+  height: 1px;
+  background: currentColor;
+  transform-origin: 100% 50%;
+  transition: scale 200ms ease-out;
+}
+.ps-descente-ancres b {
+  font-weight: 500;
+}
+.ps-descente-ancres span {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.ps-descente-ancres a[aria-current] {
+  opacity: 1;
+}
+.ps-descente-ancres a[aria-current]::after {
+  scale: 2 1;
+}
+.ps-descente-ancres a:focus-visible span {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ps-descente-ancres a:hover,
+  .ps-descente-ancres a:hover span {
+    opacity: 1;
+  }
+}
+.ps-descente-jauge {
+  position: sticky;
+  z-index: 2;
+  top: calc(100svh - 48px);
+  height: 0;
+  margin: 0 clamp(12px, 2vw, 28px) 0 0;
+  text-align: right;
+  font: 500 14px/1 var(--ps-f-mono);
+  font-variant-numeric: tabular-nums;
+  color: #9fd4de;
+}
+@media (max-width: 760px) {
+  .ps-palier:nth-of-type(n) {
+    padding-inline: var(--ps-gutter) 88px;
+  }
+  .ps-descente-ancres a {
+    min-height: 44px;
+  }
+  .ps-descente-ancres span,
+  .ps-descente-ancres a:not([aria-current]) b,
+  .ps-descente-jauge {
+    display: none;
+  }
+}
+
+/* ───── Fonds : la carte et la frise suivent la notice lue ───── */
+.ps-sec.ps-fonds {
+  padding-block: clamp(64px, 9vw, 128px);
+}
+.ps-fonds-tete {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 20px 32px;
+  margin-bottom: clamp(20px, 3vw, 40px);
+}
+.ps-fonds-tete .ps-h2 {
+  margin: 0;
+}
+.ps-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ps-filtres label {
+  position: relative;
+  cursor: pointer;
+}
+.ps-filtres input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ps-filtres label span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-bottom: 2px solid transparent;
+  transition: border-color 150ms ease;
+}
+.ps-filtres input:checked + span {
+  border-color: var(--spot);
+}
+.ps-filtres input:focus-visible + span {
+  outline: 2px solid var(--spot);
+  outline-offset: -2px;
+}
+.ps-filtres output {
+  margin-left: 12px;
+  font: 400 13px/1.3 var(--ps-f-mono);
+  color: var(--ink-soft);
+}
+.ps-fonds:not(.est-suivi) .ps-filtres output {
+  display: none;
+}
+.ps-fonds:has(input[value="c0"]:checked) [data-cat]:not([data-cat="c0"]),
+.ps-fonds:has(input[value="c1"]:checked) [data-cat]:not([data-cat="c1"]),
+.ps-fonds:has(input[value="c2"]:checked) [data-cat]:not([data-cat="c2"]),
+.ps-fonds:has(input[value="c3"]:checked) [data-cat]:not([data-cat="c3"]),
+.ps-fonds:has(input[value="c4"]:checked) [data-cat]:not([data-cat="c4"]),
+.ps-fonds:has(input[value="c5"]:checked) [data-cat]:not([data-cat="c5"]) {
+  display: none;
+}
+.ps-fonds-corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 72px);
+}
+.ps-fonds-vue {
+  position: sticky;
+  top: clamp(56px, 9vh, 88px);
+  align-self: start;
+}
+.ps-carte {
+  position: relative;
+  height: min(56svh, 52vw);
+  overflow: clip;
+  border: 1px solid var(--rule);
+}
+/* presse-lint-ignore: duree-longue — la carte se recadre au fil de la lecture : explicatif, pas une réponse d'interface */
+.ps-carte-plan {
+  --recit-zoom: 1;
+  position: absolute;
+  inset: 0;
+  transform: translate(var(--recit-x, 0%), var(--recit-y, 0%)) scale(var(--recit-zoom));
+  transition: transform 520ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+.ps-carte svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 34%, var(--paper));
+  stroke-width: 1;
+}
+.ps-carte path {
+  vector-effect: non-scaling-stroke;
+}
+.ps-carte .est-maitresse {
+  stroke: color-mix(in srgb, var(--ink) 58%, var(--paper));
+  stroke-width: 1.6;
+}
+/* presse-lint-ignore: duree-longue — le repère garde sa taille pendant que la carte se recadre au fil de la lecture : explicatif, pas une réponse d'interface */
+.ps-carte a {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  scale: calc(1 / var(--recit-zoom));
+  font: 500 13px/1 var(--ps-f-mono);
+  color: var(--ink);
+  text-decoration: none;
+  transition: scale 520ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+.ps-carte a > span:last-child {
+  padding: 5px 7px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.ps-carte a[aria-current] {
+  z-index: 1;
+}
+.ps-carte a[aria-current] > span:last-child {
+  background: var(--spot);
+  border-color: var(--spot);
+  color: var(--paper);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ps-carte a:hover > span:last-child {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .ps-carte a[aria-current]:hover > span:last-child {
+    background: var(--spot);
+  }
+}
+.ps-frise {
+  container-type: inline-size;
+  position: relative;
+  height: 58px;
+  margin-inline: 18px;
+  font: 400 12px/1 var(--ps-f-mono);
+  color: var(--ink-soft);
+}
+.ps-frise::before {
+  content: "";
+  position: absolute;
+  inset: 20px 0 auto;
+  height: 1px;
+  background: var(--ink);
+}
+.ps-frise > * {
+  position: absolute;
+  left: calc(var(--recit-t, 0) * 100%);
+  translate: -50% 0;
+}
+.ps-frise span {
+  top: 34px;
+}
+.ps-frise i {
+  top: 14px;
+  width: 1px;
+  height: 13px;
+  background: var(--ink);
+}
+.ps-frise b {
+  display: none;
+}
+/* presse-lint-ignore: duree-longue — la date glisse sur la frise au fil de la lecture : explicatif, pas une réponse d'interface */
+.est-suivi .ps-frise b {
+  display: block;
+  left: 0;
+  translate: calc(var(--recit-t, 0) * 100cqw - 50%) 0;
+  top: 9px;
+  padding: 5px 7px;
+  background: var(--spot);
+  color: var(--paper);
+  font-weight: 500;
+  transition: translate 520ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+.est-suivi .ps-frise b:empty {
+  opacity: 0;
+}
+.ps-notices {
+  display: grid;
+  gap: clamp(56px, 12vh, 128px);
+  padding-bottom: 24vh;
+}
+.ps-notice {
+  scroll-margin-top: 20vh;
+}
+.ps-notice > * {
+  margin: 0;
+}
+.ps-notice-an {
+  font-family: var(--ps-f-display);
+  font-variation-settings: "wdth" var(--ps-display-wdth);
+  font-weight: var(--ps-display-wght);
+  font-size: clamp(64px, 9vw, 148px);
+  line-height: 0.84;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums;
+  transition: color 200ms ease;
+}
+.ps-notice[data-recit-actif] .ps-notice-an {
+  color: var(--spot);
+}
+.ps-notice figure {
+  margin-top: 16px;
+  aspect-ratio: 4 / 3;
+  overflow: clip;
+  border-radius: min(var(--ps-radius), 4px);
+}
+.ps-notice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ps-notice h3 {
+  margin-top: 16px;
+  font: 600 clamp(20px, 1.7vw, 25px) / 1.2 var(--ps-f-text);
+}
+.ps-notice h3 a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.ps-notice-texte {
+  margin-top: 6px;
+  max-width: 46ch;
+}
+.ps-notice-cote {
+  margin-top: 10px;
+  font: 400 13px/1.3 var(--ps-f-mono);
+  color: var(--ink-soft);
+}
+@media (max-width: 860px) {
+  .ps-fonds-corps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ps-fonds-vue {
+    z-index: 2;
+    top: 52px;
+    margin-inline: calc(-1 * var(--ps-gutter));
+    padding: 4px var(--ps-gutter) 0;
+    background: var(--paper);
+  }
+  .ps-carte {
+    height: 30svh;
+  }
+  .ps-frise {
+    height: 50px;
+  }
+  .ps-notice {
+    scroll-margin-top: calc(30svh + 130px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-carte-plan,
+  .ps-carte a,
+  .est-suivi .ps-frise b {
+    transition: none;
+  }
+  .est-rail .ps-teinte-titre {
+    scale: 1;
+  }
+}

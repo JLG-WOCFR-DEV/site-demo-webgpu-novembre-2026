@@ -19,6 +19,7 @@ import "../components/objet/objet.css";
 import { mountComponents, unmountComponents } from "../presse/components.ts";
 import { controleCouloir, initCouloir } from "../presse/couloir.ts";
 import { controleLogo, initLogo } from "../presse/logo.ts";
+import { controleRecit, initRecit } from "../presse/recit.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { applyLook } from "../presse/look.ts";
 import { startSite } from "../presse/site.ts";
@@ -106,10 +107,14 @@ const couloirSrc = new WeakMap<Element, string>();
 const isCouloir = (n: Node): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-couloir");
 /** Ce que le couloir pose à côté de lui (ses commandes) : pas dans la source, on le laisse. */
 const isLive = (n: Node) => n instanceof HTMLElement && n.classList.contains("couloir-commandes");
+/** Un récit (src/presse/recit.ts) mesure et place ses éléments : sa source changée, la section est refaite et réarmée. */
+const recitSrc = new WeakMap<Element, string>();
+const isRecit = (n: Node): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-recit");
 function remember<T extends Node>(n: T): T {
   if (n instanceof Element) {
     for (const c of [n, ...n.querySelectorAll("[data-presse-component]")]) if (isComp(c)) compSrc.set(c, c.outerHTML);
     for (const c of [n, ...n.querySelectorAll("[data-couloir]")]) if (isCouloir(c)) couloirSrc.set(c, c.innerHTML);
+    if (isRecit(n)) recitSrc.set(n, n.outerHTML);
   }
   return n;
 }
@@ -118,6 +123,7 @@ function demonter(el: Element) {
   unmountComponents(el);
   for (const c of [el, ...el.querySelectorAll("[data-couloir]")]) if (isCouloir(c)) controleCouloir(c)?.detruire();
   for (const c of [el, ...el.querySelectorAll("[data-logo]")]) if (isLogo(c)) controleLogo(c)?.detruire();
+  if (isRecit(el)) controleRecit(el)?.detruire();
 }
 /** Un logo (src/presse/logo.ts) pose son canvas dans l'élément : on garde ses enfants, ses attributs changent, il les relit. */
 const isLogo = (n: Node): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-logo");
@@ -175,6 +181,7 @@ function morph(a: Node, b: Node): boolean {
   if (isComp(a)) return compSrc.get(a) === b.outerHTML;
   if (isCouloir(a)) return morphCouloir(a, b);
   if (isLogo(a)) return morphLogo(a, b);
+  if (isRecit(a)) return (!!editing && a.contains(editing)) || recitSrc.get(a) === b.outerHTML;
   // Ce que le moteur et le défilement posent eux-mêmes (style --p / --in, classes d'état) n'est pas dans la source : on le garde.
   const live = (name: string) => name === "contenteditable" || (name === "style" && /--(p|in):/.test(a.getAttribute("style") ?? ""));
   for (const at of [...a.attributes]) if (!b.hasAttribute(at.name) && !live(at.name) && at.name !== "class") a.removeAttribute(at.name);
@@ -316,6 +323,7 @@ function reconcile(s: Site, page = slug) {
   // Les couloirs nouveaux (ou remplacés) : armés ici, le module garde ceux qui le sont déjà.
   if (main.querySelector("[data-couloir]")) initCouloir(main);
   if (main.querySelector("[data-logo]")) void initLogo(main);
+  if (main.querySelector("[data-recit]")) initRecit(main);
   if (first && !started) {
     started = true;
     void startSite();

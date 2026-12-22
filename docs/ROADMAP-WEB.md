@@ -26,8 +26,7 @@ parcours réel ne fonctionnait pas. Le [bilan](#bilan) dit ce qui a été corrig
 mêmes pixels. Une photo affichée n'est plus demandée une seconde fois : chez un hébergeur sans cache ni validateur, les
 photos de l'accueil d'Orbital tombent de 1 916 à 958 ko ; avec `max-age=600`, aucun changement.
 
-**Ouvert.** Le masque partagé (26c) n'a aucun consommateur dans l'application : seuls ses tests l'emploient. Les cinq sites
-du Créateur n'ont pas tous la scène distinctive prévue au lot 21. Les visuels de la conférence sont absents du dépôt.
+**Ouvert.** Le masque partagé (26c) n'a aucun consommateur dans l'application : seuls ses tests l'emploient. Les visuels de la conférence sont absents du dépôt.
 Rien n'a été essayé sur un téléphone, un lecteur d'écran, Metal ou Vulkan. La preuve formelle AnTT n'est pas installée :
 les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas démontrés.
 
@@ -38,7 +37,7 @@ les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas d�
 |---|---|---|---|
 | 1 | 29 · Appareils réels | Boutique et deux sites du Créateur sur un téléphone Android, un iPhone, un lecteur d'écran, le Mac mini et la machine Linux | Chaque parcours est noté avec appareil, version et défaut ; aucun geste bloquant |
 | 2 | 30 · Démarrage léger | Un atlas par graisse de titre au lieu d'un seul de 534 ko ; photos demandées à la taille affichée dans les exports du Créateur (`srcset`) | **Fait**, voir [les mesures](#lot-30) ; contrôlé par `essai:demarrage` |
-| 3 | 31 · Six scènes | Une scène propre à Forma, Chromatic, Abysses et Mémoire, avec son repli | Chaque scène se reconnaît sur une capture et `essai:selection` la contrôle |
+| 3 | 31 · Six scènes | Une scène propre à Forma, Chromatic, Abysses et Mémoire, avec son repli | **Fait**, voir [les scènes](#lot-31) ; contrôlé par `essai:selection` et `essai:demarrage` |
 | 4 | 32 · Masque partagé | Lui donner deux usages réels ou le retirer | Un calcul en moins mesuré, sinon fichier supprimé |
 | 5 | 33 · Mise en ligne | Publier la sélection chez l'hébergeur choisi | Décision explicite ; adresse ouverte depuis un autre réseau |
 
@@ -67,6 +66,30 @@ visites avant et après alternées, RTX 4080). Les cinq accueils à 1280 px sont
   la capture vidéo et le couloir se chargent maintenant à la demande.
 
 Le reste vient surtout de `site.js` (273 ko) et de l'atlas du texte courant (171 ko avec sa table).
+
+<a id="lot-31"></a>
+### 31 · Six scènes
+
+Maison (boutique) et Orbital (vase en 3D) avaient la leur. Les quatre autres sont des blocs du Créateur, réutilisables dans
+n'importe quel site, animés par `src/presse/recit.ts` (attribut `data-recit`) :
+
+| Site | Scène | Sans WebGPU | Sans JavaScript |
+|---|---|---|---|
+| Forma | Un plan coté dont les murs deviennent une grille de photos en défilant | Identique | La grille de photos |
+| Chromatic | Quatre teintes plein écran ; toute la page prend la palette de la teinte vue, puis la rend | Identique | Une rangée qui défile |
+| Abysses | Une descente de 0 à 4 000 m : la lumière baisse, la lampe suit le pointeur, un appui lance une onde | Un dégradé, la profondeur affichée | Les paliers sur le dégradé |
+| Mémoire | Une carte et une frise suivent la notice lue ; un filtre par catégorie | Identique | La carte, la liste et le filtre |
+
+En mouvement réduit, la grille est posée d'emblée, la palette change sans fondu, l'eau est immobile et la carte ne se
+recadre pas.
+
+`essai:selection` traverse chaque scène avec et sans GPU, sans JavaScript, à 360 px et en mouvement réduit ; un défaut
+remis dans chacune des quatre scènes a fait échouer l'essai. `essai:demarrage` les ouvre dans l'aperçu du Créateur et
+dans son ZIP. Les accueils pèsent maintenant 788 à 988 ko à 1280 px, et 1285 ko pour Orbital. Le texte posé sur l'eau
+garde un contraste d'au moins 4,5:1 sur 95 % des pixels, à 1280 et 390 px. L'archive de Mémoire est imaginaire, et la
+page le dit.
+
+Reste à voir sur un vrai téléphone (lot 29).
 
 ## Ce que les lots 23 et 24 ont changé
 
@@ -281,9 +304,9 @@ Chaque exemple comporte un réglage significatif, une commande de réinitialisat
 ### 28 · Tester les six sites et préparer une sélection partageable
 
 > **Partiel.** `presse selection` écrit les six sites et leur sommaire dans un seul dossier (`src/createur/selection-publique.ts`,
-> `selection-disque.ts`) : 354 fichiers sur 511 permis, comptés sur le disque. `npm run essai:selection` parcourt l'accueil
+> `selection-disque.ts`) : 420 fichiers sur 511 permis, comptés sur le disque. `npm run essai:selection` parcourt l'accueil
 > et une deuxième page de chaque site avec GPU, sans GPU, sans JavaScript et à 360 px, soit 52 pages, et compare la photo
-> avec et sans GPU. Manque : les scènes distinctives (lot 31). Déploiement non effectué, accès public non vérifié.
+> avec et sans GPU. Les scènes distinctives sont livrées (lot 31). Déploiement non effectué, accès public non vérifié.
 
 Suivre l'ordre du lot 21. Pour chaque modèle, fournir une scène distinctive, une deuxième page et une navigation
 testée avec et sans GPU. Mesurer séparément la version complète et toute sélection allégée.

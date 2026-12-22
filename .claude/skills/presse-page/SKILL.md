@@ -266,6 +266,11 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | Règle ses verres sans être du verre : sa valeur est le matériau des verres qui n'ont pas la leur, et ses… | `data-verre-groupe` | clair, teinte | DOM | pages-nav (toujours) | experiences.html |
 | Réfraction, flou, biseau, ressort, teinte | `data-verre-refraction`, `data-verre-flou`, `data-verre-biseau`, `data-verre-ressort`, `data-verre-teinte` | — | DOM | à importer : `src/presse/verre.ts` | verre-optique.html |
 | **Couloir** — les panneaux vus en perspective fuyante, comme un mur très long vu de côté — immenses et coupés au premier plan,… | `data-couloir` | — | DOM | pages-nav | couloir.html |
+| **Récit** — une section que le défilement raconte, sans jamais le retenir | `data-recit` | plan, teintes, descente, fonds | DOM + WebGPU | pages-nav | — |
+| Scène plan : ce qui reste à l'écran, la grille, et chaque pièce avec sa place « x y largeur hauteur » en % du plan | `data-recit-cadre`, `data-recit-grille`, `data-recit-piece` | — | DOM | à importer : `src/presse/recit.ts` | — |
+| Scène teintes : la palette « #papier #encre #accent » d'une diapositive du data-rail | `data-recit-teinte`, `data-recit-compte` | — | DOM | à importer : `src/presse/recit.ts` | — |
+| Scène descente : où poser l'eau, la profondeur d'un chapitre en mètres, l'affichage de la profondeur et de la… | `data-recit-fond`, `data-recit-palier`, `data-recit-jauge`, `data-recit-ancres` | — | DOM | à importer : `src/presse/recit.ts` | — |
+| Scène fonds : la carte recadrée, un repère « x y » en % dont le lien mène à sa notice, l'année d'une notice, le… | `data-recit-carte`, `data-recit-lieu`, `data-recit-annee`, `data-recit-date`, `data-recit-actif` | — | DOM | à importer : `src/presse/recit.ts` | — |
 | **Logo** — une matière animée sur un logo | `data-logo` | liquide-metal, gemme-fumee, chaleur, eau, verre-cannele, trame-cmjn, trame-points, tramage… | WebGL2 | pages-nav | logos.html |
 | **Menu roulant à image-tissu** — les liens défilent à la verticale, aimantés sur un titre | `data-rouleau` | — | WebGPU | pages-nav | rouleau.html |
 | Bord de papier déchiré procédural : le papier dépasse sur la voisine, liseré blanc de fibre, ombre portée | `data-dechirure` | haut, bas, gauche, droite | DOM | pages-nav, sauf `data-presse-manuel` | boutique.html |

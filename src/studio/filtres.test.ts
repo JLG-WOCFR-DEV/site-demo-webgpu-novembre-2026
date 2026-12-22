@@ -17,11 +17,11 @@ test("filtres : catégorie, rendu (WebGPU réunit DOM + WebGPU), statut, Studio,
   assert.ok(!ids({ rendu: "DOM" }).includes("typo"));
   assert.ok(!ids({ studio: true }).includes("lightbox"));
   assert.ok(!ids({ studio: true }).includes("systeme"));
-  assert.deepEqual(ids({ usage: "collection" }), ["lightbox", "ruban", "couloir", "folio", "rail"]);
+  assert.deepEqual(ids({ usage: "collection" }), ["lightbox", "ruban", "couloir", "recit", "folio", "rail"]);
   assert.deepEqual(ids({ usage: "titre" }), ids({ q: USAGES.titre }));
   assert.deepEqual(ids({ q: "appliquer une matiere" }), ["metal", "texture", "logo", "verre"]);
   assert.deepEqual(ids({ rendu: "WebGL2" }), ["logo", "verre"]);
-  assert.deepEqual(ids({ usage: "collection", rendu: "repli" }), ["lightbox", "ruban"]);
+  assert.deepEqual(ids({ usage: "collection", rendu: "repli" }), ["lightbox", "ruban", "recit"]);
   assert.ok(ids({ q: "MÉTAL" }).includes("metal"), "Métal trouvé par « MÉTAL » comme par « metal »");
   assert.deepEqual(ids({ q: "chrome liquide" }), ["metal"]);
   assert.ok(ids({ q: "data-couloir-fuite" }).length === 0);

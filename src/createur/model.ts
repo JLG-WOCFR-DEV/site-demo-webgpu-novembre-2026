@@ -12,6 +12,7 @@
 import { CUI_EFFECTS } from "../gpu/cui.ts";
 import { TRANSITIONS } from "../state.ts";
 import { attributsDe, BORNES, lirePilotage, lireReglages, PRESETS_NOMS, type Preset, type Reglages } from "../presse/couloir.ts";
+import { courbesDeNiveau } from "./relief.ts";
 import { attributsHtml, estMatiere, ICONES, lirePaires, MATIERES, MATIERES_NOMS, valeursDe, type ConfigLogo, type DefReglage, type Matiere } from "../presse/logo.ts";
 
 export type Value = string | number | boolean;
@@ -1225,6 +1226,307 @@ def({
     ${str(p.legal) ? `<p class="ps-foot-legal"${ed(ctx, "legal")}>${esc(p.legal)}</p>` : ""}
   </div>
 </footer>`;
+  },
+});
+
+/* ───── Récits : src/presse/recit.ts, des scènes que le défilement raconte ───── */
+
+const FLECHE = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}" /></svg>`;
+/** Une photo de récit : dessinée par la page, demandée à l'approche, à la taille de sa place. */
+const imgRecit = (it: Item, sizes: string) => {
+  const ph = photo(str(it.src));
+  return `<img src="${esc(it.src)}"${ph ? ` width="${ph.w}" height="${ph.h}"` : ""} sizes="${sizes}" alt="${esc(it.alt)}" loading="lazy" decoding="async" />`;
+};
+/** Un identifiant de page : l'ancre du bloc, sinon son identifiant. */
+const cleBloc = (b: Block) => (str(b.props.anchor) || b.id).replace(/[^\w-]+/g, "-");
+const lienOuTexte = (it: Item, ctx: RenderCtx, i: number) => {
+  const mots = `<span${ed(ctx, "title", i)}>${esc(it.title)}</span>`;
+  return str(it.page) ? `<a href="${esc(href(it.page, ctx))}">${mots}</a>` : mots;
+};
+const PHOTO_CHAMPS: Field[] = [{ key: "src", label: "Photo", type: "image" }, { key: "alt", label: "Texte alternatif", type: "text" }];
+const LIEN_CHAMP: Field = { key: "page", label: "Page", type: "link", hint: "Vide : le titre n'est pas un lien" };
+
+/** Les cinq pièces d'un plan : place « x y l h » en pour cent, mitoyennes. */
+const PIECES: Item[] = [
+  { title: "Séjour", note: "42 m²", piece: "0 0 46 62", porte: "bas 70" },
+  { title: "Atelier", note: "24 m²", piece: "46 0 30 40", porte: "gauche 60" },
+  { title: "Serre", note: "14 m²", piece: "76 0 24 62", porte: "bas 40" },
+  { title: "Patio", note: "20 m²", piece: "0 62 58 38", porte: "droite 40" },
+  { title: "Galerie", note: "31 m²", piece: "58 62 42 38", porte: "haut 25" },
+];
+
+def({
+  type: "plan",
+  label: "Plan qui se compose",
+  group: "Image",
+  glyph: "⌗",
+  desc: "Un plan d'architecte : au défilement, ses murs deviennent une grille de photos",
+  fields: [
+    { key: "kicker", label: "Surtitre", type: "text", group: "Contenu" },
+    { key: "title", label: "Titre", type: "text", group: "Contenu" },
+    { key: "largeur", label: "Cote de largeur", type: "text", group: "Plan" },
+    { key: "hauteur", label: "Cote de profondeur", type: "text", group: "Plan" },
+    { key: "mur", label: "Épaisseur des murs", type: "range", min: 2, max: 16, step: 1, unit: "px", group: "Plan" },
+  ],
+  defaults: { kicker: "Plan", title: "Du plan à la page", largeur: "18,40 m", hauteur: "11,20 m", mur: 9, print: false, space: "aucun" },
+  items: {
+    label: "Pièces",
+    noun: "pièce",
+    min: 4,
+    max: 5,
+    fields: [
+      { key: "title", label: "Nom", type: "text" },
+      { key: "note", label: "Surface", type: "text" },
+      ...PHOTO_CHAMPS,
+      LIEN_CHAMP,
+      { key: "piece", label: "Place dans le plan", type: "text", hint: "x y largeur hauteur, en % du plan" },
+      { key: "porte", label: "Porte", type: "text", hint: "Côté (haut, bas, gauche, droite) et place en %" },
+    ],
+    make: (i) => ({ ...PIECES[i % PIECES.length]!, src: PHOTOS[i % PHOTOS.length]!.src, alt: PHOTOS[i % PHOTOS.length]!.alt, page: "" }),
+  },
+  defaultItems: () => PIECES.map((x, i) => ({ ...x, src: PHOTOS[i]!.src, alt: PHOTOS[i]!.alt, page: "" })),
+  render: (b, ctx) => {
+    const p = b.props;
+    const pieces = (b.items ?? []).map((it, i) => {
+      const porte = /^(haut|bas|gauche|droite)\s+(\d{1,3})$/.exec(str(it.porte).trim());
+      return `<li data-recit-piece="${esc(it.piece)}">
+        <p class="ps-plan-mots"><b>${lienOuTexte(it, ctx, i)}</b> <span class="ps-plan-note"${ed(ctx, "note", i)}>${esc(it.note)}</span></p>
+        <figure class="ps-plan-photo">${imgRecit(it, i ? "(max-width: 760px) 50vw, 30vw" : "(max-width: 760px) 100vw, 42vw")}</figure>${porte ? `\n        <i class="ps-plan-porte" data-cote="${porte[1]}" style="--a: ${Math.min(85, Math.max(5, Number(porte[2])))}%"></i>` : ""}
+      </li>`;
+    });
+    return `${open(b, ctx, "ps-plan", ` data-recit="plan" style="--mur: ${Number(p.mur) || 9}px"`)}
+  <div class="ps-plan-cadre" data-recit-cadre>
+    <div class="ps-plan-tete">
+      ${kicker(b, ctx)}
+      ${h2(b, ctx)}
+    </div>
+    <ul class="ps-plan-grille" data-recit-grille>
+      ${pieces.join("\n      ")}
+    </ul>
+    <p class="ps-plan-cotes" aria-hidden="true"><span${ed(ctx, "largeur")}>${esc(p.largeur)}</span><span${ed(ctx, "hauteur")}>${esc(p.hauteur)}</span></p>
+  </div>
+</section>`;
+  },
+});
+
+/** Des palettes franches ; l'encre et l'accent tiennent 4,5:1 sur le papier (contrôlé par model.test.ts). */
+const TEINTES: Item[] = [
+  { title: "Outremer", text: "Un bleu profond, celui de l'eau sans vent.", paper: "#14318c", ink: "#f5efe0", spot: "#ffc266", src: "./plates/lac.jpg" },
+  { title: "Ocre", text: "Le sable à la dernière heure, ombres longues.", paper: "#e3a63c", ink: "#24140a", spot: "#7a1a0c", src: "./plates/dunes.jpg" },
+  { title: "Garance", text: "Le rouge des azalées, posé contre la pierre.", paper: "#9c1f1f", ink: "#fbeee0", spot: "#ffd08a", src: "./plates/jardin.jpg" },
+  { title: "Mousse", text: "Un vert sourd, entre l'herbe et l'ombre.", paper: "#24452f", ink: "#f1ecd8", spot: "#f2bf6a", src: "./plates/cerf.jpg" },
+];
+
+def({
+  type: "teintes",
+  label: "Diaporama de teintes",
+  group: "Image",
+  glyph: "◐",
+  desc: "Un rail plein écran : chaque diapositive donne sa palette à toute la page",
+  fields: [
+    { key: "kicker", label: "Surtitre", type: "text", group: "Contenu" },
+    { key: "title", label: "Titre", type: "text", hint: "Aussi le nom du diaporama pour les lecteurs d'écran", group: "Contenu" },
+    { key: "nuancier", label: "Nuancier et contraste", type: "toggle", hint: "Les trois couleurs et le contraste du texte", group: "Contenu" },
+  ],
+  defaults: { kicker: "Nuancier", title: "Les teintes", nuancier: true, print: false, space: "aucun" },
+  items: {
+    label: "Teintes",
+    noun: "teinte",
+    min: 2,
+    max: 8,
+    fields: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "text", label: "Texte", type: "area" },
+      ...PHOTO_CHAMPS,
+      LIEN_CHAMP,
+      { key: "paper", label: "Papier", type: "color" },
+      { key: "ink", label: "Encre", type: "color" },
+      { key: "spot", label: "Accent", type: "color" },
+    ],
+    make: (i) => ({ ...TEINTES[i % TEINTES.length]!, alt: photo(str(TEINTES[i % TEINTES.length]!.src))!.alt, page: "" }),
+  },
+  defaultItems: () => TEINTES.map((t) => ({ ...t, alt: photo(str(t.src))!.alt, page: "" })),
+  render: (b, ctx) => {
+    const p = b.props;
+    const cle = cleBloc(b);
+    const items = b.items ?? [];
+    const vues = items.map((it, i) => {
+      const [papier, encre, accent] = [it.paper, it.ink, it.spot].map(str) as [string, string, string];
+      const rapport = contrast(papier, encre).toFixed(1).replace(".", ",");
+      return `<li class="ps-teinte" data-recit-teinte="${esc(`${papier} ${encre} ${accent}`)}" style="--i: ${i}; --t-papier: ${esc(papier)}; --t-encre: ${esc(encre)}; --t-accent: ${esc(accent)}">
+          <figure class="ps-teinte-photo">${imgRecit(it, "(max-width: 760px) 90vw, 56vw")}</figure>
+          <h3 class="ps-teinte-titre">${lienOuTexte(it, ctx, i)}</h3>
+          <div class="ps-teinte-mots">
+            <p${ed(ctx, "text", i)}>${esc(it.text)}</p>${on(p.nuancier) ? `
+            <p class="ps-nuancier"><i style="background: ${esc(papier)}"></i><i style="background: ${esc(encre)}"></i><i style="background: ${esc(accent)}"></i> <span>${esc(papier)} · contraste ${rapport}:1</span></p>` : ""}
+          </div>
+        </li>`;
+    });
+    return `${open(b, ctx, "ps-teintes", ` data-recit="teintes" style="--n: ${Math.max(1, items.length - 1)}"`)}
+  <div class="ps-teintes-tete">
+    <div>${kicker(b, ctx).replace(" data-gl-text", "")}${h2(b, ctx).replace(" data-gl-text", "")}</div>
+    <p class="ps-teintes-commandes">
+      <span data-recit-compte>${items.length} teintes</span>
+      <button type="button" data-rail-precedent="${esc(cle)}-rail" aria-label="Teinte précédente" hidden>${FLECHE("M15 5l-7 7 7 7")}</button>
+      <button type="button" data-rail-suivant="${esc(cle)}-rail" aria-label="Teinte suivante" hidden>${FLECHE("M9 5l7 7-7 7")}</button>
+    </p>
+  </div>
+  <div class="ps-teintes-rail" id="${esc(cle)}-rail" data-rail tabindex="0" role="group" aria-label="${esc(`${str(p.title) || "Teintes"} : flèches pour changer de teinte`)}">
+    <ol data-rail-piste>
+        ${vues.join("\n        ")}
+    </ol>
+  </div>
+</section>`;
+  },
+});
+
+/** Les zones de la colonne d'eau, par leur limite haute usuelle. */
+const PALIERS: Item[] = [
+  { title: "La surface", metres: 0, text: "Le jour entre en biais. Le rouge s'éteint le premier, dès les quinze premiers mètres.", page: "" },
+  { title: "Zone crépusculaire", metres: 200, text: "Il reste trop peu de lumière pour les plantes. Au-dessus, la vie se nourrit du soleil ; ici, de ce qui en tombe.", page: "" },
+  { title: "Zone de minuit", metres: 1000, text: "Plus aucun jour. La seule lumière est celle que les êtres vivants fabriquent.", page: "" },
+  { title: "Plaine abyssale", metres: 4000, text: "Une eau à quelques degrés, un fond de vase fine, et une neige lente qui ne cesse jamais.", page: "" },
+];
+
+def({
+  type: "descente",
+  label: "Descente",
+  group: "Matière",
+  glyph: "≋",
+  desc: "Des chapitres sous l'eau : la lumière baisse, une lampe suit le pointeur, une onde allume le plancton",
+  fields: [
+    { key: "title", label: "Titre", type: "text", hint: "Le nom de la scène pour les lecteurs d'écran", group: "Contenu" },
+    { key: "jauge", label: "Profondeur et pression", type: "toggle", group: "Contenu" },
+  ],
+  defaults: { title: "La descente", jauge: true, print: false, space: "aucun" },
+  items: {
+    label: "Paliers",
+    noun: "palier",
+    min: 2,
+    max: 8,
+    fields: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "metres", label: "Profondeur", type: "range", min: 0, max: 11000, step: 50, unit: "m" },
+      { key: "text", label: "Texte", type: "area" },
+      LIEN_CHAMP,
+    ],
+    make: (i) => ({ ...PALIERS[i % PALIERS.length]! }),
+  },
+  defaultItems: () => PALIERS.map((x) => ({ ...x })),
+  render: (b, ctx) => {
+    const p = b.props;
+    const cle = cleBloc(b);
+    const items = b.items ?? [];
+    const metres = (it: Item) => Math.max(0, Number(it.metres) || 0);
+    const dire = (n: number) => (n ? `−${n.toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0")} m` : "0 m");
+    return `${open(b, ctx, "ps-descente", ' data-recit="descente"')}
+  <div class="ps-descente-fond" data-recit-fond aria-hidden="true"></div>
+  <nav class="ps-descente-ancres" data-recit-ancres aria-label="Paliers">
+    ${items.map((it, i) => `<a href="#${esc(cle)}-${i + 1}"><span>${esc(it.title)}</span> <b>${dire(metres(it))}</b></a>`).join("\n    ")}
+  </nav>${on(p.jauge) ? '\n  <p class="ps-descente-jauge" data-recit-jauge aria-hidden="true"></p>' : ""}
+  ${items.map((it, i) => `<article class="ps-palier" id="${esc(cle)}-${i + 1}" data-recit-palier="${metres(it)}">
+    <p class="ps-palier-cote">${dire(metres(it))}</p>
+    <h2${ed(ctx, "title", i)}>${esc(it.title)}</h2>
+    <p class="ps-palier-texte"${ed(ctx, "text", i)}>${esc(it.text)}</p>${str(it.page) ? `\n    <p><a class="ps-palier-lien" href="${esc(href(it.page, ctx))}">Lire le chapitre<span class="sr-only"> : ${esc(it.title)}</span> <span aria-hidden="true">↗</span></a></p>` : ""}
+  </article>`).join("\n  ")}
+</section>`;
+  },
+});
+
+const NOTICES: Item[] = [
+  { title: "La vallée, vue du belvédère", annee: 1912, cat: "Terre", cote: "A 12", lieu: "72 22", src: "./plates/yosemite.jpg", text: "Tirage de repérage, annoté au dos." },
+  { title: "Dunes, relevé d'automne", annee: 1926, cat: "Terre", cote: "A 31", lieu: "86 58", src: "./plates/dunes.jpg", text: "Une planche d'une série de quatre." },
+  { title: "Mise en eau du barrage", annee: 1938, cat: "Eau", cote: "B 07", lieu: "46 44", src: "./plates/lac.jpg", text: "Prise depuis la rive est, avant la crue." },
+  { title: "L'île et son phare", annee: 1951, cat: "Eau", cote: "B 19", lieu: "18 66", src: "./plates/alcatraz.jpg", text: "Vue du large, retirée en 1970." },
+  { title: "Le pavillon de thé", annee: 1968, cat: "Jardin", cote: "C 02", lieu: "34 24", src: "./plates/jardin.jpg", text: "Relevé du jardin et inventaire des plantes." },
+  { title: "Renoncule, planche 9", annee: 1984, cat: "Jardin", cote: "C 44", lieu: "60 78", src: "./plates/flower.jpg", text: "Herbier, spécimen photographié à plat." },
+];
+
+def({
+  type: "fonds",
+  label: "Fonds d'archives",
+  group: "Composant",
+  glyph: "⌖",
+  desc: "Une carte et une frise fixes suivent la notice lue ; la liste se filtre sans script",
+  fields: [
+    { key: "kicker", label: "Surtitre", type: "text", group: "Contenu" },
+    { key: "title", label: "Titre", type: "text", group: "Contenu" },
+    { key: "graine", label: "Relief de la carte", type: "range", min: 1, max: 40, step: 1, hint: "Une carte inventée, une par valeur", group: "Carte" },
+  ],
+  defaults: { kicker: "Fonds", title: "Carte et notices", graine: 2, anchor: "fonds", print: false, space: "aucun" },
+  items: {
+    label: "Notices",
+    noun: "notice",
+    min: 2,
+    max: 24,
+    fields: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "annee", label: "Année", type: "range", min: 1800, max: 2030, step: 1 },
+      { key: "cat", label: "Catégorie", type: "text", hint: "Six au plus : elles font les filtres" },
+      { key: "cote", label: "Cote", type: "text" },
+      { key: "lieu", label: "Place sur la carte", type: "text", hint: "x y, en %" },
+      { key: "text", label: "Texte", type: "area" },
+      ...PHOTO_CHAMPS,
+      LIEN_CHAMP,
+    ],
+    make: (i) => ({ ...NOTICES[i % NOTICES.length]!, alt: photo(str(NOTICES[i % NOTICES.length]!.src))!.alt, page: "" }),
+  },
+  defaultItems: () => NOTICES.map((n) => ({ ...n, alt: photo(str(n.src))!.alt, page: "" })),
+  render: (b, ctx) => {
+    const p = b.props;
+    const cle = cleBloc(b);
+    // Dans l'ordre des années ; l'indice d'origine reste celui de l'éditeur.
+    const items = (b.items ?? []).map((it, i) => ({ it, i, an: Number(it.annee) || 0 })).sort((x, y) => x.an - y.an);
+    const cats = [...new Set(items.map(({ it }) => str(it.cat)).filter(Boolean))].slice(0, 6);
+    const [debut, fin] = [Math.floor(Math.min(...items.map((x) => x.an)) / 10) * 10, Math.ceil((Math.max(...items.map((x) => x.an)) + 1) / 10) * 10];
+    const t = (an: number) => ((an - debut) / Math.max(1, fin - debut)).toFixed(4);
+    const lieu = (it: Item) => {
+      const n = str(it.lieu).trim().split(/[\s,]+/).map(Number);
+      return n.length === 2 && n.every((v) => v >= 0 && v <= 100) ? (n as [number, number]) : ([50, 50] as [number, number]);
+    };
+    const id = (i: number) => `${cle}-notice-${i + 1}`;
+    const pas = fin - debut > 120 ? 50 : fin - debut > 50 ? 20 : 10;
+    const decennies = Array.from({ length: Math.floor((fin - debut) / pas) + 1 }, (_, k) => debut + k * pas);
+    return `${open(b, ctx, "ps-fonds", ' data-recit="fonds"')}
+  <div class="ps-in">
+    <header class="ps-fonds-tete">
+      <div>${kicker(b, ctx)}${h2(b, ctx)}</div>
+      <fieldset class="ps-filtres">
+        <legend class="sr-only">Filtrer les notices</legend>
+        <label><input type="radio" name="${esc(cle)}-filtre" value="tout" checked /> <span>Tout</span></label>
+        ${cats.map((c, k) => `<label><input type="radio" name="${esc(cle)}-filtre" value="c${k}" /> <span>${esc(c)}</span></label>`).join("\n        ")}
+        <output data-recit-compte>${items.length} notices</output>
+      </fieldset>
+    </header>
+    <div class="ps-fonds-corps">
+      <div class="ps-fonds-vue">
+        <div class="ps-carte">
+          <div class="ps-carte-plan" data-recit-carte>
+            <svg viewBox="0 0 480 360" preserveAspectRatio="none" aria-hidden="true">${courbesDeNiveau(Number(p.graine) || 2).map((c) => `<path d="${c.d}"${c.maitresse ? ' class="est-maitresse"' : ""} />`).join("")}</svg>
+            ${items.map(({ it, i, an }) => {
+              const [x, y] = lieu(it);
+              return `<a data-recit-lieu="${x} ${y}" data-cat="c${cats.indexOf(str(it.cat))}" href="#${esc(id(i))}" style="--x: ${x}%; --y: ${y}%"><span class="sr-only">${esc(it.title)}, </span><span>${an}</span></a>`;
+            }).join("\n            ")}
+          </div>
+        </div>
+        <div class="ps-frise" aria-hidden="true">
+          ${decennies.map((d) => `<span style="--recit-t: ${t(d)}">${d}</span>`).join("")}
+          ${items.map(({ an }) => `<i style="--recit-t: ${t(an)}"></i>`).join("")}
+          <b data-recit-date></b>
+        </div>
+      </div>
+      <div class="ps-notices">
+        ${items.map(({ it, i, an }) => `<article class="ps-notice" id="${esc(id(i))}" data-recit-annee="${an}" data-cat="c${cats.indexOf(str(it.cat))}" style="--recit-t: ${t(an)}">
+          <p class="ps-notice-an">${an}</p>
+          <figure>${imgRecit(it, "(max-width: 860px) 90vw, 37vw")}</figure>
+          <h3>${lienOuTexte(it, ctx, i)}</h3>
+          <p class="ps-notice-texte"${ed(ctx, "text", i)}>${esc(it.text)}</p>
+          <p class="ps-notice-cote">${esc([str(it.cat), str(it.cote) && `cote ${str(it.cote)}`].filter(Boolean).join(" · "))}</p>
+        </article>`).join("\n        ")}
+      </div>
+    </div>
+  </div>
+</section>`;
   },
 });
 

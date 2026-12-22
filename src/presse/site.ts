@@ -9,6 +9,7 @@
  * défilement, curseur, puis le moteur (qui monte aussi les composants <x-…> déroulés à la construction).
  */
 import "./sections.css";
+import "./recit.css";
 import { initCursor } from "./cursor.ts";
 import { presseFromHtml, type Presse } from "./index.ts";
 import { initIntro } from "./intro.ts";
@@ -26,6 +27,8 @@ export function startSite(): Promise<Presse> {
   initCursor();
   // Le logo (bloc du Créateur) : Paper Shaders en WebGL2, chargé seulement si la page en a un.
   if (document.querySelector("[data-logo]")) void import("./logo.ts").then((m) => m.initLogo());
+  // Les récits (blocs du Créateur) : la scène s'arme à côté du moteur, sa section se lit sans elle.
+  if (document.querySelector("[data-recit]")) void import("./recit.ts").then((m) => m.initRecit());
   // Le couloir (bloc du Créateur) : un module DOM, chargé seulement si la page en a un, et posé avant le moteur, qui
   // mesure la page. S'il manque, la page garde ses images en liste.
   if (!document.querySelector("[data-couloir]")) return presseFromHtml();

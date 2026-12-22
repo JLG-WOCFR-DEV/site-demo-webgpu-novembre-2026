@@ -16,7 +16,7 @@ function n(n = document) {
 		function l() {
 			i.has(n) || (i.add(n), n.querySelector("[data-verre]") && import("./verre-BOF0YrNU.js").then((e) => {
 				n.isConnected && e.assurerVerre();
-			}), n.matches("[data-goo]") && !c.matches && import("./goo-LQJ4SvKX.js").then((e) => {
+			}), n.matches("[data-goo]") && !c.matches && import("./goo-C4LwVou3.js").then((e) => {
 				n.isConnected && e.initGoo();
 			}));
 		}

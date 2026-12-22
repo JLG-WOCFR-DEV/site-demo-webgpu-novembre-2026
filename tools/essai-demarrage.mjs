@@ -16,11 +16,12 @@ import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { chromium } from "playwright";
 import { ecrireSelectionPublique } from "../src/createur/selection-disque.ts";
+import { DEFAULT_PAGE, makeBlock, makePage } from "../src/createur/model.ts";
 import { TEMPLATES } from "../src/createur/templates.ts";
 import { construireSiteCreateur, demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
 /** Ko reçus par l'accueil à 1280 px (en-têtes non comptés, sans compression). Orbital porte un modèle 3D de 363 ko. */
-const PLAFONDS = { abysses: 860, forma: 990, chromatic: 830, memoire: 860, orbital: 1400 };
+const PLAFONDS = { abysses: 860, forma: 1010, chromatic: 830, memoire: 980, orbital: 1400 };
 const i = process.argv.indexOf("--visites");
 const visites = i < 0 ? 0 : Number(process.argv[i + 1]);
 
@@ -80,6 +81,7 @@ try {
   async function peser(id) {
     const { page, recus, planches } = await ouvrir(`${urlSel}${id}/`, id);
     await page.waitForLoadState("networkidle");
+    if (id === "orbital") await jusqua("orbital : le modèle 3D n'arrive pas", () => [...recus.keys()].some((f) => f.endsWith(".glb")));
     const ko = Math.round([...recus.values()].reduce((a, b) => a + b, 0) / 1024);
     poids.push(`${id} ${ko}`);
     if (ko > PLAFONDS[id]) echecs.push(`${id} : ${ko} ko reçus, plafond ${PLAFONDS[id]}`);
@@ -140,7 +142,43 @@ try {
     if (![...recus.keys()].some((f) => f.endsWith(".avif"))) echecs.push("archive ZIP : aucune photo en AVIF");
     await page.close();
   }
-  await Promise.all([archive(), ...Object.keys(PLAFONDS).map(peser), couloir(), video()]);
+  /** Les quatre récits dans l'aperçu du Créateur : armés, réécrits sur place, réarmés quand leur source change ; puis dans le ZIP. */
+  async function recits() {
+    const createur = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    createur.on("pageerror", (e) => echecs.push(`récits, Créateur : ${e.message}`));
+    const blocs = ["plan", "teintes", "descente", "fonds"].map((t) => makeBlock(t, { anchor: t }));
+    const site = { v: 2, name: "Récits", page: { ...DEFAULT_PAGE }, pages: [makePage("Récits", "index", blocs)] };
+    await createur.addInitScript((s) => localStorage.setItem("presse-createur:v1", s), JSON.stringify(site));
+    await createur.goto(`${urlDist}createur.html`, { waitUntil: "load" });
+    let apercu;
+    await jusqua("récits : l'aperçu ne s'ouvre pas", () => (apercu = createur.frames().find((f) => f.url().includes("createur-apercu"))));
+    if (!apercu) return;
+    const voir = (quoi, f, arg) => apercu.waitForFunction(f, arg, { timeout: 8000 }).catch(() => echecs.push(`récits, aperçu : ${quoi}`));
+    const armes = () => ["plan.est-plan", "teintes.est-rail", "fonds.est-suivi"].every((c) => { const [n, k] = c.split("."); return document.querySelector(`[data-recit="${n}"]`)?.classList.contains(k); });
+    await voir("une scène n'est pas armée", armes);
+    // Une donnée change : la section est refaite et réarmée, une seule fois.
+    await createur.evaluate(() => {
+      const c = window.__createur;
+      c.change((s) => {
+        const [plan, , , fonds] = s.pages[0].blocks;
+        plan.items[0].title = "Le grand salon";
+        fonds.items.pop();
+      });
+    });
+    await voir("une donnée changée n'est pas reprise", () => /Le grand salon/.test(document.querySelector('[data-recit="plan"]')?.textContent) && document.querySelectorAll("[data-recit-annee]").length === 5);
+    await voir("une scène refaite n'est pas réarmée", armes);
+    if ((await apercu.evaluate(() => document.querySelectorAll("[data-recit]").length)) !== 4) echecs.push("récits, aperçu : une section en trop ou en moins");
+    const b64 = await createur.evaluate(() => window.__createur.zip());
+    await createur.close();
+    const dossier = path.join(tmp, "zip-recits");
+    deballer(Buffer.from(b64, "base64"), dossier);
+    const { page } = await ouvrir(`${await servir(dossier)}index.html`, "récits, archive ZIP");
+    await page.waitForFunction(armes, null, { timeout: 8000 }).catch(() => echecs.push("récits, archive ZIP : une scène n'est pas armée"));
+    await page.evaluate(() => document.querySelector('[data-recit="descente"]').scrollIntoView({ behavior: "instant" }));
+    await page.waitForSelector('[data-recit="descente"].est-gpu canvas', { timeout: 8000 }).catch(() => echecs.push("récits, archive ZIP : l'eau n'est pas dessinée"));
+    await page.close();
+  }
+  await Promise.all([archive(), recits(), ...Object.keys(PLAFONDS).map(peser), couloir(), video()]);
 
   let delai = "";
   if (visites) {
@@ -160,7 +198,7 @@ try {
     delai = ` ; moteur d'Abysses allumé en ${Math.round(ms[ms.length >> 1])} ms (médiane de ${visites} visites, 10 Mbit/s)`;
   }
   assert.deepEqual(echecs, []);
-  console.log(`OK démarrage : ko reçus à l'accueil ${poids.sort().join(", ")} ; planche tardive, couloir et vidéo à la demande ; archive ZIP complète${delai}.`);
+  console.log(`OK démarrage : ko reçus à l'accueil ${poids.sort().join(", ")} ; planche tardive, couloir et vidéo à la demande ; archive ZIP complète, récits armés dans l'aperçu et le ZIP${delai}.`);
 } finally {
   await browser?.close().catch(() => {});
   await Promise.all(serveurs.map((s) => s.fermer().catch(() => {})));

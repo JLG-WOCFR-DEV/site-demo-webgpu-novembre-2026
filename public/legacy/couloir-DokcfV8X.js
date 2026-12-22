@@ -1,4 +1,4 @@
-import { n as e } from "./timeline-BGmpOV-d.js";
+import { n as e } from "./timeline-CRrgxaai.js";
 import { i as t } from "./courbes-hHSWNH1-.js";
 import { t as n } from "./schema-BDuHVhSz.js";
 // src/presse/couloir.ts
@@ -648,7 +648,7 @@ function W(t) {
 		!n || n.rang < 0 || (e.preventDefault(), e.stopPropagation(), Le(n.rang));
 	}, Le = async (e) => {
 		try {
-			await (await import("./lightbox-CBnOkrwi.js")).openLightbox(t, e, ":scope > .couloir-panneau:not(.couloir-copie):not(.couloir-vide) img");
+			await (await import("./lightbox-CM1ynWus.js")).openLightbox(t, e, ":scope > .couloir-panneau:not(.couloir-copie):not(.couloir-vide) img");
 		} catch {
 			ye(a[e].el.querySelector("img"));
 		}

@@ -1,9 +1,10 @@
-import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-TlgWOc1K.js";
+import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-BzXqJH0h.js";
 import { n as d, t as f } from "./motion-lint-EfEMk6cY.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
 import { r as g } from "./look-BnXlF57J.js";
-import { i as _, o as v } from "./timeline-BGmpOV-d.js";
-import { t as y } from "./device-B3R7Fm00.js";
+import { i as _ } from "./timeline-CRrgxaai.js";
+import { t as v } from "./device-DYNslaKn.js";
+import { n as y } from "./clock-CBWYOqiC.js";
 // src/presse/vol-natif.ts
 var b = "data-presse-vol-natif", x = "presse-vol", S = () => matchMedia("(prefers-reduced-motion: reduce)").matches, C = () => typeof window < "u" && "CSSViewTransitionRule" in window && "onpagereveal" in window, w = (e) => !!e.closest("[data-flight-natif]"), T = !1;
 typeof document < "u" && (document.addEventListener("keydown", (e) => {
@@ -619,7 +620,7 @@ function tt() {
 	return t.fillStyle = "#fff", t.textAlign = "center", t.textBaseline = "middle", t.font = "500 40px \"IBM Plex Mono\", ui-monospace, monospace", [...qe].forEach((e, n) => t.fillText(e, n * 32 + 16, 56 * .54)), e;
 }
 async function nt(e, t, n, r, i) {
-	let a = await y(), o = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(innerWidth / z), c = Math.ceil(innerHeight / B), l = performance.now(), u = $e(s, c);
+	let a = await v(), o = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(innerWidth / z), c = Math.ceil(innerHeight / B), l = performance.now(), u = $e(s, c);
 	performance.measure("presse:capture", {
 		start: l,
 		end: performance.now()
@@ -642,14 +643,14 @@ async function nt(e, t, n, r, i) {
 			texture: t,
 			premultipliedAlpha: !0
 		}, [e.width, e.height]), t;
-	}, h = m(u.img), g = m(u.txt), _ = m(tt()), v = a.createShaderModule({ code: et }), b = await a.createRenderPipelineAsync({
+	}, h = m(u.img), g = m(u.txt), _ = m(tt()), y = a.createShaderModule({ code: et }), b = await a.createRenderPipelineAsync({
 		layout: "auto",
 		vertex: {
-			module: v,
+			module: y,
 			entryPoint: "vs"
 		},
 		fragment: {
-			module: v,
+			module: y,
 			entryPoint: "fs",
 			targets: [{
 				format: p,
@@ -916,10 +917,10 @@ var mt = (e) => {
 	buttons: i
 })), ht = () => new Promise((e) => requestAnimationFrame(e));
 async function gt(e, t) {
-	for (; v() - e < t * 1e3;) await ht();
+	for (; y() - e < t * 1e3;) await ht();
 }
 async function _t(e) {
-	let t = v(), n = [];
+	let t = y(), n = [];
 	for (let r of [...e].sort((e, t) => e.at - t.at)) if (await gt(t, r.at), r.type !== "wait") {
 		if (r.type === "scroll") scrollBy({
 			top: r.dy,
@@ -938,9 +939,9 @@ async function _t(e) {
 		} else {
 			let e = mt(r);
 			if (Y(e.el, "pointerover", e.x, e.y, 0), Y(e.el, "pointerdown", e.x, e.y, 1), r.type === "drag") {
-				let t = (r.dur ?? .4) * 1e3, n = v(), i = 0;
+				let t = (r.dur ?? .4) * 1e3, n = y(), i = 0;
 				for (; i < 1;) {
-					await ht(), i = Math.min(1, (v() - n) / t);
+					await ht(), i = Math.min(1, (y() - n) / t);
 					let a = i * i * (3 - 2 * i);
 					Y(e.el, "pointermove", e.x + r.dx * a, e.y + r.dy * a, 1);
 				}
@@ -1084,7 +1085,7 @@ function bt(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var xt = null, St = () => xt ??= import("./palette-BT77LEcY.js"), Ct = { base: "./" }, wt = !1;
+var xt = null, St = () => xt ??= import("./palette-BrlgUVDD.js"), Ct = { base: "./" }, wt = !1;
 function $(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 	St().then((e) => e.basculerPalette(Ct, t));
@@ -1204,7 +1205,7 @@ function Ft(t = "./") {
 			n,
 			r
 		]) t.dataset.gooItem = "", t.dataset.verre = "teinte", t.dataset.verreMoteur = "optique", t.dataset.verreEncre = "auto", e.append(t);
-		document.body.prepend(e), import("./menu-organique-BbAEKuj0.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
+		document.body.prepend(e), import("./menu-organique-BVzA86Z1.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
 	}
 	let a = document.createElement("nav");
 	a.id = "pages-pop", a.className = "pages-pop", a.setAttribute("popover", ""), a.setAttribute("aria-label", "Pages");

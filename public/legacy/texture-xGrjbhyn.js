@@ -1,4 +1,4 @@
-import { n as e, t } from "./device-B3R7Fm00.js";
+import { n as e, t } from "./device-DYNslaKn.js";
 // src/gpu/lumiere-scene.ts
 function n(e) {
 	let t = Math.hypot(e.x, e.y, e.z) || 1;

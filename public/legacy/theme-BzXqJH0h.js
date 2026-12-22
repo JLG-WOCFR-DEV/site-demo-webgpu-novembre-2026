@@ -322,6 +322,11 @@ var ie = {
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
+		recit: {
+			js: 3.6,
+			differe: 7.3,
+			fichiers: ["assets/recit-BSMl2jx0.js", "assets/recit-sjfIIoEn.js"]
+		},
 		logo: {
 			js: 12.5,
 			differe: 68.3,
@@ -444,7 +449,7 @@ var A = [
 		categorie: "image",
 		selecteur: "[data-lightbox]",
 		attributs: ["data-lightbox"],
-		charger: () => import("./lightbox-CBnOkrwi.js"),
+		charger: () => import("./lightbox-CM1ynWus.js"),
 		armer: (e, t) => e.initLightbox(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -487,7 +492,7 @@ var A = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-BbAEKuj0.js"),
+		charger: () => import("./menu-organique-BVzA86Z1.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -523,7 +528,7 @@ var A = [
 			"data-goo-duree",
 			"data-goo-courbe"
 		],
-		charger: () => import("./goo-LQJ4SvKX.js"),
+		charger: () => import("./goo-C4LwVou3.js"),
 		armer: (e, t) => e.initGoo(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -551,7 +556,7 @@ var A = [
 			"data-metal-nom",
 			"data-metal-reflet"
 		],
-		charger: () => import("./metal-B4fnQwrZ.js"),
+		charger: () => import("./metal-DgbkuAvV.js"),
 		armer: (e, t) => e.initMetal(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -579,7 +584,7 @@ var A = [
 			"data-texture-graine",
 			"data-texture-lumiere"
 		],
-		charger: () => import("./texture-RMXH3HT1.js"),
+		charger: () => import("./texture-xGrjbhyn.js"),
 		armer: (e, t) => e.initTexture(t),
 		rendu: "WebGPU",
 		gpu: "léger",
@@ -609,7 +614,7 @@ var A = [
 			"data-voix-auto",
 			"data-voix-demo"
 		],
-		charger: () => import("./voix-BhGDiK1N.js"),
+		charger: () => import("./voix-CFhc4a-9.js"),
 		armer: (e, t) => e.initVoix(t),
 		rendu: "WebGPU",
 		gpu: "léger",
@@ -634,7 +639,7 @@ var A = [
 			"data-ruban-repos",
 			"data-ruban-auto"
 		],
-		charger: () => import("./ruban-CjM6hW-s.js"),
+		charger: () => import("./ruban-Cj4kP0bk.js"),
 		armer: (e, t) => e.initRuban(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -659,7 +664,7 @@ var A = [
 			"data-typo-rejoue",
 			"data-typo-ligne"
 		],
-		charger: () => import("./typo-Dg_Fnl5C.js"),
+		charger: () => import("./typo-73BVjnuq.js"),
 		armer: (e, t) => e.initTypo(t),
 		rendu: "DOM + WebGPU",
 		gpu: "léger",
@@ -687,7 +692,7 @@ var A = [
 			"data-rouleau-respire",
 			"data-rouleau-invite"
 		],
-		charger: () => import("./rouleau-DbAxfZI-.js"),
+		charger: () => import("./rouleau-GOvwq8TY.js"),
 		armer: (e, t) => e.initRouleau(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -704,7 +709,7 @@ var A = [
 		categorie: "image",
 		selecteur: "[data-couloir]",
 		attributs: /* @__PURE__ */ "data-couloir.data-couloir-presets.data-couloir-profondeur.data-couloir-angle.data-couloir-horizon.data-couloir-cote.data-couloir-hauteur.data-couloir-largeur.data-couloir-bande.data-couloir-ecart.data-couloir-filet.data-couloir-vitesse.data-couloir-inertie.data-couloir-pilotage.data-couloir-sens.data-couloir-sansfin.data-couloir-aberration.data-couloir-flou.data-couloir-vide.data-couloir-survol.data-couloir-ouvre.data-couloir-fond.data-couloir-mur.data-couloir-ouverture.data-couloir-mode.data-couloir-commandes.data-couloir-duree.data-couloir-courbe".split("."),
-		charger: () => import("./couloir-CWMPxEnM.js"),
+		charger: () => import("./couloir-DokcfV8X.js"),
 		armer: (e, t) => e.initCouloir(t),
 		rendu: "DOM",
 		gpu: "aucun",
@@ -712,7 +717,45 @@ var A = [
 		module: "src/presse/couloir.ts",
 		resume: "Un mur d'images vu en perspective fuyante, qui défile au pointeur, frangé par la vitesse.",
 		exemple: "couloir.html",
-		parametres: () => import("./couloir-DF6RMGlJ.js")
+		parametres: () => import("./couloir-Z6kTfKOJ.js")
+	}),
+	O({
+		id: "recit",
+		usages: [
+			"revelation",
+			"collection",
+			"theme"
+		],
+		nom: "Récit",
+		categorie: "page",
+		selecteur: "[data-recit]",
+		attributs: [
+			"data-recit",
+			"data-recit-cadre",
+			"data-recit-grille",
+			"data-recit-piece",
+			"data-recit-teinte",
+			"data-recit-compte",
+			"data-recit-fond",
+			"data-recit-palier",
+			"data-recit-jauge",
+			"data-recit-ancres",
+			"data-recit-carte",
+			"data-recit-lieu",
+			"data-recit-annee",
+			"data-recit-date",
+			"data-recit-actif"
+		],
+		charger: () => import("./recit-DM8lCKpo.js"),
+		armer: (e, t) => e.initRecit(t),
+		rendu: "DOM + WebGPU",
+		repliWebGPU: "Un dégradé remplace l'eau ; les trois autres scènes n'emploient pas le GPU.",
+		gpu: "léger",
+		statut: "essai",
+		module: "src/presse/recit.ts",
+		resume: "Des scènes au défilement : un plan qui devient une grille, une palette par diapositive, une descente sous l'eau, une carte d'archives.",
+		exemple: "createur.html",
+		parametres: () => import("./recit-DWauK57E.js")
 	}),
 	O({
 		id: "logo",
@@ -738,7 +781,7 @@ var A = [
 		categorie: "texte",
 		selecteur: "[data-cinetique], [data-roule], [data-marque], [data-defile], [data-reflet], [data-cercle], [data-coupe], [data-brouille], [data-frappe]",
 		attributs: /* @__PURE__ */ "data-cinetique.data-roule.data-marque.data-defile.data-reflet.data-cercle.data-coupe.data-brouille.data-frappe.data-cinetique-par.data-cinetique-quand.data-cinetique-duree.data-cinetique-delai.data-cinetique-cascade.data-cinetique-ordre.data-cinetique-sortie.data-cinetique-rejoue.data-cinetique-courbe.data-cinetique-courbe-sortie.data-roule-tempo.data-defile-rangs.data-defile-vitesse.data-defile-incline.data-defile-separateur.data-cercle-rayon.data-cercle-vitesse.data-frappe-vitesse".split("."),
-		charger: () => import("./cinetique-DfAlzG7e.js"),
+		charger: () => import("./cinetique-R5_pjLgw.js"),
 		armer: (e, t) => e.initCinetique(t),
 		manuel: !0,
 		rendu: "DOM",
