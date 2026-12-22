@@ -83,6 +83,11 @@
 .vm-grille[data-densite="2"] { --v-min: 130px; }
 .vm-loupe { position: absolute; width: min(152px, 42vw); height: auto; aspect-ratio: 1; pointer-events: none; border: 2px solid white; box-shadow: 0 2px 12px #0005; border-radius: 50%; }
 .vm-zoom > div { position: relative; }
+/* Au doigt, le geste revient à la loupe et non au défilement ; la photo tient donc entière. Le pincement reste possible. */
+@media (any-pointer: coarse) {
+  .vm-zoom > [data-vm-loupe] { touch-action: pinch-zoom; }
+  .vm-zoom > [data-vm-loupe] img { display: block; width: auto; max-width: 100%; max-height: calc(94dvh - 80px); margin-inline: auto; }
+}
 .vm-zoom > button { z-index: 1; }
 ::view-transition-group(vitrine-piece) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.23,1,.32,1); }
 .vm-onde { position: fixed; z-index: 40; pointer-events: none; width: 360px; height: 360px; margin: -180px; border-radius: 50%; mask-image: radial-gradient(circle,transparent 58%,black 64%,transparent 71%); }

@@ -65,14 +65,15 @@ export async function monterLoupe(hote: HTMLElement, image: HTMLImageElement, si
       const etape = commande.beginRenderPass({colorAttachments:[{view:ctx!.getCurrentTexture().createView(),loadOp:"clear",storeOp:"store",clearValue:[0,0,0,1]}]});
       etape.setPipeline(pipeline); etape.setBindGroup(0,groupe); etape.draw(3); etape.end(); appareil.queue.submit([commande.finish()]);
     }
+    // Avant de mesurer la photo : sa taille à l'écran en dépend au doigt (marchand.css).
+    hote.dataset.vmLoupe = "active";
+    signal.addEventListener("abort",() => { delete hote.dataset.vmLoupe; },{once:true});
     hote.append(canevas);
     const r = image.getBoundingClientRect();
     dessiner(r.left+r.width/2,r.top+Math.min(r.height/2,240));
     const suivre = (ev: PointerEvent) => dessiner(ev.clientX,ev.clientY);
     hote.addEventListener("pointermove",suivre,{signal});
     hote.addEventListener("pointerdown",suivre,{signal});
-    hote.dataset.vmLoupe = "active";
-    signal.addEventListener("abort",() => { delete hote.dataset.vmLoupe; },{once:true});
   } catch (erreur) {
     signal.removeEventListener("abort",liberer);
     liberer();

@@ -52,7 +52,7 @@ Faire la liste entière sur chacun.
 | B6 | Collection Hauts : ouvrir « Filtrer », bouger le prix, choisir une taille | Les poignées suivent le doigt, le nombre de pièces change |
 | B7 | Toucher Alba, puis revenir avec le geste ou le bouton Retour du téléphone | La photo voyage vers la fiche ; au retour, la liste est à la même hauteur |
 | B8 | Toucher deux fois très vite une autre pièce | Une seule fiche s'ouvre, rien ne reste figé |
-| B9 | Fiche : toucher la photo, puis promener le doigt dessus | La loupe suit le doigt. **Défaut connu**, voir plus bas |
+| B9 | Fiche : toucher la photo, puis promener le doigt dessus | La loupe suit le doigt jusqu'où il va ; pincer agrandit toujours la page |
 | B10 | « Ajouter au panier » sans taille, puis avec la taille M | « Choisissez une taille. », puis « Ajouté au panier. » et le compteur affiche 1 |
 | B11 | Descendre sous le bouton d'achat | Une barre d'achat apparaît en bas, sans être cachée par la barre du navigateur ou de l'iPhone |
 | B12 | Ouvrir le panier, ajouter un article, puis « Commander » jusqu'à la confirmation | « Commande simulée confirmée » ; aucune donnée bancaire demandée |
@@ -109,11 +109,11 @@ Le but est de voir Metal et Vulkan, pas de refaire tout le parcours.
 
 Sur le Mac, faire M1 à M5 dans Chrome puis dans Safari. Sur Linux, relever d'abord la ligne « WebGPU » de `chrome://gpu`.
 
-## 5. Défaut déjà trouvé
+## 5. Défaut trouvé en préparant la liste
 
 | Geste | Constat | État |
 |---|---|---|
-| B9 | Au doigt simulé dans Chrome, la loupe se déplace un instant puis s'arrête : le navigateur reprend le geste pour faire défiler. Elle se place bien là où l'on touche. À la souris, non concerné | À corriger ; non bloquant, la photo agrandie reste lisible |
+| B9 | Au doigt, la loupe s'arrêtait aussitôt : le navigateur reprenait le geste pour faire défiler | Corrigé ; `npm run essai:gestes` le vérifie au doigt simulé, téléphone droit et couché. À confirmer sur un vrai téléphone |
 
 Les gestes B3, O1 et O2 ont réussi au doigt simulé, ce qui ne remplace pas un vrai téléphone.
 

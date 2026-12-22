@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Presse — essai navigateur réel du Lot 25 (transition Maison réversible, barre d'achat collante,
- * geste tactile direct sur le tiroir de navigation).
+ * geste tactile direct sur le tiroir de navigation, loupe suivie au doigt).
  *
  *   node tools/essai-lot25.mjs
  */
@@ -18,11 +18,57 @@ import {
 } from "../src/vitrine/site-disque.ts";
 
 async function lancerNavigateur() {
+  const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"];
   try {
-    return await chromium.launch({ channel: "chrome", headless: true });
+    return await chromium.launch({ channel: "chrome", headless: true, args });
   } catch {
-    return await chromium.launch({ headless: true });
+    return await chromium.launch({ headless: true, args });
   }
+}
+
+/**
+ * La loupe sous un vrai toucher (Input.dispatchTouchEvent) : un PointerEvent fabriqué ne passe pas par le défilement
+ * du navigateur, donc ne verrait pas celui-ci reprendre le geste. Rend false sans carte graphique.
+ */
+async function essayerLoupe(browser, url, viewport, erreurs) {
+  const ctx = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => erreurs.push(e.message));
+  await p.goto(url, { waitUntil: "networkidle" });
+  await p.waitForSelector(".vitrine[data-v-prete]");
+  if (!(await p.evaluate(async () => !!(await navigator.gpu?.requestAdapter())))) {
+    await ctx.close();
+    return false;
+  }
+  await p.locator("[data-vm-zoom]").tap();
+  await p.waitForSelector("[data-vm-loupe] .vm-loupe");
+  const mesure = () => p.evaluate(() => {
+    const d = document.querySelector(".vm-zoom"), i = d.querySelector("img").getBoundingClientRect(), l = d.querySelector(".vm-loupe").getBoundingClientRect();
+    return { image: { x: i.x, y: i.y, l: i.width, h: i.height }, x: l.x + l.width / 2, y: l.y + l.height / 2, deborde: d.scrollHeight - d.clientHeight };
+  });
+  const { image, deborde } = await mesure();
+  const nom = `${viewport.width} × ${viewport.height}`;
+  assert.ok(deborde <= 1, `${nom} : la photo tient dans la fenêtre, puisque le doigt n'y fait plus défiler (${deborde} px de trop)`);
+  assert.ok(Math.abs(image.l / image.h - 3 / 4) < 0.02, `${nom} : proportions de la photo gardées (${image.l} × ${image.h})`);
+
+  const cdp = await ctx.newCDPSession(p);
+  const toucher = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  const enX = (t) => image.x + image.l * t, enY = (t) => image.y + image.h * t;
+  for (const [sens, de, a] of [["vertical", [0.5, 0.3], [0.5, 0.7]], ["horizontal", [0.3, 0.5], [0.7, 0.5]]]) {
+    await toucher("touchStart", enX(de[0]), enY(de[1]));
+    for (let i = 1; i <= 16; i++) {
+      await toucher("touchMove", enX(de[0] + ((a[0] - de[0]) * i) / 16), enY(de[1] + ((a[1] - de[1]) * i) / 16));
+      await p.waitForTimeout(16);
+    }
+    await toucher("touchEnd");
+    await p.waitForTimeout(100);
+    const fin = await mesure();
+    // La loupe reste dans la photo : sur une petite photo, son centre s'arrête avant le bord.
+    const ecart = sens === "vertical" ? fin.y - enY(a[1]) : fin.x - enX(a[0]);
+    assert.ok(Math.abs(ecart) <= 4, `${nom} : la loupe suit le doigt jusqu'au bout, geste ${sens} (écart ${Math.round(ecart)} px)`);
+  }
+  await ctx.close();
+  return true;
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "presse-lot25-"));
@@ -178,8 +224,14 @@ try {
   assert.equal(focusApresEchap, true, "Focus restitué au bouton menu après Échap");
 
   await ctxMob.close();
+
+  /* ── 3. La loupe de la fiche suit le doigt, téléphone droit puis couché ── */
+  const loupes = await Promise.all(
+    [{ width: 390, height: 844 }, { width: 844, height: 390 }].map((v) => essayerLoupe(browser, `${srv.url}produits/alba/`, v, erreurs)),
+  );
   assert.deepEqual(erreurs, [], `Erreurs JS inattendues : ${erreurs.join(" | ")}`);
   console.log("PASS Lot 25 (25a transition multipage + interruption + barre collante, 25b geste tiroir + pointercancel + Échap + focus)");
+  console.log(loupes.every(Boolean) ? "PASS Loupe au doigt, téléphone droit et couché" : "NON VÉRIFIÉ Loupe au doigt : pas de WebGPU ici");
 } finally {
   await browser?.close().catch(() => {});
   await srv?.fermer().catch(() => {});
