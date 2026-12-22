@@ -103,7 +103,8 @@ const site = rendreSite(document, { origine: "https://exemple.test", base: "/", 
 ## 4. Capacités et replis visés
 
 Cette matrice décrit les objectifs du parcours interactif. `npm run essai:multipage` en vérifie les replis dans Chrome.
-Un lecteur d'écran et un appareil tactile réels restent à essayer avant une diffusion.
+Un lecteur d'écran et un appareil tactile réels restent à essayer avant une diffusion : voir la
+[liste de gestes](./ESSAI-APPAREILS.md).
 
 | Capacité | Avec WebGPU | Sans WebGPU | Sans JavaScript | Mouvement réduit (`prefers-reduced-motion`) |
 |---|---|---|---|---|
