@@ -328,6 +328,10 @@ html[data-ps-type="technique"] body.ps {
 }
 
 /* ───── Images ───── */
+/* Les variantes d'une photo (exports du Créateur) : le cadre ne voit que l'image. */
+:where(body.ps) picture {
+  display: contents;
+}
 .ps-fig {
   margin: 0;
 }

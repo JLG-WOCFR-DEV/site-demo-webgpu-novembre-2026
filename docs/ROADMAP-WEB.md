@@ -37,12 +37,36 @@ les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas d�
 | Ordre | Lot | Travail | Terminé quand |
 |---|---|---|---|
 | 1 | 29 · Appareils réels | Boutique et deux sites du Créateur sur un téléphone Android, un iPhone, un lecteur d'écran, le Mac mini et la machine Linux | Chaque parcours est noté avec appareil, version et défaut ; aucun geste bloquant |
-| 2 | 30 · Démarrage léger | Un atlas par famille de titres au lieu d'un seul de 534 ko ; photos demandées à la taille affichée dans les exports du Créateur (`srcset`) | Accueil d'Abysses sous 1 Mo (2 Mo de photos, lettres et code aujourd'hui), même rendu, temps médian sur 10 visites |
+| 2 | 30 · Démarrage léger | Un atlas par graisse de titre au lieu d'un seul de 534 ko ; photos demandées à la taille affichée dans les exports du Créateur (`srcset`) | **Fait**, voir [les mesures](#lot-30) ; contrôlé par `essai:demarrage` |
 | 3 | 31 · Six scènes | Une scène propre à Forma, Chromatic, Abysses et Mémoire, avec son repli | Chaque scène se reconnaît sur une capture et `essai:selection` la contrôle |
 | 4 | 32 · Masque partagé | Lui donner deux usages réels ou le retirer | Un calcul en moins mesuré, sinon fichier supprimé |
 | 5 | 33 · Mise en ligne | Publier la sélection chez l'hébergeur choisi | Décision explicite ; adresse ouverte depuis un autre réseau |
 
 Règle ajoutée pour tous les lots : un lot n'est « fait » que si un essai dans Chrome échoue quand on remet le défaut.
+
+<a id="lot-30"></a>
+### 30 · Démarrage léger, mesuré
+
+Ko reçus par l'accueil de chaque site du Créateur, sans compression, à 1280 px puis sur un écran de 390 px à densité 3 :
+
+| Site | Avant | 1280 px | 390 px @3 |
+|---|---|---|---|
+| Abysses | 2006 | 779 | 903 |
+| Chromatic | 1904 | 752 | 864 |
+| Forma | 2067 | 903 | 1001 |
+| Mémoire | 2234 | 780 | 906 |
+| Orbital (dont un modèle 3D de 363 ko) | 2663 | 1270 | 1315 |
+
+Le moteur d'Abysses s'allume en 1,42 s au lieu de 2,45 s (médiane de 10 visites sans cache, 10 Mbit/s, 40 ms de latence,
+visites avant et après alternées, RTX 4080). Les cinq accueils à 1280 px sont identiques au pixel près.
+
+- **Titres** (`src/gpu/atlas-titres.ts`) : une planche par graisse d'Archivo, demandée seulement si un titre s'en sert.
+  Abysses, Chromatic et Mémoire, qui titrent en Bodoni, n'en reçoivent aucune.
+- **Photos** (`src/createur/images-site.ts`) : les exports proposent l'AVIF à 480, 960 et 1440 px.
+- **Code** : `site.js` passe de 397 à 273 ko (95 ko compressé). Les commentaires des shaders partaient avec les sites ;
+  la capture vidéo et le couloir se chargent maintenant à la demande.
+
+Le reste vient surtout de `site.js` (273 ko) et de l'atlas du texte courant (171 ko avec sa table).
 
 ## Ce que les lots 23 et 24 ont changé
 
@@ -257,7 +281,7 @@ Chaque exemple comporte un réglage significatif, une commande de réinitialisat
 ### 28 · Tester les six sites et préparer une sélection partageable
 
 > **Partiel.** `presse selection` écrit les six sites et leur sommaire dans un seul dossier (`src/createur/selection-publique.ts`,
-> `selection-disque.ts`) : 304 fichiers sur 511 permis, comptés sur le disque. `npm run essai:selection` parcourt l'accueil
+> `selection-disque.ts`) : 354 fichiers sur 511 permis, comptés sur le disque. `npm run essai:selection` parcourt l'accueil
 > et une deuxième page de chaque site avec GPU, sans GPU, sans JavaScript et à 360 px, soit 52 pages, et compare la photo
 > avec et sans GPU. Manque : les scènes distinctives (lot 31). Déploiement non effectué, accès public non vérifié.
 

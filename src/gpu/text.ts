@@ -1,6 +1,7 @@
 /// <reference path="../types.d.ts" />
 import TinySDF from "@mapbox/tiny-sdf";
 import { clockNow } from "./recorder.ts";
+import { cleTitre, type AtlasTitres } from "./atlas-titres.ts";
 import { placeGlyph, ShelfPacker, largeurPolice, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";
 import { TAILLES } from "./tampons.ts";
 
@@ -38,20 +39,6 @@ export const ELEM_STRIDE = TAILLES.Elem;
 
 type AtlasEntry = SdfMetrics & { u0: number; v0: number; u1: number; v1: number };
 
-/** Atlas MTSDF des titres, généré par tools/msdf.py. */
-export type MsdfMeta = {
-  size: number;
-  range: number;
-  width: number;
-  height: number;
-  fonts: Record<string, { base: number; chars: Record<string, [number, number, number, number, number, number]> }>;
-  /** Caractères rangés du plus clair au plus noir (casse de plomb). */
-  ramp?: string[];
-};
-
-/** En dessous de cette taille, le SDF simple suffit et le MTSDF n'apporte rien. */
-const MSDF_MIN_SIZE = 24;
-
 /** Typographie cinétique (D6) : data-gl-kinetic. */
 export const KINETIC = ["", "respire", "vitesse", "contour", "vague"];
 /**
@@ -86,7 +73,10 @@ export class TextLayer {
   private sdfs = new Map<string, TinySDF>();
   private ascents = new Map<string, number>();
   private measureCtx = document.createElement("canvas").getContext("2d")!;
-  msdf: MsdfMeta | null = null;
+  /** L'atlas des titres et ses planches déjà en texture. */
+  titres: AtlasTitres | null = null;
+  /** Les planches que la dernière mise en page aurait employées, chargées ou non. */
+  readonly clesVoulues = new Set<string>();
   msdfGlyphs = 0;
   glyphData = new ArrayBuffer(0);
   glyphCount = 0;
@@ -236,6 +226,7 @@ export class TextLayer {
     const revealed = new Map(this.elems.map((e) => [e.el, e.revealStart]));
     this.elems = [];
     this.msdfGlyphs = 0;
+    this.clesVoulues.clear();
     let total = 0;
     const range = document.createRange();
 
@@ -266,7 +257,9 @@ export class TextLayer {
         const color = packColor(cs.color);
         const upper = cs.textTransform === "uppercase";
         const tier = tierFor(size, dpr);
-        const msdfFont = size >= MSDF_MIN_SIZE ? this.msdf?.fonts[`${weight}|${Math.round(Number.parseFloat(largeur) || 100)}`] : undefined;
+        const cle = cleTitre(cs);
+        if (cle) this.clesVoulues.add(cle);
+        const msdfFont = cle && this.titres?.chargees.has(cle) ? this.titres.meta?.fonts[cle] : undefined;
 
         for (let i = 0; i < text.length; ) {
           const cp = text.codePointAt(i)!;
@@ -280,10 +273,10 @@ export class TextLayer {
             if (r && r.width > 0) {
               const ch = upper ? raw.toLocaleUpperCase("fr") : raw;
               const m = msdfFont?.chars[ch];
-              if (m && this.msdf) {
+              if (m) {
                 // MTSDF : quad lu dans l'atlas des titres, placé sur la ligne de
                 // base que donne le DOM. px < 0 signale l'atlas multicanal au shader.
-                const meta = this.msdf;
+                const meta = this.titres!.meta!;
                 const k = size / meta.size;
                 const [ax, ay, aw, ah, xo, yo] = m;
                 const qx = r.left + xo * k;

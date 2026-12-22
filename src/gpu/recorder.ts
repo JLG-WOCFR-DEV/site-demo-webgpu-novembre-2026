@@ -1,4 +1,4 @@
-import { ArrayBufferTarget, Muxer } from "webm-muxer";
+import type { ArrayBufferTarget, Muxer } from "webm-muxer";
 import { clockHeldBy, clockNow, setClockSource } from "./clock.ts";
 
 export type RecordOptions = {
@@ -39,6 +39,10 @@ export class Recorder {
   private chain: Promise<void> = Promise.resolve();
   private encoder: VideoEncoder | null = null;
   private muxer: Muxer<ArrayBufferTarget> | null = null;
+  /** Le fabricant du fichier .webm, chargé à la première capture : les pages qui n'enregistrent pas ne le paient pas. */
+  private muxerPret: Promise<void> = Promise.resolve();
+  /** Les images encodées avant qu'il arrive, dans l'ordre. */
+  private enAttente: [EncodedVideoChunk, EncodedVideoChunkMetadata | undefined][] = [];
   private reported = false;
 
   constructor(
@@ -63,11 +67,16 @@ export class Recorder {
     for (let i = 0; i < 4; i++) {
       this.slots.push({ buf: device.createBuffer({ size: this.stride * this.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), busy: false });
     }
-    this.muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "V_VP9", width: this.width, height: this.height, frameRate: o.fps } });
+    this.muxerPret = import("webm-muxer").then(({ ArrayBufferTarget, Muxer }) => {
+      this.muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: "V_VP9", width: this.width, height: this.height, frameRate: o.fps } });
+      for (const [chunk, meta] of this.enAttente.splice(0)) this.muxer.addVideoChunk(chunk, meta);
+    });
+    this.muxerPret.catch((e) => this.fail(String(e)));
     this.encoder = new VideoEncoder({
       output: (chunk, meta) => {
         try {
-          this.muxer?.addVideoChunk(chunk, meta);
+          if (this.muxer) this.muxer.addVideoChunk(chunk, meta);
+          else this.enAttente.push([chunk, meta]);
         } catch (e) {
           this.fail(String(e));
         }
@@ -152,6 +161,7 @@ export class Recorder {
     try {
       await this.encoder?.flush();
       this.encoder?.close();
+      await this.muxerPret;
       this.muxer?.finalize();
       const buf = this.muxer?.target.buffer;
       this.report(buf && this.n ? new Blob([buf], { type: "video/webm" }) : null, buf && this.n ? undefined : "aucune image");

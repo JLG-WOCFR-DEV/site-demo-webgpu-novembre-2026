@@ -405,7 +405,7 @@ export function anglais(t: string): "interface" | "phrase" | null {
 
 /* ───────────────────────── Scripts de la page ───────────────────────── */
 
-/** Les fichiers (relatifs à la racine) que la page charge statiquement : ses scripts module et leurs `import … from`. */
+/** Les fichiers (relatifs à la racine) que la page charge : ses scripts module, leurs `import … from`, et les modules armés à la demande. */
 export function grapheScripts(doc: HTMLElement, fichier: string, racine: string, erreur: (m: string) => void): { graphe: Set<string>; entrees: Set<string> } {
   const vus = new Set<string>();
   const entrees = new Set<string>();
@@ -422,6 +422,11 @@ export function grapheScripts(doc: HTMLElement, fichier: string, racine: string,
   };
   const lireImports = (src: string, depuis: string) => {
     for (const m of src.matchAll(/(?:^|[\n;])\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?["']([^"']+)["']/g)) {
+      const abs = resoudre(m[1]!, depuis);
+      if (abs) suivre(abs);
+    }
+    // Un module armé à la demande : import("./couloir.ts").then((m) => m.initCouloir()).
+    for (const m of src.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)\s*\.then\(\s*\((\w+)\)\s*=>\s*(?:void\s+)?\2\.init[A-Z]/g)) {
       const abs = resoudre(m[1]!, depuis);
       if (abs) suivre(abs);
     }

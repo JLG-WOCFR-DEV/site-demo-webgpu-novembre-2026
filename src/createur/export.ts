@@ -7,6 +7,8 @@
  * page charge par son adresse : atlas des lettres, photos, modèles 3D.
  */
 import { COMPONENTS } from "../presse/render.ts";
+import { adressesHtml } from "../vitrine/ressources.ts";
+import { allegerImages, type ManifesteImages } from "./images-site.ts";
 import { ATLAS_LETTRES, modelesSite } from "./fichiers-site.ts";
 import { docTitle, esc, fileOf, htmlAttrs, renderBlock, rootCss, splitLandmarks, type Site, type SitePage } from "./model.ts";
 import { zip } from "./zip.ts";
@@ -75,9 +77,15 @@ export async function exportZip(site: Site, progress?: Progress): Promise<Blob> 
   if (!manifest) throw new Error("Le site autonome se fabrique depuis la version construite (npm run build) : ici, exportez la page Presse.");
   const tpl = await (await fetch(`./${manifest.page}`)).text();
   const enc = new TextEncoder();
-  const names = [...new Set([...manifest.files, ...ATLAS_LETTRES, ...siteFiles(site)])];
+  // Sans le manifeste des variantes, les pages gardent les photos d'origine.
+  const images = await fetch("./img/manifest.json")
+    .then((r) => (r.ok ? (r.json() as Promise<ManifesteImages>) : {}))
+    .catch(() => ({}));
+  const pages = site.pages.map((d) => ({ name: fileOf(d), html: allegerImages(pageFromTemplate(tpl, site, d), images) }));
+  const variantes = pages.flatMap((p) => adressesHtml(p.html)).filter((u) => u.startsWith("./img/")).map((u) => u.slice(2));
+  const names = [...new Set([...manifest.files, ...ATLAS_LETTRES, ...siteFiles(site), ...variantes])];
   // Une page HTML par page du site, chacune à son adresse : les liens ./page.html et le passage d'images marchent tels quels.
-  const entries: { name: string; data: Uint8Array }[] = site.pages.map((d) => ({ name: fileOf(d), data: enc.encode(pageFromTemplate(tpl, site, d)) }));
+  const entries: { name: string; data: Uint8Array }[] = pages.map((p) => ({ name: p.name, data: enc.encode(p.html) }));
   let done = 0;
   const missing: string[] = [];
   // Quelques téléchargements à la fois.

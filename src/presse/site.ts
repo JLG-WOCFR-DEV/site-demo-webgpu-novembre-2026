@@ -9,7 +9,6 @@
  * défilement, curseur, puis le moteur (qui monte aussi les composants <x-…> déroulés à la construction).
  */
 import "./sections.css";
-import { initCouloir } from "./couloir.ts";
 import { initCursor } from "./cursor.ts";
 import { presseFromHtml, type Presse } from "./index.ts";
 import { initIntro } from "./intro.ts";
@@ -25,11 +24,12 @@ export function startSite(): Promise<Presse> {
   initScroll();
   initAnim();
   initCursor();
-  // Le couloir (bloc du Créateur) : un module DOM, armé seulement si la page en a un.
-  if (document.querySelector("[data-couloir]")) initCouloir();
   // Le logo (bloc du Créateur) : Paper Shaders en WebGL2, chargé seulement si la page en a un.
   if (document.querySelector("[data-logo]")) void import("./logo.ts").then((m) => m.initLogo());
-  return presseFromHtml();
+  // Le couloir (bloc du Créateur) : un module DOM, chargé seulement si la page en a un, et posé avant le moteur, qui
+  // mesure la page. S'il manque, la page garde ses images en liste.
+  if (!document.querySelector("[data-couloir]")) return presseFromHtml();
+  return import("./couloir.ts").then((m) => void m.initCouloir()).catch((e) => console.warn("[presse] couloir indisponible", e)).then(() => presseFromHtml());
 }
 
 // Importé seul (une page de site), il démarre ; importé par le Créateur (data-presse-manuel), il attend qu'on l'appelle.

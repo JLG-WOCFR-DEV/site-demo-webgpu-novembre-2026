@@ -51,6 +51,9 @@ npm run essai:pages
 npm run essai:navigation
 npm run essai:gestes
 npm run essai:selection
+
+# Poids de l'accueil des sites du Créateur, et modules chargés à la demande (--visites 10 : délai avant le moteur)
+npm run essai:demarrage
 ```
 
 Si le binaire natif `presse-cli` est compilé (`cargo build -p presse-cli`), la commande vérifie automatiquement le site généré avant sa promotion atomique sur disque :

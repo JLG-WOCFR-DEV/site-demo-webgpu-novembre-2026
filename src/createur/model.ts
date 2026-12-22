@@ -552,7 +552,7 @@ def({
       const photoIn = (it.material === "toile" || it.material === "gouttes") && str(it.src);
       return `<div class="ps-card"${attr("data-gl-stage", it.material)}>
         <div data-gl-text>${str(it.kicker) ? `<p class="ps-kicker"${ed(ctx, "kicker", i)}>${esc(it.kicker)}</p>` : ""}<p class="ps-h3"${ed(ctx, "title", i)}>${esc(it.title)}</p><p class="ps-p"${ed(ctx, "text", i)}>${esc(it.text)}</p></div>
-        ${photoIn ? `<figure class="ps-fig"><img data-gl-img src="${esc(it.src)}" alt="" /></figure>` : ""}
+        ${photoIn ? `<figure class="ps-fig ps-card-fig"><img data-gl-img src="${esc(it.src)}" alt="" /></figure>` : ""}
       </div>`;
     });
     return `${open(b, ctx, "ps-cards")}

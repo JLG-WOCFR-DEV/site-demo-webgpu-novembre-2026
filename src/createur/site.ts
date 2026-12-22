@@ -24,6 +24,7 @@ import {
   type PagePubliee,
   type SiteRendu,
 } from "../vitrine/site.ts";
+import { allegerImages, type ManifesteImages } from "./images-site.ts";
 import { inscrireRessources } from "../vitrine/ressources.ts";
 
 /** La feuille et le script des sections, compilés (`compilerKitCreateur`, src/vitrine/site-disque.ts). */
@@ -47,6 +48,8 @@ export interface OptionsSiteCreateur {
   kit?: KitCreateur;
   /** Remplace les balises `<x-…>` des blocs par leur HTML. Sans lui, elles restent telles quelles, inertes. */
   derouler?: (html: string) => string;
+  /** Les variantes préparées des photos (`public/img/manifest.json`) ; sans elles, les pages demandent les originaux. */
+  images?: ManifesteImages;
 }
 
 function cheminUrlDe(doc: SitePage): string {
@@ -159,6 +162,7 @@ export function rendreSiteCreateur(site: Site, options: OptionsSiteCreateur): Si
     const page = pages[i]!;
     fichiers[page.fichier] = htmlPageCreateur(site, doc, page, manifeste, options.kit);
     if (options.derouler) fichiers[page.fichier] = options.derouler(fichiers[page.fichier]!);
+    if (options.images) fichiers[page.fichier] = allegerImages(fichiers[page.fichier]!, options.images);
   });
   Object.assign(fichiers, options.kit?.fichiers);
   inscrireRessources(manifeste, fichiers);

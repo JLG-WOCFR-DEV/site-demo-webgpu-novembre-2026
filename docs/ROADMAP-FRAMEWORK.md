@@ -707,7 +707,7 @@ sources ; ce n'est pas un avis juridique.
   non vérifiées).
 
 **Ce que fait Presse aujourd'hui.** `tools/msdf.py` fige les instances d'Archivo (900/125, 800/112, 800/100) et
-produit `public/msdf/display.webp` (64 px par em, portée 8, 2080 × 730) avec `msdf-bmfont-xml -t msdf`, alpha retiré.
+produit les planches `public/msdf/*.webp` (64 px par em, portée 8, 2080 × 730) avec `msdf-bmfont-xml -t msdf`, alpha retiré.
 Malgré le nom « MTSDF » du code, c'est un **MSDF à trois canaux** : le shader lit la médiane RGB, bord à 0,5. Corps des
 titres peints par le GPU sur `index.html` : 118 px CSS à 1280 px de large, 150 px à 1920 et au-delà, soit 300 px
 d'appareil sur un écran 2×.

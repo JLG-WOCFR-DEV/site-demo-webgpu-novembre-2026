@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { Site } from "../createur/model.ts";
 import { ATLAS_LETTRES, modelesSite } from "../createur/fichiers-site.ts";
+import type { ManifesteImages } from "../createur/images-site.ts";
 import { rendreSiteCreateur, type KitCreateur, type OptionsSiteCreateur } from "../createur/site.ts";
 import { POLICES, type Police } from "../presse/variations.ts";
 import { policesDe, type Jetons } from "./jetons.ts";
@@ -351,12 +352,15 @@ interface SortieCompilee {
 /** Compile un module d'entrée avec Vite, sans rien écrire : `scripts/<nom>.js` et ses morceaux chargés à la demande. */
 async function compilerEntree(entree: string, nom: string): Promise<SortieCompilee> {
   const { build } = await import("vite");
+  const { presseWgsl } = await import("../../presse/build/wgsl.ts");
   const resultat = await build({
     root: RACINE_DEPOT,
     base: "./",
     configFile: false,
     publicDir: false,
     logLevel: "silent",
+    // Les shaders sans leurs commentaires ni leurs retraits, comme dans le build du dépôt.
+    plugins: [presseWgsl()],
     build: {
       write: false,
       target: "es2022",
@@ -438,6 +442,7 @@ export async function construireSiteCreateur(
   const rendu = rendreSiteCreateur(site, {
     ...options,
     kit: { ...kit, binaires: Object.keys(complements) },
+    images: JSON.parse(fs.readFileSync(path.join(RACINE_DEPOT, "public/img/manifest.json"), "utf8")) as ManifesteImages,
     derouler: (html) => (/<x-[a-z]/.test(html) ? deroulerComposants(html, RACINE_DEPOT).root.toString() : html),
   });
   return { site: rendu, ecriture: ecrireSiteAtomique(rendu, dossierCible, { ...options, joints: complements }) };

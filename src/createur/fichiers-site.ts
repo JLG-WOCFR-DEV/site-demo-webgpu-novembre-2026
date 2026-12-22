@@ -6,7 +6,7 @@
 import type { Site } from "./model.ts";
 
 /** Les atlas précalculés : sans eux, le moteur dessine ses lettres lui-même, un peu moins nettes. */
-export const ATLAS_LETTRES: readonly string[] = ["msdf/display.json", "msdf/display.webp", "sdf/text.json", "sdf/text.webp"];
+export const ATLAS_LETTRES: readonly string[] = ["msdf/display.json", "msdf/900-125.webp", "msdf/800-112.webp", "msdf/800-100.webp", "sdf/text.json", "sdf/text.webp"];
 const MODELES_MAILLES = ["dragon", "dragon-xyz", "lapin", "armadillo", "bouddha", "lucy", "nefertiti", "spot"];
 
 /** Les modèles 3D des blocs « objet » visibles. */

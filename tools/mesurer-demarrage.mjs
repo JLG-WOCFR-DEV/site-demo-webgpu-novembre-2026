@@ -26,7 +26,7 @@
  *   WGSL        du premier createShaderModule() du moteur au dernier getCompilationInfo() tenu
  *   pipelines   du premier create*Pipeline* du device du moteur à la dernière promesse tenue (avant l'image visible),
  *               et la durée de chacune par étiquette
- *   atlas       atlas précalculé (sdf/text.*, msdf/display.*) demandé, puis reçu ; texte : fin de la première mise en page
+ *   atlas       atlas précalculé (sdf/text.*, msdf/*) demandé, puis reçu ; texte : fin de la première mise en page
  *               du texte (mesure « presse:text-layout » de src/gpu/text.ts, qui dessine les glyphes manquants)
  *   gl-on       la classe html.gl-on posée : le canvas paraît, le DOM ne peint plus ce que le GPU peint
  *   image GPU   première image GPU réellement visible : rappel requestAnimationFrame qui suit le premier
@@ -210,7 +210,7 @@ const RELEVE = () => {
   const js = res.filter((r) => /\.js(\?|$)/.test(r.name) && r.startTime < fin);
   const jsAvant = js.filter((r) => r.startTime < avantAdaptateur);
   const fontes = res.filter((r) => /\.woff2?(\?|$)/.test(r.name) && r.startTime < fin);
-  const atlas = res.filter((r) => /\/(sdf\/text|msdf\/display)\./.test(r.name) && r.startTime < fin);
+  const atlas = res.filter((r) => /\/(sdf\/text|msdf\/[\w-]+)\./.test(r.name) && r.startTime < fin);
   const texte = performance.getEntriesByName("presse:text-layout").filter((m) => m.startTime < fin);
   const pip = d.pipelines.filter((p) => p.debut < fin);
   const max = (xs) => (xs.length ? Math.max(...xs) : null);

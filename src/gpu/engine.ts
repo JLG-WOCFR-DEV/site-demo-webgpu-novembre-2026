@@ -11,7 +11,8 @@ import { coverUV, ImageLayer } from "./images.ts";
 import { Recorder, Snapshot, clockNow, type RecordOptions } from "./recorder.ts";
 import { beginFrame, frameInterval, timeScale } from "./clock.ts";
 import { PAUSE_EVENT, type PauseDetail } from "./hold.ts";
-import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedAtlas, type MsdfMeta } from "./text.ts";
+import { AtlasTitres, CLE_CASSE, clesTitres } from "./atlas-titres.ts";
+import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedAtlas } from "./text.ts";
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { seuilHalo } from "./seuil-halo.ts";
 import { constantesComposition, CUI, groupeDuType, KINDS_AT, masqueComposition, meilleureComposition, PAPER as GROUPE_PAPER, STAGES_AT } from "./composite-plein.ts";
@@ -451,8 +452,11 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     ? null
     : Promise.all([lire("./sdf/text.json", (r) => r.json() as Promise<BakedAtlas>), lire("./sdf/text.webp", (r) => r.blob())]);
   atlasTexte$?.catch(() => undefined);
-  const atlasTitres$ = Promise.all([lire("./msdf/display.json", (r) => r.json() as Promise<MsdfMeta>), lire("./msdf/display.webp", (r) => r.blob())]);
-  atlasTitres$.catch(() => undefined);
+  // Seulement les graisses des titres de cette page (atlas-titres.ts).
+  const titres = new AtlasTitres(lire);
+  const casseVoulue = () => settings.cui.effect === 6 || (settings.filter.kind >= 5 && !!document.querySelector('[data-gl-stage="filtre"]'));
+  const planches$ = titres.demander([...clesTitres(), ...(casseVoulue() ? [CLE_CASSE] : [])]);
+  planches$.catch(() => undefined);
 
   // Compilés ensemble, hors du fil principal : la page reste vive pendant que le pilote travaille (D2).
   porteeOuverte = false;
@@ -549,22 +553,27 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   const casseData = new Float32Array(4 + 16 * 4);
   // Atlas MTSDF des titres. S'il manque, les titres restent en SDF simple.
   let msdfTex = device.createTexture({ size: [1, 1], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING });
-  try {
-    const [meta, blob] = await atlasTitres$;
-    if (meta && blob) {
-      const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const poserPlanches = async (neuves: Awaited<typeof planches$>) => {
+    const images = await Promise.all(neuves.map(async (n) => ({ ...n, bmp: await createImageBitmap(n.blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" }) })));
+    const meta = titres.meta;
+    if (!meta || !images.length) return false;
+    if (!titres.chargees.size) {
       msdfTex.destroy();
       msdfTex = device.createTexture({
         label: "atlas-mtsdf",
-        size: [bmp.width, bmp.height],
+        size: [meta.width, meta.height],
         format: "rgba8unorm",
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
       });
-      device.queue.copyExternalImageToTexture({ source: bmp }, { texture: msdfTex, premultipliedAlpha: false }, [bmp.width, bmp.height]);
+    }
+    for (const { bmp, x, cle } of images) {
+      device.queue.copyExternalImageToTexture({ source: bmp }, { texture: msdfTex, origin: [x, 0], premultipliedAlpha: false }, [bmp.width, bmp.height]);
       bmp.close();
-      text.msdf = meta;
+      titres.chargees.add(cle);
+    }
+    if (images.some((i) => i.cle === CLE_CASSE)) {
       // Casse de plomb : la rampe de caractères, du plus clair au plus noir.
-      const chars = meta.fonts["900|125"]?.chars ?? {};
+      const chars = meta.fonts[CLE_CASSE]?.chars ?? {};
       const ramp = (meta.ramp ?? []).filter((c) => chars[c]).slice(0, 16);
       casseData[0] = ramp.length;
       casseData.set([meta.width, meta.height, meta.size], 1);
@@ -573,6 +582,11 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
         casseData.set([x, y, w, h], 4 + i * 4);
       });
     }
+    return true;
+  };
+  text.titres = titres;
+  try {
+    await poserPlanches(await planches$);
   } catch (err) {
     console.warn("[pli] atlas MTSDF indisponible", err);
   }
@@ -783,6 +797,10 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       up.push(step(upPipe, level(i + 1), sw, sh, level(i), "load"));
     }
     bloomSteps = { pre, down, up };
+    lierComposition();
+  };
+  const lierComposition = () => {
+    if (!scene || !bloomTex) return;
     postBind = device.createBindGroup({
       layout: postLayout,
       entries: [
@@ -794,6 +812,24 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
         { binding: 5, resource: traceA.createView({ dimension: "2d-array" }) },
       ],
     });
+  };
+
+  /* Une planche de titres demandée après le départ : une graisse nouvelle, ou la trame en caractères. */
+  let casseDemandee = casseVoulue();
+  const completerTitres = async (cles: Iterable<string>) => {
+    const avant = msdfTex;
+    try {
+      if (!(await poserPlanches(await titres.demander(cles)))) return;
+    } catch (err) {
+      console.warn("[pli] planche de titres indisponible", err);
+      return;
+    }
+    if (msdfTex !== avant) {
+      glyphBind = null;
+      lierComposition();
+    }
+    needLayout = true;
+    reveiller();
   };
 
   /* ───── Horodatages GPU ───── */
@@ -1285,6 +1321,11 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       activerOptique();
       readPaper();
       relayout(dpr);
+      if ([...text.clesVoulues].some((c) => !titres.chargees.has(c))) void completerTitres(text.clesVoulues);
+    }
+    if (!casseDemandee && casseVoulue()) {
+      casseDemandee = true;
+      void completerTitres([CLE_CASSE]);
     }
     const now = clockNow();
     const time = (now - t0) / 1000;

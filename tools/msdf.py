@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Atlas MTSDF des titres : public/msdf/display.webp (sans perte) + display.json.
+Atlas MTSDF des titres : public/msdf/<graisse>-<largeur>.webp (une planche sans perte par instance) + display.json.
 
     python3 tools/msdf.py
 
 Archivo est une fonte variable ; msdfgen ne lit qu'une instance. On fige
 donc les deux instances que la page utilise en titre (900/125 pour
 l'ouverture et le spécimen, 800/112 pour les titres de chapitre), on génère
-un atlas par instance avec msdf-bmfont-xml (msdfgen embarqué), puis on les
-assemble dans une seule texture.
+un atlas par instance avec msdf-bmfont-xml (msdfgen embarqué). Le moteur
+(src/gpu/atlas-titres.ts) ne charge que les planches des titres de la page et
+les pose à leur place dans une seule texture.
 
 Le crénage n'est pas exporté : les positions des lettres viennent du DOM
 (Range), crénage et approche compris.
@@ -122,17 +123,20 @@ def main():
         for c in meta["chars"]:
             # x, y, largeur, hauteur dans la feuille ; décalages depuis le haut de ligne.
             chars[c["char"]] = [c["x"] + x0, c["y"], c["width"], c["height"], c["xoffset"], c["yoffset"]]
-        fonts[f"{wght}|{wdth}"] = {"base": meta["common"]["base"], "chars": chars}
+        fichier = f"{wght}-{wdth}.webp"
+        # Sans canal alpha : un navigateur qui prémultiplie au décodage détruirait
+        # les distances des texels peu opaques (points parasites dans les lettres).
+        fond = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        fond.paste(img, (0, 0))
+        fond.convert("RGB").save(os.path.join(OUT, fichier), lossless=True, quality=100, method=6)
+        fonts[f"{wght}|{wdth}"] = {"base": meta["common"]["base"], "planche": {"fichier": fichier, "x": x0}, "chars": chars}
         x0 += img.width
 
-    # Sans canal alpha : un navigateur qui prémultiplie au décodage détruirait
-    # les distances des texels peu opaques (points parasites dans les lettres).
-    sheet.convert("RGB").save(os.path.join(OUT, "display.webp"), lossless=True, quality=100, method=6)
     ramp = ink_ramp(sheet, fonts["900|125"]["chars"])
     with open(os.path.join(OUT, "display.json"), "w", encoding="utf8") as f:
         json.dump({"size": SIZE, "range": RANGE, "width": width, "height": height, "fonts": fonts, "ramp": ramp}, f,
                   ensure_ascii=False, separators=(",", ":"))
-    print(f"display.webp {width}×{height}, {sum(len(v['chars']) for v in fonts.values())} glyphes")
+    print(f"{len(fonts)} planches dans une texture {width}×{height}, {sum(len(v['chars']) for v in fonts.values())} glyphes")
 
 
 if __name__ == "__main__":
