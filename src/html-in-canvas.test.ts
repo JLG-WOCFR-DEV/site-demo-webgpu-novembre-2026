@@ -1,7 +1,7 @@
 /** HTML-in-Canvas (src/html-in-canvas.ts) : détection sur des environnements simulés (faux canvas, faux contextes). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { capabilites, detecter, dessinerElement, etatDe, libelleEtat, peutTexturer, preparerCanvas, relacherCanvas, type EnvHic } from "./html-in-canvas.ts";
+import { capabilites, detecter, dessinerElement, etatDe, libelleEtat, peutTexturer, preparerCanvas, relacherCanvas, suivrePeinture, type EnvHic } from "./html-in-canvas.ts";
 
 /** Un faux canvas : `content` reflété (n'accepte que fallback / drawable, comme la spec), ou rien. */
 function fauxCanvas(reflete: boolean) {
@@ -91,7 +91,7 @@ test("html-in-canvas : préparer le canvas, dessiner (noms actuels puis anciens)
   const texture = { width: 64, height: 32 } as GPUTexture;
   const el = {} as Element;
   assert.equal(dessinerElement({ queue: { drawElementImageToTexture: (...a: unknown[]) => appels.push(["neuf", ...a]) } as unknown as GPUQueue, texture }, el), true);
-  assert.deepEqual(appels.pop(), ["neuf", { source: el }, { texture, size: { width: 64, height: 32 } }]);
+  assert.deepEqual(appels.pop(), ["neuf", { source: el }, { texture, size: { width: 64, height: 32 }, premultipliedAlpha: true }]);
   assert.equal(dessinerElement({ queue: { copyElementImageToTexture: (...a: unknown[]) => appels.push(["ancien", ...a]) } as unknown as GPUQueue, texture }, el), true);
   assert.deepEqual(appels.pop(), ["ancien", { source: el }, { destination: { texture }, width: 64, height: 32 }]);
   assert.equal(dessinerElement({ queue: {} as GPUQueue, texture }, el), false, "ni l'un ni l'autre : false, l'appelant réimprime le DOM");
@@ -104,4 +104,42 @@ test("html-in-canvas : libellés de la puce du Studio (oui / repli / non), en fr
   assert.equal(libelleEtat("oui").texte, "HTML-in-Canvas : oui");
   assert.equal(libelleEtat("repli").texte, "HTML-in-Canvas : repli");
   assert.equal(libelleEtat("non").texte, "HTML-in-Canvas : non");
+});
+
+/** Un canvas qui « peint » à la demande, et ce que `suivrePeinture` lit de la page. */
+function bancPeinture() {
+  const canvas = Object.assign(new EventTarget(), {
+    demandes: 0,
+    requestPaint() {
+      canvas.demandes++;
+    },
+    getBoundingClientRect: () => ({ top: 0, bottom: 10, width: 10 }),
+  });
+  const attrs = new Set<string>();
+  const el = { setAttribute: (n: string) => attrs.add(n), removeAttribute: (n: string) => attrs.delete(n) } as unknown as Element;
+  return { canvas: canvas as unknown as HTMLCanvasElement & { demandes: number }, el, attrs, peindre: () => canvas.dispatchEvent(new Event("paint")) };
+}
+
+test("html-in-canvas : rien n'est dessiné avant le premier « paint », puis chaque « paint » redessine", async () => {
+  const b = bancPeinture();
+  let dessins = 0;
+  const p = suivrePeinture(b.canvas, b.el, () => void dessins++);
+  assert.deepEqual([dessins, b.canvas.demandes, b.attrs.has("drawable")], [0, 1, true]);
+  b.peindre();
+  await p;
+  b.peindre();
+  assert.equal(dessins, 2);
+});
+
+test("html-in-canvas : un premier dessin refusé rejette, défait l'attribut et n'écoute plus", async () => {
+  const b = bancPeinture();
+  let essais = 0;
+  const p = suivrePeinture(b.canvas, b.el, () => {
+    essais++;
+    throw new Error("refus");
+  });
+  b.peindre();
+  await assert.rejects(p, /refus/);
+  b.peindre();
+  assert.deepEqual([essais, b.attrs.has("drawable")], [1, false]);
 });

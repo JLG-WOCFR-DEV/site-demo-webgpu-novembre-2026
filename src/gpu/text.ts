@@ -1,7 +1,7 @@
 /// <reference path="../types.d.ts" />
 import TinySDF from "@mapbox/tiny-sdf";
 import { clockNow } from "./recorder.ts";
-import { placeGlyph, ShelfPacker, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";
+import { placeGlyph, ShelfPacker, largeurPolice, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";
 import { TAILLES } from "./tampons.ts";
 
 /**
@@ -257,7 +257,8 @@ export class TextLayer {
         const size = Number.parseFloat(cs.fontSize);
         const weight = cs.fontWeight;
         const style = cs.fontStyle === "normal" ? "normal" : "italic";
-        const stretch = stretchKeyword(cs.fontStretch);
+        const largeur = largeurPolice(cs.fontStretch, cs.fontVariationSettings);
+        const stretch = stretchKeyword(largeur);
         const family = cs.fontFamily;
         const font = `${style}|${weight}|${stretch}|${family}`;
         const fontCss = `${style} ${weight} ${stretch} ${size}px ${family}`;
@@ -265,7 +266,7 @@ export class TextLayer {
         const color = packColor(cs.color);
         const upper = cs.textTransform === "uppercase";
         const tier = tierFor(size, dpr);
-        const msdfFont = size >= MSDF_MIN_SIZE ? this.msdf?.fonts[`${weight}|${Math.round(Number.parseFloat(cs.fontStretch) || 100)}`] : undefined;
+        const msdfFont = size >= MSDF_MIN_SIZE ? this.msdf?.fonts[`${weight}|${Math.round(Number.parseFloat(largeur) || 100)}`] : undefined;
 
         for (let i = 0; i < text.length; ) {
           const cp = text.codePointAt(i)!;

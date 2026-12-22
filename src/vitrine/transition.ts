@@ -11,7 +11,7 @@
  *   disparition d'une carte après filtrage.
  */
 import { COURBES_MAISON } from "../registre/mouvement/courbes.ts";
-import { creerRegistreObligations, type EvenementObligation } from "./obligation.ts";
+import { JOURNAL_MAX, creerRegistreObligations, type EvenementObligation } from "./obligation.ts";
 
 export type ProprietaireTransition = "natif" | "vol-js" | "lien";
 export type DeclencheurNavigation = "pointeur" | "clavier" | "programme";
@@ -186,7 +186,7 @@ export function evaluerCinqInstants(direction: "aller" | "retour" = "aller"): re
     return {
       ...brut,
       progression: t,
-      copieActive: t > 0 && t < 0.95 ? true : direction === "aller" ? t < 0.95 : t < 0.95,
+      copieActive: t < 0.95,
     };
   });
 }
@@ -204,6 +204,7 @@ export function creerControleurTransition() {
 
   function archiver(etat: EtatNavigation) {
     historique.push(etat);
+    if (historique.length > JOURNAL_MAX) historique.shift();
   }
 
   function acquerirRessources(raison: string) {

@@ -28,6 +28,10 @@
   width: 100%;
   height: 100%;
 }
+/* Sans WebGPU, une ligne suffit : pas de cadre vide à la place de l'objet. */
+.x-objet.no-gl { height: auto; min-height: 0; aspect-ratio: auto; cursor: auto; user-select: auto; background: none; }
+.x-objet.no-gl .ob-gl { display: none; }
+.x-objet.no-gl .ob-status { position: static; padding: 12px 0; }
 .x-objet .ob-status {
   position: absolute;
   left: 16px;

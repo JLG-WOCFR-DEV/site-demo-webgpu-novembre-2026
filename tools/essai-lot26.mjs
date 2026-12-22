@@ -7,7 +7,7 @@
  * Vérifie :
  * - 26a : déclenchement de `#ex-essai-verre`, lentilles actives (`data-verre-gpu-actif`), comparaison
  *   sans verre / verre net / dépoli 14 px (1 puis 3 lentilles), coins vifs et pilule fine, niveaux réduits,
- *   soumissions, octets estimés et p50/p95 ;
+ *   étapes de rendu, octets estimés et p50/p95 ;
  * - 26b : comparaison mode adaptatif vs `data-presse-quality="fixe"` et vérification `netteteTexte === 1`.
  */
 import assert from "node:assert/strict";
@@ -161,7 +161,7 @@ try {
   await page.waitForTimeout(80);
   const sansVerre = await mesurerTrames(page, 40);
   assert.equal(sansVerre.actifs, 0, "0 lentille active en mode sans verre");
-  assert.equal(sansVerre.mesure?.soumissions, 0, "0 soumission verre-hdr en mode sans verre");
+  assert.equal(sansVerre.mesure?.etapes, 0, "0 étape verre-hdr en mode sans verre");
 
   assert.deepEqual(erreurs, [], `Erreurs page : ${erreurs.join(" | ")}`);
   console.log(

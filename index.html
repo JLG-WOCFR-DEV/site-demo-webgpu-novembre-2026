@@ -800,10 +800,10 @@
                 réglage. Le GPU ne fait que repeindre ; il n'ajoute aucune information qui ne soit pas déjà dans le DOM.
               </p>
               <p>
-                Une piste arrive dans les navigateurs : HTML-in-Canvas, en essai d'origine dans Chrome jusqu'à la
-                version 160 (sortie stable annoncée pour la 157, à vérifier). Le navigateur dessine lui-même un élément HTML dans une texture
+                Une piste arrive dans les navigateurs : HTML-in-Canvas, déjà active dans les
+                versions récentes de Chrome. Le navigateur dessine lui-même un élément HTML dans une texture
                 (<span class="code-inline">drawElementImageToTexture</span> en WebGPU) et, si on lui donne la
-                transformation appliquée, garde alignés les zones de clic et les contours de focus. Ici, sans cette API,
+                transformation appliquée, garde alignés les zones de clic et les contours de focus. Sans cette API,
                 c'est le moteur qui relit le DOM ; le principe reste le même.
               </p>
             </div>

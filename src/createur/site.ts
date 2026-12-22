@@ -26,12 +26,27 @@ import {
 } from "../vitrine/site.ts";
 import { inscrireRessources } from "../vitrine/ressources.ts";
 
+/** La feuille et le script des sections, compilés (`compilerKitCreateur`, src/vitrine/site-disque.ts). */
+export interface KitCreateur {
+  /** La feuille de style, polices comprises : chemin dans le site. */
+  feuille: string;
+  /** Le script qui arme les effets ; absent, les pages restent en HTML et CSS. */
+  entree?: string;
+  fichiers: Readonly<Record<string, string>>;
+  /** Ses fichiers binaires (polices, atlas, modèles 3D), joints à part : les pages les déclarent. */
+  binaires?: readonly string[];
+}
+
 export interface OptionsSiteCreateur {
   /** Origine publique sans chemin, ex. `"https://folio.exemple.test"`. */
   origine: string;
   /** Préfixe de déploiement, ex. `"/"` ou `"/folio/"`. */
   base?: string;
   langue?: string;
+  /** Sans lui, les pages n'ont que leur HTML : ni mise en page, ni effets. */
+  kit?: KitCreateur;
+  /** Remplace les balises `<x-…>` des blocs par leur HTML. Sans lui, elles restent telles quelles, inertes. */
+  derouler?: (html: string) => string;
 }
 
 function cheminUrlDe(doc: SitePage): string {
@@ -44,6 +59,7 @@ function htmlPageCreateur(
   doc: SitePage,
   page: PagePubliee,
   manifeste: ManifestePublication,
+  kit?: KitCreateur,
 ): string {
   const attrs = Object.entries(htmlAttrs(site.page))
     .map(([k, v]) => (v === "" ? ` ${k}` : ` ${k}="${esc(v)}"`))
@@ -67,9 +83,10 @@ function htmlPageCreateur(
 <meta property="og:title" content="${esc(page.titre)}">
 <meta property="og:description" content="${esc(page.description)}">
 <meta property="og:url" content="${esc(page.canonique)}">
+${kit ? `<link rel="stylesheet" href="./${esc(kit.feuille)}">\n` : ""}<link rel="icon" href="data:,">
 <style>${css}</style>
-</head>
-<body>
+${kit?.entree ? `<script type="module" src="./${esc(kit.entree)}"></script>\n` : ""}</head>
+<body class="ps">
 ${headHtml}<main id="contenu">
 ${mainHtml}
 </main>${footHtml}
@@ -83,7 +100,7 @@ function rendreSitemap(manifeste: ManifestePublication): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-function rendre404(site: Site, manifeste: ManifestePublication): string {
+function rendre404(site: Site, manifeste: ManifestePublication, kit?: KitCreateur): string {
   return `<!doctype html>
 <html lang="${esc(manifeste.langue)}">
 <head>
@@ -91,9 +108,10 @@ function rendre404(site: Site, manifeste: ManifestePublication): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Page introuvable · ${esc(site.name)}</title>
 <meta name="robots" content="noindex">
+${kit ? `<link rel="stylesheet" href="${esc(manifeste.base + kit.feuille)}">\n` : ""}<style>${rootCss(site.page)}</style>
 </head>
-<body>
-<main id="contenu">
+<body class="ps">
+<main id="contenu" style="padding: 12vh var(--ps-gutter, 24px)">
 <h1>Page introuvable</h1>
 <p>Cette adresse ne correspond à aucune page de ${esc(site.name)}.</p>
 <p><a href="${esc(manifeste.base)}">Retour à l'accueil</a></p>
@@ -139,12 +157,17 @@ export function rendreSiteCreateur(site: Site, options: OptionsSiteCreateur): Si
   const fichiers: Record<string, string> = {};
   site.pages.forEach((doc, i) => {
     const page = pages[i]!;
-    fichiers[page.fichier] = htmlPageCreateur(site, doc, page, manifeste);
+    fichiers[page.fichier] = htmlPageCreateur(site, doc, page, manifeste, options.kit);
+    if (options.derouler) fichiers[page.fichier] = options.derouler(fichiers[page.fichier]!);
   });
+  Object.assign(fichiers, options.kit?.fichiers);
   inscrireRessources(manifeste, fichiers);
+  // Ce que le script charge à la demande ne se lit pas dans le HTML : chaque page peut en avoir besoin.
+  const kit = [...Object.keys(options.kit?.fichiers ?? {}), ...(options.kit?.binaires ?? [])];
+  for (const p of pages) p.ressources = [...new Set([...p.ressources, ...kit])];
   fichiers["manifeste.json"] = `${JSON.stringify(manifeste, null, 2)}\n`;
   fichiers["sitemap.xml"] = rendreSitemap(manifeste);
-  fichiers["404.html"] = rendre404(site, manifeste);
+  fichiers["404.html"] = rendre404(site, manifeste, options.kit);
 
   return { manifeste, fichiers };
 }

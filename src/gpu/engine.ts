@@ -13,6 +13,7 @@ import { beginFrame, frameInterval, timeScale } from "./clock.ts";
 import { PAUSE_EVENT, type PauseDetail } from "./hold.ts";
 import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedAtlas, type MsdfMeta } from "./text.ts";
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
+import { seuilHalo } from "./seuil-halo.ts";
 import { constantesComposition, CUI, groupeDuType, KINDS_AT, masqueComposition, meilleureComposition, PAPER as GROUPE_PAPER, STAGES_AT } from "./composite-plein.ts";
 import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
@@ -448,9 +449,9 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     fetch(new URL(chemin, document.baseURI)).then((r) => (r.ok ? corps(r) : null));
   const atlasTexte$ = nobake
     ? null
-    : Promise.all([lire("./sdf/text.json", (r) => r.json() as Promise<BakedAtlas>), lire("./sdf/text.png", (r) => r.blob())]);
+    : Promise.all([lire("./sdf/text.json", (r) => r.json() as Promise<BakedAtlas>), lire("./sdf/text.webp", (r) => r.blob())]);
   atlasTexte$?.catch(() => undefined);
-  const atlasTitres$ = Promise.all([lire("./msdf/display.json", (r) => r.json() as Promise<MsdfMeta>), lire("./msdf/display.png", (r) => r.blob())]);
+  const atlasTitres$ = Promise.all([lire("./msdf/display.json", (r) => r.json() as Promise<MsdfMeta>), lire("./msdf/display.webp", (r) => r.blob())]);
   atlasTitres$.catch(() => undefined);
 
   // Compilés ensemble, hors du fil principal : la page reste vive pendant que le pilote travaille (D2).
@@ -1743,8 +1744,8 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       device.queue.writeBuffer(boxBuf, 0, boxData, 0, nBoxes * 8);
     }
 
-    // Seuil : juste au-dessus du papier, ou le défaut naïf pour comparaison.
-    const thresh = L.naive ? [0.62, 0.0001] : [PAPER[0] + L.threshold, 0.02];
+    // Seuil : au-dessus du papier et jamais sous le plancher (seuil-halo.ts), ou le défaut naïf pour comparaison.
+    const thresh = L.naive ? [0.62, 0.0001] : seuilHalo(PAPER, L.threshold);
     for (const b of bloomUBufs.slice(0, 1)) device.queue.writeBuffer(b, 16, new Float32Array(thresh));
 
     /* Chapitre 04.2 : la pile de calques */

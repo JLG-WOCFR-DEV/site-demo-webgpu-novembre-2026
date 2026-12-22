@@ -7,7 +7,7 @@
 // ?presse-bake ; le moteur y dessine ses glyphes avec TinySDF, exactement
 // comme chez le visiteur, et les consigne. On réunit ceux de toutes les pages,
 // largeurs et densités d'écran, on les range en étagères et on écrit
-// public/sdf/text.png (niveaux de gris) et public/sdf/text.json. Au démarrage,
+// public/sdf/text.webp (sans perte) (niveaux de gris) et public/sdf/text.json. Au démarrage,
 // le moteur charge cet atlas d'un bloc ; il ne dessine plus que les glyphes
 // absents (texte ajouté par un CMS, page non précalculée).
 //
@@ -33,7 +33,7 @@ const ATLAS_W = 2048;
 
 // Pendant le relevé, l'ancien atlas ne doit pas servir : on le retire.
 rmSync(join(OUT, "text.json"), { force: true });
-rmSync(join(OUT, "text.png"), { force: true });
+rmSync(join(OUT, "text.webp"), { force: true });
 
 const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 5199, strictPort: true } });
 await server.listen();
@@ -110,8 +110,8 @@ for (const g of list) {
 mkdirSync(OUT, { recursive: true });
 const raw = join(OUT, "text.raw");
 writeFileSync(raw, pixels);
-execFileSync("python3", ["-c", `from PIL import Image;im=Image.frombytes("L",(${ATLAS_W},${meta.height}),open(r"${raw}","rb").read());im.save(r"${join(OUT, "text.png")}",optimize=True)`]);
+execFileSync("python3", ["-c", `from PIL import Image;im=Image.frombytes("L",(${ATLAS_W},${meta.height}),open(r"${raw}","rb").read());im.save(r"${join(OUT, "text.webp")}",lossless=True,quality=100,method=6)`]);
 rmSync(raw);
 writeFileSync(join(OUT, "text.json"), JSON.stringify(meta));
 writeFileSync(join(OUT, "report.json"), JSON.stringify({ titleFonts: [...missingMsdf.keys()].sort() }, null, 2));
-console.log(`public/sdf/text.png ${ATLAS_W}×${meta.height}, ${list.length} glyphes ; fontes de titre relevées : ${[...missingMsdf.keys()].join(", ")}`);
+console.log(`public/sdf/text.webp ${ATLAS_W}×${meta.height}, ${list.length} glyphes ; fontes de titre relevées : ${[...missingMsdf.keys()].join(", ")}`);

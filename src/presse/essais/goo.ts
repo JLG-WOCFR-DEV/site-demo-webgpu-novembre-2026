@@ -17,6 +17,17 @@ for (const id of ["menu", "menu-nuit", "scinde"]) {
   });
 }
 
+// La scission coule vers la droite ; sur un écran étroit, vers le bas (même seuil que goo.html).
+const etroit = matchMedia("(max-width: 430px)");
+const poserScission = () => {
+  document.querySelectorAll<HTMLElement>("#scinde > .sat").forEach((s, i) => {
+    s.dataset.gooX = String(etroit.matches ? 0 : [80, 180, 280][i]);
+    s.dataset.gooY = String(etroit.matches ? 62 + i * 56 : 0);
+  });
+};
+poserScission();
+etroit.addEventListener("change", poserScission);
+
 // Les onglets : la goutte (tête vive, traîne lente) va sous l'onglet choisi.
 const barre = document.getElementById("onglets");
 if (barre) {

@@ -7,11 +7,10 @@
  * page charge par son adresse : atlas des lettres, photos, modèles 3D.
  */
 import { COMPONENTS } from "../presse/render.ts";
+import { ATLAS_LETTRES, modelesSite } from "./fichiers-site.ts";
 import { docTitle, esc, fileOf, htmlAttrs, renderBlock, rootCss, splitLandmarks, type Site, type SitePage } from "./model.ts";
 import { zip } from "./zip.ts";
 
-const ALWAYS = ["msdf/display.json", "msdf/display.png", "sdf/text.json", "sdf/text.png"];
-const MESH_MODELS = ["dragon", "dragon-xyz", "lapin", "armadillo", "bouddha", "lucy", "nefertiti", "spot"];
 
 /** Les balises <x-…> déroulées dans le navigateur, comme le fait la construction. */
 export function expandHtml(html: string) {
@@ -35,7 +34,7 @@ export function expandHtml(html: string) {
 
 /** Ce que la page charge par son adresse : photos (relatives), modèles 3D employés. */
 export function siteFiles(site: Site) {
-  const out = new Set<string>();
+  const out = new Set<string>(modelesSite(site));
   const local = (v: unknown) => {
     const s = String(v ?? "");
     if (/^\.\/[\w./-]+\.(?:jpe?g|png|webp|avif|gif|svg|glb)$/i.test(s)) out.add(s.slice(2));
@@ -44,11 +43,6 @@ export function siteFiles(site: Site) {
     if (b.hidden) continue;
     for (const v of Object.values(b.props)) local(v);
     for (const it of b.items ?? []) for (const v of Object.values(it)) local(v);
-    if (b.type === "objet") {
-      const m = String(b.props.model);
-      if (MESH_MODELS.includes(m)) out.add(`models/${m}.mesh.json`);
-      if (m === "vase-glb") out.add("models/vase.glb");
-    }
   }
   return [...out];
 }
@@ -81,7 +75,7 @@ export async function exportZip(site: Site, progress?: Progress): Promise<Blob> 
   if (!manifest) throw new Error("Le site autonome se fabrique depuis la version construite (npm run build) : ici, exportez la page Presse.");
   const tpl = await (await fetch(`./${manifest.page}`)).text();
   const enc = new TextEncoder();
-  const names = [...new Set([...manifest.files, ...ALWAYS, ...siteFiles(site)])];
+  const names = [...new Set([...manifest.files, ...ATLAS_LETTRES, ...siteFiles(site)])];
   // Une page HTML par page du site, chacune à son adresse : les liens ./page.html et le passage d'images marchent tels quels.
   const entries: { name: string; data: Uint8Array }[] = site.pages.map((d) => ({ name: fileOf(d), data: enc.encode(pageFromTemplate(tpl, site, d)) }));
   let done = 0;

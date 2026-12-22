@@ -136,18 +136,20 @@ html[data-ps-type="technique"] body.ps {
   font-weight: var(--ps-display-wght);
   font-variation-settings: "wdth" var(--ps-display-wdth);
   text-transform: var(--ps-display-case);
-  font-size: clamp(56px, 11vw, 168px);
+  /* Sous 415 px, le plancher suit l'écran : un mot de dix lettres larges tient encore à 320 px. */
+  font-size: clamp(min(56px, 13.5vw), 11vw, 168px);
+  overflow-wrap: break-word;
   line-height: 0.9;
   letter-spacing: var(--ps-display-track);
   max-width: 14ch;
   text-wrap: balance;
 }
 .ps-display[data-size="l"] {
-  font-size: clamp(44px, 7.5vw, 112px);
+  font-size: clamp(min(44px, 12vw), 7.5vw, 112px);
   max-width: 18ch;
 }
 .ps-display[data-size="xxl"] {
-  font-size: clamp(64px, 16vw, 260px);
+  font-size: clamp(min(64px, 15vw), 16vw, 260px);
   line-height: 0.84;
   max-width: none;
 }
@@ -553,7 +555,10 @@ html[data-ps-type="technique"] body.ps {
   border-radius: var(--ps-radius);
   overflow: hidden;
 }
-.ps-objet .x-objet {
+.ps-objet .x-objet:not(.no-gl) {
+  /* La hauteur par défaut du composant, avec ce rapport, le ferait plus large que son téléphone. */
+  width: 100%;
+  height: auto;
   aspect-ratio: 4 / 3;
   min-height: 320px;
 }

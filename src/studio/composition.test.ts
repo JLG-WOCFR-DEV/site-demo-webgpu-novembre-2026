@@ -8,6 +8,7 @@ import {
   evaluerExemple16_19,
   EXEMPLES_COMPOSITION_16_19,
   htmlCompositionPartagee,
+  htmlExemple16_19,
   lireComposition,
   modifierParametreComposition,
   reinitialiserExemple16_19,
@@ -54,10 +55,16 @@ describe("studio/composition — composition partageable et 4 exemples 16–19 (
     assert.match(orig, /--comp-lumiere:0/);
     assert.match(seul, /data-comp-mode="effet-seul"/);
     assert.match(comp, /--comp-lumiere:0\.65/);
-    assert.match(comp, /mouvement réduit/i);
-    assert.match(comp, /p95 6\.2 ms/);
+    // « Original » et « effet seul » ne montrent pas les réglages du titre.
+    const grand = modifierParametreComposition(base, "titre", "taillePx", 70);
+    assert.match(htmlCompositionPartagee({ ...grand, mode: "composition" }), /--comp-titre:70/);
+    for (const mode of ["original", "effet-seul"] as const) assert.match(htmlCompositionPartagee({ ...grand, mode }), /--comp-titre:44/);
+    // Un titre reste du texte.
+    assert.ok(!htmlCompositionPartagee(base, { titre: "<img src=x onerror=alert(1)>" }).includes("<img src=x"));
 
     const diag = diagnostiquerComposition(base);
+    assert.match(diag.libelleRepli, /mouvement réduit/i);
+    assert.match(diag.libelleCout, /p95 6\.2 ms/);
     assert.ok(diag.avisChoregraphie.some((a) => a.code === "fin"), "avertissement de chorégraphie en contexte interface");
   });
 
@@ -66,6 +73,7 @@ describe("studio/composition — composition partageable et 4 exemples 16–19 (
     for (const spec of EXEMPLES_COMPOSITION_16_19) {
       const nominal = reinitialiserExemple16_19(spec.id);
       assert.equal(nominal.valide, true, `${spec.id} nominal valide`);
+      assert.notEqual(htmlExemple16_19(spec.id, spec.valeurDefaut), htmlExemple16_19(spec.id, spec.valeurDefaut, { repli: true }), `${spec.id} : le repli se voit`);
       assert.equal(nominal.repliActif, false, `${spec.id} nominal sans repli`);
 
       const repli = evaluerExemple16_19(spec.id, spec.valeurDefaut, { repli: true });

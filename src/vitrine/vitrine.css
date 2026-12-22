@@ -246,7 +246,7 @@
 .v-recherche-vide { grid-column: 1 / -1; color: var(--v-encre-douce); padding: 8px; }
 
 /* Tiroir de navigation */
-.v-tiroir { position: fixed; margin: 0; inset: 0 auto 0 0; width: min(420px, 92vw); height: 100dvh; max-height: none; max-width: none; padding: 0; border: 0; background: var(--presse-papier); color: var(--presse-encre); --v-encre: var(--presse-encre); --v-papier: var(--presse-papier); overflow-y: auto; overscroll-behavior: contain; }
+.v-tiroir { position: fixed; margin: 0; inset: 0 auto 0 0; width: min(420px, 92vw); height: 100dvh; max-height: none; max-width: none; padding: 0; border: 0; background: var(--presse-papier); color: var(--presse-encre); --v-encre: var(--presse-encre); --v-papier: var(--presse-papier); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .v-tiroir--large { width: min(560px, 94vw); }
 .v-tiroir[open] { animation: v-tiroir-entre var(--dur-2, 520ms) var(--v-courbe); }
 .v-tiroir::backdrop { background: rgb(0 0 0 / 0.4); }

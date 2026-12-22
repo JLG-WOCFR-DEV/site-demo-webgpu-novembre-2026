@@ -1,10 +1,48 @@
 # Presse pour le Web — de la démo au site publié
 
-Revue du 21 décembre 2026. Les lots 23a, 23b, 24, 25, 26, 27 et 28 sont faits : toute la feuille de route Web
-(lots 23 à 28) est livrée et vérifiée localement (vérification locale réussie ; déploiement et accès public restent
-des décisions explicites séparées).
+Revue du 22 décembre 2026. Les lots 23 à 28 sont livrés, puis relus : plusieurs étaient notés « faits » alors que leur
+parcours réel ne fonctionnait pas. Le [bilan](#bilan) dit ce qui a été corrigé et ce qui reste ouvert ; le
+[programme suivant](#programme) en découle. Vérification locale seulement : ni déploiement, ni accès public.
 
-[Ordre de travail et lots 23 à 28](#suite) · [Contrôles locaux](#controles) · [Missions Gemini et Opus](#missions) · [Prise en main](DEMARRAGE-RAPIDE.md)
+[Bilan](#bilan) · [Programme suivant, lots 29 à 33](#programme) · [Ordre de travail et lots 23 à 28](#suite) · [Contrôles locaux](#controles) · [Missions Gemini et Opus](#missions) · [Prise en main](DEMARRAGE-RAPIDE.md)
+
+<a id="bilan"></a>
+## Bilan du 22 décembre 2026
+
+| Sujet | Défaut constaté | État |
+|---|---|---|
+| Pages sombres du Créateur | Le halo prenait toute la photo : 47 % de l'écran blanc, contre 0 % sans GPU | Corrigé (`src/gpu/seuil-halo.ts`), contrôlé par `essai:selection` |
+| Sites du Créateur exportés | HTML sans style ni effet, archive ZIP aux chemins `assets\…` sous Windows | Corrigé : style, moteur et 404 ; deux constructions de suite dans le même dossier |
+| Navigation de la boutique (25) | Double clic ou retour rapide : une réponse en retard remplaçait la bonne page | Corrigé, rejoué par des suites d'actions au hasard (`essai:navigation`) |
+| Tiroir tactile (25) | Saut quand on le rattrape en route ; restait ouvert hors de l'écran | Corrigé, 400 gestes tirés au hasard |
+| Verre dépoli (26) | Le shader pouvait lire un niveau réduit d'une image passée | Corrigé, contrat vérifié sur 4 096 rayons |
+| Studio (27) | « Apercevoir » ne jouait rien | Corrigé, la figure partagée s'anime |
+| HTML-in-Canvas | Échouait sur Chrome 159 (Tissu, leçon 10.1), sans autre signe qu'un avertissement | Corrigé, vérifié aux densités 1 et 2 |
+| Neuf pages | Titre ou en-tête caché par les boutons « Pages » et « Studio » | Corrigé, contrôlé par `essai:pages` |
+| Textures | Tuiles non raccordées, montage en double | Corrigé, `essai:textures` |
+| Contrats Rattle | Ne prouvaient rien du code livré | Cinq contrats comparés au moteur (165 champs WGSL, 1 024 papiers) |
+
+**Performance mesurée.** Les atlas de lettres, chargés par chaque page à moteur, sont en WebP sans perte : 967 → 677 ko,
+mêmes pixels. Une photo affichée n'est plus demandée une seconde fois : chez un hébergeur sans cache ni validateur, les
+photos de l'accueil d'Orbital tombent de 1 916 à 958 ko ; avec `max-age=600`, aucun changement.
+
+**Ouvert.** Le masque partagé (26c) n'a aucun consommateur dans l'application : seuls ses tests l'emploient. Les cinq sites
+du Créateur n'ont pas tous la scène distinctive prévue au lot 21. Les visuels de la conférence sont absents du dépôt.
+Rien n'a été essayé sur un téléphone, un lecteur d'écran, Metal ou Vulkan. La preuve formelle AnTT n'est pas installée :
+les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas démontrés.
+
+<a id="programme"></a>
+## Programme suivant, lots 29 à 33
+
+| Ordre | Lot | Travail | Terminé quand |
+|---|---|---|---|
+| 1 | 29 · Appareils réels | Boutique et deux sites du Créateur sur un téléphone Android, un iPhone, un lecteur d'écran, le Mac mini et la machine Linux | Chaque parcours est noté avec appareil, version et défaut ; aucun geste bloquant |
+| 2 | 30 · Démarrage léger | Un atlas par famille de titres au lieu d'un seul de 534 ko ; photos demandées à la taille affichée dans les exports du Créateur (`srcset`) | Accueil d'Abysses sous 1 Mo (2 Mo de photos, lettres et code aujourd'hui), même rendu, temps médian sur 10 visites |
+| 3 | 31 · Six scènes | Une scène propre à Forma, Chromatic, Abysses et Mémoire, avec son repli | Chaque scène se reconnaît sur une capture et `essai:selection` la contrôle |
+| 4 | 32 · Masque partagé | Lui donner deux usages réels ou le retirer | Un calcul en moins mesuré, sinon fichier supprimé |
+| 5 | 33 · Mise en ligne | Publier la sélection chez l'hébergeur choisi | Décision explicite ; adresse ouverte depuis un autre réseau |
+
+Règle ajoutée pour tous les lots : un lot n'est « fait » que si un essai dans Chrome échoue quand on remet le défaut.
 
 ## Ce que les lots 23 et 24 ont changé
 
@@ -23,7 +61,7 @@ le petit export CLI servi seul. Les démos de Vite et l'artefact Claude ont des 
 Le premier relevé comptait 40 images par parcours ; le contrôle actuel ajoute les affiches vidéo et additionne les deux largeurs.
 
 **Reste à vérifier ou à faire** — lecteur d'écran et appareil tactile réels non testés. Les sites du Créateur exportent
-leur HTML et leurs images, sans script d'effet (lot 28). Certains liens de démonstration, comme `#compte`, ne mènent nulle part.
+maintenant leur style et leurs effets (voir le bilan). Certains liens de démonstration, comme `#compte`, ne mènent nulle part.
 
 ## Ce qui existe et ce qui reste à prouver
 
@@ -79,9 +117,9 @@ Les tests de navigation HTML servent de référence pour ajouter les médias, le
 | Fait | 24 · SDK autonome et typé | Aucune, en parallèle de 23a | L'archive seule suffit pour Node, TypeScript et Vite |
 | Fait | 23b · Activer les commandes | 23a | Lecture sans script, achat simulé avec script, même HTML |
 | Fait | 25 · Transition Maison et geste tactile | 23b pour le parcours multipage | Le retour et l'annulation fonctionnent au clavier et au pointeur |
-| Fait | 26 · Coût du verre et partage GPU | Témoin du lot 0, indépendant de 25 | Conserver seulement les optimisations dont le gain est mesuré |
+| Partiel | 26 · Coût du verre et partage GPU | Témoin du lot 0, indépendant de 25 | Conserver seulement les optimisations dont le gain est mesuré |
 | Fait | 27 · Studio et scènes isolées | Une première scène de 25 ou 26 | Un réglage partagé reproduit le même état |
-| Fait | 28 · Six sites et sélection publique | 23a, puis 27 pour chaque scène | Chaque lien proposé conduit à une expérience complète |
+| Partiel | 28 · Six sites et sélection publique | 23a, puis 27 pour chaque scène | Chaque lien proposé conduit à une expérience complète |
 
 Un seul agent peut suivre le tableau. À deux, Gemini prend Vitrine et les tests de navigation, Opus le SDK puis
 le moteur. Un seul intégrateur régénère les coûts et les fichiers communs. Séparer les répertoires de sortie.
@@ -158,7 +196,7 @@ Le paquet local reste distinct d'une publication npm.
 > tiroir dans `src/vitrine/tiroir-geste.ts` (branché dans `armer.ts`), masquage de la barre d'achat collante tant que
 > le bouton principal est à l'écran dans `marchand-collection.ts`, et comparaison vitrine (900 ms) vs interface (300 ms)
 > avec accès direct clavier dans `src/studio/intentions.ts` et `page-effet.ts`. Vérifié par tests unitaires et
-> `node tools/essai-lot25.mjs` en Chrome sans fenêtre (reste l'essai sur écran tactile réel avant d'étendre au diaporama).
+> `npm run essai:gestes` et `npm run essai:navigation` en Chrome sans fenêtre (reste l'essai sur écran tactile réel avant d'étendre au diaporama).
 
 - **25a** — Appliquer le scénarimage du lot 15 entre deux vraies URL. Vérifier photo et titre à cinq instants,
   puis interrompre à 20, 50 et 90 %. Vérifier la carte d'origine, le focus, le défilement et l'absence de copie résiduelle.
@@ -174,16 +212,16 @@ Le paquet local reste distinct d'une publication npm.
 
 > **Fait (D3D12 / NVIDIA Lovelace RTX 4080, Chrome sans fenêtre, 1280 × 800 à 165 Hz).**
 > - **26a** (`tools/essai-lot26.mjs`, `tools/gpu-verifier.mjs`) : `#ex-essai-verre` active bien les 3 lentilles WebGPU
->   (`data-verre-gpu-actif`) ; sans verre : 0 niveau réduit, 0 soumission, 0 o (`p50/p95 = 6,1/6,2 ms`) ; verre net
->   (3 lentilles fusionnées) : 0 niveau réduit, 1 soumission, 8,19 Mo (`6,1/6,2 ms`) ; dépoli 14 px (1 puis 3 lentilles) :
->   6 niveaux réduits, 7 soumissions, 10,92 Mo (`6,1/6,1 ms`) ; coins vifs (`0 px`) et pilule fine (`24 px`) vérifiés sans
+>   (`data-verre-gpu-actif`) ; sans verre : 0 niveau réduit, 0 étape, 0 o (`p50/p95 = 6,1/6,2 ms`) ; verre net
+>   (3 lentilles fusionnées) : 0 niveau réduit, 1 étape, 8,19 Mo (`6,1/6,2 ms`) ; dépoli 14 px (1 puis 3 lentilles) :
+>   6 niveaux réduits, 7 étapes, 10,92 Mo (`6,1/6,1 ms`) ; coins vifs (`0 px`) et pilule fine (`24 px`) vérifiés sans
 >   erreur. Les deux shaders `VERRE_HDR` et `REDUIRE` de `src/gpu/verre-hdr.ts` sont désormais toujours inclus dans
 >   `tools/gpu-verifier.mjs`.
-> - **26b** (`src/gpu/verre-hdr.ts`) : `budgetDecoratif()` est branché sur le flou (`niveauxGivreBudget` réduit le nombre
+> - **26b** (`src/gpu/verre-hdr.ts`) : `budgetDecoratif()` est branché sur le flou (`niveauxPourRayon` limite le nombre
 >   de niveaux de givre et les octets estimés en palier `flou-reduit`/`sobre` tout en gardant `netteteTexte === 1`).
 >   Sur RTX 4080 le témoin est déjà au plancher 165 Hz (`6,1 ms`) : le réglage est conservé car il ne coûte rien au palier
 >   `plein` et réduit le travail de givre en palier dégradé sur GPU plus modestes.
-> - **26c** (`src/gpu/masque-partage.ts`, `src/gpu/masque-partage.test.ts`) : deux consommateurs (`lumiere-laterale` et
+> - **26c, partiel** (`src/gpu/masque-partage.ts`, `src/gpu/masque-partage.test.ts`) : dans les tests seulement, deux consommateurs (`lumiere-laterale` et
 >   `lisere-contour`) partagent le même masque `r8unorm` sans calcul en double, vérifié sur 10 cycles de redimensionnement,
 >   perte d'appareil GPU et simulation 165 Hz vs 60 Hz. *(Metal et Vulkan restent à relever sur les machines dédiées.)*
 
@@ -218,13 +256,10 @@ Chaque exemple comporte un réglage significatif, une commande de réinitialisat
 
 ### 28 · Tester les six sites et préparer une sélection partageable
 
-> **Fait.** Générateur pur dans `src/createur/selection-publique.ts` (tests dans `selection-publique.test.ts`) et
-> vérification Chrome sans fenêtre dans `tools/essai-lot28.mjs` : les 6 sites dans l'ordre du lot 21 (`maison`,
-> `forma`, `chromatic`, `abysses`, `orbital`, `memoire`) sont générés et testés (accueil + deuxième page, avec GPU et
-> sans GPU, 0 erreur JS, HTTP 200). Sommaire généré uniquement depuis les routes incluses, contrôle des formats cibles,
-> signalement des substitutions, exclusion des démos inutilisables et plafond 511 fichiers vérifié (version complète et
-> sélection : 76 fichiers au total dont 38 texte + 38 médias, 222 ko HTML/manifeste). Constats consignés séparément :
-> vérification locale réussie, déploiement non effectué, accès public non vérifié.
+> **Partiel.** `presse selection` écrit les six sites et leur sommaire dans un seul dossier (`src/createur/selection-publique.ts`,
+> `selection-disque.ts`) : 304 fichiers sur 511 permis, comptés sur le disque. `npm run essai:selection` parcourt l'accueil
+> et une deuxième page de chaque site avec GPU, sans GPU, sans JavaScript et à 360 px, soit 52 pages, et compare la photo
+> avec et sans GPU. Manque : les scènes distinctives (lot 31). Déploiement non effectué, accès public non vérifié.
 
 Suivre l'ordre du lot 21. Pour chaque modèle, fournir une scène distinctive, une deuxième page et une navigation
 testée avec et sans GPU. Mesurer séparément la version complète et toute sélection allégée.
@@ -609,6 +644,7 @@ avec `$env:Path += ';C:\Program Files\Git\usr\bin'`. Consigner les tests ignoré
 | WGSL | `node --experimental-strip-types tools/verifier-wgsl-rust.mjs` et `npm run gpu:verifier`. Vérifier que le nouveau module fait partie de chaque inventaire concerné |
 | Mouvement | Comparer les constats de `npm run valider` par fichier et règle. `npm run mouvement:audit` régénère un document |
 | Vitrine, Folio | `node tools/visual/vitrine-panier.mjs` et `node tools/visual/folio-interactions.mjs` avec Chrome installé si nécessaire |
+| Page | `npm run essai:pages` après le build : 49 pages à 1280 et 360 px |
 | Moteur | `npm run essai:repli`, `node tools/essai-composition.mjs` puis mesures ci-dessous |
 | Budget | `npm run budgets` et `npm run -s presse -- doctor vitrine-maison.html --navigateur` sur la démo du dépôt |
 

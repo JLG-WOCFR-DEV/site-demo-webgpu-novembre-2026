@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { placeGlyph, ShelfPacker, stretchKeyword, tierFor } from "./atlas.ts";
+import { largeurPolice, placeGlyph, ShelfPacker, stretchKeyword, tierFor } from "./atlas.ts";
 
 describe("ShelfPacker", () => {
   test("range sans chevauchement et rend null quand l'atlas est plein", () => {
@@ -34,6 +34,15 @@ describe("placeGlyph", () => {
     assert.equal(q.y + 36 * q.k, 200);
     assert.equal(q.w, 20);
     assert.equal(q.h, 25);
+  });
+});
+
+describe("largeurPolice", () => {
+  test("lit la largeur là où la page l'a réglée", () => {
+    assert.equal(largeurPolice("100%", '"wdth" 125'), "125%");
+    assert.equal(largeurPolice("100%", '"wght" 900, "wdth" 62.5'), "62.5%");
+    assert.equal(largeurPolice("125%", "normal"), "125%");
+    assert.equal(largeurPolice("100%", '"opsz" 28'), "100%");
   });
 });
 

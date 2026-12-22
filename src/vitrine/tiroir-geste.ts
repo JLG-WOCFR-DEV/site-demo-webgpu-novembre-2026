@@ -84,14 +84,28 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
   let departX = 0;
   let departY = 0;
   let courantX = 0;
+  /** Où était le tiroir quand la main l'a repris : le glisser repart de là, sans saut. */
+  let origineX = 0;
   let axe: "indecis" | "horizontal" | "vertical" = "indecis";
 
   function reinitialiserGeste(raison: string) {
     pointerId = null;
     axe = "indecis";
     courantX = 0;
+    origineX = 0;
     vitesse.reset();
     obligations.toutLiberer(raison);
+  }
+
+  function capturer(id: number) {
+    try {
+      tiroir.setPointerCapture(id);
+      obligations.acquerir("capture", () => {
+        if (tiroir.hasPointerCapture(id)) tiroir.releasePointerCapture(id);
+      }, "geste");
+    } catch {
+      /* un pointeur déjà levé ne se capture pas : le geste reste suivi tant qu'il survole le tiroir */
+    }
   }
 
   function poserStyle() {
@@ -100,7 +114,6 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
     tiroir.dataset.vGeste = "actif";
     obligations.acquerir("style", () => {
       tiroir.style.removeProperty("transform");
-      tiroir.style.removeProperty("animation");
       delete tiroir.dataset.vGeste;
     }, "geste");
   }
@@ -123,8 +136,11 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
       if (!obligations.estActive("raf") || !tiroir.open) return;
       const dt = Math.min(0.05, Math.max(0, (maintenant - dernier) / 1000));
       dernier = maintenant;
-      const actif = ressort.pas(dt);
+      const pose = !ressort.pas(dt);
       courantX = ressort.x;
+      // Arrivé au bord, il est hors de l'écran : attendre la fin du rebond garderait le voile pour rien.
+      const actif = !pose && !(doitFermer && Math.abs(courantX) >= Math.abs(cibleX));
+      if (!actif) courantX = cibleX;
       tiroir.style.transform = `translate3d(${courantX}px, 0, 0)`;
       if (!actif) {
         obligations.toutLiberer(doitFermer ? "ferme" : "rouvert");
@@ -140,14 +156,17 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
     if (!tiroir.open || ev.button !== 0 || pointerId !== null) return;
     const cible = ev.target as Element | null;
     if (cible?.closest("select, input[type='range']")) return;
-    obligations.liberer("raf", "reprise-main");
+    const enRoute = obligations.liberer("raf", "reprise-main");
     pointerId = ev.pointerId;
     departX = ev.clientX;
     departY = ev.clientY;
-    courantX = 0;
-    axe = "indecis";
+    // Attrapé en plein ressort, il est déjà dans la main : un simple appui doit décider de sa fin, pas le figer.
+    axe = enRoute ? "horizontal" : "indecis";
+    origineX = enRoute ? courantX : 0;
+    courantX = origineX;
     vitesse.reset();
     vitesse.addEvent(ev);
+    if (enRoute) capturer(ev.pointerId);
   };
 
   const surMove = (ev: PointerEvent) => {
@@ -164,19 +183,7 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
       if (Math.abs(dx) >= SEUIL_AXE_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {
         axe = "horizontal";
         poserStyle();
-        try {
-          tiroir.setPointerCapture(ev.pointerId);
-          const pid = ev.pointerId;
-          obligations.acquerir("capture", () => {
-            try {
-              if (tiroir.hasPointerCapture(pid)) tiroir.releasePointerCapture(pid);
-            } catch {
-              /* capture déjà relâchée */
-            }
-          }, "geste");
-        } catch {
-          /* certains navigateurs synthétiques refusent setPointerCapture */
-        }
+        capturer(ev.pointerId);
       } else {
         return;
       }
@@ -184,7 +191,7 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
 
     if (axe !== "horizontal") return;
     const largeur = tiroir.getBoundingClientRect().width || 320;
-    courantX = evaluerDeplacementTiroir(dx, largeur, cote);
+    courantX = evaluerDeplacementTiroir(origineX + dx, largeur, cote);
     tiroir.style.transform = `translate3d(${courantX}px, 0, 0)`;
   };
 
@@ -212,7 +219,11 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
     reinitialiserGeste("pointercancel");
   };
 
-  const surClose = () => reinitialiserGeste("fermeture");
+  const surClose = () => {
+    reinitialiserGeste("fermeture");
+    // Rendue seulement ici : la rendre au tiroir encore ouvert rejouerait son animation d'entrée.
+    tiroir.style.removeProperty("animation");
+  };
 
   tiroir.addEventListener("pointerdown", surDown);
   tiroir.addEventListener("pointermove", surMove);
@@ -222,6 +233,7 @@ export function armerGesteTiroir(tiroir: HTMLDialogElement, fermer: () => void, 
 
   return () => {
     reinitialiserGeste("detruire");
+    tiroir.style.removeProperty("animation");
     tiroir.removeEventListener("pointerdown", surDown);
     tiroir.removeEventListener("pointermove", surMove);
     tiroir.removeEventListener("pointerup", surUp);

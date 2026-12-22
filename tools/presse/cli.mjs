@@ -56,6 +56,8 @@ Diagnostic
                                     copie .claude/skills/presse-page/ dans <dossier> (défaut : le dossier courant)
                                     et y écrit (ou complète) un .mcp.json qui déclare le serveur MCP presse
   construire <projet> --sortie <dossier> [--origine <url>] [--base <chemin>] [--sans-rust] [--sans-script]
+  selection --sortie <dossier> [--origine <url>] [--base <chemin>] [--plafond 511] [--sans-rust]
+                               les six sites de démonstration et leur page de sommaire
                                     génère un site multipage statique (HTML, manifeste.json, sitemap.xml, 404.html)
                                     et le vérifie avec presse-cli (<projet> : maison, maison-fixture, district,
                                     tribus, atelier, forma, chromatic, abysses, orbital, memoire, ou JSON vitrine)
@@ -65,7 +67,7 @@ Serveur MCP (stdio) : node tools/presse/mcp.mjs  —  dans Claude Code : claude 
 Codes de sortie : 0 succès · 1 constat (erreurs, dépassement avec --strict, ajout fautif) · 2 refus (inconnu, chemin)
 · 3 introuvable (page, build) · 4 erreur interne`;
 
-const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie", "--visites", "--canal", "--delai", "--sortie", "--origine", "--base"]);
+const VALEURS = new Set(["--option", "--sur", "--dans", "--cible", "--racine", "--limite", "--categorie", "--visites", "--canal", "--delai", "--sortie", "--origine", "--base", "--plafond"]);
 const DRAPEAUX = new Set(["--json", "--ecrire", "--css", "--strict", "--sans-mouvement", "--sans-budget", "--sans-rust", "--sans-script", "--forcer", "--aide", "-h", "--navigateur", "--defiler", "--fenetre"]);
 
 /** Les arguments : positionnels, drapeaux, options à valeur (`--x v` ou `--x=v`), `--option` répétable. */
@@ -276,6 +278,25 @@ async function main() {
       afficher({ cible, skill: path.resolve(source) === path.resolve(dest) ? "déjà en place (dépôt Presse)" : dest, fichiers, commande }, () => [`Skill : ${path.resolve(source) === path.resolve(dest) ? "déjà en place" : dest}`, `MCP : ${mcpJson} (serveur « presse »)`, `Ou, sans .mcp.json : ${commande}`].join("\n"));
       return 0;
     }
+    case "selection": {
+      const sortie = val.get("--sortie");
+      if (!sortie) throw new coeur.ErreurPresse("usage", "selection : --sortie <dossier> est requis");
+      const { ecrireSelectionPublique } = await import("../../src/createur/selection-disque.ts");
+      const plafond = val.get("--plafond");
+      if (plafond && !(Number.isInteger(Number(plafond)) && Number(plafond) > 2)) throw new coeur.ErreurPresse("usage", "--plafond : un entier supérieur à 2");
+      const r = await ecrireSelectionPublique(path.resolve(sortie), {
+        origine: val.get("--origine") ?? "https://exemple.test",
+        base: val.get("--base") ?? "/",
+        ...(plafond ? { plafondFichiers: Number(plafond) } : {}),
+        verifierRust: drap.has("--sans-rust") ? "desactive" : "auto",
+      });
+      afficher(r, () => [
+        `Sélection écrite : ${r.dossier} (${r.fichiers} fichiers sur ${r.plafondFichiers}, ${(r.octets / 1048576).toFixed(1)} Mo)`,
+        ...r.sites.map((s) => `  ${s.id} : ${s.pages.length} pages, ${s.fichiers} fichiers, ${(s.octets / 1048576).toFixed(1)} Mo, Rust ${s.verificationRust}`),
+        ...r.exclusions.map((x) => `  ${x.site} exclu : ${x.raison}`),
+      ].join("\n"));
+      return 0;
+    }
     case "construire": {
       const projet = un("projet (maison, district, tribus, atelier, forma, chromatic, abysses, orbital, memoire, ou JSON)");
       const sortie = val.get("--sortie");
@@ -286,10 +307,8 @@ async function main() {
       const { siteReferenceParId } = await import("../../src/createur/sites-reference.ts");
       const refCreateur = siteReferenceParId(projet);
       if (refCreateur) {
-        const { rendreSiteCreateur } = await import("../../src/createur/site.ts");
-        const { ecrireSiteAtomique } = await import("../../src/vitrine/site-disque.ts");
-        const site = rendreSiteCreateur(refCreateur.construire(), { origine, base });
-        const ecriture = ecrireSiteAtomique(site, path.resolve(sortie), { verifierRust });
+        const { construireSiteCreateur } = await import("../../src/vitrine/site-disque.ts");
+        const { site, ecriture } = await construireSiteCreateur(refCreateur.construire(), path.resolve(sortie), { origine, base, verifierRust, sansScript: drap.has("--sans-script") });
         afficher(
           {
             projet,
@@ -363,7 +382,7 @@ async function main() {
       return 0;
     }
     default:
-      throw new coeur.ErreurPresse("usage", `commande inconnue : ${cmd} (presse --aide)`, ["effets", "effet", "chercher", "parametres", "valider", "courbes", "budget", "audit", "doctor", "ajouter", "installer-skill", "construire"].find((c) => c.startsWith(cmd.slice(0, 3))) ?? null);
+      throw new coeur.ErreurPresse("usage", `commande inconnue : ${cmd} (presse --aide)`, ["effets", "effet", "chercher", "parametres", "valider", "courbes", "budget", "audit", "doctor", "ajouter", "installer-skill", "construire", "selection"].find((c) => c.startsWith(cmd.slice(0, 3))) ?? null);
   }
 }
 

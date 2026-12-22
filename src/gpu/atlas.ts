@@ -72,6 +72,15 @@ export function placeGlyph(m: SdfMetrics, penX: number, baseline: number, cssSiz
   };
 }
 
+/**
+ * La largeur d'une police variable, en pour cent. `font-variation-settings: "wdth" 125` l'emporte sur `font-stretch`, qui
+ * reste alors à 100 % : sans la lire, le GPU dessinerait des lettres étroites aux places des lettres larges du DOM.
+ */
+export function largeurPolice(stretch: string, variations: string): string {
+  const wdth = /["']wdth["']\s+(-?[\d.]+)/.exec(variations)?.[1];
+  return wdth ? `${wdth}%` : stretch;
+}
+
 /** Correspondance font-stretch CSS → mot-clé accepté par la propriété `font` du canvas. */
 export function stretchKeyword(stretch: string): string {
   const v = Number.parseFloat(stretch);

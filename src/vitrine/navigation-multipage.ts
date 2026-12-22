@@ -1,13 +1,14 @@
 /**
- * Vitrine — navigation réversible entre deux vraies URL de la boutique exportée (Lot 25a).
+ * Vitrine — navigation réversible entre deux vraies pages de la boutique exportée (Lot 25a).
  *
- * Applique le scénarimage Maison (`src/vitrine/transition.ts`) au pointeur uniquement, avec suivi
- * linéaire des ressources (`creerRegistreObligations`) :
- * - aucune copie volante ni style résiduel après fin, interruption (20 / 50 / 90 %), double clic,
- *   Retour, Échap ou erreur réseau ;
- * - repli immédiat sur le lien natif (`<a>` / `location.assign`) pour le clavier, les clics modifiés,
- *   le bouton milieu, les onglets (`target`), le mouvement réduit, une destination 404 ou une image absente ;
- * - restitution exacte de la position de défilement et du focus sur la carte d'origine au Retour.
+ * La photo d'une carte s'agrandit jusqu'à la fiche, au pointeur seulement (scénarimage : `transition.ts`). Le reste suit
+ * le lien natif : clavier, clic modifié, onglet, mouvement réduit, page d'une autre profondeur, erreur réseau.
+ *
+ * Ce que la page doit toujours vérifier :
+ * - l'adresse et le contenu désignent la même page, même hors ligne ou après une interruption ;
+ * - les liens de l'en-tête et du pied, qui restent en place, mènent au même endroit : ils sont relatifs, donc l'échange
+ *   n'a lieu qu'entre deux pages de même profondeur ;
+ * - rien ne survit à la transition (copie, styles, écouteurs, requête) : `creerRegistreObligations`.
  */
 import { mouvementReduit } from "../presse/comportements/commun.ts";
 import { creerRegistreObligations } from "./obligation.ts";
@@ -20,415 +21,369 @@ import {
 } from "./transition.ts";
 
 export interface OptionsNavigationMultipage {
-  /** Base absolue du site exporté (ex. `http://127.0.0.1:4173/maison/`). */
+  /** Adresse absolue de la racine du site exporté. */
   adresseSite: string;
-  /** Durée de la transition au pointeur en ms (défaut : 420 ms, bornée dans le budget vitrine). */
+  /** Durée de la transition au pointeur en ms (défaut 420, entre 120 et 900). */
   dureeMs?: number;
-  /** Ré-arme le nouveau `<main>` après échange de document ; retourne sa fonction de nettoyage. */
+  /** Ré-arme le nouveau `<main>` après l'échange ; rend sa fonction de nettoyage. */
   rehydraterPage: () => () => void;
-  /** Appelé après un changement de document réussi (ex. réappliquer la matière ou la devise). */
+  /** Appelé après un échange réussi (devise, panier). */
   apresChangement?: () => void;
 }
 
 interface EtatHistorique {
   presseTransition: true;
   scrollY: number;
-  produitId?: string;
 }
 
 type RessourceDom = "requete" | "raf" | "copie-volante" | "styles-scene" | "ecouteur-echap";
+type Sens = "aller" | "retour";
 
 const DUREE_DEFAUT_MS = 420;
-
-function rectDe(el: Element): RectCadre {
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, largeur: Math.max(1, r.width), hauteur: Math.max(1, r.height) };
-}
+/** Au-delà, le navigateur reprend la main : il montre lui-même que la page charge. */
+const ATTENTE_MAX_MS = 2500;
+/** La copie attend la photo d'arrivée au plus ce temps après la fin du vol. */
+const ATTENTE_PHOTO_MS = 1500;
 
 function imagePrete(img: HTMLImageElement | null | undefined): img is HTMLImageElement {
   return Boolean(img && img.isConnected && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
 }
 
-function estDansSite(url: URL, base: URL): boolean {
-  return url.origin === base.origin && url.pathname.startsWith(base.pathname);
+/** Le cadre réellement occupé par la photo : en `contain`, la boîte de l'image déborde du sujet. */
+export function cadrePhoto(boite: RectCadre, ratio: number, ajustement: string): RectCadre {
+  if (ajustement !== "contain" && ajustement !== "scale-down") return boite;
+  const largeur = Math.min(boite.largeur, boite.hauteur * ratio);
+  const hauteur = Math.min(boite.hauteur, boite.largeur / ratio);
+  return { x: boite.x + (boite.largeur - largeur) / 2, y: boite.y + (boite.hauteur - hauteur) / 2, largeur, hauteur };
 }
 
-function trouverCarteProduit(racine: HTMLElement, produitId: string): HTMLElement | null {
-  if (!produitId) return null;
-  const echappe = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(produitId) : produitId;
-  return (
-    racine.querySelector<HTMLElement>(`.v-carte[data-v-produit="${echappe}"]`) ??
-    racine.querySelector<HTMLElement>(`.v-carte:has([data-panier-ajouter="${echappe}"])`) ??
-    racine.querySelector<HTMLElement>(`.v-carte:has(a[href*="/produits/${echappe}/"])`)
-  );
+function cadreDe(img: HTMLImageElement, ratio: number): RectCadre {
+  const r = img.getBoundingClientRect();
+  return cadrePhoto({ x: r.left, y: r.top, largeur: r.width, hauteur: r.height }, ratio, getComputedStyle(img).objectFit);
 }
 
-function creerCopieVolante(source: HTMLImageElement, depart: RectCadre): HTMLDivElement {
+/** Nombre de dossiers entre la racine du site et la page, ou -1 hors du site. */
+export function profondeurDans(url: URL, base: URL): number {
+  if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return -1;
+  return url.pathname.slice(base.pathname.length).split("/").length - 1;
+}
+
+const pageDe = (u: URL | Location) => u.pathname + u.search;
+
+/** La photo de la carte qui mène à cette page. */
+function photoDeCarte(racine: HTMLElement, page: string): { lien: HTMLAnchorElement; photo: HTMLImageElement | null } | null {
+  for (const lien of racine.querySelectorAll<HTMLAnchorElement>("main .v-carte a[href]"))
+    if (pageDe(new URL(lien.href)) === page) return { lien, photo: lien.closest(".v-carte")!.querySelector("img") };
+  return null;
+}
+
+function creerCopieVolante(source: HTMLImageElement): HTMLDivElement {
   const cadre = document.createElement("div");
   cadre.className = "v-copie-volante";
   cadre.dataset.vCopieVolante = "";
   cadre.setAttribute("aria-hidden", "true");
-  cadre.style.left = `${depart.x}px`;
-  cadre.style.top = `${depart.y}px`;
-  cadre.style.width = `${depart.largeur}px`;
-  cadre.style.height = `${depart.hauteur}px`;
-
   const clone = document.createElement("img");
   clone.src = source.currentSrc || source.src;
   clone.alt = "";
   clone.decoding = "sync";
-  clone.setAttribute("aria-hidden", "true");
   clone.draggable = false;
   cadre.append(clone);
   document.body.append(cadre);
   return cadre;
 }
 
-function appliquerCadreCopie(copie: HTMLDivElement, depart: RectCadre, arrivee: RectCadre, t: number, ratio: number) {
+function poserCopie(copie: HTMLDivElement, depart: RectCadre, arrivee: RectCadre, t: number, ratio: number) {
   const etat = interpolerCadreSansEtirement(depart, arrivee, t, ratio);
-  copie.style.left = `${etat.cadre.x}px`;
-  copie.style.top = `${etat.cadre.y}px`;
-  copie.style.width = `${etat.cadre.largeur}px`;
-  copie.style.height = `${etat.cadre.hauteur}px`;
-  const img = copie.firstElementChild as HTMLImageElement | null;
-  if (img) {
-    img.style.width = `${etat.mediaLargeur}px`;
-    img.style.height = `${etat.mediaHauteur}px`;
-    img.style.transform = `translate3d(${etat.decalageX}px, ${etat.decalageY}px, 0)`;
+  Object.assign(copie.style, { left: `${etat.cadre.x}px`, top: `${etat.cadre.y}px`, width: `${etat.cadre.largeur}px`, height: `${etat.cadre.hauteur}px` });
+  Object.assign((copie.firstElementChild as HTMLImageElement).style, {
+    width: `${etat.mediaLargeur}px`,
+    height: `${etat.mediaHauteur}px`,
+    transform: `translate3d(${etat.decalageX}px, ${etat.decalageY}px, 0)`,
+  });
+}
+
+/** Ce que l'en-tête du document dit de la page : partage, favoris et outils lisent ces balises après l'échange. */
+function reprendreEntete(doc: Document) {
+  document.title = doc.title || document.title;
+  for (const [sel, attribut] of [['link[rel="canonical"]', "href"], ['meta[name="description"]', "content"], ['meta[property="og:type"]', "content"], ['meta[property="og:title"]', "content"], ['meta[property="og:description"]', "content"], ['meta[property="og:url"]', "content"], ['meta[property="og:image"]', "content"]] as const) {
+    const valeur = doc.head.querySelector(sel)?.getAttribute(attribut);
+    if (valeur) document.head.querySelector(sel)?.setAttribute(attribut, valeur);
   }
+  document.head.querySelector('script[type="application/ld+json"]')?.remove();
+  const donnees = doc.head.querySelector('script[type="application/ld+json"]');
+  if (donnees) document.head.append(document.importNode(donnees, true));
 }
 
 export interface NavigationMultipage {
-  /** Interrompt immédiatement toute transition en cours et libère toutes les ressources. */
+  /** Interrompt la transition en cours et libère tout ce qu'elle tient. */
   interrompre(raison?: string): void;
-  /** Désarme complètement la navigation multipage (nettoyage linéaire garanti). */
+  /** Désarme la navigation multipage. */
   detruire(): void;
 }
 
-/**
- * Arme la navigation multipage réversible sur un site exporté (`.vitrine[data-v-page]`).
- */
+/** Arme la navigation multipage réversible sur un site exporté (`.vitrine[data-v-page]`). */
 export function armerNavigationMultipage(racine: HTMLElement, options: OptionsNavigationMultipage): NavigationMultipage {
-  const baseUrl = new URL(options.adresseSite, location.href);
+  const base = new URL(options.adresseSite, location.href);
   const dureeMs = Math.max(120, Math.min(900, options.dureeMs ?? DUREE_DEFAUT_MS));
   const controleur = creerControleurTransition();
   const obligations = creerRegistreObligations<RessourceDom>();
+  const cycle = new AbortController();
   let libererPage = options.rehydraterPage();
-  let dernierProduitId = racine.dataset.vPage === "produit" ? racine.dataset.vId ?? "" : "";
-  let detruit = false;
+  /** La page affichée. L'adresse la devance pendant le chargement d'un Retour. */
+  let affichee = pageDe(location);
+  let derniereTouche = -Infinity;
+  /** Change à chaque interruption : une réponse tardive reconnaît qu'elle n'est plus attendue. */
+  let course = 0;
+  let minuterieDefilement = 0;
+  let avance: { url: string; html: Promise<string | null> } | undefined;
 
   racine.dataset.vTransitionEtat = "repos";
 
-  // Mémoriser l'état initial dans l'historique sans écraser un état existant.
-  if (!history.state?.presseTransition) {
-    history.replaceState({ presseTransition: true, scrollY: window.scrollY, produitId: dernierProduitId } satisfies EtatHistorique, "");
-  }
+  /* ── Défilement : chaque entrée de l'historique garde le sien ── */
+  const memoriserDefilement = () => {
+    clearTimeout(minuterieDefilement);
+    minuterieDefilement = 0;
+    history.replaceState({ ...(history.state as object | null), presseTransition: true, scrollY: Math.round(scrollY) } satisfies EtatHistorique, "");
+  };
+  const defilementDe = (etat: unknown) => {
+    const y = (etat as Partial<EtatHistorique> | null)?.scrollY;
+    return typeof y === "number" && y > 0 ? y : 0;
+  };
+  // Le contenu d'un Retour arrive après l'adresse : le navigateur défilerait l'ancienne page.
+  const restauration = history.scrollRestoration;
+  history.scrollRestoration = "manual";
+  const reprise = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (reprise && reprise.type !== "navigate" && !location.hash) scrollTo({ top: defilementDe(history.state), behavior: "instant" });
+  addEventListener("scroll", () => {
+    if (!minuterieDefilement && affichee === pageDe(location)) minuterieDefilement = window.setTimeout(memoriserDefilement, 200);
+  }, { passive: true, signal: cycle.signal });
 
   function interrompre(raison = "interruption") {
+    course++;
     obligations.toutLiberer(raison);
     controleur.interrompre(raison);
     racine.dataset.vTransitionEtat = "repos";
     delete racine.dataset.vTransitionProgression;
   }
 
-  async function chargerDocument(url: string, signal: AbortSignal): Promise<Document | null> {
+  async function lire(url: string, signal?: AbortSignal, cache?: RequestCache): Promise<string | null> {
     try {
-      const resp = await fetch(url, { signal, headers: { Accept: "text/html" } });
-      if (!resp.ok) return null;
-      const html = await resp.text();
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const nouvelleRacine = doc.querySelector<HTMLElement>(".vitrine[data-v-page]");
-      const nouveauMain = nouvelleRacine?.querySelector("main");
-      if (!nouvelleRacine || !nouveauMain) return null;
-      return doc;
+      const rep = await fetch(url, { signal, cache, headers: { Accept: "text/html" } });
+      return rep.ok ? await rep.text() : null;
     } catch {
       return null;
     }
   }
 
-  function echangerDocument(doc: Document, direction: "aller" | "retour", scrollCible: number, produitOrigine: string) {
-    const nouvelleRacine = doc.querySelector<HTMLElement>(".vitrine[data-v-page]")!;
-    const nouveauMain = nouvelleRacine.querySelector<HTMLElement>("main")!;
-    const ancienMain = racine.querySelector<HTMLElement>("main");
-    if (!ancienMain) return;
+  function analyser(html: string | null): Document | null {
+    if (!html) return null;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return doc.querySelector(".vitrine[data-v-page] main") ? doc : null;
+  }
 
-    // Libérer les comportements de la page sortante avant de remplacer son DOM.
+  /** Un lien survolé ou touché : sa page est souvent là avant la fin du clic. */
+  const preparer = (ev: PointerEvent) => {
+    const lien = (ev.target as Element | null)?.closest?.<HTMLAnchorElement>("main .v-carte a[href]") ?? (ev.target as Element | null)?.closest?.(".v-carte")?.querySelector<HTMLAnchorElement>("a[href]");
+    if (!lien || avance?.url === lien.href || !echangeable(new URL(lien.href)) || mouvementReduit()) return;
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    avance = { url: lien.href, html: lire(lien.href) };
+  };
+
+  /** Une fiche, à la même profondeur que la page affichée, et sans vue (panier, recherche) ouverte par-dessus. */
+  function echangeable(cible: URL): boolean {
+    const profondeur = profondeurDans(cible, base);
+    return profondeur > 0 && profondeur === profondeurDans(new URL(location.href), base) && cible.pathname.slice(base.pathname.length).startsWith("produits/")
+      && pageDe(cible) !== affichee && !racine.hasAttribute("data-vm-active");
+  }
+
+  function echanger(doc: Document, sens: Sens, defilement: number, quittee: string) {
+    const nouvelle = doc.querySelector<HTMLElement>(".vitrine[data-v-page]")!;
     libererPage();
-
-    document.title = doc.title || document.title;
-    racine.dataset.vPage = nouvelleRacine.dataset.vPage ?? "";
-    if (nouvelleRacine.dataset.vId) racine.dataset.vId = nouvelleRacine.dataset.vId;
-    else delete racine.dataset.vId;
-
-    ancienMain.replaceWith(document.importNode(nouveauMain, true));
+    reprendreEntete(doc);
+    racine.dataset.vPage = nouvelle.dataset.vPage ?? "";
+    racine.dataset.vId = nouvelle.dataset.vId ?? "";
+    racine.removeAttribute("data-vm-active");
+    racine.querySelector("main")!.replaceWith(document.importNode(nouvelle.querySelector("main")!, true));
+    affichee = pageDe(location);
     libererPage = options.rehydraterPage();
     options.apresChangement?.();
     racine.dispatchEvent(new CustomEvent("vitrine:vue", { bubbles: true }));
 
-    if (direction === "retour") {
-      window.scrollTo({ top: scrollCible, behavior: "instant" });
-      const carte = trouverCarteProduit(racine, produitOrigine);
-      const lienCarte = carte?.querySelector<HTMLElement>("a[href]");
-      if (lienCarte) lienCarte.focus({ preventScroll: true });
-      else racine.querySelector<HTMLElement>("main h1, main")?.focus({ preventScroll: true });
-    } else {
-      window.scrollTo({ top: 0, behavior: "instant" });
-      const h1 = racine.querySelector<HTMLElement>("main h1");
-      if (h1) {
-        if (!h1.hasAttribute("tabindex")) h1.tabIndex = -1;
-        h1.focus({ preventScroll: true });
-      }
-    }
+    scrollTo({ top: defilement, behavior: "instant" });
+    const carte = sens === "retour" ? photoDeCarte(racine, quittee)?.lien : undefined;
+    const cible = carte ?? racine.querySelector<HTMLElement>("main h1") ?? racine.querySelector<HTMLElement>("main");
+    if (cible && cible !== carte && !cible.hasAttribute("tabindex")) cible.tabIndex = -1;
+    cible?.focus({ preventScroll: true });
   }
 
-  function animerScenario(
-    copie: HTMLDivElement,
-    depart: RectCadre,
-    arrivee: RectCadre,
-    ratio: number,
-    direction: "aller" | "retour",
-    cibleImg: HTMLImageElement,
-  ): Promise<void> {
-    const main = racine.querySelector<HTMLElement>("main");
-    const titre = main?.querySelector<HTMLElement>("h1") ?? null;
-    const details = main?.querySelector<HTMLElement>(".vm-fiche-texte, .vm-grille") ?? null;
-
-    cibleImg.style.visibility = "hidden";
+  function voler(source: { copie: HTMLDivElement; cadre: RectCadre; ratio: number }, sens: Sens, arrivee: HTMLImageElement) {
+    const main = racine.querySelector<HTMLElement>("main")!;
+    const titre = main.querySelector<HTMLElement>("h1");
+    const details = main.querySelector<HTMLElement>(".vm-fiche-texte, .vm-grille");
+    arrivee.style.visibility = "hidden";
     obligations.acquerir("styles-scene", () => {
-      cibleImg.style.removeProperty("visibility");
+      arrivee.style.removeProperty("visibility");
       titre?.style.removeProperty("opacity");
       titre?.style.removeProperty("transform");
       details?.style.removeProperty("opacity");
-    }, "animer");
+    }, sens);
 
-    const surEchap = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") interrompre("echap");
+    let raf = 0;
+    let debut = 0;
+    obligations.acquerir("raf", () => cancelAnimationFrame(raf), sens);
+    const pas = (maintenant: number) => {
+      debut ||= maintenant;
+      const ecoule = maintenant - debut;
+      const t = Math.min(1, ecoule / dureeMs);
+      const scene = evaluerScenarioMaison(t);
+      controleur.avancer(t);
+      racine.dataset.vTransitionProgression = t.toFixed(2);
+      if (titre) {
+        titre.style.opacity = String(scene.titreProgression);
+        titre.style.transform = `translate3d(0, ${(1 - scene.titreProgression) * 10}px, 0)`;
+      }
+      if (details) details.style.opacity = String(sens === "aller" ? scene.detailsOpacite : 0.35 + 0.65 * scene.cadreProgression);
+
+      // L'image réelle ne prend le relais qu'une fois chargée : sinon la photo s'éteindrait à la fin du vol.
+      const relais = !scene.copieActive && (imagePrete(arrivee) || ecoule > dureeMs + ATTENTE_PHOTO_MS);
+      if (relais) {
+        arrivee.style.removeProperty("visibility");
+        obligations.liberer("copie-volante", "relais-image");
+      } else if (obligations.estActive("copie-volante")) {
+        // Relue à chaque image : la page peut défiler ou changer de largeur pendant le vol.
+        poserCopie(source.copie, source.cadre, cadreDe(arrivee, source.ratio), scene.cadreProgression, source.ratio);
+      }
+      if (t >= 1 && !obligations.estActive("copie-volante")) return interrompre("fin");
+      raf = requestAnimationFrame(pas);
     };
-    document.addEventListener("keydown", surEchap);
-    obligations.acquerir("ecouteur-echap", () => document.removeEventListener("keydown", surEchap), "animer");
-
-    return new Promise((resolve) => {
-      let rafId = 0;
-      const t0 = performance.now();
-      let resolue = false;
-      const finir = () => {
-        if (resolue) return;
-        resolue = true;
-        resolve();
-      };
-
-      obligations.acquerir("raf", () => {
-        cancelAnimationFrame(rafId);
-        finir();
-      }, "animer");
-
-      const pas = (maintenant: number) => {
-        if (detruit || !obligations.estActive("raf")) return;
-        const brut = Math.min(1, (maintenant - t0) / dureeMs);
-        const scen = evaluerScenarioMaison(brut);
-        controleur.avancer(brut);
-        racine.dataset.vTransitionProgression = brut.toFixed(2);
-
-        appliquerCadreCopie(copie, depart, arrivee, scen.cadreProgression, ratio);
-        if (titre) {
-          titre.style.opacity = String(scen.titreProgression);
-          titre.style.transform = `translate3d(0, ${(1 - scen.titreProgression) * 10}px, 0)`;
-        }
-        if (details) {
-          details.style.opacity = String(direction === "aller" ? scen.detailsOpacite : 0.35 + 0.65 * scen.cadreProgression);
-        }
-
-        if (!scen.copieActive) {
-          cibleImg.style.removeProperty("visibility");
-          obligations.liberer("copie-volante", "relais-image");
-        }
-
-        if (brut >= 1) {
-          obligations.toutLiberer("fin-animation");
-          racine.dataset.vTransitionEtat = "repos";
-          delete racine.dataset.vTransitionProgression;
-          finir();
-          return;
-        }
-        rafId = requestAnimationFrame(pas);
-      };
-      rafId = requestAnimationFrame(pas);
-    });
+    // La copie est posée avant la première image : sans quoi la page d'arrivée apparaîtrait un instant sans photo.
+    poserCopie(source.copie, source.cadre, source.cadre, 0, source.ratio);
+    if (titre) titre.style.opacity = "0";
+    if (details) details.style.opacity = sens === "aller" ? "0" : "0.35";
+    raf = requestAnimationFrame(pas);
   }
 
-  async function executerTransition(params: {
-    url: string;
-    direction: "aller" | "retour";
-    photoDepart: HTMLImageElement | null;
-    produitId: string;
-    scrollRetour: number;
-    pousserHistorique: boolean;
-  }) {
+  /** Charge `url`, échange le contenu, puis fait voler la photo. `historique` : un Retour, dont l'adresse a déjà changé. */
+  async function aller(url: URL, historique: { etat: unknown } | null) {
     interrompre("nouvelle-transition");
-    if (detruit) return;
-
-    const ac = new AbortController();
-    obligations.acquerir("requete", () => ac.abort(), params.direction);
+    const moi = course;
+    const abandon = new AbortController();
+    const attente = window.setTimeout(() => abandon.abort(), ATTENTE_MAX_MS);
+    obligations.acquerir("requete", () => (clearTimeout(attente), abandon.abort()), historique ? "historique" : "clic");
     racine.dataset.vTransitionEtat = "en-cours";
+    // Au clavier (Alt + Gauche) comme en mouvement réduit, la page change sans vol.
+    let vol = !mouvementReduit() && performance.now() - derniereTouche > 700;
+    const surTouche = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      vol = false;
+      // L'adresse d'un Retour a déjà changé : on renonce au vol, pas à la page.
+      if (!(historique && obligations.estActive("requete"))) interrompre("echap");
+    };
+    document.addEventListener("keydown", surTouche);
+    obligations.acquerir("ecouteur-echap", () => document.removeEventListener("keydown", surTouche), "transition");
 
-    const departRect = imagePrete(params.photoDepart) ? rectDe(params.photoDepart) : null;
-    const ratio = imagePrete(params.photoDepart) ? params.photoDepart.naturalWidth / params.photoDepart.naturalHeight : 1;
-    let copie: HTMLDivElement | null = null;
-    if (departRect && params.photoDepart) {
-      copie = creerCopieVolante(params.photoDepart, departRect);
-      obligations.acquerir("copie-volante", () => copie?.remove(), params.direction);
+    const prete = avance?.url === url.href ? avance.html : null;
+    avance = undefined;
+    const html = await Promise.race([
+      // Un Retour reprend la page du cache, même périmée, comme le ferait le navigateur : il marche hors ligne.
+      (async () => (await prete) ?? (await lire(url.href, abandon.signal, historique ? "force-cache" : "default")))(),
+      new Promise<null>((ok) => abandon.signal.addEventListener("abort", () => ok(null), { once: true })),
+    ]);
+    // Une autre navigation, Échap ou le démontage a repris la main.
+    if (moi !== course) return;
+    if (abandon.signal.aborted && !historique) {
+      interrompre("trop-long");
+      return location.assign(url.href);
     }
-
-    const doc = await chargerDocument(params.url, ac.signal);
-    if (ac.signal.aborted || detruit) {
-      obligations.toutLiberer("requete-annulee");
-      racine.dataset.vTransitionEtat = "repos";
-      return;
-    }
-    obligations.liberer("requete", "document-recu");
-
+    obligations.liberer("requete", "recue");
+    const doc = analyser(html);
     if (!doc) {
-      // Fail-closed : si la destination est indisponible (404 / réseau), laisser le navigateur suivre le lien natif.
       interrompre("destination-indisponible");
-      if (params.pousserHistorique) location.assign(params.url);
-      return;
+      return historique ? location.reload() : location.assign(url.href);
     }
 
-    if (params.pousserHistorique) {
-      history.replaceState(
-        { presseTransition: true, scrollY: window.scrollY, produitId: params.produitId } satisfies EtatHistorique,
-        "",
-      );
-      history.pushState(
-        { presseTransition: true, scrollY: 0, produitId: params.produitId } satisfies EtatHistorique,
-        "",
-        params.url,
-      );
+    const quittee = affichee;
+    const sens: Sens = doc.querySelector<HTMLElement>(".vitrine[data-v-page]")!.dataset.vPage === "produit" ? "aller" : "retour";
+    const photo = sens === "aller" ? photoDeCarte(racine, pageDe(url))?.photo : racine.querySelector<HTMLImageElement>(".vm-photo span:not([hidden]) img");
+    let source: { copie: HTMLDivElement; cadre: RectCadre; ratio: number } | undefined;
+    if (vol && imagePrete(photo)) {
+      const ratio = photo.naturalWidth / photo.naturalHeight;
+      const cadre = cadreDe(photo, ratio);
+      // Une photo hors de l'écran n'a pas de point de départ visible.
+      if (cadre.largeur > 1 && cadre.y < innerHeight && cadre.y + cadre.hauteur > 0) {
+        const copie = creerCopieVolante(photo);
+        obligations.acquerir("copie-volante", () => copie.remove(), sens);
+        source = { copie, cadre, ratio };
+      }
     }
+    controleur[sens === "aller" ? "demarrer" : "retour"](url.href, {
+      declencheur: "pointeur", mouvementReduit: !source, transitionNativeDisponible: false, deuxExtremitesPretes: true, geometrieSure: true, carteVisible: Boolean(source),
+    });
 
-    dernierProduitId = params.produitId || doc.querySelector<HTMLElement>(".vitrine")?.dataset.vId || dernierProduitId;
-    echangerDocument(doc, params.direction, params.scrollRetour, params.produitId);
-
-    const photoArrivee =
-      params.direction === "aller"
-        ? racine.querySelector<HTMLImageElement>(".vm-photo img")
-        : trouverCarteProduit(racine, params.produitId)?.querySelector<HTMLImageElement>("img") ?? null;
-
-    if (!copie || !departRect || !photoArrivee || !photoArrivee.isConnected) {
-      // Carte absente (ex. après filtrage) ou image indisponible : pas de vol, zéro résidu.
-      interrompre("cible-absente");
-      return;
+    if (!historique) {
+      memoriserDefilement();
+      history.pushState({ presseTransition: true, scrollY: 0 } satisfies EtatHistorique, "", url.href);
+      history.scrollRestoration = "manual";
     }
+    echanger(doc, sens, historique ? defilementDe(historique.etat) : 0, quittee);
 
-    const arriveeRect = rectDe(photoArrivee);
-    if (arriveeRect.largeur <= 1 || arriveeRect.hauteur <= 1) {
-      interrompre("geometrie-nulle");
-      return;
-    }
-
-    await animerScenario(copie, departRect, arriveeRect, ratio, params.direction, photoArrivee);
+    const arrivee = sens === "aller" ? racine.querySelector<HTMLImageElement>(".vm-photo img") : photoDeCarte(racine, quittee)?.photo;
+    if (!source || !arrivee || arrivee.getBoundingClientRect().width < 1) return interrompre("sans-vol");
+    voler(source, sens, arrivee);
   }
 
   const surClic = (ev: MouseEvent) => {
     if (ev.defaultPrevented) return;
-    const t = ev.target;
-    if (!(t instanceof Element)) return;
-    const ancre = t.closest<HTMLAnchorElement>("a[href]");
-    if (!ancre || ancre.hasAttribute("download") || (ancre.target && ancre.target !== "_self")) return;
-
-    const brut = ancre.getAttribute("href") ?? "";
-    if (!brut || brut.startsWith("#") || brut.startsWith("mailto:") || brut.startsWith("tel:")) return;
-
-    let cible: URL;
-    try {
-      cible = new URL(ancre.href, location.href);
-    } catch {
-      return;
-    }
-    if (!estDansSite(cible, baseUrl) || cible.href === location.href) return;
-
-    const carte = ancre.closest<HTMLElement>(".v-carte");
-    const photoDepart = carte?.querySelector<HTMLImageElement>("img") ?? null;
-    const estVersFiche = cible.pathname.includes("/produits/");
-    const declencheur = ev.detail > 0 ? "pointeur" : "clavier";
-
+    const lien = (ev.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
+    if (!lien || lien.hasAttribute("download") || (lien.target && lien.target !== "_self")) return;
+    const cible = new URL(lien.href, location.href);
+    if (!echangeable(cible)) return;
+    const photo = lien.closest(".v-carte")?.querySelector("img");
     const proprietaire = choisirProprietaireTransition({
-      declencheur,
+      declencheur: ev.detail > 0 ? "pointeur" : "clavier",
       mouvementReduit: mouvementReduit(),
       transitionNativeDisponible: false,
-      deuxExtremitesPretes: imagePrete(photoDepart),
-      geometrieSure: Boolean(estVersFiche && imagePrete(photoDepart)),
+      deuxExtremitesPretes: imagePrete(photo),
+      geometrieSure: imagePrete(photo),
       modificateur: ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey,
       bouton: ev.button,
-      memeOrigine: cible.origin === location.origin,
-    });
-
-    if (proprietaire === "lien") return; // Lien natif intégralement préservé.
-
-    ev.preventDefault();
-    const produitId =
-      carte?.dataset.vProduit ??
-      carte?.querySelector<HTMLElement>("[data-panier-ajouter]")?.dataset.panierAjouter ??
-      /\/produits\/([^/]+)\/?$/.exec(cible.pathname)?.[1] ??
-      "";
-    controleur.demarrer(cible.href, {
-      declencheur,
-      mouvementReduit: false,
-      transitionNativeDisponible: false,
-      deuxExtremitesPretes: true,
-      geometrieSure: true,
       memeOrigine: true,
     });
-    void executerTransition({
-      url: cible.href,
-      direction: "aller",
-      photoDepart,
-      produitId,
-      scrollRetour: 0,
-      pousserHistorique: true,
-    });
+    if (proprietaire === "lien") return;
+    ev.preventDefault();
+    derniereTouche = -Infinity;
+    void aller(cible, null);
   };
 
-  const surPopstate = (ev: PopStateEvent) => {
-    const etat = ev.state as Partial<EtatHistorique> | null;
-    const scrollRetour = typeof etat?.scrollY === "number" ? etat.scrollY : 0;
-    const produitId = etat?.produitId ?? dernierProduitId;
-    const photoDepart = racine.querySelector<HTMLImageElement>(".vm-photo img");
-
-    if (mouvementReduit()) {
-      interrompre("popstate-reduit");
-      void chargerDocument(location.href, new AbortController().signal).then((doc) => {
-        if (doc && !detruit) echangerDocument(doc, "retour", scrollRetour, produitId);
-        else location.reload();
-      });
+  const surHistorique = (ev: PopStateEvent) => {
+    clearTimeout(minuterieDefilement);
+    minuterieDefilement = 0;
+    // Un fragment (lien d'évitement, panier) change l'adresse sans changer de page.
+    if (pageDe(location) === affichee) {
+      // Revenu sur la page affichée avant l'arrivée d'une autre : celle-ci ne doit plus s'installer.
+      if (obligations.estActive("requete")) interrompre("retour-sur-place");
+      if (!location.hash) requestAnimationFrame(() => scrollTo({ top: defilementDe(ev.state), behavior: "instant" }));
       return;
     }
-
-    controleur.retour(location.href, {
-      carteVisible: imagePrete(photoDepart),
-      mouvementReduit: false,
-      transitionNativeDisponible: false,
-    });
-    void executerTransition({
-      url: location.href,
-      direction: "retour",
-      photoDepart,
-      produitId,
-      scrollRetour,
-      pousserHistorique: false,
-    });
+    void aller(new URL(location.href), { etat: ev.state });
   };
 
-  racine.addEventListener("click", surClic);
-  window.addEventListener("popstate", surPopstate);
+  const { signal } = cycle;
+  racine.addEventListener("click", surClic, { signal });
+  racine.addEventListener("pointerover", (ev) => ev.pointerType === "mouse" && preparer(ev), { signal, passive: true });
+  racine.addEventListener("pointerdown", preparer, { signal, passive: true });
+  addEventListener("keydown", () => (derniereTouche = performance.now()), { signal, capture: true });
+  addEventListener("popstate", surHistorique, { signal });
+  addEventListener("pagehide", () => affichee === pageDe(location) && memoriserDefilement(), { signal });
 
   return {
     interrompre,
     detruire() {
-      detruit = true;
+      if (signal.aborted) return;
+      cycle.abort();
+      clearTimeout(minuterieDefilement);
+      history.scrollRestoration = restauration;
       interrompre("detruire");
-      racine.removeEventListener("click", surClic);
-      window.removeEventListener("popstate", surPopstate);
       libererPage();
     },
   };

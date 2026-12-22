@@ -127,18 +127,16 @@ export const niveauxGivre = (largeur: number, hauteur: number): number =>
   Math.max(1, Math.min(7, Math.floor(Math.log2(Math.max(1, largeur, hauteur))) + 1));
 
 /**
- * Niveaux réduits modulés par `budgetDecoratif().echelleFlou` (Lot 26b) :
- * en palier « flou-reduit » ou « sobre », moins de niveaux réduits sont calculés sans jamais
- * abaisser la netteté du texte (`netteteTexte === 1`).
+ * Combien de niveaux réduits le flou de `rayon` px (de la texture) va lire, au plus `disponibles`. Même calcul que le
+ * shader : `lod = log2(rayon) − 1`, filtré entre deux niveaux, et un niveau de plus pour la dispersion du biseau.
+ * La vue liée au shader s'arrête à ce compte : un niveau non recalculé garderait l'image d'une scène passée.
  */
-export function niveauxGivreBudget(largeur: number, hauteur: number, echelleFlou: number): number {
-  const plein = niveauxGivre(largeur, hauteur);
-  if (echelleFlou >= 0.99) return plein;
-  if (echelleFlou >= 0.6) return Math.max(2, Math.min(plein, Math.max(2, plein - 2)));
-  return Math.max(2, Math.min(plein, 3));
+export function niveauxPourRayon(rayon: number, disponibles: number): number {
+  if (!(rayon > 0)) return 0;
+  return Math.min(Math.max(0, disponibles), Math.ceil(Math.max(0, Math.log2(Math.max(rayon, 1)) - 1)) + 1);
 }
 
-/** Estime les octets VRAM de la texture `fond-verre-hdr` (niveaux réduits inclus) et du tampon de surfaces. */
+/** Estime les octets VRAM de la texture `fond-verre-hdr` (tous ses niveaux, calculés ou non) et du tampon de surfaces. */
 export function estimerOctetsVerreHdr(
   largeur: number,
   hauteur: number,
@@ -162,7 +160,8 @@ export interface MesureVerreHdr {
   readonly groupesActifs: number;
   readonly givre: boolean;
   readonly niveauxReduits: number;
-  readonly soumissions: number;
+  /** Étapes de rendu ajoutées à l'image : une par niveau réduit, plus le verre. */
+  readonly etapes: number;
   readonly octetsEstimes: number;
   readonly palierDecoratif: PalierDecoratif;
   readonly echelleFlou: number;
@@ -193,15 +192,18 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
   let liaison: GPUBindGroup | undefined;
   /** Une liaison et une vue de destination par niveau réduit (niveau n lu, n + 1 écrit). */
   let reductions: { liaison: GPUBindGroup; cible: GPUTextureView }[] = [];
-  /** Un verre au moins est dépoli : la copie du fond doit avoir ses niveaux réduits. */
-  let givre = false;
+  /** Niveaux réduits lisibles par la liaison courante. */
+  let niveauxLies = -1;
+  /** Le plus grand rayon de flou de l'image (px CSS) ; 0 : aucun verre dépoli, aucun niveau réduit à calculer. */
+  let flouMax = 0;
+  let largeurCss = 1;
   let debuts: number[] = [];
   let derniereMesure: MesureVerreHdr = {
     lentillesActives: 0,
     groupesActifs: 0,
     givre: false,
     niveauxReduits: 0,
-    soumissions: 0,
+    etapes: 0,
     octetsEstimes: 0,
     palierDecoratif: "plein",
     echelleFlou: 1,
@@ -228,7 +230,8 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
     preparer(w: number, h: number, sommaire: boolean) {
       visibles = new Set();
       debuts = [];
-      givre = false;
+      flouMax = 0;
+      largeurCss = Math.max(1, w);
       const budget = budgetDecoratif();
       echelleFlouCourante = budget.echelleFlou;
       palierCourant = budget.palier;
@@ -252,7 +255,7 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
         const { biseau, refraction, flou, materiau, teinte } = reglagesDe(lire);
         const flouBrut = lire("data-verre-flou") === null ? 0 : flou;
         const flouActif = flouBrut > 0 ? flouBrut * echelleFlouCourante : 0;
-        if (flouActif > 0) givre = true;
+        flouMax = Math.max(flouMax, flouActif);
         const rayonCss = parseFloat(css.borderTopLeftRadius) || 0;
         const rayon = Math.min(r.width / 2, r.height / 2, css.borderTopLeftRadius.includes("%") ? rayonCss * Math.min(r.width, r.height) / 100 : rayonCss);
         const rgb = parseInt(teinte.slice(1), 16);
@@ -268,7 +271,7 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
           groupesActifs: 0,
           givre: false,
           niveauxReduits: 0,
-          soumissions: 0,
+          etapes: 0,
           octetsEstimes: 0,
           palierDecoratif: palierCourant,
           echelleFlou: echelleFlouCourante,
@@ -310,13 +313,14 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
           cible: copie.createView({ baseMipLevel: n + 1, mipLevelCount: 1 }),
         });
       }
-      liaison ??= device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
-        { binding: 0, resource: { buffer: tampon } }, { binding: 1, resource: copie.createView() }, { binding: 2, resource: sampler },
-      ] });
+      const niveauxVoulus = niveauxPourRayon(flouMax * scene.width / largeurCss, reductions.length);
+      if (!liaison || niveauxLies !== niveauxVoulus) {
+        niveauxLies = niveauxVoulus;
+        liaison = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+          { binding: 0, resource: { buffer: tampon } }, { binding: 1, resource: copie.createView({ baseMipLevel: 0, mipLevelCount: niveauxVoulus + 1 }) }, { binding: 2, resource: sampler },
+        ] });
+      }
       enc.copyTextureToTexture({ texture: scene }, { texture: copie }, [scene.width, scene.height]);
-      // Sans verre dépoli, les niveaux réduits ne sont pas lus (lod 0 partout) : on ne les calcule pas.
-      // Avec budgetDecoratif() (Lot 26b), le nombre de niveaux réduits diminue en palier réduit/sobre.
-      const niveauxVoulus = givre ? Math.min(reductions.length, Math.max(1, niveauxGivreBudget(scene.width, scene.height, echelleFlouCourante) - 1)) : 0;
       for (let idx = 0; idx < niveauxVoulus; idx++) {
         const { liaison: l, cible } = reductions[idx]!;
         const r = enc.beginRenderPass({ label: "verre-hdr-reduire", colorAttachments: [{ view: cible, loadOp: "clear", storeOp: "store" }] });
@@ -333,10 +337,10 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
       publierMesure({
         lentillesActives: visibles.size,
         groupesActifs: debuts.length,
-        givre,
+        givre: flouMax > 0,
         niveauxReduits: niveauxVoulus,
-        soumissions: niveauxVoulus + 1,
-        octetsEstimes: estimerOctetsVerreHdr(scene.width, scene.height, givre ? niveauxVoulus + 1 : 1, visibles.size, format === "rgba16float" ? 8 : 4),
+        etapes: niveauxVoulus + 1,
+        octetsEstimes: estimerOctetsVerreHdr(scene.width, scene.height, copie.mipLevelCount, visibles.size, format === "rgba16float" ? 8 : 4),
         palierDecoratif: palierCourant,
         echelleFlou: echelleFlouCourante,
         netteteTexte: 1,

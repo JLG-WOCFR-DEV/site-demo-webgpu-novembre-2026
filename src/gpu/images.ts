@@ -177,7 +177,9 @@ export class ImageLayer {
     let bitmap: ImageBitmap | null = null;
     for (const u of new Set(urls)) {
       try {
-        const res = await fetch(u);
+        // La balise vient de recevoir ce fichier : sa copie en cache suffit, même chez un hébergeur qui demande de
+        // revérifier à chaque fois. (Autre origine : la copie de la balise n'a pas l'accord CORS, on redemande.)
+        const res = await fetch(u, { cache: new URL(u, location.href).origin === location.origin ? "force-cache" : "default" });
         if (!res.ok) continue;
         bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
         break;

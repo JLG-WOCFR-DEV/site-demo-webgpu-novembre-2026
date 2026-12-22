@@ -11,9 +11,11 @@
  *                   place) — avant : `texElementImage2D(target, internalFormat, el)` (150–154) ;
  *   WebGPU          `queue.drawElementImageToTexture({ source, sourceX… }, { texture, size })` (155+) — avant :
  *                   `queue.copyElementImageToTexture({ source }, { destination: { texture }, width, height })` (150–154) ;
+ *                   Chrome 159, relevé le 2026-12-22 : l'élément dessiné porte lui-même `drawable`, et le premier dessin
+ *                   attend l'événement `paint` (avant : « No cached paint record ») — voir `suivrePeinture` ;
  *   géométrie       `canvas.updateElementGeometry(el, { canvasTransform })` (3D) ; événement `paint`, `requestPaint()`,
  *                   `captureElementImage(el)`.
- * Statut (incertain, à vérifier sur Chrome réel) : essai d'origine Chrome 148–150 puis prolongé « jusqu'à Chrome 160 »
+ * Statut : actif sans réglage dans Chrome 159 (vérifié le 2026-12-22). Avant : essai d'origine Chrome 148–150 puis prolongé « jusqu'à Chrome 160 »
  * (billet mis à jour le 2026-09-29) ; un billet du 26 octobre 2026 annonce « la sortie stable dans Chrome 157 ». Rien
  * n'est promis : on détecte toujours, et tout échec rend la main au DOM.
  *
@@ -109,10 +111,11 @@ export function libelleEtat(e: EtatHic): { texte: string; titre: string } {
 type CanvasHic = HTMLCanvasElement & {
   content?: string;
   layoutSubtree?: boolean;
+  requestPaint?: () => void;
   updateElementGeometry?: (el: Element, o: { canvasTransform?: DOMMatrix }) => void;
 };
 type QueueHic = GPUQueue & {
-  drawElementImageToTexture?: (s: { source: Element }, d: { texture: GPUTexture; size?: GPUExtent3DDict }) => void;
+  drawElementImageToTexture?: (s: { source: Element }, d: { texture: GPUTexture; size?: GPUExtent3DDict; premultipliedAlpha?: boolean }) => void;
   copyElementImageToTexture?: (s: { source: Element }, d: { destination: { texture: GPUTexture }; width: number; height: number }) => void;
 };
 
@@ -145,7 +148,8 @@ export type Cible = { queue: GPUQueue; texture: GPUTexture } | { ctx: CanvasRend
 
 /**
  * Le navigateur dessine `el` (un enfant du canvas préparé) dans la cible : une texture WebGPU (taille entière) ou un
- * contexte 2D (à x, y). Rend `false` si l'API manque (au repli de l'appelant : réimprimer le DOM, par exemple).
+ * contexte 2D (à x, y). La texture reçoit des couleurs prémultipliées (sans l'option, Chrome 159 les rend droites et
+ * les bords du texte s'épaississent) ; chaque dessin remplace le précédent. Rend `false` si l'API manque (au repli de l'appelant : réimprimer le DOM, par exemple).
  * Les erreurs du navigateur remontent : l'appelant décide de rendre la main au DOM.
  */
 export function dessinerElement(cible: Cible, el: Element): boolean {
@@ -153,7 +157,7 @@ export function dessinerElement(cible: Cible, el: Element): boolean {
     const q = cible.queue as QueueHic;
     const { texture } = cible;
     if (q.drawElementImageToTexture) {
-      q.drawElementImageToTexture({ source: el }, { texture, size: { width: texture.width, height: texture.height } });
+      q.drawElementImageToTexture({ source: el }, { texture, size: { width: texture.width, height: texture.height }, premultipliedAlpha: true });
       return true;
     }
     if (q.copyElementImageToTexture) {
@@ -168,6 +172,52 @@ export function dessinerElement(cible: Cible, el: Element): boolean {
   else ctx.drawElementImage(el, cible.x ?? 0, cible.y ?? 0);
   return true;
 }
+
+/** Au-delà, sur un canvas pourtant à l'écran, le navigateur ne peindra pas : l'appelant reprend le DOM. */
+const ATTENTE_PEINTURE_MS = 1500;
+
+/**
+ * Dessine `el` (enfant du canvas préparé) chaque fois que le navigateur l'a peint. La promesse est tenue au premier dessin
+ * réussi, rejetée si ce dessin échoue ou si rien n'est peint alors que le canvas est à l'écran : l'écoute est alors
+ * défaite et l'appelant rend l'élément au DOM. Hors de l'écran ou dans un onglet caché, elle attend.
+ */
+export function suivrePeinture(canvas: HTMLCanvasElement, el: Element, dessiner: () => void): Promise<void> {
+  el.setAttribute("drawable", "");
+  return new Promise((tenir, rejeter) => {
+    let tenue = false;
+    let attente: ReturnType<typeof setTimeout> | undefined;
+    const echouer = (e: unknown) => {
+      clearTimeout(attente);
+      canvas.removeEventListener("paint", peindre);
+      el.removeAttribute("drawable");
+      rejeter(e);
+    };
+    const peindre = () => {
+      try {
+        dessiner();
+      } catch (e) {
+        if (tenue) console.warn("[html-in-canvas] dessin manqué", e);
+        else echouer(e);
+        return;
+      }
+      tenue = true;
+      clearTimeout(attente);
+      tenir();
+    };
+    const veiller = () => {
+      const r = canvas.getBoundingClientRect();
+      const aLEcran = document.visibilityState === "visible" && r.bottom > 0 && r.top < innerHeight && r.width > 0;
+      if (aLEcran) echouer(new Error("aucun événement paint reçu"));
+      else attente = setTimeout(veiller, ATTENTE_PEINTURE_MS);
+    };
+    canvas.addEventListener("paint", peindre);
+    attente = setTimeout(veiller, ATTENTE_PEINTURE_MS);
+    demanderPeinture(canvas);
+  });
+}
+
+/** Demande au navigateur de repeindre les enfants du canvas (un événement `paint` suit). */
+export const demanderPeinture = (canvas: HTMLCanvasElement) => (canvas as CanvasHic).requestPaint?.();
 
 /** Garde les zones de clic et l'arbre d'accessibilité de `el` à l'endroit dessiné (contextes 3D). */
 export function majGeometrie(canvas: HTMLCanvasElement, el: Element, transformation?: DOMMatrix) {
@@ -195,7 +245,7 @@ struct V { @builtin(position) p: vec4f, @location(0) uv: vec2f };
   let center = transpose(r) * (cc * 5.0);
   let col = textureSampleLevel(tex, samp, center / dims, 0.0);
   let paper = vec3f(0.937, 0.933, 0.91);
-  let v = 1.0 - dot(mix(paper, col.rgb, col.a), vec3f(0.299, 0.587, 0.114)) / 0.93;
+  let v = 1.0 - dot(col.rgb + paper * (1.0 - col.a), vec3f(0.299, 0.587, 0.114)) / 0.93;
   let rad = sqrt(clamp(v, 0.0, 1.0) / 3.14159);
   let cov = 1.0 - smoothstep(rad - 0.1, rad + 0.1, length(q - cc));
   return vec4f(mix(paper, vec3f(0.07), cov), 1.0);
@@ -218,10 +268,12 @@ export function setupHtmlInCanvas(device: GPUDevice | null) {
   const caps = capabilites();
   if (!device || !peutTexturer(caps)) {
     out.textContent =
-      "Ce navigateur ne sait pas dessiner un élément dans une texture (HTML-in-Canvas) : la carte ci-dessus reste du HTML ordinaire. Avec l'API (Chrome, essai d'origine ou version stable annoncée), elle serait dessinée dans une texture puis tramée, tout en restant cliquable.";
+      "Ce navigateur ne sait pas dessiner un élément dans une texture (HTML-in-Canvas) : la carte ci-dessus reste du HTML ordinaire. Avec l'API (Chrome récent), elle serait dessinée dans une texture puis tramée, tout en restant cliquable.";
     return;
   }
   const canvas = document.createElement("canvas");
+  // Fixés ici pour `rendre` (une fonction ne garde pas les types affinés plus haut).
+  const [zone, carte, etat] = [host, card, out];
   try {
     canvas.className = "hic-canvas";
     preparerCanvas(canvas, caps);
@@ -269,18 +321,22 @@ export function setupHtmlInCanvas(device: GPUDevice | null) {
       // Le dessin est à plat, à l'origine du canvas : la transformation est l'identité.
       majGeometrie(canvas, card);
     };
-    canvas.addEventListener("paint", paint);
-    paint();
-    out.textContent =
-      "HTML-in-Canvas est actif : la carte est dessinée par le navigateur dans une texture, tramée par un shader, et reste un vrai bouton pour le clavier et les lecteurs d'écran.";
+    suivrePeinture(canvas, card, paint).then(() => {
+      out.textContent =
+        "HTML-in-Canvas est actif : la carte est dessinée par le navigateur dans une texture, tramée par un shader, et reste un vrai bouton pour le clavier et les lecteurs d'écran.";
+    }, rendre);
   } catch (err) {
+    rendre(err);
+  }
+
+  function rendre(err: unknown) {
     console.warn("[pli] HTML-in-Canvas indisponible", err);
     // Retour au DOM, tel quel.
     if (canvas.isConnected) {
-      host.insertBefore(card, canvas);
+      zone.insertBefore(carte, canvas);
       relacherCanvas(canvas);
       canvas.remove();
     }
-    out.textContent = "L'essai HTML-in-Canvas a échoué sur ce navigateur ; la carte reste du HTML ordinaire.";
+    etat.textContent = "L'essai HTML-in-Canvas a échoué sur ce navigateur ; la carte reste du HTML ordinaire.";
   }
 }

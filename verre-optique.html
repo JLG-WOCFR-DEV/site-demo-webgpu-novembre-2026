@@ -18,7 +18,7 @@
       }
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--papier); color: var(--encre); font: 400 16px/1.5 var(--f-texte); }
-      main { max-width: 1080px; margin: 0 auto; padding: 48px 16px 80px; }
+      main { max-width: 1080px; margin: 0 auto; padding: 76px 16px 80px; }
       header h1 { font: 500 clamp(40px, 7vw, 72px)/1 var(--f-titre); letter-spacing: -0.02em; margin: 0 0 12px; }
       header p, .bloc > p { max-width: 64ch; margin: 0 0 12px; color: var(--gris); }
       code { font: 500 0.88em/1 ui-monospace, "IBM Plex Mono", monospace; }
@@ -225,15 +225,15 @@
             </article>
           </div>
           <div class="commandes" data-verre-groupe data-verre-moteur="optique">
-            <label class="curseur" data-verre>
+            <label class="curseur" for="indice" data-verre>
               <span>Indice</span><output id="indice-valeur">1,52</output>
               <input type="range" id="indice" min="1.15" max="1.85" step="0.01" value="1.52" />
             </label>
-            <label class="curseur" data-verre>
+            <label class="curseur" for="epaisseur" data-verre>
               <span>Épaisseur</span><output id="epaisseur-valeur">22 px</output>
               <input type="range" id="epaisseur" min="8" max="40" step="1" value="22" />
             </label>
-            <label class="curseur" data-verre>
+            <label class="curseur" for="lumiere" data-verre>
               <span>Lumière</span><output id="lumiere-valeur">−125°</output>
               <input type="range" id="lumiere" min="-180" max="180" step="5" value="-125" />
             </label>

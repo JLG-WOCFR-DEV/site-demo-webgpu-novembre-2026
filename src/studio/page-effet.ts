@@ -31,19 +31,8 @@ import { monterHubStudio } from "./hub.ts";
 import { SCHEMA_STUDIO_EFFET } from "./coque-plan.ts";
 import { CLES } from "../registre/stockage.ts";
 import { douceurChoisie, LIBELLES_DOUCEUR } from "../nav/commandes.ts";
-import {
-  diagnostiquerComposition,
-  evaluerExemple16_19,
-  EXEMPLES_COMPOSITION_16_19,
-  lireComposition,
-  modifierParametreComposition,
-  reinitialiserExemple16_19,
-  reinitialiserGroupeComposition,
-  serialiserComposition,
-  type CauseRepliComposition,
-  type IdExemple16_19,
-  type ModeVueComposition,
-} from "./composition.ts";
+import { lireComposition, modifierParametreComposition, serialiserComposition } from "./composition.ts";
+import { armerPanneauComposition, htmlPanneauComposition, jouerSequence } from "./panneau-composition.ts";
 import {
   ajusterPiste,
   bilanVerificationEffet,
@@ -206,6 +195,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
       <option value="vitrine">Vitrine : une entrée vue une fois (≤ 900 ms)</option>
       <option value="interface">Interface : un geste répété (≤ 300 ms)</option>
     </select></label>
+    <div class="st-comp-apercu" data-seq-apercu></div>
     <p class="st-seq-comparaison" data-seq-comparaison aria-live="polite"></p>
     <div class="st-seq-corps"></div>
     <ul class="st-seq-avis" aria-live="polite"></ul>
@@ -215,37 +205,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
       <button type="button" class="st-bouton" data-seq-action="raz" aria-label="Réinitialiser la séquence temporelle" title="Réinitialiser la séquence temporelle">${ic("reinitialiser", 16)}</button>
     </div>
   </details>
-  <details class="st-composition">
-    <summary>Composition · Photo + titre &amp; exemples 16–19</summary>
-    <div class="st-comp-modes" role="group" aria-label="Mode de comparaison">
-      <button type="button" class="st-bouton" data-comp-mode="original" aria-pressed="false">Original</button>
-      <button type="button" class="st-bouton" data-comp-mode="effet-seul" aria-pressed="false">Effet seul</button>
-      <button type="button" class="st-bouton" data-comp-mode="composition" aria-pressed="true">Composition</button>
-    </div>
-    <fieldset class="st-comp-groupe" data-comp-groupe="photo">
-      <legend>Photo</legend>
-      <label>Lumière <input type="number" data-comp-champ="photo.lumiere" min="0" max="1" step="0.05" value="0.65" /></label>
-      <label>Contraste <input type="number" data-comp-champ="photo.contraste" min="0.5" max="1.5" step="0.05" value="1" /></label>
-      <button type="button" class="st-bouton" data-comp-raz="photo" aria-label="Réinitialiser le groupe Photo" title="Réinitialiser Photo">${ic("reinitialiser", 14)}</button>
-    </fieldset>
-    <fieldset class="st-comp-groupe" data-comp-groupe="titre">
-      <legend>Titre</legend>
-      <label>Taille <input type="number" data-comp-champ="titre.taillePx" min="24" max="72" step="2" value="44" /> px</label>
-      <label>Décalage <input type="number" data-comp-champ="titre.decalageMs" min="0" max="600" step="10" value="90" /> ms</label>
-      <button type="button" class="st-bouton" data-comp-raz="titre" aria-label="Réinitialiser le groupe Titre" title="Réinitialiser Titre">${ic("reinitialiser", 14)}</button>
-    </fieldset>
-    <p class="st-comp-diag" data-comp-diag aria-live="polite"></p>
-    <div class="st-comp-actions">
-      <button type="button" class="st-bouton" data-comp-copier aria-label="Copier le lien de composition" title="Copier le lien de composition">${ic("lien", 16)}</button>
-    </div>
-    <fieldset class="st-comp-exemples">
-      <legend>Exemples séparés (16–19)</legend>
-      <label>Exemple <select data-ex16-id>${EXEMPLES_COMPOSITION_16_19.map((x) => `<option value="${x.id}">${x.section} · ${e(x.titre)}</option>`).join("")}</select></label>
-      <label><input type="checkbox" data-ex16-repli /> Simuler le repli</label>
-      <button type="button" class="st-bouton" data-ex16-raz aria-label="Réinitialiser l’exemple" title="Réinitialiser l’exemple">${ic("reinitialiser", 14)}</button>
-      <p class="st-comp-ex-res" data-ex16-res aria-live="polite"></p>
-    </fieldset>
-  </details>
+  ${htmlPanneauComposition()}
   <details class="st-verif">
     <summary>Vérification</summary>
     <p>${e(bilan.mesuresDisponibles.join(" · "))}</p>
@@ -340,15 +300,17 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
   const seqCorps = q(".st-seq-corps");
   const seqTotal = q(".st-seq-total");
   const seqAvis = q(".st-seq-avis");
+  const seqApercu = q("[data-seq-apercu]");
   const seqComparaison = q("[data-seq-comparaison]");
   q<HTMLSelectElement>("[data-seq-contexte]").value = contexte;
+  const bilanConseils = (n: number) => (n ? `${n} conseil${n > 1 ? "s" : ""}` : "rien à redire");
   const dessinerSequence = () => {
     seqTotal.textContent = `(${dureeTotaleSequenceMs(sequence)} ms)`;
     // Les conseils de chorégraphie (skill choreograph) : la piste en cause est marquée, le conseil écrit dessous.
     const comparaison = comparerContextesSequence(sequence);
     const avis = jugerSequence(sequence, contexte);
     const enCause = new Set(avis.flatMap((a) => a.pistes));
-    seqComparaison.textContent = `Vitrine (≤ ${comparaison.vitrine.budgetFinMs} ms) : ${comparaison.vitrine.avis.length ? `${comparaison.vitrine.avis.length} conseil(s)` : "dans le budget"} · Interface (≤ ${comparaison.interface.budgetFinMs} ms) : ${comparaison.interface.avis.length ? `${comparaison.interface.avis.length} conseil(s)` : "dans le budget"}`;
+    seqComparaison.textContent = `Vitrine (≤ ${comparaison.vitrine.budgetFinMs} ms) : ${bilanConseils(comparaison.vitrine.avis.length)} · Interface (≤ ${comparaison.interface.budgetFinMs} ms) : ${bilanConseils(comparaison.interface.avis.length)}`;
     seqAvis.innerHTML = avis.map((a) => `<li>${ic("attention", 14)}<span>${e(a.message)}</span></li>`).join("");
     seqCorps.innerHTML = sequence.pistes
       .map(
@@ -381,7 +343,7 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     if (btnAct.dataset.seqAction === "apercevoir") {
       const declencheur = ev.detail > 0 ? "pointeur" : "clavier";
       const lecture = resoudreLectureSequence(sequence, declencheur, matchMedia("(prefers-reduced-motion: reduce)").matches);
-      seqCorps.dataset.seqEtat = lecture.immediat ? "final" : "lecture";
+      jouerSequence(seqApercu, sequence, lecture.immediat);
       dire(
         lecture.immediat
           ? "État final de la séquence affiché directement."
@@ -416,82 +378,24 @@ export async function monterPageEffet(hote: HTMLElement, id: string): Promise<vo
     dessinerSequence();
   });
 
-  /* ── Composition partageable Photo + Titre et 4 exemples 16–19 (Lot 27) ── */
-  const causeRepliInitiale: CauseRepliComposition = !navigator.gpu
-    ? "sans-webgpu"
-    : matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "mouvement-reduit"
-      : matchMedia("(forced-colors: active)").matches
-        ? "couleurs-forcees"
-        : "aucun";
-  let comp = lireComposition(new URLSearchParams(location.search).get("comp"));
-  if (comp.causeRepli === "aucun" && causeRepliInitiale !== "aucun") comp = { ...comp, causeRepli: causeRepliInitiale };
-  const compRacine = q(".st-composition");
-  const compDiag = q("[data-comp-diag]");
-  const ex16Select = q<HTMLSelectElement>("[data-ex16-id]");
-  const ex16Repli = q<HTMLInputElement>("[data-ex16-repli]");
-  const ex16Res = q("[data-ex16-res]");
-
-  const dessinerComposition = () => {
-    for (const b of compRacine.querySelectorAll<HTMLButtonElement>("[data-comp-mode]")) {
-      b.setAttribute("aria-pressed", String(b.dataset.compMode === comp.mode));
-    }
-    q<HTMLInputElement>('[data-comp-champ="photo.lumiere"]').value = String(comp.photo.lumiere);
-    q<HTMLInputElement>('[data-comp-champ="photo.contraste"]').value = String(comp.photo.contraste);
-    q<HTMLInputElement>('[data-comp-champ="titre.taillePx"]').value = String(comp.titre.taillePx);
-    q<HTMLInputElement>('[data-comp-champ="titre.decalageMs"]').value = String(comp.titre.decalageMs);
-    const diag = diagnostiquerComposition({ ...comp, contexteSequence: contexte });
-    compDiag.textContent = `${diag.libelleRepli} · ${diag.libelleCout}${diag.avisChoregraphie.length ? ` · ${diag.avisChoregraphie.length} conseil(s) chorégraphie` : ""}`;
-    const exId = ex16Select.value as IdExemple16_19;
-    const resEx = evaluerExemple16_19(exId, undefined, { repli: ex16Repli.checked });
-    ex16Res.textContent = resEx.resume;
-  };
-  dessinerComposition();
-
-  compRacine.addEventListener("click", (ev) => {
-    const t = ev.target as Element;
-    const btnMode = t.closest<HTMLButtonElement>("[data-comp-mode]");
-    if (btnMode) {
-      comp = { ...comp, mode: btnMode.dataset.compMode as ModeVueComposition };
-      dessinerComposition();
-      return;
-    }
-    const btnRaz = t.closest<HTMLButtonElement>("[data-comp-raz]");
-    if (btnRaz) {
-      comp = reinitialiserGroupeComposition(comp, btnRaz.dataset.compRaz as "photo" | "titre");
-      dessinerComposition();
-      dire(`Groupe ${btnRaz.dataset.compRaz} réinitialisé.`);
-      return;
-    }
-    if (t.closest("[data-comp-copier]")) {
+  /* ── Composition photo + titre et exemples 16–19 ── */
+  const compLue = new URLSearchParams(location.search).get("comp");
+  const composition = lireComposition(compLue);
+  // Le délai du titre d'un lien de composition est celui de sa piste.
+  if (compLue && !new URLSearchParams(location.search).has("seq")) {
+    sequence = ajusterPiste(sequence, "titre", { debutMs: composition.titre.decalageMs });
+    dessinerSequence();
+  }
+  armerPanneauComposition(q(".st-composition"), {
+    initiale: composition,
+    surChangement: (html) => void (seqApercu.innerHTML = html),
+    copierLien: (etatComp) => {
       const url = new URL(lien());
-      url.searchParams.set("comp", serialiserComposition({ ...comp, contexteSequence: contexte }));
+      const decalageMs = sequence.pistes.find((p) => p.id === "titre")!.debutMs;
+      url.searchParams.set("comp", serialiserComposition({ ...modifierParametreComposition(etatComp, "titre", "decalageMs", decalageMs), contexteSequence: contexte }));
       void copierEt(url.toString(), "Lien de composition");
-      return;
-    }
-    if (t.closest("[data-ex16-raz]")) {
-      ex16Repli.checked = false;
-      const res = reinitialiserExemple16_19(ex16Select.value as IdExemple16_19);
-      ex16Res.textContent = res.resume;
-      dire("Exemple réinitialisé.");
-    }
-  });
-
-  compRacine.addEventListener("change", (ev) => {
-    const t = ev.target as HTMLElement;
-    if (t.matches("[data-ex16-id], [data-ex16-repli]")) {
-      dessinerComposition();
-      return;
-    }
-    const champ = t.closest<HTMLInputElement>("[data-comp-champ]");
-    if (!champ) return;
-    const [groupe, cle] = (champ.dataset.compChamp ?? "").split(".");
-    if (groupe === "photo" && (cle === "lumiere" || cle === "contraste")) {
-      comp = modifierParametreComposition(comp, "photo", cle, Number(champ.value));
-    } else if (groupe === "titre" && (cle === "taillePx" || cle === "decalageMs")) {
-      comp = modifierParametreComposition(comp, "titre", cle, Number(champ.value));
-    }
-    dessinerComposition();
+    },
+    dire,
   });
 
   addEventListener("hashchange", () => {

@@ -176,6 +176,7 @@
   .ve-outils { margin-left: 0; }
   .ve-prereglages { order: 3; width: 100%; }
 }
+@media (max-width: 400px) { .ve-outils .ve-sep { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .ve *, .ve *::before, .ve *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }

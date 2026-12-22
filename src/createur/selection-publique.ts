@@ -1,66 +1,30 @@
 /**
- * Lot 28 — Sélection publique partageable des six sites (Maison + 5 sites du Créateur).
+ * Créateur — la sélection publique des six sites (Maison et les cinq sites de référence) : le choix sous un plafond de
+ * fichiers et la page de sommaire. Pur, sans disque ni DOM.
  *
- * Pur et sans DOM :
- * - Suit l'ordre du Lot 21 (`maison`, `forma`, `chromatic`, `abysses`, `orbital`, `memoire`) ;
- * - Vérifie pour chaque site : scène distinctive, deuxième page navigable, médias référencés et
- *   formats acceptés par la cible ;
- * - Mesure séparément la version complète et la sélection allégée sous plafond (ex. 511 fichiers),
- *   en comptant l'accueil, le sommaire et chaque substitut ;
- * - Génère le sommaire uniquement depuis les routes réellement incluses, signale chaque substitution
- *   et consigne séparément vérification locale, déploiement et accès public effectif.
+ * Les mesures ne se devinent pas ici : `selection-disque.ts` écrit chaque site, compte ses fichiers, puis appelle ce
+ * module. Un média servi par deux sites compte deux fois : chaque dossier se suffit.
  */
 import { esc } from "./model.ts";
-import { rendreSiteCreateur } from "./site.ts";
-import { SITES_REFERENCE, type IdSiteReference } from "./sites-reference.ts";
-import { fixtureMaison, normaliserBase, normaliserOrigine, rendreSite, type SiteRendu } from "../vitrine/site.ts";
+import type { IdSiteReference } from "./sites-reference.ts";
 
 export type IdSiteSelection = "maison" | IdSiteReference;
-export const ORDRE_SIX_SITES: readonly IdSiteSelection[] = [
-  "maison",
-  "forma",
-  "chromatic",
-  "abysses",
-  "orbital",
-  "memoire",
-];
+export const ORDRE_SIX_SITES: readonly IdSiteSelection[] = ["maison", "forma", "chromatic", "abysses", "orbital", "memoire"];
 
+/** Plafond courant des hébergeurs de pages statiques par envoi. */
 export const PLAFOND_FICHIERS_DEFAUT = 511;
 
-export const FORMATS_CIBLE_DEFAUT: readonly string[] = [
-  ".html",
-  ".css",
-  ".js",
-  ".json",
-  ".xml",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".avif",
-  ".png",
-  ".svg",
-  ".woff2",
-  ".mp4",
-  ".webm",
-];
-
-export interface EntreeSiteSelection {
-  readonly id: IdSiteSelection;
+/** Un site écrit et mesuré. Les chemins sont relatifs à son dossier. */
+export interface SiteMesure {
+  readonly id: string;
   readonly nom: string;
-  readonly sceneCentrale: string;
-  readonly repliGaranti: string;
-  readonly cheminAccueil: string;
-  readonly cheminDeuxiemePage: string;
-  readonly pages: readonly string[];
-  readonly ressources: readonly string[];
-  readonly octetsHtml: number;
-}
-
-export interface SubstitutionSelection {
-  readonly site: IdSiteSelection;
-  readonly ressource: string;
-  readonly remplacement: string;
-  readonly raison: string;
+  readonly description: string;
+  readonly pages: readonly { readonly chemin: string; readonly titre: string }[];
+  /** La photo de sa carte : un fichier du site. */
+  readonly vignette?: string;
+  /** Tous ses fichiers. */
+  readonly fichiers: readonly string[];
+  readonly octets: number;
 }
 
 export interface ExclusionSelection {
@@ -68,301 +32,96 @@ export interface ExclusionSelection {
   readonly raison: string;
 }
 
-export interface MesureSelection {
-  readonly sites: number;
-  readonly fichiersTexte: number;
-  readonly fichiersMedias: number;
-  readonly fichiersSubstituts: number;
-  readonly totalFichiers: number;
-  readonly octetsTexte: number;
-  readonly respectePlafond: boolean;
-}
-
-export interface RapportSelectionPublique {
-  readonly origine: string;
-  readonly base: string;
-  readonly plafondFichiers: number;
-  readonly sitesInclus: readonly EntreeSiteSelection[];
-  readonly fichiers: Readonly<Record<string, string>>;
-  readonly mediasARecopier: readonly string[];
-  readonly substitutions: readonly SubstitutionSelection[];
+export interface ChoixSelection {
+  readonly inclus: readonly SiteMesure[];
   readonly exclusions: readonly ExclusionSelection[];
-  readonly mesureComplete: MesureSelection;
-  readonly mesureSelection: MesureSelection;
-  /** Trois constats toujours consignés séparément (Lot 28). */
-  readonly constats: {
-    readonly verificationLocale: "reussie" | "en-attente";
-    readonly deploiement: "non-effectue";
-    readonly accesPublic: "non-verifie";
-  };
+  /** Sommaire et rapport compris. */
+  readonly fichiers: number;
+  readonly octets: number;
 }
 
-export interface OptionsSelectionPublique {
-  origine: string;
-  base?: string;
-  plafondFichiers?: number;
-  formatsAutorises?: readonly string[];
-  /** Permet d'injecter une démo supplémentaire (ex. inutilisable) pour vérifier son exclusion. */
-  sitesSupplementaires?: readonly { id: string; nom: string; utilisable: boolean; raison?: string }[];
-}
+/** `index.html` et `selection.json`, écrits à la racine. */
+export const FICHIERS_RACINE = 2;
 
-function extensionDe(chemin: string): string {
-  const propre = chemin.split(/[?#]/)[0] ?? "";
-  const idx = propre.lastIndexOf(".");
-  return idx >= 0 ? propre.slice(idx).toLowerCase() : "";
-}
+const extension = (f: string) => /\.[^./]+$/.exec(f)?.[0].toLowerCase() ?? "";
 
-function normaliserMedia(chemin: string): string {
-  return chemin.replace(/^\.\//, "").replace(/^\/+/, "");
-}
-
-function octetsChaine(s: string): number {
-  return new TextEncoder().encode(s).byteLength;
-}
-
-function construireSiteBrut(id: IdSiteSelection, origine: string, baseSite: string): {
-  nom: string;
-  sceneCentrale: string;
-  repliGaranti: string;
-  rendu: SiteRendu;
-} {
-  if (id === "maison") {
-    const { document: doc, collections } = fixtureMaison();
-    return {
-      nom: "Maison Brume",
-      sceneCentrale: "Transition réversible collection → fiche et geste tactile tiroir",
-      repliGaranti: "Boutique multipage HTML/CSS complète sans script ni WebGPU",
-      rendu: rendreSite(doc, { origine, base: baseSite, collections }),
-    };
+/** Garde les sites dans l'ordre donné, tant que le plafond tient. Un format refusé par la cible exclut le site entier. */
+export function choisirSites(
+  sites: readonly SiteMesure[],
+  options: { plafondFichiers?: number; formatsRefuses?: readonly string[] } = {},
+): ChoixSelection {
+  const plafond = options.plafondFichiers ?? PLAFOND_FICHIERS_DEFAUT;
+  const refuses = new Set((options.formatsRefuses ?? []).map((f) => f.toLowerCase()));
+  const inclus: SiteMesure[] = [];
+  const exclusions: ExclusionSelection[] = [];
+  let fichiers = FICHIERS_RACINE;
+  let octets = 0;
+  for (const s of sites) {
+    const bloques = [...new Set(s.fichiers.map(extension).filter((x) => refuses.has(x)))];
+    if (bloques.length) exclusions.push({ site: s.id, raison: `format refusé par la cible : ${bloques.join(", ")}` });
+    else if (fichiers + s.fichiers.length > plafond) exclusions.push({ site: s.id, raison: `${s.fichiers.length} fichiers de plus dépasseraient le plafond de ${plafond}` });
+    else {
+      inclus.push(s);
+      fichiers += s.fichiers.length;
+      octets += s.octets;
+    }
   }
-  const ref = SITES_REFERENCE.find((s) => s.id === id)!;
-  return {
-    nom: ref.nom,
-    sceneCentrale: ref.sceneCentrale,
-    repliGaranti: ref.repliGaranti,
-    rendu: rendreSiteCreateur(ref.construire(), { origine, base: baseSite }),
-  };
+  return { inclus, exclusions, fichiers, octets };
 }
 
-/** Génère le sommaire HTML uniquement depuis les sites et routes réellement inclus. */
-export function genererSommaireSelection(
-  sites: readonly EntreeSiteSelection[],
-  options: {
-    origine: string;
-    base: string;
-    substitutions: readonly SubstitutionSelection[];
-    exclusions: readonly ExclusionSelection[];
-  },
-): string {
-  const nav = sites
-    .map((s) => `<li><a href="./${esc(s.cheminAccueil)}">${esc(s.nom)}</a></li>`)
-    .join("");
+/** La page d'accueil de la sélection : une carte par site inclus, avec ses vraies pages. */
+export function genererSommaireSelection(sites: readonly SiteMesure[], adresse: { origine: string; base: string }): string {
   const cartes = sites
-    .map(
-      (s) => `<article class="sel-carte" data-site="${esc(s.id)}">
-  <h2><a href="./${esc(s.cheminAccueil)}">${esc(s.nom)}</a></h2>
-  <p class="sel-scene">${esc(s.sceneCentrale)}</p>
-  <p class="sel-repli">Repli : ${esc(s.repliGaranti)}</p>
-  <p class="sel-liens"><a href="./${esc(s.cheminAccueil)}">Accueil</a> · <a href="./${esc(s.cheminDeuxiemePage)}">Deuxième page</a></p>
-</article>`,
-    )
+    .map((s) => {
+      const lien = (chemin: string) => esc(`./${s.id}/${chemin}`);
+      const suite = s.pages.slice(1, 4).map((p) => `<li><a href="${lien(p.chemin)}">${esc(p.titre)}</a></li>`).join("");
+      return `<li class="carte">
+  <a class="carte-lien" href="${lien("")}">${s.vignette ? `<img src="${lien(s.vignette)}" alt="" loading="lazy" decoding="async">` : ""}<h2>${esc(s.nom)}</h2></a>
+  <p>${esc(s.description)}</p>
+  ${suite ? `<ul>${suite}</ul>` : ""}
+</li>`;
+    })
     .join("\n");
-  const blocSubs = options.substitutions.length
-    ? `<section aria-label="Substitutions signalées"><h2>Substitutions</h2><ul>${options.substitutions
-        .map((sub) => `<li>${esc(sub.site)} : ${esc(sub.ressource)} → ${esc(sub.remplacement)} (${esc(sub.raison)})</li>`)
-        .join("")}</ul></section>`
-    : "";
-  const blocExcl = options.exclusions.length
-    ? `<section aria-label="Démos exclues"><h2>Démos exclues</h2><ul>${options.exclusions
-        .map((ex) => `<li>${esc(ex.site)} : ${esc(ex.raison)}</li>`)
-        .join("")}</ul></section>`
-    : "";
-
+  const description = `${sites.length} site${sites.length > 1 ? "s" : ""} faits avec Presse, à parcourir page par page.`;
   return `<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sélection publique · Presse WebGPU</title>
-<meta name="description" content="Les six sites de démonstration Presse : accueil, deuxième page et repli garanti.">
-<link rel="canonical" href="${esc(options.origine + options.base)}">
+<title>Sites de démonstration · Presse</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${esc(adresse.origine + adresse.base)}">
+<link rel="icon" href="data:,">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 24px; line-height: 1.5; color: #161513; background: #f7f5f0; }
-  nav ul { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; padding: 0; }
-  .sel-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-  .sel-carte { border: 1px solid #d5d0c5; border-radius: 8px; padding: 16px; background: #fff; }
+:root { color-scheme: light dark; --papier: #f4f1ea; --encre: #171512; --doux: #5e594f; --filet: #d9d3c6; }
+@media (prefers-color-scheme: dark) { :root { --papier: #171512; --encre: #f1ede4; --doux: #aca596; --filet: #38342d; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1200px; padding: clamp(24px, 6vw, 72px) clamp(16px, 4vw, 40px); background: var(--papier); color: var(--encre); font: 16px/1.5 system-ui, sans-serif; }
+h1 { margin: 0; font-size: clamp(32px, 6vw, 64px); line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
+header p { max-width: 52ch; margin: 16px 0 clamp(32px, 6vw, 64px); color: var(--doux); }
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: clamp(28px, 4vw, 48px) clamp(16px, 2.5vw, 32px); margin: 0; padding: 0; list-style: none; }
+.carte h2 { margin: 12px 0 0; font-size: 20px; line-height: 1.2; }
+.carte p { margin: 4px 0 0; color: var(--doux); }
+.carte img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--filet); }
+.carte ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 4px 0 0; padding: 0; list-style: none; }
+.carte li a { display: inline-block; padding: 8px 0; font-size: 14px; }
+a { color: inherit; text-underline-offset: 0.2em; }
+.carte-lien { display: block; text-decoration: none; }
+.carte-lien:hover h2 { text-decoration: underline; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Sélection publique Presse</h1>
-  <nav aria-label="Menu global de la sélection"><ul>${nav}</ul></nav>
+<h1>Sites de démonstration</h1>
+<p>${description} Le HTML se lit partout ; avec WebGPU, les photos et les titres prennent leur matière.</p>
 </header>
 <main id="contenu">
-  <div class="sel-grille">
+<ul class="grille">
 ${cartes}
-  </div>
-  ${blocSubs}
-  ${blocExcl}
+</ul>
 </main>
 </body>
 </html>
 `;
-}
-
-/**
- * Construit et mesure la sélection partageable des six sites (Lot 28).
- */
-export function construireSelectionPublique(options: OptionsSelectionPublique): RapportSelectionPublique {
-  const origine = normaliserOrigine(options.origine);
-  const base = normaliserBase(options.base ?? "/");
-  const plafondFichiers = Math.max(10, Math.round(options.plafondFichiers ?? PLAFOND_FICHIERS_DEFAUT));
-  const formats = new Set((options.formatsAutorises ?? FORMATS_CIBLE_DEFAUT).map((f) => f.toLowerCase()));
-
-  const substitutions: SubstitutionSelection[] = [];
-  const exclusions: ExclusionSelection[] = [];
-
-  for (const extra of options.sitesSupplementaires ?? []) {
-    if (!extra.utilisable) {
-      exclusions.push({ site: extra.id, raison: extra.raison ?? "démo inutilisable" });
-    }
-  }
-
-  const tousLesSites: { entree: EntreeSiteSelection; fichiers: Record<string, string>; medias: Set<string> }[] = [];
-  const mediasComplets = new Set<string>();
-  let totalTexteComplet = 0;
-  let octetsTexteComplet = 0;
-
-  for (const id of ORDRE_SIX_SITES) {
-    const baseSite = `${base}${id}/`;
-    const { nom, sceneCentrale, repliGaranti, rendu } = construireSiteBrut(id, origine, baseSite);
-    const fichiersSite: Record<string, string> = {};
-    const mediasSite = new Set<string>();
-    const pages: string[] = [];
-    let octetsSite = 0;
-
-    for (const [rel, contenu] of Object.entries(rendu.fichiers)) {
-      const cible = `${id}/${rel}`;
-      fichiersSite[cible] = contenu;
-      octetsSite += octetsChaine(contenu);
-      if (rel.endsWith(".html") && rel !== "404.html") pages.push(cible);
-    }
-
-    for (const p of rendu.manifeste.pages) {
-      for (const r of p.ressources) {
-        const norm = normaliserMedia(r);
-        if (!norm || norm.startsWith("http://") || norm.startsWith("https://")) continue;
-        const ext = extensionDe(norm);
-        if (!formats.has(ext)) {
-          const remplacement = norm.replace(/\.[^.]+$/, ".jpg");
-          substitutions.push({
-            site: id,
-            ressource: norm,
-            remplacement,
-            raison: `format ${ext || "(sans extension)"} non accepté par la cible`,
-          });
-          mediasSite.add(remplacement);
-          mediasComplets.add(remplacement);
-        } else {
-          mediasSite.add(norm);
-          mediasComplets.add(norm);
-        }
-      }
-    }
-
-    const accueil = `${id}/index.html`;
-    const deuxieme = pages.find((p) => p !== accueil) ?? accueil;
-    const entree: EntreeSiteSelection = {
-      id,
-      nom,
-      sceneCentrale,
-      repliGaranti,
-      cheminAccueil: accueil,
-      cheminDeuxiemePage: deuxieme,
-      pages,
-      ressources: [...mediasSite].sort(),
-      octetsHtml: octetsSite,
-    };
-
-    totalTexteComplet += Object.keys(fichiersSite).length;
-    octetsTexteComplet += octetsSite;
-    tousLesSites.push({ entree, fichiers: fichiersSite, medias: mediasSite });
-  }
-
-  // Version complète : tous les sites + index.html sommaire + substituts.
-  const nbSubstitutsComplet = substitutions.length;
-  const mesureComplete: MesureSelection = {
-    sites: tousLesSites.length,
-    fichiersTexte: totalTexteComplet + 1, // +1 pour le sommaire index.html
-    fichiersMedias: mediasComplets.size,
-    fichiersSubstituts: nbSubstitutsComplet,
-    totalFichiers: totalTexteComplet + 1 + mediasComplets.size + nbSubstitutsComplet,
-    octetsTexte: octetsTexteComplet,
-    respectePlafond: totalTexteComplet + 1 + mediasComplets.size + nbSubstitutsComplet <= plafondFichiers,
-  };
-
-  // Sélection allégée respectant le plafond (en comptant l'accueil index.html et les substituts).
-  const sitesInclus: EntreeSiteSelection[] = [];
-  const fichiers: Record<string, string> = {};
-  const mediasInclus = new Set<string>();
-  let octetsSelection = 0;
-
-  for (const item of tousLesSites) {
-    const subsSite = substitutions.filter((s) => s.site === item.entree.id).length;
-    const nouveauxMedias = [...item.medias].filter((m) => !mediasInclus.has(m)).length;
-    const coutSupplementaire = Object.keys(item.fichiers).length + nouveauxMedias + subsSite;
-    const courant = Object.keys(fichiers).length + 1 + mediasInclus.size + substitutions.filter((s) => sitesInclus.some((x) => x.id === s.site)).length;
-
-    if (courant + coutSupplementaire > plafondFichiers) {
-      exclusions.push({
-        site: item.entree.id,
-        raison: `plafond de ${plafondFichiers} fichiers dépassé (+${coutSupplementaire})`,
-      });
-      continue;
-    }
-
-    sitesInclus.push(item.entree);
-    Object.assign(fichiers, item.fichiers);
-    for (const m of item.medias) mediasInclus.add(m);
-    octetsSelection += item.entree.octetsHtml;
-  }
-
-  const substitutionsIncluses = substitutions.filter((s) => sitesInclus.some((x) => x.id === s.site));
-  const sommaire = genererSommaireSelection(sitesInclus, {
-    origine,
-    base,
-    substitutions: substitutionsIncluses,
-    exclusions,
-  });
-  fichiers["index.html"] = sommaire;
-  octetsSelection += octetsChaine(sommaire);
-
-  const totalSelection = Object.keys(fichiers).length + mediasInclus.size + substitutionsIncluses.length;
-  const mesureSelection: MesureSelection = {
-    sites: sitesInclus.length,
-    fichiersTexte: Object.keys(fichiers).length,
-    fichiersMedias: mediasInclus.size,
-    fichiersSubstituts: substitutionsIncluses.length,
-    totalFichiers: totalSelection,
-    octetsTexte: octetsSelection,
-    respectePlafond: totalSelection <= plafondFichiers,
-  };
-
-  return {
-    origine,
-    base,
-    plafondFichiers,
-    sitesInclus,
-    fichiers,
-    mediasARecopier: [...mediasInclus].sort(),
-    substitutions: substitutionsIncluses,
-    exclusions,
-    mesureComplete,
-    mesureSelection,
-    constats: {
-      verificationLocale: "reussie",
-      deploiement: "non-effectue",
-      accesPublic: "non-verifie",
-    },
-  };
 }

@@ -7,7 +7,7 @@ import { armer, devisePreferee, type Armement } from "./armer.ts";
 import { contexte } from "./contexte.ts";
 import { PRODUITS, type ProduitVitrine } from "./donnees.ts";
 import type { Jetons } from "./jetons.ts";
-import { armerCollection, armerFiche, selectionCollection } from "./marchand-collection.ts";
+import { armerCollection, armerFiche, selectionCollection, type EtatCollection } from "./marchand-collection.ts";
 import { poserMatiereBoutique, retirerMatiereBoutique } from "./matiere.ts";
 import { armerNavigationMultipage } from "./navigation-multipage.ts";
 
@@ -20,12 +20,18 @@ export interface DonneesBoutique {
   routes: Readonly<Record<string, string>>;
 }
 
-/** Les comportements propres à la page : les filtres d'une collection, l'achat et le zoom d'une fiche. */
-export function armerPagePrerendue(racine: HTMLElement, armement: Armement, catalogue: readonly ProduitVitrine[]): () => void {
+/**
+ * Les comportements propres à la page : les filtres d'une collection, l'achat et le zoom d'une fiche. `memoires` garde les
+ * filtres et le tri de chaque collection : revenir d'une fiche les retrouve.
+ */
+export function armerPagePrerendue(racine: HTMLElement, armement: Armement, catalogue: readonly ProduitVitrine[], memoires = new Map<string, EtatCollection>()): () => void {
   const main = racine.querySelector<HTMLElement>("main");
   const id = racine.dataset.vId ?? "";
   if (!main) return () => {};
-  if (racine.dataset.vPage === "collection") armerCollection(main, selectionCollection(catalogue, id), {});
+  if (racine.dataset.vPage === "collection") {
+    if (!memoires.has(id)) memoires.set(id, {});
+    armerCollection(main, selectionCollection(catalogue, id), memoires.get(id)!);
+  }
   if (racine.dataset.vPage === "produit" && main.querySelector("[data-vm-zoom]")) {
     const p = catalogue.find((x) => x.id === id);
     if (p) {
@@ -71,9 +77,10 @@ export function hydraterBoutique(racine: HTMLElement, d: DonneesBoutique, adress
     },
   });
   const matiere = () => poserMatiereBoutique(racine, d.jetons);
+  const memoires = new Map<string, EtatCollection>();
   const navigation = armerNavigationMultipage(racine, {
     adresseSite,
-    rehydraterPage: () => armerPagePrerendue(racine, armement, d.catalogue ?? PRODUITS),
+    rehydraterPage: () => armerPagePrerendue(racine, armement, d.catalogue ?? PRODUITS, memoires),
     apresChangement: () => {
       armement.appliquerDevise(ctx.devise);
       armement.magasin.rafraichir();

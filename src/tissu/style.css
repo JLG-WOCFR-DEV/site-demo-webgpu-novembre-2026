@@ -39,8 +39,8 @@ body.ts {
   align-items: center;
   gap: 28px;
   height: 60px;
-  /* À gauche, la place du menu des pages (bouton fixe de pages-nav). */
-  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 0 150px;
+  /* À gauche, la place des boutons fixes : pages, Studio, recherche, débogage. */
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 0 256px;
   background: #fff;
   font-size: 14px;
 }
@@ -270,6 +270,12 @@ body.ts {
 
 @media (max-width: 720px) {
   .ts-nav {
+    display: none;
+  }
+}
+/* Écran étroit : le même lien est dans le héros. */
+@media (max-width: 560px) {
+  .ts-bar-cta {
     display: none;
   }
 }

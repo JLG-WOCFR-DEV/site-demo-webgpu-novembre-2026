@@ -1,6 +1,7 @@
-// Contrats Rattle (.rt) des invariants arithmétiques de disposition mémoire WGSL
-// (miroir formel de src/gpu/disposition.ts).
+// Contrats Rattle (.rt) de règles entières du moteur. `verifier-contrats.ts` confronte chacun au code livré
+// (src/gpu/disposition.ts, seuil-halo.ts, verre-hdr.ts) : un contrat qui ne tient qu'ici ne protège rien.
 
+// Un vecteur WGSL ne dépasse jamais 16 octets.
 #[total]
 pub fn taille_vecteur(n: u32, taille_scalaire: u32) -> u32
     requires { 2 ≤ n }
@@ -11,14 +12,17 @@ pub fn taille_vecteur(n: u32, taille_scalaire: u32) -> u32
     n * taille_scalaire
 }
 
+// Un champ commence au premier multiple de son alignement après le précédent : ni chevauchement, ni trou d'un
+// alignement entier. `reste` = fin % alignement (le langage du prouveur n'a pas de division).
 #[total]
-pub fn fin_champ(decalage: u32, taille: u32, capacite: u32) -> u32
-    requires { decalage < capacite }
-    requires { taille ≤ 65536 }
-    requires { capacite ≤ 65536 }
-    ensures { decalage ≤ result }
+pub fn decalage_suivant(fin: u32, reste: u32, alignement: u32) -> u32
+    requires { fin ≤ 65536 }
+    requires { alignement ≤ 256 }
+    requires { reste < alignement }
+    ensures { fin ≤ result }
+    ensures { result < fin + alignement }
 {
-    decalage + taille
+    if reste < 1 { fin } else { fin + (alignement - reste) }
 }
 
 #[total]
@@ -31,4 +35,28 @@ pub fn taille_tableau(nombre: u32, pas: u32) -> u32
     ensures { result ≤ 262144 }
 {
     nombre * pas
+}
+
+// Le seuil du halo, en 1/255 : au-dessus du papier, et jamais sous le plancher (une page sombre ne brûle pas).
+#[total]
+pub fn seuil_halo(papier: u32, plancher: u32, marge: u32) -> u32
+    requires { papier ≤ 255 }
+    requires { plancher ≤ 255 }
+    requires { 0 < marge }
+    requires { marge ≤ 255 }
+    ensures { papier < result }
+    ensures { plancher < result }
+{
+    if papier < plancher { plancher + marge } else { papier + marge }
+}
+
+// Le verre ne lit jamais un niveau réduit que l'image courante n'a pas calculé.
+#[total]
+pub fn niveaux_lus(necessaires: u32, disponibles: u32) -> u32
+    requires { necessaires ≤ 32 }
+    requires { disponibles ≤ 32 }
+    ensures { result ≤ disponibles }
+    ensures { result ≤ necessaires }
+{
+    if necessaires < disponibles { necessaires } else { disponibles }
 }

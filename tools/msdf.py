@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Atlas MTSDF des titres : public/msdf/display.png + display.json.
+Atlas MTSDF des titres : public/msdf/display.webp (sans perte) + display.json.
 
     python3 tools/msdf.py
 
@@ -127,12 +127,12 @@ def main():
 
     # Sans canal alpha : un navigateur qui prémultiplie au décodage détruirait
     # les distances des texels peu opaques (points parasites dans les lettres).
-    sheet.convert("RGB").save(os.path.join(OUT, "display.png"), optimize=True)
+    sheet.convert("RGB").save(os.path.join(OUT, "display.webp"), lossless=True, quality=100, method=6)
     ramp = ink_ramp(sheet, fonts["900|125"]["chars"])
     with open(os.path.join(OUT, "display.json"), "w", encoding="utf8") as f:
         json.dump({"size": SIZE, "range": RANGE, "width": width, "height": height, "fonts": fonts, "ramp": ramp}, f,
                   ensure_ascii=False, separators=(",", ":"))
-    print(f"display.png {width}×{height}, {sum(len(v['chars']) for v in fonts.values())} glyphes")
+    print(f"display.webp {width}×{height}, {sum(len(v['chars']) for v in fonts.values())} glyphes")
 
 
 if __name__ == "__main__":

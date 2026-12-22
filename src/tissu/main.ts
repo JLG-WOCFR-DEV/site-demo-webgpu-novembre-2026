@@ -4,7 +4,7 @@ import { mountDebugPanel } from "../debug-panel.ts";
 import { mountPagesNav } from "../pages-nav.ts";
 import { createCloth, type Cloth, type ClothMode, type Fabric } from "./cloth.ts";
 import { printDom } from "./print.ts";
-import { capabilites, dessinerElement, majGeometrie, peutTexturer, preparerCanvas, relacherCanvas } from "../html-in-canvas.ts";
+import { capabilites, demanderPeinture, dessinerElement, majGeometrie, peutTexturer, preparerCanvas, relacherCanvas, suivrePeinture } from "../html-in-canvas.ts";
 
 /**
  * Page « Tissu » : le héros est du HTML imprimé sur une étoffe simulée en WebGPU (src/tissu/cloth.ts). L'image du HTML
@@ -71,14 +71,18 @@ async function start() {
   // HTML-in-Canvas : la section devient l'enfant du canvas, le navigateur la dessine lui-même.
   let browser = false;
   const caps = capabilites();
+  // Le contenu est dessiné à MARGIN du coin du canvas : ses zones de clic et son focus y vont aussi (px CSS, quelle que
+  // soit la densité de l'écran : vérifié à ×1 et ×2 sur Chrome 159).
+  const placer = () => majGeometrie(canvas, content, new DOMMatrix().translate(MARGIN, MARGIN));
   if (peutTexturer(caps)) {
     try {
       preparerCanvas(canvas, caps);
       canvas.append(content);
       Object.assign(content.style, { left: `${MARGIN}px`, top: `${MARGIN}px`, right: "auto", bottom: "auto", width: `${box().width}px`, height: `${box().height}px` });
-      dessinerElement({ queue: device.queue, texture: cloth.htmlTexture() }, content);
-      majGeometrie(canvas, content);
-      canvas.addEventListener("paint", () => paint());
+      await suivrePeinture(canvas, content, () => {
+        if (cloth) dessinerElement({ queue: device.queue, texture: cloth.htmlTexture() }, content);
+      });
+      placer();
       browser = true;
       hero.classList.add("is-hic");
     } catch (e) {
@@ -94,11 +98,12 @@ async function start() {
   const off = document.createElement("canvas");
   const paint = () => {
     if (!cloth) return;
-    const tex = cloth.htmlTexture();
+    // Le navigateur peint d'abord, l'étoffe reçoit le dessin à l'événement `paint` (suivrePeinture).
     if (browser) {
-      dessinerElement({ queue: device.queue, texture: tex }, content);
+      demanderPeinture(canvas);
       return;
     }
+    const tex = cloth.htmlTexture();
     off.width = tex.width;
     off.height = tex.height;
     const c = off.getContext("2d")!;
@@ -120,13 +125,16 @@ async function start() {
   new ResizeObserver(() => {
     const r = box();
     cloth?.resize(r.width, r.height);
-    if (browser) Object.assign(content.style, { width: `${r.width}px`, height: `${r.height}px` });
+    if (browser) {
+      Object.assign(content.style, { width: `${r.width}px`, height: `${r.height}px` });
+      placer();
+    }
     repaint();
   }).observe(hero);
 
   status.textContent = browser
     ? "HTML-in-Canvas actif : le navigateur dessine lui-même la section dans la texture de l'étoffe."
-    : "Impression du DOM : ce navigateur n'expose pas HTML-in-Canvas (Chrome : essai d'origine jusqu'à la version 160, sortie stable annoncée pour la 157, ou les fonctions expérimentales de la plateforme web activées) ; Presse relit la mise en page et la réimprime.";
+    : "Impression du DOM : ce navigateur n'expose pas HTML-in-Canvas (Chrome récent) ; Presse relit la mise en page et la réimprime.";
 
   /* La main */
   const local = (e: PointerEvent) => {
@@ -136,6 +144,8 @@ async function start() {
   let holding = -1;
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !cloth) return;
+    // HTML-in-Canvas : le lien est un enfant du canvas ; à plat, il se clique au lieu de tirer l'étoffe.
+    if (hero.classList.contains("is-calm") && (e.target as Element).closest("a, button")) return;
     e.preventDefault();
     holding = e.pointerId;
     canvas.setPointerCapture(e.pointerId);

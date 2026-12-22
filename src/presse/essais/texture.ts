@@ -1,7 +1,7 @@
 /** Page dédiée des textures procédurales (texture.html). */
 import "@fontsource-variable/archivo/standard.css";
 import "@fontsource-variable/bodoni-moda/opsz.css";
-import { exporterTexturePng, initTexture, PRESETS_TEXTURE, type NomTexture } from "../texture.ts";
+import { exporterTuileTexture, initTexture, lireReglagesTexture, PRESETS_TEXTURE, UNITE_PX, type NomTexture } from "../texture.ts";
 import { mountPagesNav } from "../../pages-nav.ts";
 
 mountPagesNav();
@@ -90,18 +90,21 @@ document.querySelector("#btn-raz")?.addEventListener("click", () => {
   statut.textContent = "Réglages réinitialisés.";
 });
 
-document.querySelector("#btn-png")?.addEventListener("click", () => {
-  const canvas = scene.querySelector<HTMLCanvasElement>("canvas[data-texture-canvas]");
-  const url = canvas ? exporterTexturePng(canvas) : null;
-  if (!url) {
-    statut.textContent = "Export PNG indisponible sans rendu WebGPU actif.";
-    return;
+document.querySelector("#btn-png")?.addEventListener("click", async () => {
+  const reglages = lireReglagesTexture((n) => scene.getAttribute(n));
+  statut.textContent = "Rendu de la tuile…";
+  try {
+    const url = URL.createObjectURL(await exporterTuileTexture(reglages));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `presse-texture-${reglages.preset}-${reglages.graine}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    statut.textContent = `Tuile téléchargée : elle se raccorde sur ses quatre bords (background-size : ${Math.round(UNITE_PX / reglages.echelle)}px).`;
+  } catch (e) {
+    console.warn("[presse] texture : export impossible.", e);
+    statut.textContent = "Export impossible : il a besoin de WebGPU.";
   }
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `presse-texture-${presetEl.value}-${graineEl.value}.png`;
-  a.click();
-  statut.textContent = `PNG téléchargé (${a.download}).`;
 });
 
 synchroniserAffichage();

@@ -17,7 +17,10 @@ body.ob {
 
 /* ───── Panneau de réglages (src/orbite/panel.ts) ───── */
 body.ob .x-orbite .or-hint {
+  /* Entre les boutons fixes (pages, Studio, recherche, débogage) et « Réglages ». */
+  left: 256px;
   right: 132px;
+  text-align: right;
 }
 .op-toggle {
   position: fixed;

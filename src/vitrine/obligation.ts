@@ -6,6 +6,9 @@
  * erreur ou démontage. Pur et sans DOM : testable directement sous Node.
  */
 
+/** Un journal sert au diagnostic : sans limite, il grossirait pendant toute la visite. */
+export const JOURNAL_MAX = 200;
+
 export interface EvenementObligation<Nom extends string = string> {
   readonly type: "acquerir" | "liberer";
   readonly ressource: Nom;
@@ -23,7 +26,7 @@ export interface RegistreObligations<Nom extends string = string> {
   estActive(ressource: Nom): boolean;
   /** Liste des ressources encore actives (invariant : vide à l'issue de tout cycle). */
   actives(): readonly Nom[];
-  /** Trace complète des acquisitions et libérations dans l'ordre chronologique. */
+  /** Trace des `JOURNAL_MAX` dernières acquisitions et libérations dans l'ordre chronologique. */
   trace(): readonly EvenementObligation<Nom>[];
 }
 
@@ -31,19 +34,24 @@ export function creerRegistreObligations<Nom extends string = string>(): Registr
   const enCours = new Map<Nom, () => void>();
   const journal: EvenementObligation<Nom>[] = [];
 
+  function noter(evenement: EvenementObligation<Nom>) {
+    journal.push(evenement);
+    if (journal.length > JOURNAL_MAX) journal.shift();
+  }
+
   function acquerir(ressource: Nom, nettoyer: () => void, raison?: string) {
     if (enCours.has(ressource)) {
       throw new Error(`Obligation linéaire déjà active : "${ressource}" (libération préalable requise).`);
     }
     enCours.set(ressource, nettoyer);
-    journal.push(raison ? { type: "acquerir", ressource, raison } : { type: "acquerir", ressource });
+    noter(raison ? { type: "acquerir", ressource, raison } : { type: "acquerir", ressource });
   }
 
   function liberer(ressource: Nom, raison?: string): boolean {
     const nettoyer = enCours.get(ressource);
     if (!nettoyer) return false;
     enCours.delete(ressource);
-    journal.push(raison ? { type: "liberer", ressource, raison } : { type: "liberer", ressource });
+    noter(raison ? { type: "liberer", ressource, raison } : { type: "liberer", ressource });
     nettoyer();
     return true;
   }
@@ -57,7 +65,7 @@ export function creerRegistreObligations<Nom extends string = string>(): Registr
       const nettoyer = enCours.get(nom);
       if (!nettoyer) continue;
       enCours.delete(nom);
-      journal.push(raison ? { type: "liberer", ressource: nom, raison } : { type: "liberer", ressource: nom });
+      noter(raison ? { type: "liberer", ressource: nom, raison } : { type: "liberer", ressource: nom });
       compte++;
       try {
         nettoyer();

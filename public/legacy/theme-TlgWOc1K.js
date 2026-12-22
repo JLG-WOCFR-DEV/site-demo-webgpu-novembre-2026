@@ -276,13 +276,13 @@ var ie = {
 			fichiers: ["assets/metal-CziOEeQz.js", "assets/metal-DphDEMI5.js"]
 		},
 		texture: {
-			js: 7,
+			js: 7.9,
 			differe: 0,
 			fichiers: [
 				"assets/lumiere-scene-B97lRyz4.js",
-				"assets/obligation-BEGmeEZw.js",
 				"assets/oklch-B2B2-y4T.js",
-				"assets/texture-DyDg66kg.js"
+				"assets/texture-DlyesJon.js",
+				"assets/texture-gD-VLWqf.js"
 			]
 		},
 		voix: {
@@ -579,7 +579,7 @@ var A = [
 			"data-texture-graine",
 			"data-texture-lumiere"
 		],
-		charger: () => import("./texture-BfPdt3SG.js"),
+		charger: () => import("./texture-RMXH3HT1.js"),
 		armer: (e, t) => e.initTexture(t),
 		rendu: "WebGPU",
 		gpu: "léger",

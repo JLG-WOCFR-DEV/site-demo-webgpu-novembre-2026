@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, normalize, relative } from "node:path";
+import { dirname, join, normalize, relative, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 
 /**
@@ -15,7 +15,7 @@ export function presseExport(page = "createur-site.html"): Plugin {
     name: "presse-export",
     apply: "build",
     configResolved(c) {
-      outDir = c.build.outDir.startsWith("/") ? c.build.outDir : join(c.root, c.build.outDir);
+      outDir = resolve(c.root, c.build.outDir);
     },
     closeBundle() {
       const html = join(outDir, page);
@@ -25,7 +25,8 @@ export function presseExport(page = "createur-site.html"): Plugin {
       const add = (from: string, ref: string) => {
         if (/^(?:[a-z]+:|\/\/|#|data:)/i.test(ref)) return;
         const file = normalize(join(dirname(from), ref.split(/[?#]/)[0]!));
-        const rel = relative(outDir, file);
+        // Des `/` partout : ces noms deviennent ceux de l'archive, lue ailleurs que sous Windows.
+        const rel = relative(outDir, file).split(sep).join("/");
         if (rel.startsWith("..") || seen.has(rel) || !existsSync(file)) return;
         seen.add(rel);
         queue.push(file);

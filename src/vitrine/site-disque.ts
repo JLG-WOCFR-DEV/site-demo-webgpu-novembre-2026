@@ -9,6 +9,9 @@ import http from "node:http";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import type { Site } from "../createur/model.ts";
+import { ATLAS_LETTRES, modelesSite } from "../createur/fichiers-site.ts";
+import { rendreSiteCreateur, type KitCreateur, type OptionsSiteCreateur } from "../createur/site.ts";
 import { POLICES, type Police } from "../presse/variations.ts";
 import { policesDe, type Jetons } from "./jetons.ts";
 import { estLocale, ressourcesPage } from "./ressources.ts";
@@ -25,8 +28,8 @@ export interface OptionsEcritureSite {
   binaireRust?: string;
   /** Dossiers où chercher les médias que les pages demandent, dans l'ordre. Défaut : `public/` du dépôt. */
   racinesMedias?: readonly string[];
-  /** Fichiers binaires à joindre : chemin dans le site → fichier source sur le disque (les polices). */
-  joints?: Readonly<Record<string, string>>;
+  /** Fichiers binaires à joindre (les polices) : chemin dans le site → fichier source sur le disque, ou contenu. */
+  joints?: Readonly<Record<string, string | Uint8Array>>;
 }
 
 export interface ResultatEcritureSite {
@@ -247,7 +250,8 @@ export function ecrireSiteAtomique(
       verifierCheminsSite({ [rel]: "" });
       const dest = path.join(tmpDir, rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(source, dest);
+      if (typeof source === "string") fs.copyFileSync(source, dest);
+      else fs.writeFileSync(dest, source);
     }
     copierMedias(site, tmpDir, options.racinesMedias ?? [path.join(RACINE_DEPOT, "public")]);
     refuserSiFautes(verifierRessourcesDossier(tmpDir));
@@ -339,42 +343,104 @@ export function policesAutonomes(jetons: Jetons): { feuilles: Record<string, str
   return { feuilles: { "polices/polices.css": `${regles.join("\n")}\n` }, joints };
 }
 
+interface SortieCompilee {
+  textes: Record<string, string>;
+  binaires: Record<string, Uint8Array>;
+}
+
+/** Compile un module d'entrée avec Vite, sans rien écrire : `scripts/<nom>.js` et ses morceaux chargés à la demande. */
+async function compilerEntree(entree: string, nom: string): Promise<SortieCompilee> {
+  const { build } = await import("vite");
+  const resultat = await build({
+    root: RACINE_DEPOT,
+    base: "./",
+    configFile: false,
+    publicDir: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      target: "es2022",
+      assetsInlineLimit: 0,
+      modulePreload: { polyfill: false },
+      rollupOptions: {
+        input: { [nom]: path.join(RACINE_DEPOT, entree) },
+        output: { entryFileNames: "scripts/[name].js", chunkFileNames: "scripts/[name]-[hash].js", assetFileNames: "scripts/[name]-[hash][extname]" },
+      },
+    },
+  });
+  const sortie = Array.isArray(resultat) ? resultat[0]! : resultat;
+  if (!("output" in sortie)) throw new Error(`Compilation de « ${entree} » interrompue.`);
+  const textes: Record<string, string> = {};
+  const binaires: Record<string, Uint8Array> = {};
+  for (const f of sortie.output) {
+    const contenu = f.type === "chunk" ? f.code : f.source;
+    if (typeof contenu === "string") textes[f.fileName] = contenu;
+    else binaires[f.fileName] = contenu;
+  }
+  return { textes, binaires };
+}
+
 let scriptCompile: Promise<NonNullable<OptionsSite["script"]>> | undefined;
 
 /**
- * Compile le script des pages exportées (`src/vitrine/site-client.ts`) avec Vite : un fichier d'entrée stable et des
- * morceaux chargés à la demande (matières, loupe). Une seule compilation par processus ; à passer à `script`.
+ * Compile le script des pages exportées (`src/vitrine/site-client.ts`) : un fichier d'entrée stable et des morceaux
+ * chargés à la demande (matières, loupe). Une seule compilation par processus ; à passer à `script`.
  */
 export function compilerScriptBoutique(): Promise<NonNullable<OptionsSite["script"]>> {
-  scriptCompile ??= (async () => {
-    const { build } = await import("vite");
-    const resultat = await build({
-      root: RACINE_DEPOT,
-      base: "./",
-      configFile: false,
-      publicDir: false,
-      logLevel: "silent",
-      build: {
-        write: false,
-        target: "es2022",
-        modulePreload: { polyfill: false },
-        rollupOptions: {
-          input: path.join(DOSSIER_VITRINE, "site-client.ts"),
-          output: { entryFileNames: "scripts/boutique.js", chunkFileNames: "scripts/[name]-[hash].js", assetFileNames: "scripts/[name]-[hash][extname]" },
-        },
-      },
-    });
-    const sortie = Array.isArray(resultat) ? resultat[0]! : resultat;
-    if (!("output" in sortie)) throw new Error("Compilation du script de boutique interrompue.");
-    const fichiers: Record<string, string> = {};
-    for (const f of sortie.output) {
-      const contenu = f.type === "chunk" ? f.code : f.source;
-      if (typeof contenu !== "string") throw new Error(`Le script de boutique embarque un fichier binaire : ${f.fileName}`);
-      fichiers[f.fileName] = contenu;
-    }
-    return { entree: "scripts/boutique.js", fichiers };
-  })();
+  scriptCompile ??= compilerEntree("src/vitrine/site-client.ts", "boutique").then(({ textes, binaires }) => {
+    const intrus = Object.keys(binaires);
+    if (intrus.length) throw new Error(`Le script de boutique embarque un fichier binaire : ${intrus[0]}`);
+    return { entree: "scripts/boutique.js", fichiers: textes };
+  });
   return scriptCompile;
+}
+
+export interface KitCreateurCompile extends KitCreateur {
+  /** Les polices de la feuille, à passer à `joints` de `ecrireSiteAtomique`. */
+  joints: Readonly<Record<string, Uint8Array>>;
+}
+
+let kitCompile: Promise<KitCreateurCompile> | undefined;
+
+/**
+ * Compile le kit des sites du Créateur (`src/createur/kit-site.ts`) : la feuille des sections, ses polices et le script qui
+ * arme les effets. Comme pour les boutiques, les polices se limitent au latin et au latin étendu, en WOFF2.
+ */
+export function compilerKitCreateur(): Promise<KitCreateurCompile> {
+  kitCompile ??= compilerEntree("src/createur/kit-site.ts", "site").then(({ textes, binaires }) => {
+    const feuille = Object.keys(textes).find((f) => /^scripts\/site-[^/]+\.css$/.test(f));
+    if (!feuille) throw new Error("La feuille des sections du Créateur est absente de la compilation.");
+    const css = textes[feuille]!
+      .replace(/@font-face\s*\{[^}]*\}/g, (regle) => (/-latin(?:-ext)?-/.test(regle) ? regle.replace(/,\s*url\([^)]*\.woff\)\s*format\([^)]*\)/g, "") : ""));
+    const fichiers = { ...textes, [feuille]: css };
+    // Ne reste que ce qu'un fichier du site nomme encore.
+    const corpus = Object.values(fichiers).join("\n");
+    const joints = Object.fromEntries(Object.entries(binaires).filter(([f]) => corpus.includes(path.basename(f))));
+    return { feuille, entree: "scripts/site.js", fichiers, joints };
+  });
+  return kitCompile;
+}
+
+/** Rend un site du Créateur, sa feuille, ses polices et ses effets compris, puis l'écrit de manière atomique. */
+export async function construireSiteCreateur(
+  site: Site,
+  dossierCible: string,
+  options: OptionsSiteCreateur & OptionsEcritureSite & { sansScript?: boolean },
+): Promise<{ site: SiteRendu; ecriture: ResultatEcritureSite }> {
+  const { joints, ...complet } = await compilerKitCreateur();
+  // Sans script, seule la feuille est jointe.
+  const kit = options.sansScript ? { feuille: complet.feuille, fichiers: { [complet.feuille]: complet.fichiers[complet.feuille]! } } : complet;
+  const polices = options.sansScript ? Object.fromEntries(Object.entries(joints).filter(([f]) => kit.fichiers[kit.feuille]!.includes(path.basename(f)))) : joints;
+  // Ce que le moteur demande par son adresse : les atlas des lettres et les modèles 3D.
+  const demandes = options.sansScript ? [] : [...ATLAS_LETTRES, ...modelesSite(site)];
+  const complements = { ...polices, ...Object.fromEntries(demandes.map((f) => [f, path.join(RACINE_DEPOT, "public", f)])), ...options.joints };
+  const { deroulerComposants } = await import("../../presse/build/plugin.ts");
+  const rendu = rendreSiteCreateur(site, {
+    ...options,
+    kit: { ...kit, binaires: Object.keys(complements) },
+    derouler: (html) => (/<x-[a-z]/.test(html) ? deroulerComposants(html, RACINE_DEPOT).root.toString() : html),
+  });
+  return { site: rendu, ecriture: ecrireSiteAtomique(rendu, dossierCible, { ...options, joints: complements }) };
 }
 
 /** Rend un `DocumentVitrine` en multipage, médias et polices compris, puis l'écrit de manière atomique sur disque. */

@@ -34,12 +34,23 @@ npm run -s presse -- construire maison-fixture --sortie ./tmp-site --origine htt
 # Générer une boutique complète (maison, district, tribus, atelier) ou un site vitrine (forma, chromatic, abysses, orbital, memoire)
 npm run -s presse -- construire forma --sortie ./tmp-forma --origine https://exemple.test --base /forma/
 
+# Écrire la sélection des six sites, avec son sommaire (dossier vide ou déjà écrit par cette commande)
+npm run -s presse -- selection --sortie ./tmp-selection --origine https://exemple.test --base /
+
 # Construire et tester le paquet autonome @presse-webgpu/core dans un projet vierge
 npm run build:sdk
 npm run essai:sdk
 
 # Rejouer les scénarios navigateur réels (sans JS, clavier, 320 px, mouvement réduit, Studio)
 npm run essai:multipage
+
+# Toutes les pages de dist/ : erreurs, débordement à 360 px, texte caché sous les boutons flottants
+npm run essai:pages
+
+# Navigation de la boutique au hasard (suites rejouables par leur graine), gestes, sélection des six sites
+npm run essai:navigation
+npm run essai:gestes
+npm run essai:selection
 ```
 
 Si le binaire natif `presse-cli` est compilé (`cargo build -p presse-cli`), la commande vérifie automatiquement le site généré avant sa promotion atomique sur disque :

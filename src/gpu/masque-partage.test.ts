@@ -1,22 +1,28 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import * as fc from "fast-check";
 import { Ressort, REGLAGES } from "../presse/gesture.ts";
 import { creerMasquePartage, type TextureMasque } from "./masque-partage.ts";
-import { estimerOctetsVerreHdr, niveauxGivre, niveauxGivreBudget, REDUIRE, VERRE_HDR } from "./verre-hdr.ts";
+import { estimerOctetsVerreHdr, niveauxGivre, niveauxPourRayon, REDUIRE, VERRE_HDR } from "./verre-hdr.ts";
 
 describe("gpu/verre-hdr et masque-partage — Lots 26a, 26b et 26c", () => {
-  it("26a/26b : budgetDecoratif réduit les niveaux de givre et les octets estimés sans abaisser le texte", () => {
-    const plein = niveauxGivre(1280, 800);
-    const reduit = niveauxGivreBudget(1280, 800, 0.65);
-    const sobre = niveauxGivreBudget(1280, 800, 0.5);
-
-    assert.equal(niveauxGivreBudget(1280, 800, 1), plein);
-    assert.ok(reduit < plein, `flou-reduit (${reduit}) doit être inférieur au plein (${plein})`);
-    assert.ok(sobre <= reduit, `sobre (${sobre}) doit être <= flou-reduit (${reduit})`);
-
-    const octetsPlein = estimerOctetsVerreHdr(1280, 800, plein, 3, 8);
-    const octetsSobre = estimerOctetsVerreHdr(1280, 800, sobre, 3, 8);
-    assert.ok(octetsSobre < octetsPlein, "octets estimés réduits en palier sobre");
+  it("26a/26b : le verre calcule exactement les niveaux que son shader lit, à tout rayon et à toute taille", async () => {
+    await fc.assert(
+      fc.property(fc.double({ min: 0.01, max: 200, noNaN: true }), fc.integer({ min: 1, max: 8192 }), fc.integer({ min: 1, max: 8192 }), (rayon, l, h) => {
+        const disponibles = niveauxGivre(l, h) - 1;
+        const calcules = niveauxPourRayon(rayon, disponibles);
+        // Le calcul du shader, avec la vue limitée aux niveaux calculés.
+        const lod = Math.min(Math.max(Math.log2(Math.max(rayon, 1)) - 1, 0), calcules);
+        const dispersion = Math.min(lod + 1, calcules);
+        assert.ok(Math.ceil(dispersion) <= calcules, "aucun niveau périmé lu");
+        // La limite ne change le rendu que si la texture n'a pas plus de niveaux.
+        if (calcules < disponibles) assert.equal(dispersion, Math.max(Math.log2(Math.max(rayon, 1)) - 1, 0) + 1);
+        // Et aucun niveau n'est calculé pour rien.
+        assert.ok(calcules === 0 || calcules - 1 < dispersion);
+      }),
+    );
+    assert.equal(niveauxPourRayon(0, 6), 0);
+    assert.ok(estimerOctetsVerreHdr(1280, 800, 7, 3, 8) < 1280 * 800 * 8 * 1.34 + 1000, "les niveaux réduits ajoutent un tiers");
 
     // Les deux shaders WGSL de verre-hdr.ts sont exportés pour la vérification Dawn.
     assert.match(VERRE_HDR, /@fragment fn fs/);

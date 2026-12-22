@@ -10,9 +10,9 @@
  * - Expose quatre exemples indépendants (lentille de menu, typographie, caméra, lumière), chacun
  *   doté d'un réglage significatif, d'une réinitialisation et d'un repli démontrable.
  */
-import { calculerReponseMatiere, type ProfilEclairage } from "../gpu/lumiere-scene.ts";
+import { calculerReponseMatiere, PROFILS_LUMIERE, type ProfilEclairage } from "../gpu/lumiere-scene.ts";
 import { evaluerCameraPlans } from "../presse/camera-plans.ts";
-import { COMPOSITIONS_TYPO, type CompositionTypo } from "../presse/echelle-typo.ts";
+import { COMPOSITIONS_TYPO, tailleEffectivePx, type CompositionTypo } from "../presse/echelle-typo.ts";
 import { resoudreSurfaceVerre } from "../presse/lentille-nav.ts";
 import {
   ajusterPiste,
@@ -161,7 +161,7 @@ export interface DiagnosticComposition {
 }
 
 const LIBELLES_REPLI: Readonly<Record<CauseRepliComposition, string>> = {
-  aucun: "Rendu GPU actif (aucun repli)",
+  aucun: "Aucun repli",
   "sans-webgpu": "Repli HTML/CSS : WebGPU indisponible",
   "mouvement-reduit": "Repli doux : préférence mouvement réduit",
   "couleurs-forcees": "Repli contraste garanti : couleurs forcées",
@@ -173,7 +173,7 @@ export function diagnostiquerComposition(etat: EtatCompositionPartagee): Diagnos
   const avisChoregraphie = jugerSequence(seq, etat.contexteSequence);
   const libelleCout = etat.coutMesure
     ? `p50 ${etat.coutMesure.p50Ms} ms · p95 ${etat.coutMesure.p95Ms} ms · ${(etat.coutMesure.octetsEstimes / 1_048_576).toFixed(2)} Mo (${etat.coutMesure.adaptateur})`
-    : "Coût GPU non mesuré dans ce contexte";
+    : "Coût GPU non mesuré";
   return {
     avisChoregraphie,
     libelleRepli: LIBELLES_REPLI[etat.causeRepli],
@@ -181,15 +181,27 @@ export function diagnostiquerComposition(etat: EtatCompositionPartagee): Diagnos
   };
 }
 
-/** Rendu HTML déterministe de la paire photo + titre, partagé entre bac à sable et site exporté. */
-export function htmlCompositionPartagee(etat: EtatCompositionPartagee, titreTexte = "Alba · Maison Brume"): string {
-  const diag = diagnostiquerComposition(etat);
-  const lumiereEffective = etat.mode === "original" || etat.causeRepli === "sans-webgpu" ? 0 : etat.photo.lumiere;
-  const contrasteEffectif = etat.mode === "original" ? 1 : etat.photo.contraste;
-  const tailleEffective = etat.mode === "effet-seul" ? DEFAUT_TITRE.taillePx : etat.titre.taillePx;
-  return `<figure class="pr-comp" data-comp-mode="${etat.mode}" data-comp-repli="${etat.causeRepli}" style="--comp-lumiere:${lumiereEffective};--comp-contraste:${contrasteEffectif};--comp-titre-px:${tailleEffective}px;--comp-approche:${etat.titre.approcheEm}em">
-  <div class="pr-comp-photo" data-lumiere="${lumiereEffective}"></div>
-  <figcaption><h2>${titreTexte}</h2><p class="pr-comp-repli">${diag.libelleRepli}</p><p class="pr-comp-cout">${diag.libelleCout}</p></figcaption>
+const echapper = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export interface OptionsHtmlComposition {
+  readonly titre?: string;
+  readonly action?: string;
+  readonly photo?: { readonly src: string; readonly alt: string };
+}
+
+/**
+ * Rendu HTML déterministe de la paire photo + titre, le même dans le Studio et dans une page exportée. Les trois pistes de
+ * la séquence y sont marquées (`data-comp-piste`). Le titre se mesure pour une colonne de 640 px : la figure entière se
+ * réduit avec sa colonne. « Effet seul » garde le titre par défaut, « original » ne montre aucun réglage.
+ */
+export function htmlCompositionPartagee(etat: EtatCompositionPartagee, options: OptionsHtmlComposition = {}): string {
+  const photo = options.photo ?? { src: "./boutique/bordeaux-600.jpg", alt: "" };
+  const lumiere = etat.mode === "original" || etat.causeRepli === "sans-webgpu" ? 0 : etat.photo.lumiere;
+  const contraste = etat.mode === "original" ? 1 : etat.photo.contraste;
+  const titre = etat.mode === "composition" ? etat.titre : DEFAUT_TITRE;
+  return `<figure class="pr-comp" data-comp-mode="${etat.mode}" data-comp-repli="${etat.causeRepli}" style="--comp-lumiere:${lumiere};--comp-contraste:${contraste};--comp-titre:${titre.taillePx};--comp-approche:${titre.approcheEm}em">
+  <div class="pr-comp-photo" data-comp-piste="photo"><img src="${echapper(photo.src)}" alt="${echapper(photo.alt)}"></div>
+  <figcaption><p class="pr-comp-titre" data-comp-piste="titre">${echapper(options.titre ?? "Alba · Maison Brume")}</p><p class="pr-comp-action" data-comp-piste="action">${echapper(options.action ?? "180 €")}</p></figcaption>
 </figure>`;
 }
 
@@ -203,6 +215,7 @@ export interface SpecExemple16_19 {
   readonly titre: string;
   readonly nomReglage: string;
   readonly valeurDefaut: number | string;
+  readonly reglage: { readonly min: number; readonly max: number; readonly pas: number } | { readonly choix: readonly string[] };
   readonly libelleRepli: string;
 }
 
@@ -213,6 +226,7 @@ export const EXEMPLES_COMPOSITION_16_19: readonly SpecExemple16_19[] = [
     titre: "Lentille de menu",
     nomReglage: "Épaisseur optique (px)",
     valeurDefaut: 6,
+    reglage: { min: 1, max: 16, pas: 1 },
     libelleRepli: "Sans WebGPU ou couleurs forcées : fond opaque ≥ 4,5:1",
   },
   {
@@ -221,6 +235,7 @@ export const EXEMPLES_COMPOSITION_16_19: readonly SpecExemple16_19[] = [
     titre: "Typographie éditoriale",
     nomReglage: "Composition",
     valeurDefaut: "maison",
+    reglage: { choix: ["maison", "district", "tribus"] },
     libelleRepli: "Largeur 320 px : échelle fluide sans rognage ni débordement",
   },
   {
@@ -229,6 +244,7 @@ export const EXEMPLES_COMPOSITION_16_19: readonly SpecExemple16_19[] = [
     titre: "Caméra à trois plans",
     nomReglage: "Progression",
     valeurDefaut: 0.5,
+    reglage: { min: 0, max: 1, pas: 0.05 },
     libelleRepli: "Mouvement réduit : amplitude atténuée, aucun bord découvert",
   },
   {
@@ -237,6 +253,7 @@ export const EXEMPLES_COMPOSITION_16_19: readonly SpecExemple16_19[] = [
     titre: "Lumière cohérente multi-surfaces",
     nomReglage: "Profil d'éclairage",
     valeurDefaut: "atelier",
+    reglage: { choix: ["jour", "atelier", "nuit"] },
     libelleRepli: "Sans WebGPU : amplitude 0 et contraste texte ≥ 4,5:1",
   },
 ];
@@ -313,6 +330,33 @@ export function evaluerExemple16_19(
         resume: `Profil ${profil}, amplitude ${rep.amplitudeLumiere}, contraste ${rep.contrasteTexteGaranti.toFixed(1)}:1`,
         valide: rep.contrasteTexteGaranti >= 4.5 && (!repli || rep.amplitudeLumiere === 0),
       };
+    }
+  }
+}
+
+/** Ce que l'exemple donne à voir, en HTML et CSS : les mêmes valeurs que `evaluerExemple16_19`, dessinées. */
+export function htmlExemple16_19(id: IdExemple16_19, valeur: number | string, options: { repli?: boolean } = {}): string {
+  const r = evaluerExemple16_19(id, valeur, options);
+  switch (id) {
+    case "lentille-menu":
+      return `<div class="pr-ex pr-ex-lentille"${r.repliActif ? " data-repli" : ""} style="--ex-epaisseur:${r.valeur}px"><span>Nouveautés</span><span>Atelier</span></div>`;
+    case "typographie": {
+      const { titre } = COMPOSITIONS_TYPO[r.valeur as CompositionTypo["id"]].roles;
+      const largeur = r.repliActif ? 320 : 1280;
+      return `<div class="pr-ex pr-ex-typo" style="--ex-titre:${(tailleEffectivePx(titre, largeur) / largeur) * 100}cqi;--ex-graisse:${titre.graisse};--ex-approche:${titre.approcheEm}em;--ex-ligne:${titre.interlignage}"><p>Le lin lavé, une matière qui garde la lumière</p></div>`;
+    }
+    case "camera": {
+      const plans = evaluerCameraPlans(Number(r.valeur), { largeurCadre: 1280, hauteurCadre: 800, mouvementReduit: r.repliActif });
+      // Les translations sont pour un cadre de 1280 × 800 : en pour cent, elles suivent la taille de l'aperçu.
+      return `<div class="pr-ex pr-ex-camera">${plans
+        .map((p) => `<i data-plan="${p.nom}" style="transform:translate(${((p.translationXPx / 1280) * 100).toFixed(3)}%,${((p.translationYPx / 800) * 100).toFixed(3)}%) scale(${p.echelle.toFixed(4)})"></i>`)
+        .join("")}</div>`;
+    }
+    case "lumiere": {
+      const profil = r.valeur as ProfilEclairage;
+      const { direction, fondSceneHex } = PROFILS_LUMIERE[profil];
+      const { amplitudeLumiere } = calculerReponseMatiere("verre", profil, { encreHex: "#141311", gpuDisponible: !r.repliActif });
+      return `<div class="pr-ex pr-ex-lumiere" style="--ex-fond:${fondSceneHex};--ex-encre:${profil === "nuit" ? "#f5f2eb" : "#141311"};--ex-amplitude:${amplitudeLumiere};--ex-x:${Math.round(50 + direction.x * 50)}%;--ex-y:${Math.round(50 + direction.y * 50)}%"><span>Papier</span><span>Verre</span><span>Métal</span></div>`;
     }
   }
 }
