@@ -643,7 +643,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   const layersBuf = device.createBuffer({ size: TAILLES.LayersU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layersData = new Float32Array(TAILLES.LayersU / 4);
   let layersBind: GPUBindGroup | null = null;
-  let layersKey = "";
+  let layersPhotos: readonly GPUTexture[] = [];
   let contrastBuf: GPUBuffer | null = null;
   let contrastBusy = false;
   let lastContrast = 0;
@@ -1796,9 +1796,8 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     const plateA = images.plates.find((p) => p.img.src.includes("/plates/pont.") && p.texture);
     const plateB = images.plates.find((p) => p.img.src.includes("/plates/dunes.") && p.texture);
     if (!menuOpen && lr && lr.width > 0 && lr.bottom > 0 && lr.top < cssH && plateA?.texture && plateB?.texture) {
-      const key = `${plateA.texture.label}|${plateB.texture.label}`;
-      if (!layersBind || key !== layersKey) {
-        layersKey = key;
+      if (!layersBind || layersPhotos[0] !== plateA.texture || layersPhotos[1] !== plateB.texture) {
+        layersPhotos = [plateA.texture, plateB.texture];
         layersBind = device.createBindGroup({
           layout: layersLayout,
           entries: [

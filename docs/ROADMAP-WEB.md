@@ -26,7 +26,7 @@ parcours réel ne fonctionnait pas. Le [bilan](#bilan) dit ce qui a été corrig
 mêmes pixels. Une photo affichée n'est plus demandée une seconde fois : chez un hébergeur sans cache ni validateur, les
 photos de l'accueil d'Orbital tombent de 1 916 à 958 ko ; avec `max-age=600`, aucun changement.
 
-**Ouvert.** Le masque partagé (26c) n'a aucun consommateur dans l'application : seuls ses tests l'emploient. Les visuels de la conférence sont absents du dépôt.
+**Ouvert.** Les visuels de la conférence sont absents du dépôt.
 Rien n'a été essayé sur un téléphone, un lecteur d'écran, Metal ou Vulkan. La preuve formelle AnTT n'est pas installée :
 les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas démontrés.
 
@@ -38,7 +38,7 @@ les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas d�
 | 1 | 29 · Appareils réels | Boutique et deux sites du Créateur sur un téléphone Android, un iPhone, un lecteur d'écran, le Mac mini et la machine Linux | Chaque parcours est noté avec appareil, version et défaut ; aucun geste bloquant |
 | 2 | 30 · Démarrage léger | Un atlas par graisse de titre au lieu d'un seul de 534 ko ; photos demandées à la taille affichée dans les exports du Créateur (`srcset`) | **Fait**, voir [les mesures](#lot-30) ; contrôlé par `essai:demarrage` |
 | 3 | 31 · Six scènes | Une scène propre à Forma, Chromatic, Abysses et Mémoire, avec son repli | **Fait**, voir [les scènes](#lot-31) ; contrôlé par `essai:selection` et `essai:demarrage` |
-| 4 | 32 · Masque partagé | Lui donner deux usages réels ou le retirer | Un calcul en moins mesuré, sinon fichier supprimé |
+| 4 | 32 · Masque partagé | Lui donner deux usages réels ou le retirer | **Fait** : retiré, remplacé par [le partage des photos](#lot-32) ; contrôlé par `essai:photos` |
 | 5 | 33 · Mise en ligne | Publier la sélection chez l'hébergeur choisi | Décision explicite ; adresse ouverte depuis un autre réseau |
 
 Règle ajoutée pour tous les lots : un lot n'est « fait » que si un essai dans Chrome échoue quand on remet le défaut.
@@ -90,6 +90,28 @@ garde un contraste d'au moins 4,5:1 sur 95 % des pixels, à 1280 et 390 px. L'ar
 page le dit.
 
 Reste à voir sur un vrai téléphone (lot 29).
+
+<a id="lot-32"></a>
+### 32 · Du masque partagé aux photos partagées
+
+Le masque partagé est supprimé : ses deux consommateurs n'existaient que dans ses tests. Une sonde posée sur les 49 pages
+a relevé ce qui part deux fois vers la carte graphique : aucun masque commun à deux effets, mais les mêmes photos. Le
+moteur créait une texture par balise. Il en crée maintenant une par fichier, libérée avec son dernier cadre
+(`src/gpu/partage.ts`, `src/gpu/images.ts`).
+
+| Page, à 1280 px | Photos envoyées | Mémoire graphique des photos (estimée, réductions comprises) |
+|---|---|---|
+| Accueil | 10 → 7 | 31,2 → 21,8 Mo |
+| Presse | 12 → 8 | 45,3 → 29,7 Mo |
+| Diaporamas | 15 → 10 | 56,2 → 35,9 Mo |
+| Conférence | 7 → 5 | 63,8 → 45,0 Mo |
+| Sampler | 10 → 6 | 7,8 → 4,7 Mo |
+
+Trente écrans de ces cinq pages, avant et après : identiques. `essai:photos` échoue sur l'ancienne version. Il retire
+aussi un cadre (la texture reste), puis tous (elle est détruite), et les remet.
+
+Reste, sans être traité : sur `presse.html`, les composants liquide, grille et galerie copient chacun leurs photos dans
+leur propre tableau de textures (10 Mo en double).
 
 ## Ce que les lots 23 et 24 ont changé
 
@@ -268,9 +290,7 @@ Le paquet local reste distinct d'une publication npm.
 >   de niveaux de givre et les octets estimés en palier `flou-reduit`/`sobre` tout en gardant `netteteTexte === 1`).
 >   Sur RTX 4080 le témoin est déjà au plancher 165 Hz (`6,1 ms`) : le réglage est conservé car il ne coûte rien au palier
 >   `plein` et réduit le travail de givre en palier dégradé sur GPU plus modestes.
-> - **26c, partiel** (`src/gpu/masque-partage.ts`, `src/gpu/masque-partage.test.ts`) : dans les tests seulement, deux consommateurs (`lumiere-laterale` et
->   `lisere-contour`) partagent le même masque `r8unorm` sans calcul en double, vérifié sur 10 cycles de redimensionnement,
->   perte d'appareil GPU et simulation 165 Hz vs 60 Hz. *(Metal et Vulkan restent à relever sur les machines dédiées.)*
+> - **26c, abandonné** : le masque partagé n'avait pas d'usage réel. Voir [le lot 32](#lot-32), qui partage les photos.
 
 - **26a** — Sur `experiences.html`, déclencher le bouton d'essai et vérifier que les lentilles sont actives.
   Comparer sans verre, verre net et dépoli de 14 px, avec une puis trois lentilles. Dénombrer les niveaux réduits calculés,

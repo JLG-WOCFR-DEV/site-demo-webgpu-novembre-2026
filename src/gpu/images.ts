@@ -1,10 +1,13 @@
+import { creerPartage } from "./partage.ts";
 import { BLIT } from "./wgsl.ts";
 
 /**
  * Photos : décodage hors du thread principal (createImageBitmap), copie
  * directe vers la texture (copyExternalImageToTexture, sans getImageData),
  * puis chaîne de mipmaps générée sur le GPU par réductions successives.
+ * Un fichier montré dans plusieurs cadres n'a qu'une texture (src/gpu/partage.ts) : on la lit, on n'y écrit jamais.
  */
+type Photo = { texture: GPUTexture; bind: GPUBindGroup; octets: number };
 export type Media = HTMLImageElement | HTMLVideoElement;
 export type Plate = {
   img: Media;
@@ -14,6 +17,8 @@ export type Plate = {
   /** Retirée de la page pendant son chargement : la texture n'est pas créée. */
   gone: boolean;
   texture: GPUTexture | null;
+  /** Le fichier de cette texture, à rendre au partage ; vide tant qu'elle n'est pas là. */
+  fichier: string;
   bind: GPUBindGroup | null;
   width: number;
   height: number;
@@ -55,6 +60,10 @@ export class ImageLayer {
   private device: GPUDevice;
   private texLayout: GPUBindGroupLayout;
   private sampler: GPUSampler;
+  private photos = creerPartage<Photo>((url) => this.photo(url), (p) => {
+    this.bytes -= p.octets;
+    p.texture.destroy();
+  });
 
   constructor(device: GPUDevice, texLayout: GPUBindGroupLayout, sampler: GPUSampler) {
     this.device = device;
@@ -119,6 +128,7 @@ export class ImageLayer {
       loading: false,
       gone: false,
       texture: null,
+      fichier: "",
       bind: null,
       width: (img instanceof HTMLVideoElement ? img.videoWidth : img.naturalWidth) || Number(img.getAttribute("width")) || 1,
       height: (img instanceof HTMLVideoElement ? img.videoHeight : img.naturalHeight) || Number(img.getAttribute("height")) || 1,
@@ -154,12 +164,10 @@ export class ImageLayer {
   private drop(p: Plate) {
     p.gone = true;
     p.arreterVideo?.();
-    if (p.texture) {
-      this.bytes -= Math.round(p.width * p.height * 4 * (4 / 3));
-      p.texture.destroy();
-      p.texture = null;
-      p.bind = null;
-    }
+    if (p.fichier) this.photos.rendre(p.fichier);
+    p.fichier = "";
+    p.texture = null;
+    p.bind = null;
   }
 
   private async load(p: Plate, img: HTMLImageElement) {
@@ -174,43 +182,45 @@ export class ImageLayer {
     const px = Number(/-(\d+)\.(?:avif|webp|jpe?g)$/.exec(img.currentSrc)?.[1] ?? img.naturalWidth);
     const chosen = img.currentSrc && px >= need * 0.9 ? img.currentSrc : "";
     const urls = [chosen, img.dataset.glTex, img.currentSrc, img.src].filter((u): u is string => !!u);
-    let bitmap: ImageBitmap | null = null;
-    for (const u of new Set(urls)) {
-      try {
-        // La balise vient de recevoir ce fichier : sa copie en cache suffit, même chez un hébergeur qui demande de
-        // revérifier à chaque fois. (Autre origine : la copie de la balise n'a pas l'accord CORS, on redemande.)
-        const res = await fetch(u, { cache: new URL(u, location.href).origin === location.origin ? "force-cache" : "default" });
-        if (!res.ok) continue;
-        bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-        break;
-      } catch {
-        /* format non décodable ici : source suivante */
-      }
+    for (const fichier of new Set(urls.map((u) => new URL(u, location.href).href))) {
+      const photo = await this.photos.prendre(fichier);
+      if (!photo) continue; // introuvable ou format non décodable ici : source suivante
+      p.loading = false;
+      if (p.gone) return this.photos.rendre(fichier);
+      p.fichier = fichier;
+      p.width = photo.texture.width;
+      p.height = photo.texture.height;
+      p.texture = photo.texture;
+      p.bind = photo.bind;
+      return;
     }
     p.loading = false;
-    if (!bitmap || p.gone) return void bitmap?.close();
-    const levels = Math.floor(Math.log2(Math.max(bitmap.width, bitmap.height))) + 1;
+  }
+
+  /** Un fichier décodé, envoyé et réduit : une fois, quel que soit le nombre de cadres (`photos`). */
+  private async photo(url: string): Promise<Photo | null> {
+    // La balise vient de recevoir ce fichier : sa copie en cache suffit, même chez un hébergeur qui demande de
+    // revérifier à chaque fois. (Autre origine : la copie de la balise n'a pas l'accord CORS, on redemande.)
+    const res = await fetch(url, { cache: new URL(url).origin === location.origin ? "force-cache" : "default" });
+    if (!res.ok) return null;
+    const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    const { width, height } = bitmap;
+    const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
     const texture = this.device.createTexture({
-      label: img.alt.slice(0, 40),
-      size: [bitmap.width, bitmap.height],
+      label: url.slice(url.lastIndexOf("/") + 1),
+      size: [width, height],
       format: "rgba8unorm",
       mipLevelCount: levels,
       usage:
         GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     });
-    this.device.queue.copyExternalImageToTexture(
-      { source: bitmap },
-      { texture, premultipliedAlpha: false },
-      [bitmap.width, bitmap.height],
-    );
-    this.mips(texture, levels);
-    p.width = bitmap.width;
-    p.height = bitmap.height;
+    this.device.queue.copyExternalImageToTexture({ source: bitmap }, { texture, premultipliedAlpha: false }, [width, height]);
     bitmap.close();
-    p.texture = texture;
-    p.bind = this.bindFor(texture);
+    this.mips(texture, levels);
     // Estimation : 4 octets par texel, ×4/3 pour la chaîne de mips.
-    this.bytes += Math.round(p.width * p.height * 4 * (4 / 3));
+    const octets = Math.round(width * height * 4 * (4 / 3));
+    this.bytes += octets;
+    return { texture, bind: this.bindFor(texture), octets };
   }
 
   bindFor(texture: GPUTexture) {
