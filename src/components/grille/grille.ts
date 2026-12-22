@@ -11,7 +11,7 @@
  * verticale fait défiler la page et seuls les gestes horizontaux tirent le mur.
  */
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
-import { fromImage, growPhotoArray, loadPhotoArray } from "../../gpu/photos.ts";
+import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { claimFlight, onArrive, onLeave, type Flight } from "../../presse/flight.ts";
 import * as stock from "./stock.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
@@ -1030,6 +1030,7 @@ export function mount(root: HTMLElement) {
   const io = new IntersectionObserver(([e]) => (onScreen = !!e?.isIntersecting), { rootMargin: "100px" });
   io.observe(root);
   let stopped = false;
+  let tenues: PhotosTenues | null = null;
   // Zéro coût au repos (src/gpu/sommeil.ts) : la boucle s'endort quand l'image ne change plus.
   let sleep: Sommeil | null = null;
   let unwire = () => {};
@@ -1117,9 +1118,10 @@ export function mount(root: HTMLElement) {
     if (full) setDebugCaps({ ...rec.caps, fileName: () => `webgpu-demo-ubs-grille${open ? `-${open.photo.id}` : ""}` });
 
     const loaded = photos.length;
-    const arr = await loadPhotoArray(device, photos.map((p) => p.img), 768, 512, 4);
-    let tex = arr.tex;
-    const { width: TW, height: TH, mips: MIPS } = arr;
+    const textures = await tenirPhotos(device, photos.map((p) => p.img));
+    if (stopped) return textures.rendre();
+    tenues = textures;
+    const { width: TW, mips: MIPS } = textures;
     const mod = device.createShaderModule({ code: SHADER });
     const errs = (await mod.getCompilationInfo()).messages.filter((m) => m.type === "error");
     if (errs.length) throw new Error(errs.map((m) => `${m.lineNum}:${m.message}`).join("\n"));
@@ -1138,29 +1140,23 @@ export function mount(root: HTMLElement) {
     const tdata = new Float32Array(MAX_TILES * 16);
     const udata = new Float32Array(8);
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" });
-    const makeBind = () =>
+    const bind = textures.lier((vue) =>
       device.createBindGroup({
         layout: pipe.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: ubuf } },
           { binding: 1, resource: { buffer: tbuf } },
           { binding: 2, resource: sampler },
-          { binding: 3, resource: tex.createView({ dimension: "2d-array" }) },
+          { binding: 3, resource: vue },
         ],
-      });
-    let bind = makeBind();
-    // Une photo déposée : le tableau grandit par paquets de 8 couches, puis on y copie l'image.
-    // (On agrandit d'abord, en une fois : une copie en cours ne doit pas viser l'ancien tableau.)
+      }),
+    );
+    // Une photo déposée : le tableau grandit par paquets de 8 couches, puis on y copie l'image. L'une après l'autre :
+    // `couches` suit l'ordre de `photos`.
     let queue = Promise.resolve();
     gpuAdd = (ps) => (queue = queue.then(() => upload(ps)));
     const upload = async (ps: Photo[]) => {
-      const need = Math.max(...ps.map((p) => p.layer)) + 1;
-      if (need > tex.depthOrArrayLayers) {
-        tex = growPhotoArray(device, tex, Math.ceil(need / 8) * 8);
-        bind = makeBind();
-      }
-      const into = tex;
-      await Promise.all(ps.map((p) => fromImage(device, into, p.img, p.layer, TW, TH, MIPS)));
+      await textures.ajouter(ps.map((p) => p.img), 7);
       sleep?.invalidate();
     };
     // Des photos déposées pendant le chargement.
@@ -1284,7 +1280,9 @@ export function mount(root: HTMLElement) {
         tdata.set([x * dpr, y * dpr, w * dpr, h * dpr], o);
         tdata.set([cx - uw / 2, cy - uh / 2, cx + uw / 2, cy + uh / 2], o + 4);
         const lod = Math.max(0, Math.min(MIPS - 1, Math.log2(TW / Math.max(1, (w * dpr) / uw))));
-        tdata.set([p.layer, alpha, radius * dpr, lod], o + 8);
+        // Une photo déposée à l'instant n'a pas encore de couche.
+        const couche = textures.couches[p.layer];
+        tdata.set([couche ?? 0, couche === undefined ? 0 : alpha, radius * dpr, lod], o + 8);
         tdata.set([split * dpr + extra, rot, border * dpr, 0], o + 12);
         n++;
       };
@@ -1388,7 +1386,7 @@ export function mount(root: HTMLElement) {
       const clear = full ? [0.937, 0.933, 0.91, 1] : [0, 0, 0, 0];
       const pass = enc.beginRenderPass({ colorAttachments: [{ view: out.createView(), loadOp: "clear", storeOp: "store", clearValue: clear }] });
       pass.setPipeline(pipe);
-      pass.setBindGroup(0, bind);
+      pass.setBindGroup(0, bind());
       pass.draw(4, n);
       pass.end();
       if (full) rec.copy(enc, out);
@@ -1401,6 +1399,7 @@ export function mount(root: HTMLElement) {
 
   start().catch((e) => {
     console.warn("[grille]", e);
+    tenues?.rendre();
     // Sans WebGPU : la liste des photos devient visible, chaque lien ouvre sa page.
     root.classList.add("gr-nogl");
     const hint = root.querySelector("[data-gr-hint]");
@@ -1410,6 +1409,7 @@ export function mount(root: HTMLElement) {
 
   return () => {
     stopped = true;
+    tenues?.rendre();
     sleep?.stop();
     io.disconnect();
     unleave();

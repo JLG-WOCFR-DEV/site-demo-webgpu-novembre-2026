@@ -17,7 +17,7 @@
  */
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
 import { renderScale } from "../../gpu/governor.ts";
-import { loadPhotoArray } from "../../gpu/photos.ts";
+import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { onSource } from "../../presse/flight.ts";
 import { drawCover, onSnapshot, painted } from "../../presse/sweep.ts";
@@ -477,6 +477,7 @@ export function mount(root: HTMLElement) {
   const io = new IntersectionObserver(([e]) => (onScreen = !!e?.isIntersecting), { rootMargin: "100px" });
   io.observe(root);
   let stopped = false;
+  let tenues: PhotosTenues | null = null;
   let unwire = () => {};
   /** Refaire les particules (nombre changé) : posé ici, fait par le rendu. */
   let rebuild: (() => void) | null = null;
@@ -522,7 +523,9 @@ export function mount(root: HTMLElement) {
     if (full) setDebugCaps({ ...rec.caps, fileName: () => "webgpu-demo-ubs-orbite" });
 
     // Les captures en pleine taille (1200 × 800) : la carte choisie doit rester lisible.
-    const { tex } = await loadPhotoArray(device, apps.map((a) => a.img), 1200, 800, 6);
+    const photos = await tenirPhotos(device, apps.map((a) => a.img), 1200, 800, 6);
+    if (stopped) return photos.rendre();
+    tenues = photos;
     const HDR: GPUTextureFormat = "rgba16float";
     const mods = Object.fromEntries(
       await Promise.all(
@@ -585,14 +588,14 @@ export function mount(root: HTMLElement) {
     };
     makeParticles();
     rebuild = makeParticles;
-    const cardBind = device.createBindGroup({
+    const cardBind = photos.lier((vue) => device.createBindGroup({
       layout: cardPipe.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: ubuf } },
         { binding: 1, resource: samp },
-        { binding: 2, resource: tex.createView({ dimension: "2d-array" }) },
+        { binding: 2, resource: vue },
       ],
-    });
+    }));
     // La passe profondeur seule n'utilise que les uniformes : sa disposition « auto » n'a que l'entrée 0.
     const cardDepthBind = device.createBindGroup({ layout: cardDepthPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubuf } }] });
 
@@ -731,7 +734,7 @@ export function mount(root: HTMLElement) {
       const cols = pal.colors ?? [String(cfg.colorA), String(cfg.colorB), String(cfg.colorC)];
       udata.set([pal.mode, Math.max(0, COLOR_BY.indexOf(String(cfg.colorBy))), 0, 0], 76);
       cols.forEach((c, i) => udata.set([...hex(c), 1], 80 + i * 4));
-      for (let k = 0; k < MAX_CARDS; k++) udata.set([...apps[k % N]!.color, 1], 92 + k * 4);
+      for (let k = 0; k < MAX_CARDS; k++) udata.set([...apps[k % N]!.color, photos.couches[k % N]!], 92 + k * 4);
       for (let k = 0; k < M; k++) {
         const a = apps[appOf(k)]!;
         const [hw, hh] = halfSize(k);
@@ -751,7 +754,7 @@ export function mount(root: HTMLElement) {
       // Les cartes, sur le noir, de la plus lointaine à la plus proche.
       const sp = enc.beginRenderPass({ colorAttachments: [{ view: t.scene.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }] });
       sp.setPipeline(cardPipe);
-      sp.setBindGroup(0, cardBind);
+      sp.setBindGroup(0, cardBind());
       const order = Array.from({ length: M }, (_, k) => k).sort((a, b) => depthOf(cardFrame(b).c) - depthOf(cardFrame(a).c));
       for (const k of order) sp.draw(4, 1, 0, k);
       sp.end();
@@ -787,11 +790,13 @@ export function mount(root: HTMLElement) {
 
   start().catch((e) => {
     console.warn("[orbite]", e);
+    tenues?.rendre();
     root.classList.add("or-nogl");
   });
 
   return () => {
     stopped = true;
+    tenues?.rendre();
     apis.delete(root);
     io.disconnect();
     unwire();

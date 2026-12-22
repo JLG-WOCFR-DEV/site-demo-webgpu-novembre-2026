@@ -110,8 +110,12 @@ moteur créait une texture par balise. Il en crée maintenant une par fichier, l
 Trente écrans de ces cinq pages, avant et après : identiques. `essai:photos` échoue sur l'ancienne version. Il retire
 aussi un cadre (la texture reste), puis tous (elle est détruite), et les remet.
 
-Reste, sans être traité : sur `presse.html`, les composants liquide, grille et galerie copient chacun leurs photos dans
-leur propre tableau de textures (10 Mo en double).
+Les composants liquide, grille, galerie et orbite rangeaient chacun leurs photos dans leur propre tableau de textures.
+Ils partagent maintenant une planche par format (`src/gpu/planche.ts`, `src/gpu/photos.ts`) : une couche par photo, un
+tableau qui grandit au besoin, libéré avec le dernier composant. Avant, rien ne le libérait au démontage. Sur
+`presse.html` : 15 couches → 10, 29,9 → 19,9 Mo. Écrans identiques sur `presse`, `galerie`, `grille` et `liquide` ;
+l'orbite, animée, ne se compare pas au pixel. `essai:photos` compte les couches, au départ et après une perte de la
+carte graphique.
 
 ## Ce que les lots 23 et 24 ont changé
 

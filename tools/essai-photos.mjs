@@ -5,7 +5,9 @@
  *   npm run build && npm run essai:photos [-- --dossier dist] [--pages index.html,presse.html]
  *
  * Sur chaque page : aucune photo du moteur envoyée deux fois. Sur la première : un cadre retiré, l'autre garde sa
- * texture ; les deux retirés, elle est détruite ; remis, elle revient. Jamais d'erreur WebGPU.
+ * texture ; les deux retirés, elle est détruite ; remis, elle revient. Sur presse.html, le liquide, la grille et la
+ * galerie rangent leurs photos dans une seule planche, une couche par photo ; après une perte de la carte graphique,
+ * l'ancienne est libérée et une neuve la remplace, au complet. Jamais d'erreur WebGPU.
  */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -17,6 +19,15 @@ const PAGES = opt("pages", "index.html,presse.html,conference.html,diapo-demos.h
 /** Posée avant tout script : retient les photos à mipmaps envoyées (celles du moteur), leur contenu et leur fin. */
 function sonde() {
   const photos = (window.__photos = []);
+  // Les tableaux de photos des composants : une couche par photo, reconnue à son premier niveau.
+  const planches = (window.__planches = []);
+  const creer = GPUDevice.prototype.createTexture;
+  GPUDevice.prototype.createTexture = function (d) {
+    const texture = creer.call(this, d);
+    const [l, h, couches] = Array.isArray(d.size) ? d.size : [];
+    if (l === 768 && h === 512) planches.push({ texture, couches, octets: Math.round(l * h * 4 * couches * 1.328), detruite: false });
+    return texture;
+  };
   const petit = document.createElement("canvas");
   petit.width = petit.height = 48;
   const g = petit.getContext("2d", { willReadFrequently: true });
@@ -24,6 +35,13 @@ function sonde() {
   GPUQueue.prototype.copyExternalImageToTexture = function (s, d, t) {
     // Une texture entière, à une couche et à chaîne de mipmaps complète : une photo de page.
     const x = d.texture;
+    if (x.width === 768 && x.height === 512 && !d.mipLevel) {
+      g.clearRect(0, 0, 48, 48);
+      g.drawImage(s.source, 0, 0, 768, 512, 0, 0, 48, 48);
+      let h = 2166136261;
+      for (const v of g.getImageData(0, 0, 48, 48).data) h = Math.imul(h ^ v, 16777619);
+      (window.__envois ??= []).push(h >>> 0);
+    }
     if (s.source instanceof ImageBitmap && x.depthOrArrayLayers === 1 && x.mipLevelCount > 5 && !d.mipLevel) {
       g.clearRect(0, 0, 48, 48);
       g.drawImage(s.source, 0, 0, 48, 48);
@@ -35,7 +53,7 @@ function sonde() {
   };
   const detruire = GPUTexture.prototype.destroy;
   GPUTexture.prototype.destroy = function () {
-    for (const p of photos) if (p.texture === this) p.detruite = true;
+    for (const p of [...photos, ...planches]) if (p.texture === this) p.detruite = true;
     return detruire.call(this);
   };
 }
@@ -85,7 +103,7 @@ try {
     });
     if (!paire) return void echecs.push(`${nom} : aucune photo montrée deux fois, l'essai ne prouve rien`);
     const etat = () => page.evaluate((f) => window.__photos.filter((p) => p.nom === f).map((p) => (p.detruite ? "détruite" : "vivante")).join(), paire.fichier);
-    const attendre = async (quoi, attendu) => { const e = await etat(); if (e !== attendu) echecs.push(`${nom}, ${paire.fichier} : ${quoi} : « ${e} » au lieu de « ${attendu} »`); };
+    const attendre = async (quoi, attendu) => { let e; for (const fin = Date.now() + 6000; (e = await etat()) !== attendu && Date.now() < fin; ) await page.waitForTimeout(100); if (e !== attendu) echecs.push(`${nom}, ${paire.fichier} : ${quoi} : « ${e} » au lieu de « ${attendu} »`); };
     await attendre(`${paire.n} cadres`, "vivante");
     await page.evaluate(() => window.__cadres[0].i.remove());
     await relayout();
@@ -98,7 +116,32 @@ try {
     await attendre("cadres remis", "détruite,vivante");
     await page.close();
   }
-  await Promise.all([retirer(PAGES[0]), ...PAGES.map(compter)]);
+  async function planche(nom) {
+    const page = await ouvrir(nom);
+    const bilan = async (quoi, depuis) => {
+      await page.waitForFunction(([n, depuis]) => document.querySelectorAll(".is-gl[data-presse-component], .gr-gl[data-presse-component]").length >= n && window.__planches.length > depuis, [3, depuis], { timeout: 12000 }).catch(() => echecs.push(`${nom}, ${quoi} : les trois composants ne s'allument pas`));
+      // Les envois sont finis quand leur nombre ne bouge plus.
+      for (let n = -1, v = 0; n !== v; ) {
+        n = v;
+        await page.waitForTimeout(500);
+        v = await page.evaluate(() => window.__envois.length);
+      }
+      return page.evaluate(() => {
+        const vives = window.__planches.filter((p) => !p.detruite);
+        const cle = (i) => new URL(i.dataset.glMips ?? i.src, location.href).href;
+        const photos = new Set([...document.querySelectorAll('[data-presse-component="liquide"] img, [data-presse-component="grille"] img, [data-presse-component="galerie"] img')].map(cle));
+        return { vives: vives.length, couches: vives.reduce((s, p) => s + p.couches, 0), octets: vives.reduce((s, p) => s + p.octets, 0), photos: photos.size, envois: window.__envois.length, distincts: new Set(window.__envois).size, total: window.__planches.length };
+      });
+    };
+    const juger = (quoi, e) => (e.vives !== 1 || e.couches !== e.photos || e.envois !== e.photos || e.distincts !== e.photos) && echecs.push(`${nom}, ${quoi} : ${e.vives} planche(s), ${e.couches} couches et ${e.envois} envois pour ${e.photos} photos`);
+    const avant = await bilan("au départ", 0);
+    chiffres.push(`composants de ${nom} ${avant.couches} couches pour ${avant.photos} photos, ${(avant.octets / 1048576).toFixed(1)} Mo`);
+    juger("au départ", avant);
+    await page.evaluate(() => { window.__envois = []; return window.__presse.loseDevice(); });
+    juger("après une perte de la carte graphique", await bilan("après une perte", avant.total));
+    await page.close();
+  }
+  await Promise.all([retirer(PAGES[0]), ...(PAGES.includes("presse.html") ? [planche("presse.html")] : []), ...PAGES.map(compter)]);
   assert.deepEqual(echecs, []);
   console.log(`OK photos partagées : ${chiffres.sort().join(" ; ")} ; cadres retirés et remis sans erreur.`);
 } catch (e) {

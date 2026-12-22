@@ -15,7 +15,7 @@
  * Le HTML vient de <x-galerie> (presse/build/components.ts).
  */
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
-import { loadPhotoArray } from "../../gpu/photos.ts";
+import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
 import { FILM, jusquALaTranche } from "../../gpu/cadence.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
@@ -794,6 +794,7 @@ export function mount(root: HTMLElement) {
   const io = new IntersectionObserver(([e]) => (onScreen = !!e?.isIntersecting), { rootMargin: "150px" });
   io.observe(root);
   let stopped = false;
+  let tenues: PhotosTenues | null = null;
   // Zéro coût au repos (src/gpu/sommeil.ts) — sauf avec un fond animé, qui vit par définition.
   let sleep: Sommeil | null = null;
   let unwire = () => {};
@@ -1169,6 +1170,7 @@ export function mount(root: HTMLElement) {
 
   const fallback = (e: unknown) => {
     console.warn("[galerie]", e);
+    tenues?.rendre();
     finishArrival();
     root.classList.add("no-gl");
   };
@@ -1182,7 +1184,9 @@ export function mount(root: HTMLElement) {
     unwire = addDebugWire((on) => (wire = on));
     if (full) setDebugCaps({ ...rec.caps, fileName: () => `webgpu-demo-ubs-galerie-${cfg.arrange}` });
 
-    const { tex, mips } = await loadPhotoArray(device, items.slice(0, N).map((i) => i.img));
+    const photos = await tenirPhotos(device, items.slice(0, N).map((i) => i.img));
+    if (stopped) return photos.rendre();
+    tenues = photos;
     const mod_ = device.createShaderModule({ code: GALERIE });
     const errs = (await mod_.getCompilationInfo()).messages.filter((m) => m.type === "error");
     if (errs.length) throw new Error(errs.map((m) => `${m.lineNum}:${m.message}`).join("\n"));
@@ -1211,16 +1215,17 @@ export function mount(root: HTMLElement) {
     const ibuf = device.createBuffer({ size: MAX_ITEMS * STRIDE * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     const idata = new Float32Array(MAX_ITEMS * STRIDE);
     const udata = new Float32Array(8);
-    const bind = device.createBindGroup({
+    // Anisotrope : une grille inclinée ou un tonneau restent nets en biais.
+    const samp = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", maxAnisotropy: 8, lodMaxClamp: photos.mips - 1 });
+    const bind = photos.lier((vue) => device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: ubuf } },
         { binding: 1, resource: { buffer: ibuf } },
-        // Anisotrope : une grille inclinée ou un tonneau restent nets en biais.
-        { binding: 2, resource: device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", maxAnisotropy: 8, lodMaxClamp: mips - 1 }) },
-        { binding: 3, resource: tex.createView({ dimension: "2d-array" }) },
+        { binding: 2, resource: samp },
+        { binding: 3, resource: vue },
       ],
-    });
+    }));
 
     root.classList.add("is-gl");
     let last = clockNow();
@@ -1272,7 +1277,7 @@ export function mount(root: HTMLElement) {
         idata.set([d.R[1]![0]!, d.R[1]![1]!, d.R[1]![2]!, d.t[1]], o + 4);
         idata.set([d.R[2]![0]!, d.R[2]![1]!, d.R[2]![2]!, d.t[2]], o + 8);
         const thumb = Math.min(d.p.w, d.p.h) < 90;
-        idata.set([d.p.w, d.p.h, thumb ? Math.min(rad, 4) : rad, d.idx], o + 12);
+        idata.set([d.p.w, d.p.h, thumb ? Math.min(rad, 4) : rad, photos.couches[d.idx]!], o + 12);
         // Recadrage « cover » de la photo dans le quad.
         const asp = items[d.idx]!.aspect;
         const box_ = d.p.w / Math.max(1, d.p.h);
@@ -1322,7 +1327,7 @@ export function mount(root: HTMLElement) {
       }
       if (count) {
         pass.setPipeline(pipe);
-        pass.setBindGroup(0, bind);
+        pass.setBindGroup(0, bind());
         // Les ombres d'abord (instances 0..n), puis les images (n..2n).
         pass.draw(4, count * 2);
       }
@@ -1339,6 +1344,7 @@ export function mount(root: HTMLElement) {
 
   return () => {
     stopped = true;
+    tenues?.rendre();
     sleep?.stop();
     io.disconnect();
     unwire();

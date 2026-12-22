@@ -10,7 +10,7 @@
  * de l'exemple « Liquid Layout » de vgpu.
  */
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
-import { loadPhotoArray } from "../../gpu/photos.ts";
+import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { motionScale } from "../../motion-scale.ts";
 import { painted } from "../../presse/sweep.ts";
@@ -412,12 +412,14 @@ export function mount(root: HTMLElement) {
   const io = new IntersectionObserver(([e]) => (onScreen = !!e?.isIntersecting), { rootMargin: "200px" });
   io.observe(root);
   let stopped = false;
+  let tenues: PhotosTenues | null = null;
   let unwire = () => {};
   // Zéro coût au repos (src/gpu/sommeil.ts) : la boucle s'endort quand l'image ne change plus, ou hors de l'écran.
   let sleep: Sommeil | null = null;
 
   const fallback = (e: unknown) => {
     console.warn("[liquide]", e);
+    tenues?.rendre();
     if (status) status.textContent = "Sans WebGPU : la grille fonctionne, sans le verre.";
     let last = performance.now();
     const tick = (t: number) => {
@@ -441,7 +443,10 @@ export function mount(root: HTMLElement) {
 
     // Les photos, une couche de texture chacune, avec leur chaîne de mipmaps
     // (préparée à la construction quand elle existe : src/gpu/photos.ts).
-    const { tex, width: TW, mips: MIPS } = await loadPhotoArray(device, cards.map((c) => c.img));
+    const photos = await tenirPhotos(device, cards.map((c) => c.img));
+    if (stopped) return photos.rendre();
+    tenues = photos;
+    const { width: TW, mips: MIPS } = photos;
 
     const mod = device.createShaderModule({ code: LIQUID });
     const errs = (await mod.getCompilationInfo()).messages.filter((m) => m.type === "error");
@@ -455,14 +460,15 @@ export function mount(root: HTMLElement) {
     const FLOATS = 12 + MAX_CARDS * 16;
     const ubuf = device.createBuffer({ size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const data = new Float32Array(FLOATS);
-    const bind = device.createBindGroup({
+    const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" });
+    const bind = photos.lier((vue) => device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: ubuf } },
-        { binding: 1, resource: device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" }) },
-        { binding: 2, resource: tex.createView({ dimension: "2d-array" }) },
+        { binding: 1, resource: sampler },
+        { binding: 2, resource: vue },
       ],
-    });
+    }));
 
     root.classList.add("is-gl");
     if (status) status.textContent = "WebGPU natif";
@@ -523,7 +529,7 @@ export function mount(root: HTMLElement) {
         // Coordonnées du canvas (intégré, il ne commence pas en haut à gauche de la fenêtre).
         const o = 12 + n * 16;
         data.set([(s.cx - box.left) * dpr, (s.cy - box.top) * dpr, s.hw * dpr, s.hh * dpr], o);
-        data.set([s.corner * dpr, s.k * dpr, s.layer, 1], o + 4);
+        data.set([s.corner * dpr, s.k * dpr, photos.couches[s.layer]!, 1], o + 4);
         data.set(s.m, o + 8);
         // Niveau de détail : rapport entre la texture et la carte à l'écran.
         const lod = Math.max(0, Math.min(MIPS - 1, Math.log2(TW / Math.max(1, s.hw * 2 * dpr))));
@@ -543,7 +549,7 @@ export function mount(root: HTMLElement) {
       const clear = full ? [0.937, 0.933, 0.91, 1] : [0, 0, 0, 0];
       const pass = enc.beginRenderPass({ colorAttachments: [{ view: texOut.createView(), loadOp: "clear", storeOp: "store", clearValue: clear }] });
       pass.setPipeline(pipe);
-      pass.setBindGroup(0, bind);
+      pass.setBindGroup(0, bind());
       pass.draw(3);
       pass.end();
       if (full) rec.copy(enc, texOut);
@@ -558,6 +564,7 @@ export function mount(root: HTMLElement) {
 
   return () => {
     stopped = true;
+    tenues?.rendre();
     sleep?.stop();
     io.disconnect();
     reflow.disconnect();

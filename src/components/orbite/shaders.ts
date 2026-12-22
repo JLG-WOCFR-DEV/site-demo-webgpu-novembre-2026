@@ -58,7 +58,7 @@ struct U {
   colA: vec4f,
   colB: vec4f,
   colC: vec4f,
-  colors: array<vec4f, ${MAX_CARDS}>,
+  colors: array<vec4f, ${MAX_CARDS}>, // par application : couleur, couche de sa photo
   cards: array<vec4f, ${MAX_SLOTS}>, // par emplacement : demi-largeur, demi-hauteur, proportion de l'image, mise en avant
 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -351,7 +351,7 @@ fn rbox(p: vec2f, b: vec2f, r: f32) -> f32 {
   let box = card.x / card.y;
   if (card.z > box) { uv.x = 0.5 + (uv.x - 0.5) * box / card.z; } else { uv.y = 0.5 + (uv.y - 0.5) * card.z / box; }
   // Le flou de l'image : le niveau de mipmap monte avec le cercle de confusion.
-  var col = textureSampleBias(photos, samp, uv, app, log2(max(1.0, i.blur.x * 1.3))).rgb;
+  var col = textureSampleBias(photos, samp, uv, i32(u.colors[app].w), log2(max(1.0, i.blur.x * 1.3))).rgb;
   // La carte choisie s'allume ; les autres restent dans la pénombre du disque.
   col *= (0.55 + 0.45 * card.w) * u.look2.w;
   if (back) { col *= select(0.28, 0.7, u.arr.y > 0.5 && u.arr.y < 1.5); }
