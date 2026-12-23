@@ -35,7 +35,7 @@ les contrats Rattle sont vérifiés à la compilation et à l'exécution, pas d�
 
 | Ordre | Lot | Travail | Terminé quand |
 |---|---|---|---|
-| 1 | 29 · Appareils réels | Boutique et deux sites du Créateur sur un téléphone Android, un iPhone, un lecteur d'écran, le Mac mini et la machine Linux ; [liste de gestes prête](./ESSAI-APPAREILS.md), aucun relevé encore | Chaque parcours est noté avec appareil, version et défaut ; aucun geste bloquant |
+| 1 | 29 · Appareils réels | Boutique et deux sites du Créateur sur un téléphone Android, un iPhone, un lecteur d'écran, le Mac mini et la machine Linux ; pages espace et cimaise sur les deux téléphones ; [liste de gestes prête](./ESSAI-APPAREILS.md), aucun relevé encore | Chaque parcours est noté avec appareil, version et défaut ; aucun geste bloquant |
 | 2 | 30 · Démarrage léger | Un atlas par graisse de titre au lieu d'un seul de 534 ko ; photos demandées à la taille affichée dans les exports du Créateur (`srcset`) | **Fait**, voir [les mesures](#lot-30) ; contrôlé par `essai:demarrage` |
 | 3 | 31 · Six scènes | Une scène propre à Forma, Chromatic, Abysses et Mémoire, avec son repli | **Fait**, voir [les scènes](#lot-31) ; contrôlé par `essai:selection` et `essai:demarrage` |
 | 4 | 32 · Masque partagé | Lui donner deux usages réels ou le retirer | **Fait** : retiré, remplacé par [le partage des photos](#lot-32) ; contrôlé par `essai:photos` |

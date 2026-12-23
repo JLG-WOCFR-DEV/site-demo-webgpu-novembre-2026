@@ -1,7 +1,8 @@
 # Essai sur appareils réels (lot 29)
 
-Une boutique et deux sites du Créateur, à parcourir sur cinq appareils. Compter la boutique, Orbital et Abysses sur
-chaque téléphone ; le lecteur d'écran et les deux autres machines ont leur propre liste, plus courte.
+Une boutique, deux sites du Créateur et deux pages de galerie, à parcourir sur cinq appareils. Compter la boutique,
+Orbital, Abysses, l'espace et la cimaise sur chaque téléphone ; le lecteur d'écran et les deux autres machines ont leur
+propre liste, plus courte.
 
 Un geste est **bloquant** s'il empêche de lire, de naviguer ou d'arriver à la commande simulée. Le reste est un défaut à
 noter, sans arrêter l'essai.
@@ -32,6 +33,15 @@ Ne jamais utiliser `tailscale funnel` ici : il rend l'adresse publique.
 
 **WebGPU est-il actif ?** Ouvrir une fiche produit et toucher la photo : une loupe ronde apparaît sur la photo agrandie.
 Sans loupe, on essaie le repli ; le noter, puis continuer.
+
+**L'espace et la cimaise** ne font pas partie de cette sélection. Arrêter le serveur (Ctrl+C), puis, dans la même fenêtre :
+
+```powershell
+npm run build
+npx vite preview --port 8080 --strictPort --host 127.0.0.1
+```
+
+Le port ne change pas : le câble ou Tailscale restent réglés. Ouvrir `/espace.html` et `/cimaise.html` à la même adresse.
 
 Les commandes du PC ont été essayées, y compris avec un nom d'hôte en `.ts.net`. Le câble Android et `tailscale serve`
 ne l'ont pas encore été.
@@ -74,12 +84,44 @@ Faire la liste entière sur chacun.
 | A2 | Toucher l'eau, brièvement, à plusieurs endroits | Une onde part du doigt ; les liens restent utilisables |
 | A3 | Rester deux minutes sur la scène | Le téléphone ne devient pas brûlant, le défilement reste fluide |
 
+### Espace, `/espace.html`
+
+Sans WebGPU, la page est une simple liste de peintures, sans le menu « Flâner, Regarder, Années » : le noter et sauter E1 à
+E9.
+
+| Nº | Geste | Attendu |
+|---|---|---|
+| E1 | Flâner : glisser dans tous les sens, puis lancer d'un coup de doigt | Les peintures suivent le doigt, puis ralentissent ; la page ne bouge pas |
+| E2 | Flâner : écarter deux doigts, puis les rapprocher | On avance, puis on recule, sans saut quand on lève un doigt avant l'autre |
+| E3 | Regarder : toucher une peinture | Elle vient devant avec sa description ; un glissé, même court, n'ouvre rien |
+| E4 | Fiche ouverte : glisser la photo vers la gauche, puis vers la droite | La peinture suivante, puis la précédente |
+| E5 | Fermer avec la croix ; rouvrir et fermer en touchant à côté de la photo | La peinture repart à sa place, la scène répond aussitôt |
+| E6 | Fiche ouverte : geste ou bouton Retour du téléphone | Android : la fiche se ferme. iPhone : on revient à la vue ou à la page précédente, sans fiche restée ouverte |
+| E7 | Années : glisser vers le haut, puis vers le bas | Le temps avance, puis recule ; il s'arrête toujours sur une peinture, avec son année |
+| E8 | Années : tirer le repère rouge de la réglette, en bas, d'un bout à l'autre | L'année suit le doigt ; le geste d'accueil de l'iPhone ne se déclenche pas |
+| E9 | Tourner le téléphone dans les trois vues, puis quitter le navigateur une minute et revenir | L'image se replace, nette ; la scène est toujours là |
+
+### Cimaise, `/cimaise.html`
+
+| Nº | Geste | Attendu |
+|---|---|---|
+| C1 | Figures : glisser lentement la photo vers la droite, d'un tiers environ, et lâcher | La photo suit le doigt, puis la suivante prend la place |
+| C2 | Figures : un coup de doigt rapide vers la droite, puis vers la gauche | Une seule photo avance, puis une seule recule |
+| C3 | Figures : tirer un tout petit peu et lâcher | La photo revient en place |
+| C4 | Glisser depuis le bord gauche de l'écran | Noter si le téléphone prend le geste pour un Retour. Ce n'est pas bloquant |
+| C5 | Faire défiler la rangée de vignettes, puis en toucher une au loin | La rangée défile sans changer de photo ; au toucher, une seule photo passe et la description change |
+| C6 | Toucher cinq vignettes très vite | La dernière touchée reste, avec sa description, rien ne se superpose |
+| C7 | Paysages, puis Lumière : glisser vers la droite | Un rideau, puis un effet de profondeur ; sans à-coup |
+| C8 | Modernes : glisser vers le bas, puis vers le haut | La photo suivante, puis la précédente ; la page ne se recharge pas |
+| C9 | Tourner le téléphone dans chaque salle | La photo, les vignettes et toute la description restent accessibles |
+| C10 | Pincer la description, puis la photo | La page s'agrandit sans changer de photo ; agrandie, un doigt la déplace ; on peut revenir à la taille normale |
+
 ### Réglages du téléphone
 
 | Nº | Geste | Attendu |
 |---|---|---|
-| R1 | Activer la réduction des animations, puis refaire B3, B7 et A1 | Mêmes résultats sans grand mouvement ; l'eau est immobile |
-| R2 | Mettre le texte en grand, puis refaire B10 et B12 | Aucun bouton coupé ou inaccessible |
+| R1 | Activer la réduction des animations, puis refaire B3, B7, A1, E3, E7 et C2 | Mêmes résultats sans grand mouvement ; l'eau est immobile, les peintures changent en fondu |
+| R2 | Mettre le texte en grand, puis refaire B10, B12, E3 et C5 | Aucun bouton coupé ou inaccessible, aucune description tronquée |
 
 ## 3. Lecteur d'écran
 
@@ -109,13 +151,17 @@ Le but est de voir Metal et Vulkan, pas de refaire tout le parcours.
 
 Sur le Mac, faire M1 à M5 dans Chrome puis dans Safari. Sur Linux, relever d'abord la ligne « WebGPU » de `chrome://gpu`.
 
-## 5. Défaut trouvé en préparant la liste
+## 5. Défauts trouvés en préparant la liste
 
 | Geste | Constat | État |
 |---|---|---|
 | B9 | Au doigt, la loupe s'arrêtait aussitôt : le navigateur reprenait le geste pour faire défiler | Corrigé ; `npm run essai:gestes` le vérifie au doigt simulé, téléphone droit et couché. À confirmer sur un vrai téléphone |
+| C10 | Pincer la photo ne l'agrandissait pas et changeait parfois de photo | Corrigé ; `npm run essai:cimaise` le vérifie au doigt simulé. À confirmer sur un vrai téléphone, surtout dans Safari |
+| C9 | Paysages, téléphone couché (844 × 390) : le haut du titre « L'Incendie du Parlement » était coupé, et on ne pouvait pas y remonter | Corrigé dans les quatre salles ; vérifié par `npm run essai:cimaise` |
+| E4 | Espace, fiche ouverte : pincer la photo ne l'agrandit pas et passe à une autre peinture | À corriger |
 
-Les gestes B3, O1 et O2 ont réussi au doigt simulé, ce qui ne remplace pas un vrai téléphone.
+Ont réussi au doigt simulé : B3, O1, O2, E7, écarter les doigts (E2), ouvrir une fiche (E3), la glisser vers la gauche (E4)
+et les glissés de C1, C7 et C8. Cela ne remplace pas un vrai téléphone.
 
 ## 6. Relevé
 

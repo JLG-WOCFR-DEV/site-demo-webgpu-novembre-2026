@@ -811,7 +811,7 @@ var j = [
 			"data-cimaise-molette",
 			"data-cimaise-grand"
 		],
-		charger: () => import("./cimaise-PPHaO8Su.js"),
+		charger: () => import("./cimaise-B3U_BpRR.js"),
 		armer: (e, t) => e.initCimaise(t),
 		rendu: "DOM",
 		gpu: "aucun",

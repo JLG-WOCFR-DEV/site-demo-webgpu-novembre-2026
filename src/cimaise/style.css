@@ -51,11 +51,11 @@ html:not(.en-salle) figure img { width: 100%; height: auto; }
 
 /* Paysages : la peinture remplit le cadre, la nuit autour. */
 #paysages h3 { margin-bottom: 14px; font-size: clamp(30px, 2.8vw, 44px); line-height: 1.02; }
-#paysages .cimaise-legende { justify-content: flex-end; }
+#paysages .cimaise-legende { justify-content: safe flex-end; }
 
 /* Lumière : une peinture accrochée, de l'air autour. */
 #lumiere h3 { margin-bottom: 14px; font-size: clamp(32px, 3vw, 48px); line-height: 1.02; }
-#lumiere .cimaise-legende { justify-content: center; padding-left: clamp(16px, 4vw, 64px); }
+#lumiere .cimaise-legende { justify-content: safe center; padding-left: clamp(16px, 4vw, 64px); }
 
 /* Modernes : un cartel rouge sous la peinture. */
 #modernes { --cimaise-panneau: #b3261a; --cimaise-encre: #fff; }

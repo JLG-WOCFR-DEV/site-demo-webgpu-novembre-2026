@@ -380,7 +380,9 @@ export function armerCimaise(racine: HTMLElement): ControleCimaise | null {
   /** De pixels en places : tirer vers où vont les photos avance. */
   const places = (dx: number, dy: number) => (signe() * (vertical() ? dy : dx)) / ((vertical() ? scene.clientHeight : scene.clientWidth) || 1);
   scene.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || n < 2 || prise || (e.pointerType === "touch" && scene.style.touchAction === "auto")) return;
+    // Un second doigt : c'est un pincement, la photo revient et la page s'agrandit.
+    if (prise && !e.isPrimary) lacher(e);
+    if (e.button !== 0 || n < 2 || prise || !e.isPrimary || (e.pointerType === "touch" && scene.style.touchAction === "auto")) return;
     prise = { id: e.pointerId, x: e.clientX, y: e.clientY, p: p.x };
     scene.setPointerCapture(e.pointerId);
     vitesse.reset();
@@ -397,19 +399,22 @@ export function armerCimaise(racine: HTMLElement): ControleCimaise | null {
     dessiner();
   }, { signal });
   const lacher = (e: PointerEvent) => {
-    if (e.pointerId !== prise?.id) return;
+    const annule = e.type !== "pointerup";
     prise = null;
-    const v = e.type === "pointercancel" ? 0 : places(...vitesse.get(e.timeStamp));
+    const v = annule ? 0 : places(...vitesse.get(e.timeStamp));
     // Un tiers du chemin suffit, élan compris.
     const elan = projette(p.x, v, DECELERATION.rapide) - tapis.but;
     const vise = tapis.but + (Math.abs(elan) > 0.3 ? Math.sign(elan) : 0);
-    if (e.type !== "pointercancel" && tapis.places.has(vise)) tapis.but = vise;
+    if (!annule && tapis.places.has(vise)) tapis.but = vise;
     choisir(tapis.photo, true);
     p.regle({ reponse: Math.min(r.duree, 0.6), rebond: 0 }).lacher(v, tapis.but);
     lancer();
   };
-  scene.addEventListener("pointerup", lacher, { signal });
-  scene.addEventListener("pointercancel", lacher, { signal });
+  for (const type of ["pointerup", "pointercancel"] as const) {
+    scene.addEventListener(type, (e) => {
+      if (e.pointerId === prise?.id) lacher(e);
+    }, { signal });
+  }
 
   let cumul = 0, attente = 0;
   racine.addEventListener("wheel", (e) => {
@@ -428,6 +433,13 @@ export function armerCimaise(racine: HTMLElement): ControleCimaise | null {
 
   /* ───── Mise en place ───── */
 
+  /** Au doigt, une page qui défile garde son geste. Pincer agrandit toujours ; page agrandie, le doigt la déplace. */
+  const toucher = () => {
+    const agrandie = (visualViewport?.scale ?? 1) > 1.01;
+    scene.style.touchAction = agrandie || (vertical() && !capture()) ? "auto" : capture() ? "pinch-zoom" : "pan-y pinch-zoom";
+  };
+  visualViewport?.addEventListener("resize", toucher, { signal });
+
   const regler = () => {
     r = lireReglages(racine.dataset);
     const t = trame(r.menu, r.texte, etroit);
@@ -443,8 +455,7 @@ export function armerCimaise(racine: HTMLElement): ControleCimaise | null {
     racine.classList.toggle("cimaise-couche", couche);
     racine.classList.toggle("cimaise-couvre", r.cadre === "couvrir");
     menu.setAttribute("aria-orientation", couche ? "horizontal" : "vertical");
-    // Au doigt, une page qui défile garde son geste.
-    scene.style.touchAction = capture() ? "none" : vertical() ? "auto" : "pan-y";
+    toucher();
     dessiner();
     if (courante >= 0) centrer(false);
   };

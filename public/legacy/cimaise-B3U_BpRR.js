@@ -134,7 +134,7 @@ function y(i) {
 		let i = document.createElement("button");
 		i.type = "button", i.setAttribute("aria-label", t?.querySelector("h2, h3, h4, strong")?.textContent?.trim() || e.alt || `Photo ${r + 1}`);
 		let a = new Image();
-		return a.alt = "", a.loading = "lazy", a.decoding = "async", a.draggable = !1, n && (a.src = n), i.append(a), i.addEventListener("click", (e) => G(r, e.detail > 0), { signal: u }), i;
+		return a.alt = "", a.loading = "lazy", a.decoding = "async", a.draggable = !1, n && (a.src = n), i.append(a), i.addEventListener("click", (e) => W(r, e.detail > 0), { signal: u }), i;
 	});
 	j.append(...M);
 	for (let e of s) e.img.classList.add("cimaise-photo"), e.legende?.classList.add("cimaise-legende");
@@ -153,41 +153,41 @@ function y(i) {
 	}
 	let R = (e) => {
 		let t = x.pas(l((e - T) / 1e3, 0, .05));
-		T = e, L(), w = t ? requestAnimationFrame(R) : 0, !t && x.repos && B();
-	}, z = () => {
+		T = e, L(), w = t ? requestAnimationFrame(R) : 0, !t && x.repos && z();
+	}, te = () => {
 		w ||= (T = performance.now(), requestAnimationFrame(R));
 	};
-	function B() {
+	function z() {
 		S = b.but, b.ranger(), L();
 		for (let e of [
 			0,
 			1,
 			-1
-		]) H((C + e + v) % v);
+		]) V((C + e + v) % v);
 	}
-	let V = /* @__PURE__ */ new Set();
-	function H(e) {
+	let B = /* @__PURE__ */ new Set();
+	function V(e) {
 		let { img: t } = s[e], n = t.dataset.cimaiseGrand;
-		if (!D || !n || V.has(e)) return;
-		V.add(e);
+		if (!D || !n || B.has(e)) return;
+		B.add(e);
 		let r = new Image();
 		r.src = n, r.decode().then(() => {
 			u.aborted || (t.src = n);
-		}, () => V.delete(e));
+		}, () => B.delete(e));
 	}
-	function U(e, t) {
+	function H(e, t) {
 		if (e === C) return;
 		let n = C < 0;
 		C = e, i.classList.toggle("cimaise-net", !t), s.forEach((t, n) => {
 			t.el.inert = n !== e, t.legende?.classList.toggle("cimaise-la", n === e);
 		}), M.forEach((t, n) => {
 			t.tabIndex = n === e ? 0 : -1, n === e ? t.setAttribute("aria-current", "true") : t.removeAttribute("aria-current");
-		}), W(t), H(e), n || i.dispatchEvent(new CustomEvent("cimaise:change", {
+		}), U(t), V(e), n || i.dispatchEvent(new CustomEvent("cimaise:change", {
 			bubbles: !0,
 			detail: { index: e }
 		}));
 	}
-	function W(e) {
+	function U(e) {
 		let t = M[C];
 		j.scrollTo({
 			top: t.offsetTop - j.offsetTop - (j.clientHeight - t.offsetHeight) / 2,
@@ -195,15 +195,15 @@ function y(i) {
 			behavior: e && !d.matches ? "smooth" : "auto"
 		});
 	}
-	function G(e, t = !1, n = e > C ? 1 : -1) {
+	function W(e, t = !1, n = e > C ? 1 : -1) {
 		if (!s[e] || e === C) return;
 		let r = b.vers(e, n, x.x);
-		U(e, t), t ? (x.regle({
+		H(e, t), t ? (x.regle({
 			reponse: d.matches ? .22 : y.duree,
 			rebond: 0
-		}).vers(r), z()) : (cancelAnimationFrame(w), w = 0, x.pose(r), B());
+		}).vers(r), te()) : (cancelAnimationFrame(w), w = 0, x.pose(r), z());
 	}
-	let K = (e, t = !1) => G((C + e + v) % v, t, e);
+	let G = (e, t = !1) => W((C + e + v) % v, t, e);
 	j.addEventListener("keydown", (e) => {
 		let t = y.rangs, n = {
 			ArrowRight: C + 1,
@@ -213,41 +213,48 @@ function y(i) {
 			Home: 0,
 			End: v - 1
 		}[e.key];
-		n === void 0 || e.ctrlKey || e.metaKey || e.altKey || (e.preventDefault(), G(l(n, 0, v - 1)), M[C].focus({ preventScroll: !0 }));
+		n === void 0 || e.ctrlKey || e.metaKey || e.altKey || (e.preventDefault(), W(l(n, 0, v - 1)), M[C].focus({ preventScroll: !0 }));
 	}, { signal: u });
-	let q = new e(), J = null, Y = (e, t) => P() * (N() ? t : e) / ((N() ? k.clientHeight : k.clientWidth) || 1);
+	let K = new e(), q = null, J = (e, t) => P() * (N() ? t : e) / ((N() ? k.clientHeight : k.clientWidth) || 1);
 	k.addEventListener("pointerdown", (e) => {
-		e.button !== 0 || v < 2 || J || e.pointerType === "touch" && k.style.touchAction === "auto" || (J = {
+		q && !e.isPrimary && Y(e), e.button !== 0 || v < 2 || q || !e.isPrimary || e.pointerType === "touch" && k.style.touchAction === "auto" || (q = {
 			id: e.pointerId,
 			x: e.clientX,
 			y: e.clientY,
 			p: x.x
-		}, k.setPointerCapture(e.pointerId), q.reset(), q.addEvent(e), b.voisines((C - 1 + v) % v, (C + 1) % v, x.x), x.tiens(x.x, 0));
+		}, k.setPointerCapture(e.pointerId), K.reset(), K.addEvent(e), b.voisines((C - 1 + v) % v, (C + 1) % v, x.x), x.tiens(x.x, 0));
 	}, { signal: u }), k.addEventListener("pointermove", (e) => {
-		if (e.pointerId !== J?.id) return;
-		q.addEvent(e);
-		let t = J.p + Y(e.clientX - J.x, e.clientY - J.y);
+		if (e.pointerId !== q?.id) return;
+		K.addEvent(e);
+		let t = q.p + J(e.clientX - q.x, e.clientY - q.y);
 		x.tiens(l(t, b.places.has(b.but - 1) ? b.but - 1 : b.but - .08, b.places.has(b.but + 1) ? b.but + 1 : b.but + .08)), L();
 	}, { signal: u });
-	let X = (e) => {
-		if (e.pointerId !== J?.id) return;
-		J = null;
-		let n = e.type === "pointercancel" ? 0 : Y(...q.get(e.timeStamp)), i = t(x.x, n, r.rapide) - b.but, a = b.but + (Math.abs(i) > .3 ? Math.sign(i) : 0);
-		e.type !== "pointercancel" && b.places.has(a) && (b.but = a), U(b.photo, !0), x.regle({
+	let Y = (e) => {
+		let n = e.type !== "pointerup";
+		q = null;
+		let i = n ? 0 : J(...K.get(e.timeStamp)), a = t(x.x, i, r.rapide) - b.but, o = b.but + (Math.abs(a) > .3 ? Math.sign(a) : 0);
+		!n && b.places.has(o) && (b.but = o), H(b.photo, !0), x.regle({
 			reponse: Math.min(y.duree, .6),
 			rebond: 0
-		}).lacher(n, b.but), z();
+		}).lacher(i, b.but), te();
 	};
-	k.addEventListener("pointerup", X, { signal: u }), k.addEventListener("pointercancel", X, { signal: u });
-	let Z = 0, Q = 0;
+	for (let e of ["pointerup", "pointercancel"]) k.addEventListener(e, (e) => {
+		e.pointerId === q?.id && Y(e);
+	}, { signal: u });
+	let X = 0, Z = 0;
 	i.addEventListener("wheel", (e) => {
-		if (e.ctrlKey || !F() || J) return;
+		if (e.ctrlKey || !F() || q) return;
 		let t = e.target.closest(".cimaise-menu, .cimaise-legende");
-		t && (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1) || (e.preventDefault(), e.timeStamp < Q || (Z += (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 33 : 1), Math.abs(Z) < 50 || (K(Z > 0 ? 1 : -1, !0), Z = 0, Q = e.timeStamp + 220)));
+		t && (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1) || (e.preventDefault(), e.timeStamp < Z || (X += (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 33 : 1), Math.abs(X) < 50 || (G(X > 0 ? 1 : -1, !0), X = 0, Z = e.timeStamp + 220)));
 	}, {
 		passive: !1,
 		signal: u
 	});
+	let Q = () => {
+		let e = (visualViewport?.scale ?? 1) > 1.01;
+		k.style.touchAction = e || N() && !F() ? "auto" : F() ? "pinch-zoom" : "pan-y pinch-zoom";
+	};
+	visualViewport?.addEventListener("resize", Q, { signal: u });
 	let $ = () => {
 		y = f(i.dataset);
 		let e = p(y.menu, y.texte, E), { style: t } = i;
@@ -261,23 +268,23 @@ function y(i) {
 			["attente", `${Math.round(y.duree * 380)}ms`]
 		]) t.setProperty(`--cimaise-${e}`, String(r));
 		let r = E || y.menu === "haut" || y.menu === "bas";
-		i.classList.toggle("cimaise-couche", r), i.classList.toggle("cimaise-couvre", y.cadre === "couvrir"), j.setAttribute("aria-orientation", r ? "horizontal" : "vertical"), k.style.touchAction = F() ? "none" : N() ? "auto" : "pan-y", L(), C >= 0 && W(!1);
-	}, te = new ResizeObserver(() => {
+		i.classList.toggle("cimaise-couche", r), i.classList.toggle("cimaise-couvre", y.cadre === "couvrir"), j.setAttribute("aria-orientation", r ? "horizontal" : "vertical"), Q(), L(), C >= 0 && U(!1);
+	}, ne = new ResizeObserver(() => {
 		i.clientWidth && (E = i.clientWidth < 760, $());
-	}), ne = new IntersectionObserver(([e]) => {
-		e?.isIntersecting && !D && (D = !0, w || B());
+	}), re = new IntersectionObserver(([e]) => {
+		e?.isIntersecting && !D && (D = !0, w || z());
 	});
-	i.prepend(j, k, A), i.classList.add("cimaise-prete"), $(), U(0, !1), te.observe(i), ne.observe(i);
-	let re = {
-		aller: (e, t) => G(e, t),
-		avancer: K,
+	i.prepend(j, k, A), i.classList.add("cimaise-prete"), $(), H(0, !1), ne.observe(i), re.observe(i);
+	let ie = {
+		aller: (e, t) => W(e, t),
+		avancer: G,
 		regler: $,
 		etat: () => ({
 			photo: C,
-			pose: !w && !J
+			pose: !w && !q
 		}),
 		detruire() {
-			c.abort(), cancelAnimationFrame(w), te.disconnect(), ne.disconnect();
+			c.abort(), cancelAnimationFrame(w), ne.disconnect(), re.disconnect();
 			for (let e of [
 				j,
 				k,
@@ -287,7 +294,7 @@ function y(i) {
 			i.classList.remove("cimaise-prete", "cimaise-couche", "cimaise-couvre", "cimaise-net"), i.removeAttribute("style"), _.delete(i);
 		}
 	};
-	return _.set(i, re), re;
+	return _.set(i, ie), ie;
 }
 function b(e = document) {
 	let t = /* @__PURE__ */ new Map();

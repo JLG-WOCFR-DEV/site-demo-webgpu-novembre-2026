@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Presse — la cimaise (cimaise.html) dans Chrome : vignettes, main, molette, clavier, doigt, mouvement réduit, et chaque
- * réglage appliqué en direct.
+ * Presse — la cimaise (cimaise.html) dans Chrome : vignettes, main, molette, clavier, doigt, pincement, mouvement réduit, et
+ * chaque réglage appliqué en direct.
  *
  *   npm run build && npm run essai:cimaise [-- --dossier dist]
  */
@@ -140,6 +140,42 @@ const essais = {
     await doigt("touchEnd");
     await pose(p, s, 4); // un coup de doigt vers la droite avance
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
+  },
+  async "pincer agrandit la page, sans changer de photo"(nom) {
+    for (const s of ["figures", "modernes"]) {
+      const p = await ouvrir(nom, s, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+      const cdp = await p.context().newCDPSession(p);
+      const [x, y] = await milieu(p, s);
+      const doigts = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) });
+      const echelle = () => p.evaluate(() => visualViewport.scale);
+      // Le premier doigt se pose et bouge un peu avant le second.
+      await doigts("touchStart", [[x - 30, y - 30]]);
+      await doigts("touchMove", [[x - 34, y - 34]]);
+      await doigts("touchStart", [[x - 34, y - 34], [x + 30, y + 30]]);
+      for (let k = 1; k <= 10; k++) await doigts("touchMove", [[x - 34 - k * 5, y - 34 - k * 5], [x + 30 + k * 5, y + 30 + k * 5]]);
+      await doigts("touchEnd", []);
+      assert.ok((await echelle()) > 1.5, `${s} : la page s'agrandit (${await echelle()})`);
+      assert.equal(await pose(p, s), 0, "pincer garde la photo");
+      // Page agrandie : un doigt la déplace, il ne tourne pas les photos.
+      const lieu = () => p.evaluate(() => [visualViewport.offsetLeft, visualViewport.offsetTop]);
+      const avant = await lieu();
+      await doigts("touchStart", [[250, 400]]);
+      for (let k = 1; k <= 10; k++) await doigts("touchMove", [[250 - k * 12, 400 - k * 12]]);
+      await doigts("touchEnd", []);
+      assert.equal(await pose(p, s), 0, "agrandie, le doigt ne tourne pas les photos");
+      assert.notDeepEqual(await lieu(), avant, "agrandie, le doigt déplace la page");
+    }
+  },
+  async "téléphone couché : toute la légende s'atteint"(nom) {
+    for (const s of ["figures", "paysages", "lumiere", "modernes"]) {
+      const p = await ouvrir(nom, s, { viewport: { width: 844, height: 360 }, hasTouch: true, isMobile: true });
+      const cachees = await p.evaluate((s) => [...document.querySelectorAll(`#${s} .cimaise-legende`)].flatMap((l) => {
+        l.scrollTop = 0;
+        const haut = l.getBoundingClientRect().top;
+        return [...l.children].some((e) => e.getBoundingClientRect().top < haut) ? [l.querySelector("h3").textContent] : [];
+      }), s);
+      assert.deepEqual(cachees, [], `${s} : rien au-dessus du début`);
+    }
   },
   async "mouvement réduit : un fondu, sans glisser ni flou"(nom) {
     const s = "figures", p = await ouvrir(nom, s, { reducedMotion: "reduce" });
