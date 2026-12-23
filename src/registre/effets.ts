@@ -438,6 +438,27 @@ export const EFFETS: readonly Manifeste<any>[] = [
     exemple: "espace.html",
     parametres: () => import("./parametres/espace.ts"),
   }),
+  effet({
+    id: "cimaise",
+    usages: ["collection", "navigation"],
+    nom: "Cimaise",
+    categorie: "image",
+    selecteur: "[data-cimaise]",
+    attributs: [
+      "data-cimaise", "data-cimaise-sens", "data-cimaise-duree", "data-cimaise-flou", "data-cimaise-menu", "data-cimaise-vignette",
+      "data-cimaise-rangs", "data-cimaise-texte", "data-cimaise-largeur", "data-cimaise-cadre", "data-cimaise-marge",
+      "data-cimaise-molette", "data-cimaise-grand",
+    ],
+    charger: () => import("../presse/cimaise.ts"),
+    armer: (m, racine) => m.initCimaise(racine),
+    rendu: "DOM",
+    gpu: "aucun",
+    statut: "essai",
+    module: "src/presse/cimaise.ts",
+    resume: "Une galerie d'exposition : vignettes d'un côté, photo qui passe d'un bord à l'autre, description de l'autre.",
+    exemple: "cimaise.html",
+    parametres: () => import("./parametres/cimaise.ts"),
+  }),
   // Une matière animée (Paper Shaders, WebGL2) sur un logo ; le rendu se charge à la demande.
   effet({
     id: "logo",

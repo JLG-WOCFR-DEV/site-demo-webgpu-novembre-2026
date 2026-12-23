@@ -1,6 +1,6 @@
 # Audit du mouvement — lint statique des pages du dépôt
 
-Généré par `npm run mouvement:audit` (tools/mouvement-audit.mjs) — **lecture seule** : rien n'est corrigé ici. Règles : tools/valider/mouvement-statique.ts (d'après les skills d'Emil Kowalski, docs/REFERENCES-MOUVEMENT.md ; des défauts d'auteur, pas des normes). Pages lues : 50 (vite.config.ts) ; chaque constat est compté une fois, avec les pages qui le chargent. Les mêmes avertissements sortent de `npm run valider` (règle « mouvement », sources propres de chaque page seulement).
+Généré par `npm run mouvement:audit` (tools/mouvement-audit.mjs) — **lecture seule** : rien n'est corrigé ici. Règles : tools/valider/mouvement-statique.ts (d'après les skills d'Emil Kowalski, docs/REFERENCES-MOUVEMENT.md ; des défauts d'auteur, pas des normes). Pages lues : 51 (vite.config.ts) ; chaque constat est compté une fois, avec les pages qui le chargent. Les mêmes avertissements sortent de `npm run valider` (règle « mouvement », sources propres de chaque page seulement).
 
 **218 constats** dans 37 fichiers, sur 35 pages.
 

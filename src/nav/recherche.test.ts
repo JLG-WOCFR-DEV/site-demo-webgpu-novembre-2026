@@ -47,7 +47,7 @@ test("recherche : sur la taxonomie — pages, effets, mots-clés", () => {
   assert.equal(premier("data-goo"), "effet:goo");
   assert.equal(premier("dechirure"), "effet:dechirure");
   const collection = chercher("parcourir une collection", e, (x) => ({ titre: x.nom, mots: x.mots, texte: x.texte }));
-  assert.deepEqual(collection.map((r) => r.item.effet).sort(), ["couloir", "espace", "folio", "lightbox", "rail", "recit", "ruban"]);
+  assert.deepEqual(collection.map((r) => r.item.effet).sort(), ["cimaise", "couloir", "espace", "folio", "lightbox", "rail", "recit", "ruban"]);
 });
 
 test("recherche : découpage pour le surlignage", () => {

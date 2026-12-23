@@ -17,7 +17,7 @@ test("filtres : catégorie, rendu (WebGPU réunit DOM + WebGPU), statut, Studio,
   assert.ok(!ids({ rendu: "DOM" }).includes("typo"));
   assert.ok(!ids({ studio: true }).includes("lightbox"));
   assert.ok(!ids({ studio: true }).includes("systeme"));
-  assert.deepEqual(ids({ usage: "collection" }), ["lightbox", "ruban", "couloir", "recit", "espace", "folio", "rail"]);
+  assert.deepEqual(ids({ usage: "collection" }), ["lightbox", "ruban", "couloir", "recit", "espace", "cimaise", "folio", "rail"]);
   assert.deepEqual(ids({ usage: "titre" }), ids({ q: USAGES.titre }));
   assert.deepEqual(ids({ q: "appliquer une matiere" }), ["metal", "texture", "logo", "verre"]);
   assert.deepEqual(ids({ rendu: "WebGL2" }), ["logo", "verre"]);

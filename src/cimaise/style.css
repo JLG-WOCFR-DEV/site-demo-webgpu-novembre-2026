@@ -1,0 +1,78 @@
+:root {
+  --f-titre: "Bodoni Moda Variable", "Bodoni Moda", Didot, Georgia, serif;
+  --f-texte: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mur: #fff;
+  --encre: #131313;
+  --tete: 56px;
+  color-scheme: light;
+}
+[data-salle="paysages"] { --mur: #10181b; --encre: #e4ebea; }
+[data-salle="lumiere"] { --mur: #d5e0e8; --encre: #16222b; }
+[data-salle="modernes"] { --mur: #fff; --encre: #131313; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mur); color: var(--encre); font: 400 16px/1.5 var(--f-texte); }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font: 600 30px/1 var(--f-titre); }
+h2 { padding: 56px 0 24px; font: 600 34px/1 var(--f-titre); }
+h3 { font: 500 24px/1.1 var(--f-titre); text-wrap: balance; }
+.date { font-variant-numeric: tabular-nums; }
+.texte { text-wrap: pretty; }
+
+/* Sans JavaScript : les quatre salles l'une après l'autre. */
+html:not(.en-salle) main { padding: 64px clamp(16px, 4vw, 56px); }
+html:not(.en-salle) .salles { display: none; }
+.salle > ul { margin: 0; padding: 0; list-style: none; }
+html:not(.en-salle) .salle > ul { columns: 260px; column-gap: 40px; }
+html:not(.en-salle) .salle li { break-inside: avoid; padding-bottom: 40px; }
+html:not(.en-salle) figure { margin: 0; }
+html:not(.en-salle) figure img { width: 100%; height: auto; }
+
+/* Une salle à la fois, sur tout l'écran, sous une barre. */
+.en-salle body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+.en-salle main { display: grid; grid-template-rows: var(--tete) minmax(0, 1fr); height: 100%; }
+.en-salle :is(h1, h2) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.tete { display: flex; align-items: center; justify-content: flex-end; padding: 0 clamp(12px, 2vw, 24px); }
+.salles { display: flex; gap: clamp(12px, 2vw, 28px); }
+.salles a { display: grid; place-items: center; min-height: 44px; font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent; }
+.salles a[aria-current] { border-color: currentColor; }
+.salle[hidden] { display: none; }
+.en-salle .salle { min-height: 0; }
+
+.cimaise-legende { display: flex; flex-direction: column; gap: 4px; }
+.cimaise-legende .texte { margin-top: 14px; max-width: 42ch; }
+.cimaise-legende .technique { margin-top: 10px; font-size: 14px; }
+.cimaise-legende .auteur { font-weight: 600; }
+
+/* Figures : un panneau noir, le titre en grand au pied. */
+#figures { --cimaise-panneau: #000; --cimaise-encre: #ececec; }
+#figures .cimaise-legende h3 { order: 9; margin-top: auto; padding-top: 32px; font-size: clamp(32px, 3.2vw, 52px); line-height: 1; }
+
+/* Paysages : la peinture remplit le cadre, la nuit autour. */
+#paysages h3 { margin-bottom: 14px; font-size: clamp(30px, 2.8vw, 44px); line-height: 1.02; }
+#paysages .cimaise-legende { justify-content: flex-end; }
+
+/* Lumière : une peinture accrochée, de l'air autour. */
+#lumiere h3 { margin-bottom: 14px; font-size: clamp(32px, 3vw, 48px); line-height: 1.02; }
+#lumiere .cimaise-legende { justify-content: center; padding-left: clamp(16px, 4vw, 64px); }
+
+/* Modernes : un cartel rouge sous la peinture. */
+#modernes { --cimaise-panneau: #b3261a; --cimaise-encre: #fff; }
+#modernes .cimaise-legende { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1.4fr); grid-template-rows: auto auto 1fr; gap: 0 clamp(16px, 3vw, 48px); padding-block: 20px; }
+#modernes h3 { grid-row: 1 / 4; font-size: clamp(26px, 2.6vw, 40px); line-height: 1.02; }
+#modernes .cimaise-legende .date { grid-area: 1 / 2; }
+#modernes .cimaise-legende .auteur { grid-area: 2 / 2; }
+#modernes .cimaise-legende .texte { grid-area: 1 / 3 / 3; margin: 0; }
+#modernes .cimaise-legende .technique { grid-area: 3 / 3; margin-top: 4px; }
+
+@media (max-width: 760px) {
+  :root { --tete: 104px; }
+  .tete { align-items: flex-end; justify-content: space-between; }
+  .salles { flex: 1; justify-content: space-between; }
+  #figures .cimaise-legende h3 { order: 0; margin: 0 0 10px; padding: 0; font-size: 28px; }
+  #modernes .cimaise-legende { display: flex; }
+  .cimaise-legende .texte, #modernes .cimaise-legende .texte { margin-top: 8px; }
+  #lumiere .cimaise-legende, #paysages .cimaise-legende { justify-content: flex-start; padding: 16px; }
+  #paysages h3, #lumiere h3 { margin-bottom: 6px; font-size: 28px; }
+}

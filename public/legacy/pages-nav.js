@@ -1,4 +1,4 @@
-import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-DDYSiPDj.js";
+import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-BT2Ga-ot.js";
 import { n as d, t as f } from "./motion-lint-EfEMk6cY.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
 import { r as g } from "./look-BnXlF57J.js";
@@ -1085,7 +1085,7 @@ function bt(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var xt = null, St = () => xt ??= import("./palette-D_AnKTD7.js"), Ct = { base: "./" }, wt = !1;
+var xt = null, St = () => xt ??= import("./palette-Dm0pJRvx.js"), Ct = { base: "./" }, wt = !1;
 function $(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 	St().then((e) => e.basculerPalette(Ct, t));
@@ -1182,7 +1182,7 @@ function At(e = document.documentElement) {
 	}).catch(() => void 0), t === "luxe-verre" || t === "organique") for (let t of e.querySelectorAll("[data-verre-groupe], [data-verre]:not([data-verre-groupe] [data-verre])")) t.hasAttribute("data-verre-moteur") || t.setAttribute("data-verre-moteur", "optique"), t.hasAttribute("data-verre-encre") || t.setAttribute("data-verre-encre", "auto");
 }
 // src/pages-nav.ts
-var jt = r, Mt = "\n/* Base commune (presse check : mise en page à 320 px, texte agrandi, mots longs) — en couche basse : les feuilles\n   des pages gardent la main. Un titre peut couper un mot trop long ; le code en ligne aussi ; un bloc de code ne\n   déborde pas de sa colonne ; un curseur offre une cible de 24 px de haut (WCAG 2.2). */\n@layer presse-base {\n  h1, h2, h3, h4 { overflow-wrap: break-word; }\n  code, kbd, samp, .code-inline { overflow-wrap: break-word; }\n  pre { max-width: 100%; min-width: 0; }\n  input[type=\"range\"] { min-height: 24px; }\n  table { max-width: 100%; }\n}\n.pages-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  left: max(10px, env(safe-area-inset-left));\n  min-height: 36px;\n  padding: 0 14px;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: rgba(22, 17, 13, 0.9);\n  color: #efe6d2;\n  font: 500 15px/1 inherit;\n  backdrop-filter: blur(6px);\n  cursor: pointer;\n}\n/* « Ouvrir dans le Studio » (src/studio/) : un lien dans l'en-tête d'une page d'effet, ou une pastille flottante\n   (.presse-studio-flottant, à côté de « Pages ») sur une page plein écran. */\n.presse-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }\n.presse-studio::before { content: \"\"; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; }\n.presse-studio-flottant { position: fixed; top: max(10px, env(safe-area-inset-top)); left: calc(max(10px, env(safe-area-inset-left)) + 92px); z-index: 50; min-height: 36px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: #f6f1e4; color: #16110d; font: 600 13px/1 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif; text-decoration: none; }\n.presse-studio:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n", Nt = "[data-pages-trigger]";
+var jt = r, Mt = "\n/* Base commune (presse check : mise en page à 320 px, texte agrandi, mots longs) — en couche basse : les feuilles\n   des pages gardent la main. Un titre peut couper un mot trop long ; le code en ligne aussi ; un bloc de code ne\n   déborde pas de sa colonne ; un curseur offre une cible de 24 px de haut (WCAG 2.2). */\n@layer presse-base {\n  h1, h2, h3, h4 { overflow-wrap: break-word; }\n  code, kbd, samp, .code-inline { overflow-wrap: break-word; }\n  pre { max-width: 100%; min-width: 0; }\n  input[type=\"range\"] { min-height: 24px; }\n  table { max-width: 100%; }\n}\n.pages-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  left: max(10px, env(safe-area-inset-left));\n  min-height: 36px;\n  padding: 0 14px;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: rgba(22, 17, 13, 0.9);\n  color: #efe6d2;\n  font: 500 15px/1 inherit;\n  backdrop-filter: blur(6px);\n  cursor: pointer;\n}\n/* « Ouvrir dans le Studio » (src/studio/) : un lien dans l'en-tête d'une page d'effet. Sur une page plein écran\n   (.presse-studio-flottant), c'est le bouton « Studio » du menu qui mène à l'effet : voir mountPagesNav. */\n.presse-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }\n.presse-studio::before { content: \"\"; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; }\n.presse-studio:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n", Nt = "[data-pages-trigger]";
 function Pt(e, t) {
 	let n = e.documentElement.hasAttribute("data-presse-manuel");
 	for (let r of u) !!r.tot !== t || r.manuel && n || (r.parametre && RegExp(`[?&]${r.parametre}=`).test(location.search) || e.querySelector(r.selecteur)) && r.charger().then((t) => r.armer(t, e));
@@ -1197,13 +1197,15 @@ function Ft(t = "./") {
 		let e = document.createElement("div");
 		e.className = "presse-dock", e.dataset.menuOrganique = "dock", e.dataset.goo = "", e.dataset.gooFixe = "", e.dataset.gooFill = "#231e19", e.dataset.gooFusion = "14";
 		let n = document.createElement("a");
-		n.href = t + "experiences.html#studio", n.textContent = "Studio", n.dataset.gooX = "12";
-		let r = document.createElement("button");
-		r.type = "button", r.dataset.gooX = "24", r.textContent = "⌕", r.setAttribute("aria-label", `Rechercher (${Et()})`), r.addEventListener("click", () => void $(r));
+		n.href = t + "experiences.html#studio", n.textContent = "Studio";
+		let r = document.querySelector(".presse-studio-flottant");
+		r && (n.href = r.href, n.title = r.textContent, r.remove()), n.dataset.gooX = "12";
+		let a = document.createElement("button");
+		a.type = "button", a.dataset.gooX = "24", a.textContent = "⌕", a.setAttribute("aria-label", `Rechercher (${Et()})`), a.addEventListener("click", () => void $(a));
 		for (let t of [
 			i,
 			n,
-			r
+			a
 		]) t.dataset.gooItem = "", t.dataset.verre = "teinte", t.dataset.verreMoteur = "optique", t.dataset.verreEncre = "auto", e.append(t);
 		document.body.prepend(e), import("./menu-organique-BVzA86Z1.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
 	}

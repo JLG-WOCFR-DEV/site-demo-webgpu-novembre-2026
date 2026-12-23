@@ -2158,7 +2158,7 @@
         "cout": {
           "gpu": "moyen",
           "js": 4,
-          "differe": 10.1
+          "differe": 10.2
         }
       },
       "fiche": {
@@ -2262,6 +2262,254 @@
           "consigne": "Glissez pour vous déplacer, molette pour avancer et reculer.",
           "html": "<div class=\"demo-espace\" data-espace=\"libre\" tabindex=\"0\" role=\"group\" aria-label=\"Huit peintures dans un volume\">\n  <ul>\n    <li data-espace-annee=\"1835\"><figure><img src=\"espace/turner-1835-640.webp\" width=\"640\" height=\"475\" alt=\"L'Incendie du Parlement\" /><figcaption><h2>L'Incendie du Parlement</h2><p>1835. Turner, la Tamise en feu.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1860\"><figure><img src=\"espace/church-1860-640.webp\" width=\"640\" height=\"400\" alt=\"Crépuscule dans la nature sauvage\" /><figcaption><h2>Crépuscule dans la nature sauvage</h2><p>1860. Church, un couchant du Maine.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1864\"><figure><img src=\"espace/monet-1864-640.webp\" width=\"487\" height=\"640\" alt=\"Fleurs de printemps\" /><figcaption><h2>Fleurs de printemps</h2><p>1864. Monet à vingt-trois ans.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1873\"><figure><img src=\"espace/morisot-1873-640.webp\" width=\"640\" height=\"409\" alt=\"La Lecture\" /><figcaption><h2>La Lecture</h2><p>1873. Morisot peint sa sœur Edma.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1884\"><figure><img src=\"espace/caillebotte-1884-640.webp\" width=\"640\" height=\"518\" alt=\"Villas à Trouville\" /><figcaption><h2>Villas à Trouville</h2><p>1884. Caillebotte, la mer vue d'en haut.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1890\"><figure><img src=\"espace/gogh-1890-640.webp\" width=\"640\" height=\"638\" alt=\"Adeline Ravoux\" /><figcaption><h2>Adeline Ravoux</h2><p>1890. Van Gogh, à Auvers.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1898\"><figure><img src=\"espace/sargent-1898-640.webp\" width=\"302\" height=\"640\" alt=\"Lisa Colt Curtis\" /><figcaption><h2>Lisa Colt Curtis</h2><p>1898. Sargent, un portrait mondain.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1900\"><figure><img src=\"espace/vallotton-1900-640.webp\" width=\"640\" height=\"363\" alt=\"Champs de blé\" /><figcaption><h2>Champs de blé</h2><p>1900. Vallotton, des aplats.</p></figcaption></figure></li>\n  </ul>\n</div>",
           "css": ".demo-espace { min-height: 100vh; color: #171a17; font: 400 16px/1.5 system-ui, sans-serif; }\n.demo-espace.espace-pret { height: 100vh; }\n.demo-espace ul { columns: 200px; margin: 0; padding: 24px; list-style: none; }\n.demo-espace figure { margin: 0 0 24px; break-inside: avoid; }\n.demo-espace img { width: 100%; height: auto; }\n.demo-espace .espace-an { font: 600 30vw/1 Georgia, serif; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "cimaise",
+        "usages": [
+          "collection",
+          "navigation"
+        ],
+        "nom": "Cimaise",
+        "categorie": "image",
+        "selecteur": "[data-cimaise]",
+        "attributs": [
+          "data-cimaise",
+          "data-cimaise-sens",
+          "data-cimaise-duree",
+          "data-cimaise-flou",
+          "data-cimaise-menu",
+          "data-cimaise-vignette",
+          "data-cimaise-rangs",
+          "data-cimaise-texte",
+          "data-cimaise-largeur",
+          "data-cimaise-cadre",
+          "data-cimaise-marge",
+          "data-cimaise-molette",
+          "data-cimaise-grand"
+        ],
+        "rendu": "DOM",
+        "statut": "essai",
+        "module": "src/presse/cimaise.ts",
+        "resume": "Une galerie d'exposition : vignettes d'un côté, photo qui passe d'un bord à l'autre, description de l'autre.",
+        "exemple": "cimaise.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "aucun",
+          "js": 6.4,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "parametres": [
+          {
+            "cle": "effet",
+            "type": "selecteur",
+            "libelle": "Passage",
+            "groupe": "Mouvement",
+            "options": [
+              {
+                "valeur": "glisse",
+                "libelle": "Glisse"
+              },
+              {
+                "valeur": "rideau",
+                "libelle": "Rideau"
+              },
+              {
+                "valeur": "profondeur",
+                "libelle": "Profondeur"
+              },
+              {
+                "valeur": "fondu",
+                "libelle": "Fondu"
+              }
+            ],
+            "defaut": "glisse",
+            "attribut": "data-cimaise"
+          },
+          {
+            "cle": "sens",
+            "type": "selecteur",
+            "libelle": "Sens",
+            "groupe": "Mouvement",
+            "options": [
+              {
+                "valeur": "gauche-droite",
+                "libelle": "De gauche à droite"
+              },
+              {
+                "valeur": "droite-gauche",
+                "libelle": "De droite à gauche"
+              },
+              {
+                "valeur": "haut-bas",
+                "libelle": "De haut en bas"
+              },
+              {
+                "valeur": "bas-haut",
+                "libelle": "De bas en haut"
+              }
+            ],
+            "defaut": "gauche-droite",
+            "attribut": "data-cimaise-sens",
+            "aide": "Où vont les photos quand on avance ; en reculant, elles reviennent."
+          },
+          {
+            "cle": "duree",
+            "type": "curseur",
+            "libelle": "Durée",
+            "groupe": "Mouvement",
+            "min": 0.2,
+            "max": 3,
+            "pas": 0.1,
+            "unite": "s",
+            "defaut": 0.9,
+            "attribut": "data-cimaise-duree"
+          },
+          {
+            "cle": "flou",
+            "type": "curseur",
+            "libelle": "Flou d'arrivée",
+            "groupe": "Mouvement",
+            "min": 0,
+            "max": 40,
+            "pas": 1,
+            "unite": "px",
+            "defaut": 14,
+            "attribut": "data-cimaise-flou"
+          },
+          {
+            "cle": "menu",
+            "type": "selecteur",
+            "libelle": "Place",
+            "groupe": "Vignettes",
+            "options": [
+              {
+                "valeur": "gauche",
+                "libelle": "Gauche"
+              },
+              {
+                "valeur": "droite",
+                "libelle": "Droite"
+              },
+              {
+                "valeur": "haut",
+                "libelle": "Haut"
+              },
+              {
+                "valeur": "bas",
+                "libelle": "Bas"
+              }
+            ],
+            "defaut": "gauche",
+            "attribut": "data-cimaise-menu"
+          },
+          {
+            "cle": "vignette",
+            "type": "curseur",
+            "libelle": "Taille",
+            "groupe": "Vignettes",
+            "min": 40,
+            "max": 160,
+            "pas": 4,
+            "unite": "px",
+            "defaut": 56,
+            "attribut": "data-cimaise-vignette"
+          },
+          {
+            "cle": "rangs",
+            "type": "curseur",
+            "libelle": "Rangs",
+            "groupe": "Vignettes",
+            "min": 1,
+            "max": 4,
+            "pas": 1,
+            "defaut": 1,
+            "attribut": "data-cimaise-rangs"
+          },
+          {
+            "cle": "texte",
+            "type": "selecteur",
+            "libelle": "Place",
+            "groupe": "Description",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "gauche",
+                "libelle": "Gauche"
+              },
+              {
+                "valeur": "droite",
+                "libelle": "Droite"
+              },
+              {
+                "valeur": "bas",
+                "libelle": "Bas"
+              }
+            ],
+            "defaut": "droite",
+            "attribut": "data-cimaise-texte"
+          },
+          {
+            "cle": "largeur",
+            "type": "curseur",
+            "libelle": "Largeur",
+            "groupe": "Description",
+            "min": 200,
+            "max": 640,
+            "pas": 10,
+            "unite": "px",
+            "defaut": 360,
+            "attribut": "data-cimaise-largeur",
+            "si": {
+              "champ": "texte",
+              "valeurs": [
+                "gauche",
+                "droite"
+              ]
+            }
+          },
+          {
+            "cle": "cadre",
+            "type": "selecteur",
+            "libelle": "Photo",
+            "groupe": "Scène",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "contenir",
+                "libelle": "Entière"
+              },
+              {
+                "valeur": "couvrir",
+                "libelle": "Plein cadre"
+              }
+            ],
+            "defaut": "contenir",
+            "attribut": "data-cimaise-cadre"
+          },
+          {
+            "cle": "marge",
+            "type": "curseur",
+            "libelle": "Marge",
+            "groupe": "Scène",
+            "min": 0,
+            "max": 160,
+            "pas": 4,
+            "unite": "px",
+            "defaut": 0,
+            "attribut": "data-cimaise-marge"
+          }
+        ],
+        "demo": {
+          "racine": "[data-cimaise]",
+          "fond": "#ffffff",
+          "consigne": "Choisissez une vignette, glissez la photo ou tournez la molette.",
+          "html": "<section class=\"demo-cimaise\" data-cimaise=\"glisse\" aria-label=\"Huit peintures\">\n  <ul>\n    <li><figure><img src=\"espace/goya-1819-640.webp\" width=\"469\" height=\"640\" alt=\"Don Juan Antonio Cuervo, par Francisco de Goya\" data-cimaise-grand=\"espace/goya-1819.webp\" /><figcaption><h2>Don Juan Antonio Cuervo</h2><p>Francisco de Goya, 1819</p><p>L'architecte pose avec le plan d'une église de Madrid.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/turner-1835-640.webp\" width=\"640\" height=\"475\" alt=\"L'Incendie du Parlement, par Turner\" data-cimaise-grand=\"espace/turner-1835.webp\" /><figcaption><h2>L'Incendie du Parlement</h2><p>Turner, 1835</p><p>La foule regarde brûler Westminster depuis la Tamise.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/homer-1864-640.webp\" width=\"567\" height=\"640\" alt=\"La Pipe de bruyère, par Winslow Homer\" data-cimaise-grand=\"espace/homer-1864.webp\" /><figcaption><h2>La Pipe de bruyère</h2><p>Winslow Homer, 1864</p><p>Deux volontaires de l'Union au repos.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/morisot-1873-640.webp\" width=\"640\" height=\"409\" alt=\"La Lecture, par Berthe Morisot\" data-cimaise-grand=\"espace/morisot-1873.webp\" /><figcaption><h2>La Lecture</h2><p>Berthe Morisot, 1873</p><p>Morisot peint sa sœur Edma.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/gogh-1890-640.webp\" width=\"640\" height=\"638\" alt=\"Adeline Ravoux, par Vincent van Gogh\" data-cimaise-grand=\"espace/gogh-1890.webp\" /><figcaption><h2>Adeline Ravoux</h2><p>Vincent van Gogh, 1890</p><p>La fille de l'aubergiste d'Auvers.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/sargent-1898-640.webp\" width=\"302\" height=\"640\" alt=\"Lisa Colt Curtis, par John Singer Sargent\" data-cimaise-grand=\"espace/sargent-1898.webp\" /><figcaption><h2>Lisa Colt Curtis</h2><p>John Singer Sargent, 1898</p><p>Une parente de la famille Colt, peinte peu après son mariage.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/modigliani-1918-640.webp\" width=\"475\" height=\"640\" alt=\"Portrait de femme, par Amedeo Modigliani\" data-cimaise-grand=\"espace/modigliani-1918.webp\" /><figcaption><h2>Portrait de femme</h2><p>Amedeo Modigliani, vers 1917-1918</p><p>Le visage simplifié jusqu'à devenir un signe.</p></figcaption></figure></li>\n    <li><figure><img src=\"espace/mondrian-1927-640.webp\" width=\"633\" height=\"640\" alt=\"Composition avec rouge, jaune et bleu, par Piet Mondrian\" data-cimaise-grand=\"espace/mondrian-1927.webp\" /><figcaption><h2>Composition avec rouge, jaune et bleu</h2><p>Piet Mondrian, 1927</p><p>Des lignes droites et trois couleurs.</p></figcaption></figure></li>\n  </ul>\n</section>",
+          "css": ".demo-cimaise { color: #111; font: 400 16px/1.5 system-ui, sans-serif; }\n.demo-cimaise.cimaise-prete { height: 100vh; height: 100dvh; --cimaise-panneau: #000; --cimaise-encre: #f2f2f2; }\n.demo-cimaise ul { margin: 0; padding: 0; list-style: none; }\n.demo-cimaise h2 { margin: 0 0 8px; font: 500 30px/1.1 Georgia, serif; }"
         }
       }
     },

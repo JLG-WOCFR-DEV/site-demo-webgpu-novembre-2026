@@ -78,6 +78,7 @@ export const PAGES: readonly Page[] = [
   { href: "rouleau.html", name: "Rouleau", text: "Menu roulant : les titres défilent, l'image ondule derrière comme une étoffe", groupe: "catalogue" },
   { href: "couloir.html", name: "Couloir", text: "Un mur d'images vu en fuite : il défile au pointeur, frange de couleur à la vitesse, réglable en direct", groupe: "catalogue" },
   { href: "espace.html", name: "Espace", text: "Des peintures dans un volume sans fin : flâner, regarder une œuvre de près, remonter les années à la molette", groupe: "catalogue", mots: ["infini", "canvas", "années", "frise", "musée"] },
+  { href: "cimaise.html", name: "Cimaise", text: "Quatre galeries d'exposition : vignettes, peinture qui passe d'un bord à l'autre, description à côté", groupe: "catalogue", mots: ["galerie", "exposition", "musée", "vignettes"] },
   { href: "logos.html", name: "Logos", text: "Une matière animée pour un logo : métal liquide, fumée, chaleur, eau, verre, trames ; PNG, séquence, WebM", groupe: "studio" },
   { href: "boutique.html", name: "Boutique", text: "Éclaircie, boutique de vêtements d'essai : déchirure, forme-masque, autocollant, rails, panier", groupe: "sites", mots: ["éclaircie", "panier"] },
   { href: "vitrine.html", name: "Vitrine", text: "Éditeur de boutique par sections : 50 variantes réglables, quatre préréglages, aperçu bureau et téléphone, export", groupe: "studio", court: "Boutique", mots: ["éditeur", "boutique"] },

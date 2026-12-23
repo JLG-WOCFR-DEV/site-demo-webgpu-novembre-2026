@@ -319,6 +319,15 @@ var D = {
 			differe: 10.2,
 			fichiers: ["assets/espace-BJRXLmmu.js", "assets/espace-MFp2YA9R.js"]
 		},
+		cimaise: {
+			js: 6.4,
+			differe: 0,
+			fichiers: [
+				"assets/cimaise-BwMCbNoX.js",
+				"assets/cimaise-_3JASws8.js",
+				"assets/gesture-DarPHbJj.js"
+			]
+		},
 		logo: {
 			js: 12.5,
 			differe: 68.3,
@@ -780,6 +789,37 @@ var j = [
 		resume: "Des photos dans un volume sans fin : on glisse, on avance à la molette, on ouvre une fiche, ou on remonte les années.",
 		exemple: "espace.html",
 		parametres: () => import("./espace-DMcFAubN.js")
+	}),
+	A({
+		id: "cimaise",
+		usages: ["collection", "navigation"],
+		nom: "Cimaise",
+		categorie: "image",
+		selecteur: "[data-cimaise]",
+		attributs: [
+			"data-cimaise",
+			"data-cimaise-sens",
+			"data-cimaise-duree",
+			"data-cimaise-flou",
+			"data-cimaise-menu",
+			"data-cimaise-vignette",
+			"data-cimaise-rangs",
+			"data-cimaise-texte",
+			"data-cimaise-largeur",
+			"data-cimaise-cadre",
+			"data-cimaise-marge",
+			"data-cimaise-molette",
+			"data-cimaise-grand"
+		],
+		charger: () => import("./cimaise-PPHaO8Su.js"),
+		armer: (e, t) => e.initCimaise(t),
+		rendu: "DOM",
+		gpu: "aucun",
+		statut: "essai",
+		module: "src/presse/cimaise.ts",
+		resume: "Une galerie d'exposition : vignettes d'un côté, photo qui passe d'un bord à l'autre, description de l'autre.",
+		exemple: "cimaise.html",
+		parametres: () => import("./cimaise-Cv4X47ek.js")
 	}),
 	A({
 		id: "logo",
@@ -1339,6 +1379,18 @@ var j = [
 			"années",
 			"frise",
 			"musée"
+		]
+	},
+	{
+		href: "cimaise.html",
+		name: "Cimaise",
+		text: "Quatre galeries d'exposition : vignettes, peinture qui passe d'un bord à l'autre, description à côté",
+		groupe: "catalogue",
+		mots: [
+			"galerie",
+			"exposition",
+			"musée",
+			"vignettes"
 		]
 	},
 	{
