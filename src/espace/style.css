@@ -1,0 +1,68 @@
+:root {
+  --fond: #e3e6e1;
+  --encre: #171a17;
+  --pale: #555c55;
+  --f-titre: "Bodoni Moda Variable", "Bodoni Moda", Didot, Georgia, serif;
+  --f-texte: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --bord: clamp(16px, 3vw, 44px);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 400 16px/1.5 var(--f-texte); }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--encre); outline-offset: 3px; }
+
+.tete { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 64px var(--bord) 0; }
+h1 { margin: 0; font: 600 clamp(26px, 2.6vw, 36px)/1 var(--f-titre); }
+.vues { display: flex; gap: clamp(14px, 2vw, 28px); }
+.vues a { display: grid; place-items: center; min-height: 44px; font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent; }
+.vues a[aria-current] { border-color: currentColor; }
+.indice, .source { margin: 0; padding-inline: var(--bord); color: var(--pale); font-size: 14px; }
+.source { padding-block: 24px; }
+
+/* Les vues et leur consigne n'ont de sens qu'avec la scène. */
+:where(html:not(:has(.espace-pret))) :is(.vues, .consigne), html:has(.espace-pret) .nombre { display: none; }
+
+/* La liste, telle quelle : sans carte graphique, ou sans JavaScript. */
+.champ > ul { columns: 260px; column-gap: clamp(20px, 3vw, 44px); margin: 0; padding: 40px var(--bord); list-style: none; }
+.champ li { break-inside: avoid; margin-bottom: 44px; }
+.champ figure { margin: 0; }
+.champ img { display: block; width: 100%; height: auto; }
+.champ figcaption { padding-top: 12px; }
+h2 { margin: 0; font: 600 22px/1.15 var(--f-titre); text-wrap: balance; }
+figcaption p, .espace-fiche-texte p { margin: 8px 0 0; text-wrap: pretty; }
+.date { font-weight: 600; font-variant-numeric: tabular-nums; }
+.auteur { font-weight: 500; }
+.technique { color: var(--pale); font-size: 14px; }
+
+/* La scène prend tout l'écran ; l'en-tête se pose dessus. */
+html:has(.espace-pret), html:has(.espace-pret) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html:has(.espace-pret) .champ { position: fixed; inset: 0; outline-offset: -4px; }
+html:has(.espace-pret) :is(.tete, .indice, .source) { position: fixed; z-index: 2; pointer-events: none; }
+html:has(.espace-pret) .tete { inset: 0 0 auto; padding-top: 16px; padding-left: calc(var(--bord) + 270px); justify-content: flex-end; }
+html:has(.espace-pret) .tete :is(a, h1) { pointer-events: auto; }
+html:has(.espace-pret) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html:has(.espace-pret) .vues { padding: 0 16px; background: var(--fond); }
+html:has(.espace-pret) :is(.indice, .source) { padding: 4px 10px; background: var(--fond); }
+html:has(.espace-pret) .indice { bottom: 20px; left: var(--bord); }
+html:has(.espace-pret) .source { bottom: 20px; right: var(--bord); }
+html[data-vue="annees"]:has(.espace-pret) :is(.indice, .source) { bottom: 104px; }
+.espace-an { font: 500 min(38vw, 62vh)/1 var(--f-titre); letter-spacing: -0.03em; }
+.espace-temps { --espace-accent: #c8321c; }
+
+/* La fiche ouverte, le menu des vues et la consigne n'agissent plus : ils s'effacent. */
+:is(.tete, .indice, .source) { transition: opacity 160ms ease-out; }
+html:has(.espace-fiche[open]) :is(.tete, .indice, .source) { opacity: 0; }
+
+.espace-fiche { font: 400 17px/1.55 var(--f-texte); }
+.espace-fiche-texte h2 { margin-top: 10px; font-size: clamp(28px, 3.1vw, 46px); line-height: 1.05; }
+.espace-fiche-texte p { max-width: 38ch; }
+.espace-fiche-texte .auteur { font-size: 19px; }
+.espace-fiche-texte .date + h2 + .auteur + p { margin-top: 18px; }
+
+@media (max-width: 760px) {
+  html:has(.espace-pret) .tete { padding: 60px var(--bord) 0; justify-content: flex-start; }
+  .champ .espace-an { place-items: start center; padding-top: 118px; }
+  html:has(.espace-pret) .source { display: none; }
+  .espace-fiche { padding-top: 60px; font-size: 16px; }
+}

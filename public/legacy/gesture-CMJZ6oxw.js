@@ -26,14 +26,31 @@ var e = class {
 		}
 		return t(a);
 	}
-}, t = (e) => Math.sign(e) * Math.sqrt(2 * Math.abs(e)), n = {
+}, t = (e) => Math.sign(e) * Math.sqrt(2 * Math.abs(e)), n = class {
+	x = new e();
+	y = new e();
+	add(e, t, n) {
+		this.x.add(e, t), this.y.add(e, n);
+	}
+	addEvent(e) {
+		let t = e.getCoalescedEvents?.() ?? [];
+		if (t.length) for (let e of t) this.add(e.timeStamp, e.clientX, e.clientY);
+		else this.add(e.timeStamp, e.clientX, e.clientY);
+	}
+	reset() {
+		this.x.reset(), this.y.reset();
+	}
+	get(e) {
+		return [this.x.get(e), this.y.get(e)];
+	}
+}, r = {
 	normale: .998,
 	rapide: .99
 };
-function r(e, t, r = n.normale) {
-	return e + t / 1e3 * (r / (1 - r));
+function i(e, t, n = r.normale) {
+	return e + t / 1e3 * (n / (1 - n));
 }
-var i = {
+var a = {
 	lacher: {
 		reponse: .38,
 		rebond: .18
@@ -51,7 +68,7 @@ var i = {
 		rebond: 0
 	}
 };
-function a(e, t, n, r, i) {
+function o(e, t, n, r, i) {
 	if (n <= 0) return [e, t];
 	if (i < 1 - 1e-6) {
 		let a = r * Math.sqrt(1 - i * i), o = Math.exp(-i * r * n), s = Math.cos(a * n), c = Math.sin(a * n), l = (t + i * r * e) / a, u = o * (e * s + l * c);
@@ -64,7 +81,7 @@ function a(e, t, n, r, i) {
 	let a = r * Math.sqrt(i * i - 1), o = -i * r + a, s = -i * r - a, c = (t - o * e) / (s - o), l = e - c, u = Math.exp(o * n), d = Math.exp(s * n);
 	return [l * u + c * d, l * o * u + c * s * d];
 }
-var o = class {
+var s = class {
 	x;
 	v = 0;
 	cible;
@@ -75,7 +92,7 @@ var o = class {
 	tenu = !1;
 	classe;
 	eps;
-	constructor(e, t = i.lacher, n = "espace", r = n === "effet" ? 1 / 256 : 1 / 64) {
+	constructor(e, t = a.lacher, n = "espace", r = n === "effet" ? 1 / 256 : 1 / 64) {
 		this.classe = n, this.eps = r, this.x = this.cible = e, this.w0 = 0, this.zeta = 1, this.regle(t);
 	}
 	regle(e) {
@@ -98,15 +115,15 @@ var o = class {
 	}
 	pas(e) {
 		if (this.tenu || this.repos) return !1;
-		let [t, n] = a(this.x - this.cible, this.v, e, this.w0, this.zeta);
+		let [t, n] = o(this.x - this.cible, this.v, e, this.w0, this.zeta);
 		return this.x = this.cible + t, this.v = n, this.classe === "effet" && (this.x = Math.min(this.hi, Math.max(this.lo, this.x))), Math.abs(t) < this.eps && Math.abs(n) < this.eps * 8 ? (this.x = this.cible, this.v = 0, !1) : !0;
 	}
 	borne() {
 		this.lo = Math.min(this.x, this.cible), this.hi = Math.max(this.x, this.cible);
 	}
 };
-function s(e, t, n, r = typeof devicePixelRatio == "number" ? devicePixelRatio : 1) {
+function c(e, t, n, r = typeof devicePixelRatio == "number" ? devicePixelRatio : 1) {
 	let i = t === "x" && n ? 4 * r : r;
 	return Math.round(e * i) / i;
 }
-export { s as a, e as i, i as n, a as o, o as r, r as s, n as t };
+export { n as a, i as c, e as i, a as n, c as o, s as r, o as s, r as t };

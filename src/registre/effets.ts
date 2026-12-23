@@ -416,6 +416,28 @@ export const EFFETS: readonly Manifeste<any>[] = [
     exemple: "createur.html",
     parametres: () => import("./parametres/recit.ts"),
   }),
+  // Des photos dans un volume qu'on traverse : champ sans fin, fiches, années dans la profondeur.
+  effet({
+    id: "espace",
+    usages: ["collection", "pointeur", "navigation"],
+    nom: "Espace",
+    categorie: "image",
+    selecteur: "[data-espace]",
+    attributs: [
+      "data-espace", "data-espace-ouvre", "data-espace-densite", "data-espace-profondeur", "data-espace-vitesse",
+      "data-espace-inertie", "data-espace-capture", "data-espace-annee", "data-espace-grand",
+    ],
+    charger: () => import("../presse/espace.ts"),
+    armer: (m, racine) => m.initEspace(racine),
+    rendu: "WebGPU",
+    repliWebGPU: "La liste reste une liste d'images avec leurs légendes.",
+    gpu: "moyen",
+    statut: "essai",
+    module: "src/presse/espace.ts",
+    resume: "Des photos dans un volume sans fin : on glisse, on avance à la molette, on ouvre une fiche, ou on remonte les années.",
+    exemple: "espace.html",
+    parametres: () => import("./parametres/espace.ts"),
+  }),
   // Une matière animée (Paper Shaders, WebGL2) sur un logo ; le rendu se charge à la demande.
   effet({
     id: "logo",

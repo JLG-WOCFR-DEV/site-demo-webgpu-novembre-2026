@@ -1,4 +1,4 @@
-import { i as e, n as t, r as n, s as r } from "./gesture-Cs2Ab4zu.js";
+import { c as e, i as t, n, r } from "./gesture-CMJZ6oxw.js";
 // src/presse/flip.ts
 function i(e, t) {
 	let n = t.seuil ?? .5, r = e.some((e) => e && e.depart > e.arrivee + n), i = (e, n) => !t.zone || e + n > 2 * t.zone.debut - t.zone.fin && e < 2 * t.zone.fin - t.zone.debut, a = e.map(() => void 0), o = 0, s = !1;
@@ -101,7 +101,7 @@ function y(y) {
 		e.textContent,
 		S[t]?.alt,
 		de[t]
-	].join(" "))), C = o.find((e) => e === y.dataset.folio) ?? "bande", w = "", T = 0, E = x.map((e, t) => t), D = matchMedia("(prefers-reduced-motion: reduce)"), O = /* @__PURE__ */ new Map(), k = new n(0, t.doux), A = 0, j = 0, M = /* @__PURE__ */ new Set(), N = null, pe = [], me = () => {
+	].join(" "))), C = o.find((e) => e === y.dataset.folio) ?? "bande", w = "", T = 0, E = x.map((e, t) => t), D = matchMedia("(prefers-reduced-motion: reduce)"), O = /* @__PURE__ */ new Map(), k = new r(0, n.doux), A = 0, j = 0, M = /* @__PURE__ */ new Set(), N = null, pe = [], me = () => {
 		for (let e of pe.splice(0)) e();
 	}, P = null, F = !1, I = document.createElement("div");
 	I.className = "folio-barre";
@@ -484,7 +484,7 @@ function y(y) {
 			} else e.key === "ArrowRight" || e.key === "ArrowLeft" ? (e.preventDefault(), Z(e.key === "ArrowRight" ? 1 : -1, !1)) : E.length && (e.key === "Home" || e.key === "End") && (e.preventDefault(), X(e.key === "Home" ? E[0] : E.at(-1), !1));
 		}
 	});
-	let Q = new e();
+	let Q = new t();
 	b.addEventListener("dragstart", (e) => e.preventDefault()), b.addEventListener("pointerdown", (e) => {
 		if (!e.isPrimary || e.button !== 0 || (F = !1, C === "grille" || !E.length || e.target.closest("a,button,input"))) return;
 		let t = C === "bande" && (j !== 0 || A !== 0 && Math.abs(k.cible - b.scrollLeft) > 1);
@@ -522,25 +522,25 @@ function y(y) {
 		}
 		return i;
 	}
-	function $(e) {
-		if (!P || P.id !== e.pointerId) return;
-		let { tenu: t, x: n, frein: i } = P;
-		if (ye(), !t) {
+	function $(t) {
+		if (!P || P.id !== t.pointerId) return;
+		let { tenu: n, x: r, frein: i } = P;
+		if (ye(), !n) {
 			if (i) {
 				let e = Pe(b.scrollLeft);
 				e !== T && (T = e, K(), J());
 			}
 			return;
 		}
-		if (e.type !== "pointerup") {
+		if (t.type !== "pointerup") {
 			Y(!1);
 			return;
 		}
-		let a = -Q.get(e.timeStamp);
-		if (C === "bande") X(Pe(r(b.scrollLeft, a)), !0, a);
+		let a = -Q.get(t.timeStamp);
+		if (C === "bande") X(Pe(e(b.scrollLeft, a)), !0, a);
 		else {
-			let t = r(n - e.clientX, a);
-			Math.abs(t) > 24 && Z(Math.sign(t), !0);
+			let n = e(r - t.clientX, a);
+			Math.abs(n) > 24 && Z(Math.sign(n), !0);
 		}
 	}
 	b.addEventListener("pointerup", $), b.addEventListener("pointercancel", $), b.addEventListener("lostpointercapture", $), b.addEventListener("click", (e) => {

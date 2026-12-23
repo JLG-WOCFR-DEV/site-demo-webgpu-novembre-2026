@@ -1,5 +1,5 @@
 import { n as e, t } from "./device-DYNslaKn.js";
-import { i as n, n as r, r as i, s as a, t as o } from "./gesture-Cs2Ab4zu.js";
+import { c as n, i as r, n as i, r as a, t as o } from "./gesture-CMJZ6oxw.js";
 // src/presse/ruban.ts
 var s = [
 	"torsade",
@@ -415,8 +415,8 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	phi = 0;
 	temps = 0;
 	mode = "libre";
-	ressort = new i(0, r.doux);
-	vit = new n();
+	ressort = new a(0, i.doux);
+	vit = new r();
 	drag = null;
 	survol = !1;
 	focus = !1;
@@ -424,11 +424,11 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	reduit = oe();
 	lensX = 0;
 	lensSuit = !1;
-	lensRessort = new i(0, r.place);
-	pos = new i(0, r.lacher);
+	lensRessort = new a(0, i.place);
+	pos = new a(0, i.lacher);
 	courant = 0;
 	precedent = 0;
-	fondu = new i(1, r.doux, "effet");
+	fondu = new a(1, i.doux, "effet");
 	molette = 0;
 	gpu = null;
 	canvas = null;
@@ -650,11 +650,11 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			}
 			return;
 		}
-		let n = this.reduit ? 0 : -this.vit.get(e.timeStamp) / this.unite();
+		let r = this.reduit ? 0 : -this.vit.get(e.timeStamp) / this.unite();
 		if (this.fig === "roue") {
-			let e = Math.round(this.reduit ? this.pos.x : a(this.pos.x, n, o.rapide));
-			this.reduit ? this.pos.pose(e) : this.pos.lacher(n, e), this.majCourant();
-		} else this.mode = "libre", this.v = n;
+			let e = Math.round(this.reduit ? this.pos.x : n(this.pos.x, r, o.rapide));
+			this.reduit ? this.pos.pose(e) : this.pos.lacher(r, e), this.majCourant();
+		} else this.mode = "libre", this.v = r;
 		this.reveiller();
 	};
 	onEnter = () => (this.survol = !0, this.reveiller());

@@ -1,5 +1,5 @@
 import { n as e, t } from "./device-DYNslaKn.js";
-import { a as n, i as r, n as i, o as a, r as o, s, t as c } from "./gesture-Cs2Ab4zu.js";
+import { c as n, i as r, n as i, o as a, r as o, s, t as c } from "./gesture-CMJZ6oxw.js";
 // src/presse/rouleau.ts
 function l(e, t) {
 	if (!(t > 0)) return 0;
@@ -15,8 +15,8 @@ function d(e, t, n) {
 function f(e, t, n) {
 	return e + d(l(Math.round(t), n), e, n);
 }
-function p(e, t, n = c.rapide) {
-	return Math.round(s(e, t, n));
+function p(e, t, r = c.rapide) {
+	return Math.round(n(e, t, r));
 }
 function m(e, t, n, r = .996) {
 	if (t === 0 || n <= 0) return [e, t];
@@ -47,8 +47,8 @@ function x(e, t = !1) {
 }
 var S = 2 * Math.PI / .62, C = .3;
 function w(e, t, n, r) {
-	let [i, o] = a(e - n, t, r, S, C);
-	return [n + i, o];
+	let [i, a] = s(e - n, t, r, S, C);
+	return [n + i, a];
 }
 function T(e, t, n, r) {
 	let i = n * Math.cos(Math.PI * e) + r * Math.sin(Math.PI * e), a = Math.max(-1, Math.min(1, t));
@@ -698,11 +698,11 @@ var ne = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		let e = this.n();
 		if (!e || !this.W) return;
 		let t = this.H;
-		for (let r = 0; r < e; r++) {
-			let i = this.liens[r], a = t / 2 + d(r, this.s, e) * this.pas - (this.hTitres[r] ?? 0) / 2;
-			i.style.transform = `translate3d(0, ${n(a, "y", !1)}px, 0)`;
+		for (let n = 0; n < e; n++) {
+			let r = this.liens[n], i = t / 2 + d(n, this.s, e) * this.pas - (this.hTitres[n] ?? 0) / 2;
+			r.style.transform = `translate3d(0, ${a(i, "y", !1)}px, 0)`;
 		}
-		let { bw: r, bh: i, cx: a } = this.bandeau(), o = i / 2 + .39 * this.pas + 4, s = 0, c = [
+		let { bw: n, bh: r, cx: i } = this.bandeau(), o = r / 2 + .39 * this.pas + 4, s = 0, c = [
 			-2,
 			2,
 			-1,
@@ -726,11 +726,11 @@ var ne = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 					console.warn("[presse:rouleau] dessin", e);
 				}
 			}
-		} else for (let n = 0; n < e; n++) {
-			let s = this.plans[n], c = D(n, this.s, e, t, this.pas, this.ecart), l = c < -o || c > t + o;
+		} else for (let a = 0; a < e; a++) {
+			let s = this.plans[a], c = D(a, this.s, e, t, this.pas, this.ecart), l = c < -o || c > t + o;
 			if (s.style.display = l ? "none" : "", l) continue;
-			let u = Math.min(1, Math.abs(d(n, this.s, e)));
-			s.style.width = `${r}px`, s.style.height = `${i}px`, s.style.transform = `translate3d(${a - r / 2}px, ${c - i / 2}px, 0)`, s.style.filter = u > .01 ? `brightness(${1 - .34 * u}) saturate(${1 - .4 * u})` : "";
+			let u = Math.min(1, Math.abs(d(a, this.s, e)));
+			s.style.width = `${n}px`, s.style.height = `${r}px`, s.style.transform = `translate3d(${i - n / 2}px, ${c - r / 2}px, 0)`, s.style.filter = u > .01 ? `brightness(${1 - .34 * u}) saturate(${1 - .4 * u})` : "";
 		}
 		this.filet.style.top = `${t / 2}px`;
 	}

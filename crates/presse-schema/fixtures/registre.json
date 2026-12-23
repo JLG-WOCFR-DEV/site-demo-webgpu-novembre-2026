@@ -24,8 +24,8 @@
         "exemple": "variations.html",
         "cout": {
           "gpu": "aucun",
-          "js": 17.2,
-          "differe": 0.3
+          "js": 18.3,
+          "differe": 2.6
         }
       },
       "fiche": {
@@ -207,7 +207,7 @@
         "cout": {
           "gpu": "léger",
           "js": 1.4,
-          "differe": 72.4
+          "differe": 72.5
         }
       },
       "fiche": {
@@ -573,6 +573,175 @@
           "consigne": "Le pointeur tire les bandes de reflets (avec WebGPU).",
           "html": "<div class=\"scene-metal\">\n  <button type=\"button\" class=\"pro\" data-metal=\"chromatique\">Passer à Pro</button>\n</div>",
           "css": ".scene-metal { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.pro { min-height: 56px; padding: 0 34px; border: 0; border-radius: 999px; background: #141416; color: #f4f5f6; font: 600 18px/1 \"Archivo Variable\", \"Archivo\", \"Helvetica Neue\", Arial, sans-serif; cursor: pointer; }\n.pro:focus-visible { outline: 2px solid #f0b429; outline-offset: 4px; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "texture",
+        "usages": [
+          "matiere"
+        ],
+        "repliWebGPU": "Un dégradé CSS statique conserve les teintes de la matière.",
+        "nom": "Textures procédurales",
+        "categorie": "matiere",
+        "selecteur": "[data-texture]",
+        "attributs": [
+          "data-texture",
+          "data-texture-couleur",
+          "data-texture-accent",
+          "data-texture-echelle",
+          "data-texture-rugosite",
+          "data-texture-relief",
+          "data-texture-rotation",
+          "data-texture-graine",
+          "data-texture-lumiere"
+        ],
+        "rendu": "WebGPU",
+        "statut": "stable",
+        "module": "src/presse/texture.ts",
+        "resume": "Huit surfaces procédurales WebGPU sans image (papier, béton, marbre, bois, lin, cuir, métal brossé, carbone) avec relief et lumière.",
+        "exemple": "texture.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "léger",
+          "js": 7.9,
+          "differe": 0
+        }
+      },
+      "fiche": {
+        "rendu": "Les surfaces sont calculées en WebGPU (hauteur procédurale, normale dérivée, éclairage lié au pointeur) ; sans WebGPU, un dégradé CSS statique reprend les teintes de la matière.",
+        "parametres": [
+          {
+            "cle": "preset",
+            "type": "selecteur",
+            "libelle": "Surface",
+            "groupe": "Matière",
+            "affichage": "liste",
+            "options": [
+              {
+                "valeur": "papier",
+                "libelle": "Papier artisanal"
+              },
+              {
+                "valeur": "beton",
+                "libelle": "Béton brut"
+              },
+              {
+                "valeur": "marbre",
+                "libelle": "Marbre clair"
+              },
+              {
+                "valeur": "bois",
+                "libelle": "Chêne"
+              },
+              {
+                "valeur": "lin",
+                "libelle": "Tissu lin"
+              },
+              {
+                "valeur": "cuir",
+                "libelle": "Cuir grainé"
+              },
+              {
+                "valeur": "metal-brosse",
+                "libelle": "Métal brossé"
+              },
+              {
+                "valeur": "carbone",
+                "libelle": "Fibre de carbone"
+              }
+            ],
+            "defaut": "papier",
+            "attribut": "data-texture"
+          },
+          {
+            "cle": "echelle",
+            "type": "curseur",
+            "libelle": "Échelle",
+            "groupe": "Matière",
+            "min": 0.25,
+            "max": 4,
+            "pas": 0.05,
+            "defaut": 1,
+            "attribut": "data-texture-echelle"
+          },
+          {
+            "cle": "rugosite",
+            "type": "curseur",
+            "libelle": "Rugosité",
+            "groupe": "Matière",
+            "min": 0,
+            "max": 1,
+            "pas": 0.02,
+            "defaut": 0.9,
+            "attribut": "data-texture-rugosite"
+          },
+          {
+            "cle": "relief",
+            "type": "curseur",
+            "libelle": "Relief",
+            "groupe": "Matière",
+            "min": 0,
+            "max": 1,
+            "pas": 0.05,
+            "defaut": 0.55,
+            "attribut": "data-texture-relief"
+          },
+          {
+            "cle": "rotation",
+            "type": "curseur",
+            "libelle": "Rotation",
+            "groupe": "Matière",
+            "min": 0,
+            "max": 360,
+            "pas": 5,
+            "defaut": 0,
+            "unite": "°",
+            "attribut": "data-texture-rotation"
+          },
+          {
+            "cle": "graine",
+            "type": "curseur",
+            "libelle": "Graine",
+            "groupe": "Matière",
+            "min": 0,
+            "max": 9999,
+            "pas": 1,
+            "defaut": 42,
+            "attribut": "data-texture-graine"
+          },
+          {
+            "cle": "lumiere",
+            "type": "selecteur",
+            "libelle": "Éclairage",
+            "groupe": "Éclairage",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "jour",
+                "libelle": "Jour"
+              },
+              {
+                "valeur": "atelier",
+                "libelle": "Atelier"
+              },
+              {
+                "valeur": "nuit",
+                "libelle": "Nuit"
+              }
+            ],
+            "defaut": "atelier",
+            "attribut": "data-texture-lumiere"
+          }
+        ],
+        "demo": {
+          "racine": "[data-texture]",
+          "fond": "#151412",
+          "sombre": true,
+          "consigne": "Déplacer le pointeur pour orienter la lumière rasante sur la surface (avec WebGPU).",
+          "html": "<div class=\"scene-texture\">\n  <article class=\"carte-texture\" data-texture=\"papier\" data-texture-lumiere=\"atelier\">\n    <p class=\"surtitre\">Surface procédurale</p>\n    <h2>Matière sans image</h2>\n    <p>Hauteur, normale dérivée et lumière partagée calculées sur GPU.</p>\n  </article>\n</div>",
+          "css": ".scene-texture { min-height: 100vh; display: grid; place-items: center; padding: 24px; }\n.carte-texture { max-width: 440px; width: 100%; padding: 36px; border-radius: 12px; color: #161513; box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); }\n.carte-texture .surtitre { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.72; margin: 0 0 12px; }\n.carte-texture h2 { margin: 0 0 10px; font-size: 32px; line-height: 1.1; }\n.carte-texture p { margin: 0; line-height: 1.5; }"
         }
       }
     },
@@ -1871,6 +2040,228 @@
           "consigne": "Le pointeur pilote la vitesse ; glissez, ou prenez le couloir au clavier (Tab puis flèches).",
           "html": "<ul class=\"mur\" data-couloir aria-label=\"Paysages en couloir : flèches pour avancer\">\n  <li><img src=\"img/pont-960.webp\" width=\"960\" height=\"639\" alt=\"Le pont rouge au-dessus d'une baie, une plage et des vagues au premier plan\" /></li>\n  <li><img src=\"img/fig-960.webp\" width=\"960\" height=\"960\" alt=\"Une figue ouverte, rouge vif, posée sur un rebord de pierre au soleil\" /></li>\n  <li><img src=\"img/lac-960.webp\" width=\"960\" height=\"639\" alt=\"Un lac de montagne entre des collines sèches, sous un ciel strié\" /></li>\n  <li><img src=\"img/flower-960.webp\" width=\"960\" height=\"960\" alt=\"Une renoncule blanche, seule, sur un fond gris\" /></li>\n  <li><img src=\"img/jardin-960.webp\" width=\"960\" height=\"639\" alt=\"Un jardin fleuri de rouge devant une maison de bois, sous les pins\" /></li>\n  <li><img src=\"img/glass-960.webp\" width=\"960\" height=\"640\" alt=\"Un verre épais couché sur le flanc, reflets noirs et ambrés\" /></li>\n  <li><img src=\"img/yosemite-960.webp\" width=\"960\" height=\"639\" alt=\"Une vallée glaciaire entre des falaises de granit, des forêts au premier plan\" /></li>\n  <li><img src=\"img/dunes-960.webp\" width=\"960\" height=\"639\" alt=\"Des dunes de sable clair, une branche morte, des montagnes au loin\" /></li>\n  <li><img src=\"img/cerf-960.webp\" width=\"960\" height=\"639\" alt=\"Un cerf sur un sentier bordé de troncs, dans l'herbe verte\" /></li>\n</ul>",
           "css": ".mur { position: absolute; inset: 0; }\n.mur:not(.couloir) { display: flex; gap: 6px; overflow-x: auto; align-items: center; padding: 0 16px; list-style: none; margin: 0; }\n.mur:not(.couloir) li { flex: 0 0 auto; height: 60vh; }\n.mur:not(.couloir) img { height: 100%; width: auto; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "recit",
+        "usages": [
+          "revelation",
+          "collection",
+          "theme"
+        ],
+        "nom": "Récit",
+        "categorie": "page",
+        "selecteur": "[data-recit]",
+        "attributs": [
+          "data-recit",
+          "data-recit-cadre",
+          "data-recit-grille",
+          "data-recit-piece",
+          "data-recit-teinte",
+          "data-recit-compte",
+          "data-recit-fond",
+          "data-recit-palier",
+          "data-recit-jauge",
+          "data-recit-ancres",
+          "data-recit-carte",
+          "data-recit-lieu",
+          "data-recit-annee",
+          "data-recit-date",
+          "data-recit-actif"
+        ],
+        "rendu": "DOM + WebGPU",
+        "repliWebGPU": "Un dégradé remplace l'eau ; les trois autres scènes n'emploient pas le GPU.",
+        "statut": "essai",
+        "module": "src/presse/recit.ts",
+        "resume": "Des scènes au défilement : un plan qui devient une grille, une palette par diapositive, une descente sous l'eau, une carte d'archives.",
+        "exemple": "createur.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "léger",
+          "js": 3.6,
+          "differe": 7.3
+        }
+      },
+      "fiche": {
+        "minimale": "Un récit se règle surtout par ses données (place des pièces, palettes, lieux) : elles s'écrivent dans les blocs du Créateur. Seule la profondeur des paliers est un simple nombre.",
+        "rendu": "L'eau, les rayons et la lampe sont dessinés en WebGPU ; sans carte graphique, le module garde le dégradé de la feuille, les paliers et la profondeur qui défile.",
+        "parametres": [
+          {
+            "cle": "milieu",
+            "type": "curseur",
+            "libelle": "Deuxième palier",
+            "groupe": "Profondeur",
+            "min": 50,
+            "max": 1500,
+            "pas": 50,
+            "defaut": 200,
+            "unite": "m",
+            "attribut": "data-recit-palier",
+            "cible": "#demo-palier-2",
+            "aide": "La lumière du jour s'éteint avec la profondeur : à 200 m, il en reste moins de la moitié."
+          },
+          {
+            "cle": "fond",
+            "type": "curseur",
+            "libelle": "Dernier palier",
+            "groupe": "Profondeur",
+            "min": 1500,
+            "max": 11000,
+            "pas": 100,
+            "defaut": 4000,
+            "unite": "m",
+            "attribut": "data-recit-palier",
+            "cible": "#demo-palier-3",
+            "aide": "La profondeur affichée glisse d'un palier au suivant pendant qu'on défile."
+          }
+        ],
+        "demo": {
+          "racine": "[data-recit]",
+          "fond": "#0d0d10",
+          "consigne": "Défilez pour descendre ; bougez le pointeur (la lampe), appuyez pour lancer une onde.",
+          "html": "<section class=\"demo-descente\" data-recit=\"descente\" aria-label=\"Une descente en trois paliers\">\n  <div class=\"fond\" data-recit-fond aria-hidden=\"true\"></div>\n  <p class=\"jauge\" data-recit-jauge aria-hidden=\"true\"></p>\n  <article data-recit-palier=\"0\"><h2>La surface</h2><p>Le jour entre en biais.</p></article>\n  <article id=\"demo-palier-2\" data-recit-palier=\"200\"><h2>Le crépuscule</h2><p>Il reste trop peu de lumière pour les plantes.</p></article>\n  <article id=\"demo-palier-3\" data-recit-palier=\"4000\"><h2>La plaine</h2><p>Une neige lente qui ne cesse jamais.</p></article>\n</section>",
+          "css": ".demo-descente { position: relative; color: #f2eee4; font: 400 18px/1.5 system-ui, sans-serif; background: linear-gradient(#0d4c69, #06304c 25%, #031627 55%, #0d0d10); }\n.demo-descente.est-gpu { background: none; }\n.demo-descente .fond { position: sticky; top: 0; height: 100vh; margin-bottom: -100vh; }\n.demo-descente canvas { display: block; width: 100%; height: 100%; }\n.demo-descente .jauge { position: sticky; top: calc(100vh - 40px); z-index: 1; height: 0; margin: 0 24px; text-align: right; font: 500 14px/1 ui-monospace, monospace; }\n.demo-descente article { position: relative; display: grid; align-content: center; min-height: 100vh; padding: 0 clamp(24px, 9vw, 120px); }\n.demo-descente h2 { margin: 0; font: 600 clamp(40px, 8vw, 104px)/0.95 Georgia, serif; }\n.demo-descente article p { max-width: 36ch; }"
+        }
+      }
+    },
+    {
+      "manifeste": {
+        "id": "espace",
+        "usages": [
+          "collection",
+          "pointeur",
+          "navigation"
+        ],
+        "nom": "Espace",
+        "categorie": "image",
+        "selecteur": "[data-espace]",
+        "attributs": [
+          "data-espace",
+          "data-espace-ouvre",
+          "data-espace-densite",
+          "data-espace-profondeur",
+          "data-espace-vitesse",
+          "data-espace-inertie",
+          "data-espace-capture",
+          "data-espace-annee",
+          "data-espace-grand"
+        ],
+        "rendu": "WebGPU",
+        "repliWebGPU": "La liste reste une liste d'images avec leurs légendes.",
+        "statut": "essai",
+        "module": "src/presse/espace.ts",
+        "resume": "Des photos dans un volume sans fin : on glisse, on avance à la molette, on ouvre une fiche, ou on remonte les années.",
+        "exemple": "espace.html",
+        "accesStudio": "réglages",
+        "cout": {
+          "gpu": "moyen",
+          "js": 4,
+          "differe": 10.1
+        }
+      },
+      "fiche": {
+        "rendu": "Les photos sont dessinées en WebGPU ; sans carte graphique, la démo montre la liste telle qu'elle est écrite.",
+        "parametres": [
+          {
+            "cle": "mode",
+            "type": "selecteur",
+            "libelle": "Parcours",
+            "groupe": "Parcours",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "libre",
+                "libelle": "Sans fin"
+              },
+              {
+                "valeur": "annees",
+                "libelle": "Par année"
+              }
+            ],
+            "defaut": "libre",
+            "attribut": "data-espace"
+          },
+          {
+            "cle": "ouvre",
+            "type": "selecteur",
+            "libelle": "Au clic",
+            "groupe": "Parcours",
+            "affichage": "segments",
+            "options": [
+              {
+                "valeur": "non",
+                "libelle": "Rien"
+              },
+              {
+                "valeur": "fiche",
+                "libelle": "La fiche"
+              }
+            ],
+            "defaut": "non",
+            "attribut": "data-espace-ouvre"
+          },
+          {
+            "cle": "densite",
+            "type": "curseur",
+            "libelle": "Densité",
+            "groupe": "Volume",
+            "min": 0.4,
+            "max": 2,
+            "pas": 0.1,
+            "defaut": 1,
+            "attribut": "data-espace-densite",
+            "si": {
+              "champ": "mode",
+              "valeurs": [
+                "libre"
+              ]
+            },
+            "aide": "Le nombre de photos dans le même volume."
+          },
+          {
+            "cle": "profondeur",
+            "type": "curseur",
+            "libelle": "Profondeur",
+            "groupe": "Volume",
+            "min": 6,
+            "max": 24,
+            "pas": 1,
+            "defaut": 14,
+            "attribut": "data-espace-profondeur",
+            "aide": "Jusqu'où l'on voit avant que les photos se fondent dans la page."
+          },
+          {
+            "cle": "vitesse",
+            "type": "curseur",
+            "libelle": "Vitesse",
+            "groupe": "Geste",
+            "min": 0.3,
+            "max": 3,
+            "pas": 0.1,
+            "defaut": 1,
+            "attribut": "data-espace-vitesse",
+            "aide": "Ce que donne un cran de molette."
+          },
+          {
+            "cle": "inertie",
+            "type": "curseur",
+            "libelle": "Inertie",
+            "groupe": "Geste",
+            "min": 0,
+            "max": 1,
+            "pas": 0.05,
+            "defaut": 0.5,
+            "attribut": "data-espace-inertie"
+          }
+        ],
+        "demo": {
+          "racine": "[data-espace]",
+          "fond": "#e3e6e1",
+          "consigne": "Glissez pour vous déplacer, molette pour avancer et reculer.",
+          "html": "<div class=\"demo-espace\" data-espace=\"libre\" tabindex=\"0\" role=\"group\" aria-label=\"Huit peintures dans un volume\">\n  <ul>\n    <li data-espace-annee=\"1835\"><figure><img src=\"espace/turner-1835-640.webp\" width=\"640\" height=\"475\" alt=\"L'Incendie du Parlement\" /><figcaption><h2>L'Incendie du Parlement</h2><p>1835. Turner, la Tamise en feu.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1860\"><figure><img src=\"espace/church-1860-640.webp\" width=\"640\" height=\"400\" alt=\"Crépuscule dans la nature sauvage\" /><figcaption><h2>Crépuscule dans la nature sauvage</h2><p>1860. Church, un couchant du Maine.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1864\"><figure><img src=\"espace/monet-1864-640.webp\" width=\"487\" height=\"640\" alt=\"Fleurs de printemps\" /><figcaption><h2>Fleurs de printemps</h2><p>1864. Monet à vingt-trois ans.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1873\"><figure><img src=\"espace/morisot-1873-640.webp\" width=\"640\" height=\"409\" alt=\"La Lecture\" /><figcaption><h2>La Lecture</h2><p>1873. Morisot peint sa sœur Edma.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1884\"><figure><img src=\"espace/caillebotte-1884-640.webp\" width=\"640\" height=\"518\" alt=\"Villas à Trouville\" /><figcaption><h2>Villas à Trouville</h2><p>1884. Caillebotte, la mer vue d'en haut.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1890\"><figure><img src=\"espace/gogh-1890-640.webp\" width=\"640\" height=\"638\" alt=\"Adeline Ravoux\" /><figcaption><h2>Adeline Ravoux</h2><p>1890. Van Gogh, à Auvers.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1898\"><figure><img src=\"espace/sargent-1898-640.webp\" width=\"302\" height=\"640\" alt=\"Lisa Colt Curtis\" /><figcaption><h2>Lisa Colt Curtis</h2><p>1898. Sargent, un portrait mondain.</p></figcaption></figure></li>\n    <li data-espace-annee=\"1900\"><figure><img src=\"espace/vallotton-1900-640.webp\" width=\"640\" height=\"363\" alt=\"Champs de blé\" /><figcaption><h2>Champs de blé</h2><p>1900. Vallotton, des aplats.</p></figcaption></figure></li>\n  </ul>\n</div>",
+          "css": ".demo-espace { min-height: 100vh; color: #171a17; font: 400 16px/1.5 system-ui, sans-serif; }\n.demo-espace.espace-pret { height: 100vh; }\n.demo-espace ul { columns: 200px; margin: 0; padding: 24px; list-style: none; }\n.demo-espace figure { margin: 0 0 24px; break-inside: avoid; }\n.demo-espace img { width: 100%; height: auto; }\n.demo-espace .espace-an { font: 600 30vw/1 Georgia, serif; }"
         }
       }
     },
@@ -4436,7 +4827,7 @@
         "accesStudio": "réglages",
         "cout": {
           "gpu": "aucun",
-          "js": 4.8,
+          "js": 4.9,
           "differe": 57.6
         }
       },

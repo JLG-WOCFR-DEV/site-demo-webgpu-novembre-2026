@@ -77,6 +77,7 @@ export const PAGES: readonly Page[] = [
   { href: "cinetique.html", name: "Cinétique", text: "Texte animé en DOM : 18 entrées par ligne, mot ou lettre, et huit composants (roule, marque, défilé, reflet, cercle, coupe, brouille, frappe)", groupe: "catalogue" },
   { href: "rouleau.html", name: "Rouleau", text: "Menu roulant : les titres défilent, l'image ondule derrière comme une étoffe", groupe: "catalogue" },
   { href: "couloir.html", name: "Couloir", text: "Un mur d'images vu en fuite : il défile au pointeur, frange de couleur à la vitesse, réglable en direct", groupe: "catalogue" },
+  { href: "espace.html", name: "Espace", text: "Des peintures dans un volume sans fin : flâner, regarder une œuvre de près, remonter les années à la molette", groupe: "catalogue", mots: ["infini", "canvas", "années", "frise", "musée"] },
   { href: "logos.html", name: "Logos", text: "Une matière animée pour un logo : métal liquide, fumée, chaleur, eau, verre, trames ; PNG, séquence, WebM", groupe: "studio" },
   { href: "boutique.html", name: "Boutique", text: "Éclaircie, boutique de vêtements d'essai : déchirure, forme-masque, autocollant, rails, panier", groupe: "sites", mots: ["éclaircie", "panier"] },
   { href: "vitrine.html", name: "Vitrine", text: "Éditeur de boutique par sections : 50 variantes réglables, quatre préréglages, aperçu bureau et téléphone, export", groupe: "studio", court: "Boutique", mots: ["éditeur", "boutique"] },
