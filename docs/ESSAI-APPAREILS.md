@@ -94,7 +94,7 @@ E9.
 | E1 | Flâner : glisser dans tous les sens, puis lancer d'un coup de doigt | Les peintures suivent le doigt, puis ralentissent ; la page ne bouge pas |
 | E2 | Flâner : écarter deux doigts, puis les rapprocher | On avance, puis on recule, sans saut quand on lève un doigt avant l'autre |
 | E3 | Regarder : toucher une peinture | Elle vient devant avec sa description ; un glissé, même court, n'ouvre rien |
-| E4 | Fiche ouverte : glisser la photo vers la gauche, puis vers la droite | La peinture suivante, puis la précédente |
+| E4 | Fiche ouverte : glisser la photo vers la gauche, puis vers la droite, puis la pincer | La peinture suivante, puis la précédente. Pincer la photo agrandit la page sans changer de peinture ; on peut toujours revenir à la taille normale, même fiche fermée |
 | E5 | Fermer avec la croix ; rouvrir et fermer en touchant à côté de la photo | La peinture repart à sa place, la scène répond aussitôt |
 | E6 | Fiche ouverte : geste ou bouton Retour du téléphone | Android : la fiche se ferme. iPhone : on revient à la vue ou à la page précédente, sans fiche restée ouverte |
 | E7 | Années : glisser vers le haut, puis vers le bas | Le temps avance, puis recule ; il s'arrête toujours sur une peinture, avec son année |
@@ -158,7 +158,7 @@ Sur le Mac, faire M1 à M5 dans Chrome puis dans Safari. Sur Linux, relever d'ab
 | B9 | Au doigt, la loupe s'arrêtait aussitôt : le navigateur reprenait le geste pour faire défiler | Corrigé ; `npm run essai:gestes` le vérifie au doigt simulé, téléphone droit et couché. À confirmer sur un vrai téléphone |
 | C10 | Pincer la photo ne l'agrandissait pas et changeait parfois de photo | Corrigé ; `npm run essai:cimaise` le vérifie au doigt simulé. À confirmer sur un vrai téléphone, surtout dans Safari |
 | C9 | Paysages, téléphone couché (844 × 390) : le haut du titre « L'Incendie du Parlement » était coupé, et on ne pouvait pas y remonter | Corrigé dans les quatre salles ; vérifié par `npm run essai:cimaise` |
-| E4 | Espace, fiche ouverte : pincer la photo ne l'agrandit pas et passe à une autre peinture | À corriger |
+| E4 | Espace, fiche ouverte : pincer la photo ne l'agrandissait pas et passait à une autre peinture | Corrigé ; `npm run essai:espace` le vérifie au doigt simulé. À confirmer sur un vrai téléphone, surtout dans Safari |
 
 Ont réussi au doigt simulé : B3, O1, O2, E7, écarter les doigts (E2), ouvrir une fiche (E3), la glisser vers la gauche (E4)
 et les glissés de C1, C7 et C8. Cela ne remplace pas un vrai téléphone.

@@ -215,6 +215,44 @@ const essais = {
     await glisser([[300, 250]], [[90, 255]], 6);
     await p.waitForFunction((t) => document.querySelector(".espace-fiche h2")?.textContent !== t, titre);
   },
+  async "fiche : pincer agrandit la page, et on en revient"(nom) {
+    const p = await ouvrir(nom, "#regarder", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const cdp = await p.context().newCDPSession(p);
+    const doigts = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const glisser = async (de, a) => {
+      await doigts("touchStart", de.slice(0, 1));
+      if (de[1]) await doigts("touchStart", de);
+      for (let k = 1; k <= 10; k++) {
+        await doigts("touchMove", de.map(([x, y], j) => [x + ((a[j][0] - x) * k) / 10, y + ((a[j][1] - y) * k) / 10]));
+        await p.waitForTimeout(16);
+      }
+      await doigts("touchEnd", []);
+      await p.waitForTimeout(250);
+    };
+    const page = () => p.evaluate(() => [visualViewport.scale, visualViewport.offsetLeft, visualViewport.offsetTop]);
+    await pose(p);
+    const q = await surPhoto(p);
+    await p.touchscreen.tap(q.x, q.y);
+    await p.waitForSelector(".espace-fiche img.espace-la");
+    const titre = p.locator(".espace-fiche[open] h2"), t = await titre.textContent();
+    await glisser([[165, 200], [225, 200]], [[105, 200], [285, 200]]);
+    const a = await page();
+    assert.equal(await titre.textContent(), t, "pincer garde la peinture");
+    assert.ok(a[0] > 1.5, `la page s'agrandit (${a[0]})`);
+    await glisser([[260, 250]], [[120, 180]]);
+    assert.equal(await titre.textContent(), t, "agrandie, le doigt ne change pas de peinture");
+    assert.notDeepEqual(await page(), a, "agrandie, le doigt déplace la page");
+    // Fermée page agrandie : la scène laisse le doigt à la page, pour pouvoir la réduire.
+    await p.keyboard.press("Escape");
+    const avant = await pose(p), b = await page();
+    await glisser([[120, 300]], [[260, 420]]);
+    assert.deepEqual(await pose(p), avant, "agrandie, la scène ne bouge pas");
+    assert.notDeepEqual(await page(), b, "agrandie, le doigt déplace la page sur la scène");
+    await glisser([[60, 400], [330, 400]], [[180, 400], [210, 400]]);
+    assert.ok((await page())[0] < 1.01, "rapprocher les doigts rend la page entière");
+    await glisser([[180, 420]], [[80, 420]]);
+    assert.notDeepEqual(await pose(p), avant, "la scène reprend la main");
+  },
   async "mouvement réduit : œuvre par œuvre, fiche sans vol"(nom) {
     const p = await ouvrir(nom, "#annees", { reducedMotion: "reduce" });
     await p.mouse.move(640, 300);

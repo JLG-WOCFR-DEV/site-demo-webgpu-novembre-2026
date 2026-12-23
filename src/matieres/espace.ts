@@ -357,7 +357,8 @@ async function monter(racine: HTMLElement, liste: HTMLElement): Promise<SceneEsp
   fiche.addEventListener("pointerdown", (e) => {
     auClavier = false;
     const cible = e.target as Element;
-    appui = cible.closest(".espace-fiche-cote") ? null : { x: e.clientX, y: e.clientY, hors: !cible.closest("img") };
+    // Deux doigts, ou page agrandie : le geste est à la page.
+    appui = !e.isPrimary || agrandie() || cible.closest(".espace-fiche-cote") ? null : { x: e.clientX, y: e.clientY, hors: !cible.closest("img") };
   }, { signal });
   fiche.addEventListener("pointerup", (e) => {
     if (!appui) return;
@@ -367,7 +368,12 @@ async function monter(racine: HTMLElement, liste: HTMLElement): Promise<SceneEsp
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) suivante(dx < 0 ? 1 : -1, true);
     else if (hors && Math.hypot(dx, dy) < 8) fermer(true);
   }, { signal });
-  placePhoto.style.touchAction = "pan-y";
+
+  /** Page agrandie en pinçant une fiche : le doigt la déplace et la réduit, dans la fiche comme sur la scène. */
+  const agrandie = () => (visualViewport?.scale ?? 1) > 1.01;
+  visualViewport?.addEventListener("resize", () => {
+    for (const el of [racine, fiche]) el.classList.toggle("espace-agrandie", agrandie());
+  }, { signal });
 
   /* ───── Les gestes ───── */
 
@@ -395,6 +401,7 @@ async function monter(racine: HTMLElement, liste: HTMLElement): Promise<SceneEsp
   };
   racine.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || (e.target as Element).closest("a, button, input")) return;
+    if (e.pointerType === "touch" && agrandie()) return;
     if (!doigts.size) bouge = 0;
     doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     racine.setPointerCapture(e.pointerId);
@@ -688,7 +695,7 @@ async function monter(racine: HTMLElement, liste: HTMLElement): Promise<SceneEsp
       io.disconnect();
       if (fiche.open) fiche.close();
       for (const el of [toile, fiche, an, barre]) el.remove();
-      racine.classList.remove("espace-pret", "espace-page", "espace-glisse", "espace-vise", "espace-fondu");
+      racine.classList.remove("espace-pret", "espace-page", "espace-glisse", "espace-vise", "espace-fondu", "espace-agrandie");
       planche.rendre();
       tampon.destroy();
       reglette.destroy();

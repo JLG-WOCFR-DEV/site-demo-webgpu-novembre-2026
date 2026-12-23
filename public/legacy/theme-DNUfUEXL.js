@@ -320,11 +320,11 @@ var D = {
 			fichiers: ["assets/espace-BJRXLmmu.js", "assets/espace-MFp2YA9R.js"]
 		},
 		cimaise: {
-			js: 6.4,
+			js: 6.5,
 			differe: 0,
 			fichiers: [
-				"assets/cimaise-BwMCbNoX.js",
-				"assets/cimaise-_3JASws8.js",
+				"assets/cimaise-BKEyolSV.js",
+				"assets/cimaise-BsPGq2CD.js",
 				"assets/gesture-DarPHbJj.js"
 			]
 		},
@@ -779,7 +779,7 @@ var j = [
 			"data-espace-annee",
 			"data-espace-grand"
 		],
-		charger: () => import("./espace-Dq-uR-ba.js"),
+		charger: () => import("./espace-CAFhXVgC.js"),
 		armer: (e, t) => e.initEspace(t),
 		rendu: "WebGPU",
 		repliWebGPU: "La liste reste une liste d'images avec leurs légendes.",

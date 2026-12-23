@@ -301,6 +301,8 @@ const FEUILLE = `
 .espace-pret.espace-glisse { cursor: grabbing; }
 .espace-pret.espace-vise:not(.espace-glisse) { cursor: pointer; }
 .espace-pret.espace-page { touch-action: pan-y; }
+.espace-fiche-photo { touch-action: pan-y pinch-zoom; }
+.espace-pret.espace-agrandie, .espace-agrandie > .espace-fiche-photo { touch-action: auto; }
 .espace-pret > .espace-liste { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .espace-pret > .espace-liste:focus-within { inset: auto auto 16px 16px; width: min(360px, 80%); height: auto; clip-path: none; z-index: 3; }
 .espace-pret > .espace-liste:focus-within > :not(:focus-within) { display: none; }
