@@ -255,7 +255,7 @@ function applyPage(s: Site, first: boolean) {
     st.id = "cr-root-css";
     document.head.append(st);
   }
-  st.textContent = rootCss(s.page);
+  st.textContent = rootCss(s.page, docOf(s).blocks);
   document.title = docTitle(s, docOf(s));
   if (first) return;
   // À chaud : direction artistique, transition, effets, mouvement, effet de page.

@@ -82,6 +82,7 @@
     <dialog class="cr-dialog" data-cr-dialog="export" aria-labelledby="cr-x-title">
       <form method="dialog">
         <h2 id="cr-x-title">Exporter</h2>
+        <div class="cr-warn cr-avis-export" data-cr-avis-export role="status" hidden></div>
         <div class="cr-export">
           <button type="button" class="cr-x cr-x--main" data-cr-x="zip"><b>Site autonome <small>.zip</small></b><span>La page et tout ce qu'elle charge (moteur, composants, fontes, atlas, photos). À déposer tel quel chez n'importe quel hébergeur statique.</span><span class="cr-x-progress" data-cr-zip-progress hidden><i></i></span></button>
           <button type="button" class="cr-x" data-cr-x="html"><b>Pages Presse</b><span>Le HTML source : balises <code>&lt;x-…&gt;</code>, attributs <code>data-gl-*</code>, une ligne de script. À poser dans un projet Presse ; <code>npm run build</code> en fait le site (images AVIF, atlas des titres).</span></button>

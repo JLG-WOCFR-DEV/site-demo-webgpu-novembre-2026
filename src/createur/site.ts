@@ -72,7 +72,7 @@ function htmlPageCreateur(
   const headHtml = parts.head.length ? `${bloc(parts.head)}\n` : "";
   const mainHtml = bloc(parts.main);
   const footHtml = parts.foot.length ? `\n${bloc(parts.foot)}` : "";
-  const css = rootCss(site.page);
+  const css = rootCss(site.page, doc.blocks);
 
   return `<!doctype html>
 <html lang="${esc(manifeste.langue)}"${attrs}>

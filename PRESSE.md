@@ -701,7 +701,8 @@ vignettes), au centre l'aperçu en direct (`vitrine-apercu.html` en iframe, bure
 mis à l'échelle), à droite l'inspecteur généré depuis le schéma de la section et l'onglet Style (jetons, et « Tirer une
 direction » : un système de Variations). Quatre préréglages complets (Maison, District, Tribus, Atelier), annuler /
 rétablir (Ctrl Z, Ctrl Maj Z), sauvegarde locale, export HTML autonome (styles, jetons, polices et comportements en
-ligne : `src/vitrine/autonome.js`), JSON du document, lien `#v=`, import JSON (v1 converti).
+ligne : `src/vitrine/autonome.js`), JSON du document, lien `#v=`, import JSON (v1 converti). Un fond et une surface trop
+éloignés n'ont aucune encre commune à 4,5:1 : le panneau Style le dit et propose la surface la plus proche qui convient.
 
 Le noyau (`src/vitrine/`) :
 
@@ -932,8 +933,10 @@ générés depuis le validateur et le tableau « Attributs » ci-dessus — de q
 - **Édition** : clic pour choisir un bloc (cadre, nom, monter, descendre, dupliquer, supprimer), double-clic sur un texte
   pour l'écrire sur place (Entrée valide, Échap annule ; le paragraphe, la ligne ou l'élément retrouve son champ).
   Mode « Essayer » (`E`) : la page se comporte comme publiée. Calques glissables, blocs déposés depuis la bibliothèque,
-  annuler / rétablir (les frappes d'un même champ font une étape), enregistrement dans le navigateur, contraste
-  encre / papier vérifié.
+  annuler / rétablir (les frappes d'un même champ font une étape), enregistrement dans le navigateur.
+  Couleurs libres (site et teintes) : une encre ou un ton direct sous 4,5:1 sur le papier est signalé pendant le choix et
+  à l'export, avec la couleur lisible la plus proche à poser d'un clic. L'export n'est jamais bloqué. Le texte secondaire
+  (`--ink-soft`) prend plus d'encre quand les 66 % du kit ne suffisent pas.
 - **Export** : *site autonome* (un zip : une page HTML par page du site, le moteur et les modules qu'elle charge, fontes, atlas, photos, modèles
   — `presse/build/export.ts` suit après la construction tout ce que charge le gabarit `createur-site.html` et en écrit la
   liste dans `dist/createur-export.json`) ; *pages Presse* (le HTML source de chaque page, à poser dans un projet, `npm run build` y

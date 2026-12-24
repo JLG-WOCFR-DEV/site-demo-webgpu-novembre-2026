@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug, illisibles, corrigerIllisibles, rootCss } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -194,11 +194,27 @@ test("adresses de pages : uniques, accueil en tête", () => {
   assert.equal(uniqueSlug(s, "a propos"), "a-propos-3");
 });
 
-test("les palettes nommées sont lisibles (contraste AAA, 7:1)", () => {
+test("les palettes nommées sont lisibles (encre 7:1, accent 4,5:1)", () => {
   for (const [k, p] of Object.entries(PALETTES)) {
     if (k === "libre") continue;
     assert.ok(contrast(p.paper, p.ink) >= 7, `${k} : ${contrast(p.paper, p.ink).toFixed(1)}`);
+    assert.ok(contrast(p.paper, p.spot) >= 4.5, `${k}, accent : ${contrast(p.paper, p.spot).toFixed(2)}`);
   }
+});
+
+test("couleurs illisibles : signalées sur le site et les teintes, corrigées d'un coup", () => {
+  const { site, doc } = fresh();
+  assert.deepEqual(illisibles(site), []);
+  Object.assign(site.page, { palette: "libre", paper: "#808080", ink: "#707070", spot: "#ff0000" });
+  const b = makeBlock("teintes");
+  Object.assign(b.items![1]!, { paper: "#ffffff", spot: "#ffe14d" });
+  doc.blocks.push(b);
+  assert.deepEqual(illisibles(site).map((x) => [x.bloc ?? "site", x.item, x.cle]), [["site", undefined, "ink"], ["site", undefined, "spot"], [b.id, 1, "ink"], [b.id, 1, "spot"]].filter((x) => x[0] === "site" || contrast("#ffffff", String(b.items![1]![x[2] as string])) < 4.5));
+  corrigerIllisibles(site, illisibles(site));
+  assert.deepEqual(illisibles(site), []);
+  // Le texte secondaire prend plus d'encre quand 66 % ne suffit pas, et seulement là.
+  assert.match(rootCss(site.page), /--ink-soft/);
+  assert.doesNotMatch(rootCss({ ...site.page, palette: "papier" }), /--ink-soft/);
 });
 
 test("sommaire automatique : une entrée par section ancrée et titrée de la page", () => {

@@ -12,6 +12,7 @@
 import { CUI_EFFECTS } from "../gpu/cui.ts";
 import { TRANSITIONS } from "../state.ts";
 import { attributsDe, BORNES, lirePilotage, lireReglages, PRESETS_NOMS, type Preset, type Reglages } from "../presse/couloir.ts";
+import { ajusterContraste, hex, rvbDeHex, versOklch } from "../presse/oklch.ts";
 import { courbesDeNiveau } from "./relief.ts";
 import { attributsHtml, estMatiere, ICONES, lirePaires, MATIERES, MATIERES_NOMS, valeursDe, type ConfigLogo, type DefReglage, type Matiere } from "../presse/logo.ts";
 
@@ -130,8 +131,8 @@ const c = <T extends string>(...xs: (readonly [T, string])[]) => xs;
 export const PALETTES: Record<string, { label: string; paper: string; ink: string; spot: string; dark?: boolean }> = {
   papier: { label: "Papier", paper: "#efeee8", ink: "#121212", spot: "#c8321c" },
   craie: { label: "Craie", paper: "#f6f4ef", ink: "#1c2430", spot: "#2f5bea" },
-  sable: { label: "Sable", paper: "#e9e1d3", ink: "#2a2118", spot: "#b4541c" },
-  menthe: { label: "Menthe", paper: "#e3ece6", ink: "#13241c", spot: "#0f8a5f" },
+  sable: { label: "Sable", paper: "#e9e1d3", ink: "#2a2118", spot: "#a64807" },
+  menthe: { label: "Menthe", paper: "#e3ece6", ink: "#13241c", spot: "#007851" },
   nuit: { label: "Nuit", paper: "#0d0d10", ink: "#f0ede6", spot: "#ff5a36", dark: true },
   encre: { label: "Encre", paper: "#101522", ink: "#e9edf5", spot: "#7aa2ff", dark: true },
   libre: { label: "Libre", paper: "", ink: "", spot: "" },
@@ -1742,6 +1743,57 @@ export const contrast = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05);
 };
 
+/** Le contraste qu'un texte courant doit tenir (WCAG AA). */
+export const CONTRASTE_LISIBLE = 4.5;
+export interface CouleurIllisible {
+  /** Le bloc et l'élément qui portent la couleur ; absents pour les couleurs du site. */
+  bloc?: string;
+  item?: number;
+  cle: "ink" | "spot";
+  ratio: number;
+  /** La couleur lisible la plus proche : même teinte, plus claire ou plus foncée. */
+  mieux: string;
+}
+/** L'encre et l'accent s'écrivent tous deux sur le papier : ceux qui ne s'y lisent pas. */
+export function illisiblesDe(c: { paper: Value; ink: Value; spot: Value }): CouleurIllisible[] {
+  const papier = String(c.paper);
+  const out: CouleurIllisible[] = [];
+  for (const cle of ["ink", "spot"] as const) {
+    const ratio = contrast(papier, String(c[cle]));
+    if (ratio >= CONTRASTE_LISIBLE || ![papier, String(c[cle])].every((x) => /^#[0-9a-f]{6}$/i.test(x))) continue;
+    const ok = (x: string) => versOklch(rvbDeHex(x));
+    out.push({ cle, ratio, mieux: hex(ajusterContraste(ok(String(c[cle])), [ok(papier)], CONTRASTE_LISIBLE).couleur) });
+  }
+  return out;
+}
+const teintesDe = (blocs: Block[]) => blocs.filter((b) => b.type === "teintes" && !b.hidden);
+/** Toutes les couleurs illisibles d'un site : les siennes, puis celles de ses diaporamas de teintes visibles. */
+export const illisibles = (site: Site): CouleurIllisible[] => [
+  ...illisiblesDe(colors(site.page)),
+  ...site.pages.flatMap((p) => teintesDe(p.blocks).flatMap((b) => (b.items ?? []).flatMap((it, item) => illisiblesDe(it as { paper: Value; ink: Value; spot: Value }).map((x) => ({ ...x, bloc: b.id, item }))))),
+];
+/** Pose les couleurs proposées. */
+export function corrigerIllisibles(site: Site, liste: CouleurIllisible[]) {
+  for (const x of liste) {
+    const cible = x.bloc ? site.pages.flatMap((p) => p.blocks).find((b) => b.id === x.bloc)?.items?.[x.item!] : site.page;
+    if (cible) (cible as Item)[x.cle] = x.mieux;
+  }
+}
+/** La part d'encre du texte secondaire : 66 % (le kit), ou ce qu'il faut pour qu'il se lise sur chaque papier. */
+function partEncreDouce(palettes: { paper: string; ink: string }[]) {
+  const canaux = (h: string) => rvbDeHex(h).map((v) => v * 255);
+  const melange = (p: { paper: string; ink: string }, part: number) => {
+    const [a, b] = [canaux(p.ink), canaux(p.paper)];
+    return "#" + a.map((v, i) => Math.round((v * part + b[i]! * (100 - part)) / 100).toString(16).padStart(2, "0")).join("");
+  };
+  let part = 66;
+  for (const p of palettes) {
+    if (![p.paper, p.ink].every((x) => /^#[0-9a-f]{6}$/i.test(x)) || contrast(p.paper, p.ink) < CONTRASTE_LISIBLE) continue;
+    while (part < 100 && contrast(p.paper, melange(p, part)) < CONTRASTE_LISIBLE) part++;
+  }
+  return part;
+}
+
 /** Les attributs de <html> qui règlent le moteur et le kit. */
 export function htmlAttrs(page: Page, o: { preview?: boolean } = {}): Record<string, string> {
   const col = colors(page);
@@ -1760,10 +1812,12 @@ export function htmlAttrs(page: Page, o: { preview?: boolean } = {}): Record<str
   if (col.dark) a["data-ps-dark"] = "";
   return a;
 }
-/** Les jetons CSS de :root. */
-export function rootCss(page: Page) {
+/** Les jetons CSS de :root. `blocs` : ceux de la page, dont les diaporamas de teintes changent la palette. */
+export function rootCss(page: Page, blocs: Block[] = []) {
   const col = colors(page);
-  return `:root { --paper: ${col.paper}; --ink: ${col.ink}; --spot: ${col.spot}; --ps-max: ${WIDTH_PX[page.width] ?? WIDTH_PX.normale}; --ps-radius: ${Math.max(0, Number(page.radius) || 0)}px; }`;
+  const part = partEncreDouce([col, ...teintesDe(blocs).flatMap((b) => (b.items ?? []).map((it) => ({ paper: str(it.paper), ink: str(it.ink) })))]);
+  const douce = part > 66 ? ` --ink-soft: color-mix(in srgb, var(--ink) ${part}%, var(--paper));` : "";
+  return `:root { --paper: ${col.paper}; --ink: ${col.ink}; --spot: ${col.spot};${douce} --ps-max: ${WIDTH_PX[page.width] ?? WIDTH_PX.normale}; --ps-radius: ${Math.max(0, Number(page.radius) || 0)}px; }`;
 }
 
 export function renderBlock(b: Block, site: Site, doc: SitePage, preview = false) {

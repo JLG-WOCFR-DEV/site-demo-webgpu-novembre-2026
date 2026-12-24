@@ -14,7 +14,7 @@ import { creerPopup, creerReordonner, creerFocusItinerant } from "../presse/comp
 import { definition, definitions } from "./bibliotheque.ts";
 import { ajouterSection, basculerMasque, changerReglage, changerVariante, creerSection, decoder, deplacerSection, documentDe, dupliquerSection, migrer, resumeSection, retirerSection } from "./modele.ts";
 import { PREREGLAGES, prereglage } from "./prereglages.ts";
-import { CHAMPS_JETONS, jetonsDepuisSysteme, lireJetons, systemeDe, tirerJetons, type Jetons } from "./jetons.ts";
+import { CHAMPS_JETONS, jetonsDepuisSysteme, lireJetons, lisibiliteJetons, tirerJetons, type Jetons } from "./jetons.ts";
 import { rendreInspecteur } from "./inspecteur.ts";
 import { croquisSvg } from "./croquis.ts";
 import { icone } from "./icones.ts";
@@ -328,11 +328,11 @@ menuExport.addEventListener("click", async (ev) => {
   const nom = doc.plan.marque.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "vitrine";
   switch (b.dataset.export) {
     case "copier-html":
-      bulle((await copier(await htmlAutonome(doc, { polices: iframe.contentDocument ?? document }))) ? "HTML autonome copié." : "Copie refusée par le navigateur : utilisez Télécharger.");
+      bulle((await copier(await htmlAutonome(doc, { polices: iframe.contentDocument ?? document }))) ? `HTML autonome copié.${alerteExport()}` : "Copie refusée par le navigateur : utilisez Télécharger.");
       break;
     case "html":
       telecharger(`${nom}.html`, await htmlAutonome(doc, { polices: iframe.contentDocument ?? document }), "text/html");
-      bulle(`${nom}.html téléchargé.`);
+      bulle(`${nom}.html téléchargé.${alerteExport()}`);
       break;
     case "json": {
       try {
@@ -594,12 +594,32 @@ async function chargerCatalogue(source: SourceCatalogue) {
   }
 }
 
+/** Un rapport de contraste, arrondi vers le bas : 4,46 ne s'affiche pas « 4,5 ». */
+const enRapport = (r: number) => `${(Math.floor(r * 10) / 10).toFixed(1).replace(".", ",")}:1`;
+/** Ce que l'éditeur a fait des couleurs choisies : rien, une retouche qui tient, ou un fond et une surface sans encre commune. */
+function noteCouleurs() {
+  const { retouches, ratio, surface } = lisibiliteJetons(doc.jetons);
+  if (ratio >= 4.5) return retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(retouches.join(", "))} ajusté${retouches.length > 1 ? "s" : ""} pour tenir 4,5:1.</p>` : "";
+  const conseil = surface ? "" : " Prenez un fond plus clair ou plus foncé.";
+  return `<div class="ve-note ve-note--alerte" id="ve-illisible">${icone("info", 16)}<p>${surface ? "Fond et surface trop différents" : "Fond ni clair ni foncé"} : un texte reste à ${enRapport(ratio)}. Il faut 4,5:1.${conseil}</p>${surface ? `<button type="button" class="ve-btn" id="ve-corriger-surface" data-surface="${surface}"><i style="background:${surface}" aria-hidden="true"></i>Corriger la surface</button>` : ""}</div>`;
+}
+let tNote = 0;
+/** Pendant le choix d'une couleur, l'inspecteur n'est pas redessiné : la note seule suit, quand le geste marque une pause. */
+function suivreCouleurs() {
+  clearTimeout(tNote);
+  tNote = window.setTimeout(() => {
+    const zone = insp.querySelector("#ve-note-couleurs");
+    if (zone) zone.innerHTML = noteCouleurs();
+  }, 150);
+}
+/** À l'export : la même alerte, en une phrase. */
+const alerteExport = () => (lisibiliteJetons(doc.jetons).ratio < 4.5 ? " Attention : un texte se lit mal, voir Style." : "");
+
 function peindreStyle(focusId?: string) {
-  const { retouches } = systemeDe(doc.jetons);
   insp.innerHTML = `<div class="ve-insp-tete">${icone("pinceau", 22)}<div><h2>Style de la boutique</h2><p>Les jetons : couleurs, typographie, forme, mouvement. Branchés sur les systèmes de Variations.</p></div></div>
 <div id="ve-marque-champ"></div>
 <div class="ve-tirage"><button type="button" class="ve-btn" id="ve-tirer">${icone("de", 18)} Tirer une direction</button><span>couleurs et polices d'un système Variations au hasard ; densité, boutons et largeur gardés</span></div>
-${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(retouches.join(", "))} ajusté${retouches.length > 1 ? "s" : ""} pour tenir 4,5:1.</p>` : ""}
+<div id="ve-note-couleurs" role="status">${noteCouleurs()}</div>
 <div class="ve-tirage">
   <button type="button" class="ve-btn" id="ve-systeme-import" aria-label="Importer un système Variations" title="Importer un système Variations">${icone("importer", 18)}</button>
   <input type="file" id="ve-systeme-fichier" accept=".json,application/json" hidden>
@@ -630,6 +650,13 @@ ${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(re
       const v = String(valeur).trim() || "Boutique";
       appliquer(avecPlan({ ...doc.plan, marque: v }), "plan", { fusion: "marque", inspecteur: false });
     },
+  });
+  $("#ve-note-couleurs", insp).addEventListener("click", (ev) => {
+    const surface = (ev.target as Element).closest<HTMLElement>("#ve-corriger-surface")?.dataset.surface;
+    if (!surface) return;
+    appliquer(avecJetons({ ...doc.jetons, surface }), "jetons");
+    $("#ve-tirer", insp).focus({ preventScroll: true });
+    bulle("Surface corrigée : tous les textes se lisent (Ctrl+Z pour revenir).");
   });
   $("#ve-tirer", insp).addEventListener("click", () => {
     appliquer(avecJetons(tirerJetons((Math.random() * 2 ** 32) >>> 0, doc.jetons)), "jetons");
@@ -695,7 +722,8 @@ ${retouches.length ? `<p class="ve-note">${icone("info", 16)} Contraste : ${e(re
     prefixe: "vj",
     surChange(cle, valeur, o) {
       const j = lireJetons({ ...doc.jetons, [cle]: valeur }).jetons;
-      appliquer(avecJetons(j), "jetons", { fusion: o.fusion ? `jetons:${o.fusion}` : undefined, inspecteur: !!o.structure || cle === "papier" || cle === "encre" || cle === "accent" ? !o.fusion : false });
+      appliquer(avecJetons(j), "jetons", { fusion: o.fusion ? `jetons:${o.fusion}` : undefined, inspecteur: !!o.structure });
+      if (CHAMPS_JETONS.find((c) => c.cle === cle)?.type === "couleur") suivreCouleurs();
     },
   });
   if (focusId) document.getElementById(focusId)?.focus();

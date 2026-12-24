@@ -793,6 +793,55 @@ body[data-cr-mode="try"] .cr-frame {
   color: var(--warn);
   font-size: 12px;
 }
+.cr-avis {
+  display: grid;
+  gap: 8px;
+}
+.cr-avis .cr-warn,
+.cr-avis-export:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cr-avis-export {
+  margin-bottom: 12px;
+}
+.cr-avis-export ul {
+  max-height: 7.5em;
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+  overflow: auto;
+}
+.cr-avis-export p {
+  margin: 0;
+}
+.cr-corriger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cr-corriger:hover {
+    background: color-mix(in srgb, var(--warn) 18%, transparent);
+  }
+}
+.cr-corriger i {
+  padding: 3px 5px;
+  border-radius: 4px;
+  font-style: normal;
+  line-height: 1;
+}
 .cr-dim {
   margin: 0;
   color: var(--dim);

@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
 import { contrasteHex } from "../presse/oklch.ts";
-import { cssJetons } from "./jetons.ts";
+import { cssJetons, lisibiliteJetons } from "./jetons.ts";
 import { documentDe } from "./modele.ts";
 import { PREREGLAGES } from "./prereglages.ts";
 import { fixtureMaison, rendreSite } from "./site.ts";
@@ -113,6 +113,14 @@ describe("vitrine/site-a11y — conformité accessibilité WCAG 2.2 AA sur le si
       assert.ok(contrasteHex(accentTexte, papier) >= 4.5, `contraste accent-texte/papier insuffisant sur ${p.id}`);
       assert.ok(contrasteHex(surAccent, accent) >= 4.5, `contraste bouton accent insuffisant sur ${p.id}`);
     }
+  });
+
+  it("dit quand un fond clair et une surface sombre n'ont pas d'encre commune, et propose une surface qui en a une", () => {
+    const j = { ...PREREGLAGES[0]!.jetons, papier: "#f5f0e6", surface: "#1c2430" };
+    const { ratio, surface } = lisibiliteJetons(j);
+    assert.ok(ratio < 4.5 && surface);
+    assert.ok(lisibiliteJetons({ ...j, surface }).ratio >= 4.5);
+    for (const p of PREREGLAGES) assert.ok(lisibiliteJetons(p.jetons).ratio >= 4.5, p.id);
   });
 
   it("valide l'accessibilité structurelle (h1 unique, repères, images, contrôles) sur District, Tribus et Atelier multipages", () => {

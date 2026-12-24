@@ -63,7 +63,7 @@ export function pageFromTemplate(tpl: string, site: Site, doc: SitePage) {
     .replace(/<html[^>]*>/, () => `<html${attrs}>`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(docTitle(site, doc))}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${esc(page.description)}" />`)
-    .replace(/<\/head>/, () => `  <style>${rootCss(page)}</style>\n  </head>`)
+    .replace(/<\/head>/, () => `  <style>${rootCss(page, doc.blocks)}</style>\n  </head>`)
     .replace(/<main data-ps-main><\/main>/, () => body);
 }
 

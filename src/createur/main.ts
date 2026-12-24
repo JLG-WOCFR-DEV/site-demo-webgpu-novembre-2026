@@ -4,7 +4,7 @@
  * historique (annuler, rétablir), enregistrement dans le navigateur, aperçu, interface.
  */
 import "./style.css";
-import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, compterLiensEntrants, contrast, copierPage, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
+import { BLOCKS, BLOCK_LIST, CUI_CHOICES, STYLE_PRESETS, makePage, uniqueSlug, fileOf, type SitePage, EFFECTS, GROUPS, LOOK_NAMES, MOTIONS, PALETTES, PHOTOS, TRANSITION_CHOICES, TYPES, WIDTHS, colors, compileSite, compterLiensEntrants, contrast, copierPage, corrigerIllisibles, illisibles, illisiblesDe, lireProjet, makeBlock, newId, normalize, renommerAdressePage, type Block, type CouleurIllisible, type Field, type Page, type Props, type Site, type Value } from "./model.ts";
 import { TEMPLATES, projectPage } from "./templates.ts";
 import { exportZip } from "./export.ts";
 import { zip } from "./zip.ts";
@@ -644,16 +644,29 @@ function itemsHtml(b: Block) {
       return `<li class="cr-item" data-item="${i}" data-ik="${key}" tabindex="0" aria-label="${esc(`${spec.noun[0]!.toUpperCase()}${spec.noun.slice(1)} ${i + 1} sur ${items.length} : ${title}`)}"><details${openItems.has(key) ? " open" : ""} data-ikey="${key}"><summary>${it.src !== undefined ? `<span class="cr-item-thumb">${thumb(it.src)}</span>` : ""}<span class="cr-item-name">${esc(title)}</span><span class="cr-item-tools"><button type="button" class="cr-mini" data-iop="up" aria-label="Monter">↑</button><button type="button" class="cr-mini" data-iop="down" aria-label="Descendre">↓</button><button type="button" class="cr-mini" data-iop="del" aria-label="Retirer"${items.length <= spec.min ? " disabled" : ""}>✕</button></span></summary><div class="cr-item-body">${spec.fields
         .filter((f) => !f.when || f.when(it))
         .map((f) => fieldHtml(f, it[f.key], i))
-        .join("")}${b.type === "projets" && !site.pages.some((p) => `./${fileOf(p)}` === it.page) ? `<button type="button" class="cr-add-wide" data-mkpage>Créer la page de ce projet</button>` : ""}</div></details></li>`;
+        .join("")}${b.type === "teintes" ? `<div class="cr-avis" data-avis>${avisCouleurs(it as unknown as TroisCouleurs, true)}</div>` : ""}${b.type === "projets" && !site.pages.some((p) => `./${fileOf(p)}` === it.page) ? `<button type="button" class="cr-add-wide" data-mkpage>Créer la page de ce projet</button>` : ""}</div></details></li>`;
     })
     .join("")}</ol>
   ${items.length < spec.max ? `<button type="button" class="cr-add-wide" data-iadd>+ Ajouter ${spec.noun === "entrée" ? "une" : spec.noun === "lien" || spec.noun === "chiffre" ? "un" : "une"} ${esc(spec.noun)}</button>` : ""}
 </div></details>`;
 }
 
+/** Un rapport de contraste, arrondi vers le bas : 4,46 ne s'affiche pas « 4,5 ». */
+const enRapport = (r: number) => `${(Math.floor(r * 10) / 10).toFixed(1).replace(".", ",")}:1`;
+/** Le champ s'appelle « Ton direct » pour le site, « Accent » pour une teinte. */
+const nomCouleur = (x: CouleurIllisible, teinte: boolean) => (x.cle === "ink" ? "L'encre" : teinte ? "L'accent" : "Le ton direct");
+type TroisCouleurs = { paper: Value; ink: Value; spot: Value };
+/** L'avis sous des champs de couleur : ce qui ne se lit pas sur le papier, et la couleur proche qui se lit. */
+function avisCouleurs(c: TroisCouleurs, teinte: boolean) {
+  const liste = illisiblesDe(c);
+  if (!liste.length) return `<p class="cr-dim cr-contrast">Sur le papier : encre ${enRapport(contrast(String(c.paper), String(c.ink)))}, ${teinte ? "accent" : "ton direct"} ${enRapport(contrast(String(c.paper), String(c.spot)))}</p>`;
+  return liste
+    .map((x) => `<p class="cr-warn"><span>${nomCouleur(x, teinte)} se lit mal sur le papier : ${enRapport(x.ratio)}. Il faut 4,5:1.</span><button type="button" class="cr-corriger" data-corriger="${x.cle}"><i style="background:${esc(c.paper)};color:${x.mieux}" aria-hidden="true">Aa</i>Corriger</button></p>`)
+    .join("");
+}
+const nuancier = (c: { paper: string; ink: string; spot: string }) => `<div class="cr-swatches"><span style="background:${c.paper}"></span><span style="background:${c.ink}"></span><span style="background:${c.spot}"></span></div>${avisCouleurs(c, false)}`;
+
 function pageFields(p: Page): string {
-  const col = colors(p);
-  const ratio = contrast(col.paper, col.ink);
   const fs: Field[] = [
     { key: "title", label: "Titre de la page", type: "text", group: "Document" },
     { key: "description", label: "Description", type: "area", hint: "Pour les moteurs de recherche et les partages", group: "Document" },
@@ -676,8 +689,7 @@ function pageFields(p: Page): string {
   const fx = `<div class="cr-field"><span class="cr-lab">Effets de la chaîne</span><div class="cr-chips">${EFFECTS.map(([k, l]) => `<label class="cr-chip"><input type="checkbox" data-fx="${k}"${p.effects.includes(k) ? " checked" : ""} /><span>${l}</span></label>`).join("")}</div></div>`;
   let html = grouped(fs, vals);
   html = html.replace(`data-group="Rendu GPU"><summary>Rendu GPU</summary><div class="cr-group-body">`, (m) => m + fx);
-  const warn = ratio < 4.5 ? `<p class="cr-warn">Contraste encre / papier : ${ratio.toFixed(1)} : 1 — trop faible pour lire (4,5 au moins).</p>` : `<p class="cr-dim cr-contrast">Contraste encre / papier : ${ratio.toFixed(1)} : 1</p>`;
-  html = html.replace(`data-group="Couleurs"><summary>Couleurs</summary><div class="cr-group-body">`, (m) => m + `<div class="cr-swatches"><span style="background:${col.paper}"></span><span style="background:${col.ink}"></span><span style="background:${col.spot}"></span></div>${warn}`);
+  html = html.replace(`data-group="Couleurs"><summary>Couleurs</summary><div class="cr-group-body">`, (m) => `${m}<div class="cr-avis" data-avis>${nuancier(colors(p))}</div>`);
   return html;
 }
 
@@ -747,9 +759,13 @@ function onField(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement 
       s.page.effects = (el as HTMLInputElement).checked ? [...new Set([...s.page.effects, k])] : s.page.effects.filter((x) => x !== k);
     }, { quiet: true });
   }
+  // Pendant le choix d'une couleur, l'avis suit sans redessiner le champ ouvert.
+  const avis = el.type === "color" ? el.closest(".cr-group-body, .cr-item-body")?.querySelector("[data-avis]") : null;
   if (rtab === "page") {
     const k = el.dataset.f!;
-    return change((s) => void ((s.page as unknown as Props)[k] = v), { key: `page:${k}`, quiet: quiet || k === "title" || k === "description" });
+    change((s) => void ((s.page as unknown as Props)[k] = v), { key: `page:${k}`, quiet: quiet || k === "title" || k === "description" });
+    if (avis) avis.innerHTML = nuancier(colors(site.page));
+    return;
   }
   const b = blockById(selected);
   if (!b) return;
@@ -760,6 +776,7 @@ function onField(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement 
     // Le nom de l'élément suit son titre.
     const name = el.closest(".cr-item")?.querySelector(".cr-item-name");
     if (name && ["title", "label", "value", "kicker"].includes(el.dataset.if)) name.textContent = String(v);
+    if (avis) avis.innerHTML = avisCouleurs(it as unknown as TroisCouleurs, true);
     if (!typing) renderInspector();
     return;
   }
@@ -803,6 +820,16 @@ insp.addEventListener("click", (e) => {
     const sp = STYLE_PRESETS.find((x) => x.id === pre.dataset.preset)!;
     change((s) => Object.assign(s.page, JSON.parse(JSON.stringify(sp.page))));
     return toast(`Direction « ${sp.label} »`);
+  }
+  const corriger = t.closest<HTMLElement>("[data-corriger]");
+  if (corriger) {
+    const li = corriger.closest<HTMLElement>("[data-item]");
+    const [bloc, item] = li ? [selected, Number(li.dataset.item)] : [undefined, undefined];
+    const couleurs = li ? (blockById(selected)!.items![item!] as unknown as TroisCouleurs) : colors(site.page);
+    const cle = corriger.dataset.corriger as CouleurIllisible["cle"];
+    change((s) => corrigerIllisibles(s, illisiblesDe(couleurs).filter((x) => x.cle === cle).map((x) => ({ ...x, bloc, item }))));
+    insp.querySelector<HTMLElement>(`#${CSS.escape(fieldId(`${item ?? ""}${cle}`))}`)?.focus({ preventScroll: true });
+    return toast("Couleur corrigée (⌘Z pour revenir)");
   }
   if (t.closest("[data-goto-page]")) {
     rtab = "page";
@@ -948,7 +975,30 @@ $("[data-cr-full]").addEventListener("click", () => {
 const dialogs = Object.fromEntries($$<HTMLDialogElement>("[data-cr-dialog]").map((d) => [d.dataset.crDialog!, d]));
 // Dialogues natifs (modaux) : le comportement popup ajoute la fermeture au clic sur le fond et le retour du focus.
 const dialogPops = Object.fromEntries(Object.entries(dialogs).map(([k, d]) => [k, creerPopup(d, { modal: true, sansPosition: true })]));
-for (const b of $$<HTMLButtonElement>("[data-cr-open]")) b.addEventListener("click", () => dialogPops[b.dataset.crOpen!]?.ouvrir(b));
+/** Avant l'export : les couleurs illisibles, une ligne chacune, corrigées d'un clic. N'empêche pas d'exporter. */
+function avisExport() {
+  const liste = illisibles(site);
+  const zone = $("[data-cr-avis-export]");
+  zone.hidden = !liste.length;
+  if (!liste.length) return void (zone.innerHTML = "");
+  const ou = (x: CouleurIllisible) => {
+    if (!x.bloc) return "couleurs du site";
+    const it = site.pages.flatMap((p) => p.blocks).find((b) => b.id === x.bloc)?.items?.[x.item!];
+    return `teinte « ${String(it?.title || (x.item ?? 0) + 1)} »`;
+  };
+  zone.innerHTML = `<div><b>${liste.length > 1 ? `${liste.length} couleurs se lisent mal` : "Une couleur se lit mal"}</b><ul>${liste.map((x) => `<li>${esc(`${nomCouleur(x, !!x.bloc)}, ${ou(x)} : ${enRapport(x.ratio)} au lieu de 4,5:1`)}</li>`).join("")}</ul></div><button type="button" class="cr-corriger" data-corriger-tout>${liste.length > 1 ? "Tout corriger" : "Corriger"}</button>`;
+}
+$("[data-cr-avis-export]").addEventListener("click", (e) => {
+  if (!(e.target as HTMLElement).closest("[data-corriger-tout]")) return;
+  change((s) => corrigerIllisibles(s, illisibles(s)));
+  $("[data-cr-avis-export]").innerHTML = "<p>Couleurs corrigées.</p>";
+  $("[data-cr-x=zip]").focus();
+});
+function ouvrirDialogue(nom: string, declencheur: HTMLElement | null) {
+  if (nom === "export") avisExport();
+  dialogPops[nom]?.ouvrir(declencheur);
+}
+for (const b of $$<HTMLButtonElement>("[data-cr-open]")) b.addEventListener("click", () => ouvrirDialogue(b.dataset.crOpen!, b));
 $("[data-cr-templates]").innerHTML = TEMPLATES.map((t) => `<button type="button" class="cr-x" data-template="${t.id}" value="${t.id}"><b>${esc(t.label)}</b><span>${esc(t.desc)}</span></button>`).join("");
 $("[data-cr-templates]").addEventListener("click", (e) => {
   const t = TEMPLATES.find((x) => x.id === (e.target as HTMLElement).closest<HTMLElement>("[data-template]")?.dataset.template);
@@ -1081,7 +1131,8 @@ function key(e: KeyboardEvent) {
   const inField = !!t?.closest?.("input, textarea, select, [contenteditable]");
   const meta = e.metaKey || e.ctrlKey;
   if (meta && e.key.toLowerCase() === "z") {
-    if (inField) return;
+    // Un champ de texte a sa propre annulation ; une couleur, un curseur ou une case n'en ont pas.
+    if (inField && !t?.matches("input:is([type=color], [type=range], [type=checkbox], [type=radio]), select")) return;
     e.preventDefault();
     history(e.shiftKey ? 1 : -1);
   } else if (meta && e.key.toLowerCase() === "y" && !inField) {
@@ -1092,7 +1143,7 @@ function key(e: KeyboardEvent) {
     act(selected, "dup");
   } else if (meta && e.key.toLowerCase() === "e") {
     e.preventDefault();
-    dialogPops.export?.ouvrir(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    ouvrirDialogue("export", document.activeElement instanceof HTMLElement ? document.activeElement : null);
   } else if (meta && e.key.toLowerCase() === "s") {
     e.preventDefault();
     const okLocal = sauvegarder();

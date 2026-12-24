@@ -6,8 +6,8 @@
  *
  * Pur : ni DOM ni réseau.
  */
-import { genererSysteme, resoudrePalette, variables, POLICES, DEFAUT as SYSTEME_DEFAUT, type Police, type Systeme } from "../presse/variations.ts";
-import { hex, rvbDeHex, versOklch, melanger, type Oklch } from "../presse/oklch.ts";
+import { couleurs, genererSysteme, resoudrePalette, variables, POLICES, DEFAUT as SYSTEME_DEFAUT, type Police, type Systeme } from "../presse/variations.ts";
+import { contrasteMin, hex, rvbDeHex, versOklch, melanger, type Oklch } from "../presse/oklch.ts";
 import { validerReglages, valeursParDefaut, type Champ, type Reglages } from "./schema.ts";
 
 const optPolices = (Object.keys(POLICES) as Police[]).map((p) => ({ valeur: p, libelle: POLICES[p].nom }));
@@ -116,6 +116,32 @@ export function systemeDe(j: Jetons): { systeme: Systeme; retouches: string[] } 
     look: { nom: "neutre", grain: 0, vignette: 0, effets: [] },
   };
   return { systeme, retouches };
+}
+
+export interface LisibiliteJetons {
+  /** Les couleurs de texte que le solveur a déplacées. */
+  retouches: string[];
+  /** Le contraste du texte le moins lisible, sur le fond ou la surface. */
+  ratio: number;
+  /** Sous 4,5:1 : la surface la plus proche de celle choisie qui rend tout lisible, s'il y en a une. */
+  surface?: string;
+}
+
+/** Ce que le solveur a pu tenir : un fond et une surface trop éloignés n'ont aucune encre commune. */
+export function lisibiliteJetons(j: Jetons): LisibiliteJetons {
+  const { systeme, retouches } = systemeDe(j);
+  const ratioDe = (s: Systeme) => {
+    const c = couleurs(s);
+    return Math.min(...[c.encre, c.encreDouce, c.accentsTexte[0]!].map((x) => contrasteMin(x, [c.papier, ...c.surfaces])));
+  };
+  const ratio = ratioDe(systeme);
+  if (ratio >= 4.5) return { retouches, ratio };
+  const [surface, papier] = [ok(j.surface), ok(j.papier)];
+  const vers = (t: number) => (t >= 1 ? j.papier : hex(melanger(surface, papier, t)));
+  let t = 0.05;
+  const tient = (t: number) => ratioDe(systemeDe({ ...j, surface: vers(t) }).systeme) >= 4.5;
+  while (t < 1 && !tient(t)) t += 0.05;
+  return tient(t) ? { retouches, ratio, surface: vers(t) } : { retouches, ratio };
 }
 
 /** Les jetons tirés d'un système de Variations (bouton « Tirer » de l'éditeur) : on garde densité, boutons, largeur. */

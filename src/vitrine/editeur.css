@@ -135,6 +135,11 @@
 .vc-rond { fill: #8d8d88; }
 .ve-tirage { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; font-size: 12px; color: var(--e-doux); }
 .ve-note { display: flex; gap: 6px; align-items: center; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--e-accent-doux); font-size: 12px; }
+#ve-note-couleurs:empty { display: none; }
+.ve-note--alerte { flex-wrap: wrap; background: color-mix(in srgb, var(--e-rouge) 9%, var(--e-panneau)); color: var(--e-rouge); }
+.ve-note--alerte p { flex: 1; margin: 0; }
+.ve-note--alerte .ve-btn { flex-basis: 100%; }
+.ve-note--alerte i { width: 18px; height: 18px; border: 1px solid var(--e-filet); border-radius: 4px; }
 .ve-vide { color: var(--e-doux); }
 
 /* Contrôles générés : le rendu de schéma commun (src/studio/inspecteur.css), habillage large, à la peau de Vitrine
