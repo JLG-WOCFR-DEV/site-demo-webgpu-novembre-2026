@@ -169,8 +169,10 @@ export function mount(root: HTMLElement) {
     decor: d.decor ?? "",
   };
   const listeners = new Set<(s: { status: string }) => void>();
-  const say = (s: string) => {
-    if (status) status.textContent = s;
+  /** La légende de la page (« caption ») ; l'état technique ne s'écrit à sa place qu'en plein écran, ou s'il répond à un geste ou à une panne. */
+  const legende = status ? (status.dataset.legende ??= status.textContent ?? "") : "";
+  const say = (s: string, utile = root.hasAttribute("data-full")) => {
+    if (status) status.textContent = utile ? s : legende;
     for (const f of listeners) f({ status: s });
   };
 
@@ -180,14 +182,15 @@ export function mount(root: HTMLElement) {
   // s'endort. En rotation lente, l'objet bouge : la boucle tourne.
   let sleep: Sommeil | null = null;
   const load = async (src: string | File) => {
-    say("Chargement…");
+    const depose = typeof src !== "string" || undefined;
+    say("Chargement…", depose);
     try {
       mesh = await meshFrom(src);
       meshVersion++;
       sleep?.wake();
-      say(`${typeof src === "string" ? src : src.name} : ${(mesh.indices.length / 3).toLocaleString("fr-FR")} triangles.`);
+      say(`${typeof src === "string" ? src : src.name} : ${(mesh.indices.length / 3).toLocaleString("fr-FR")} triangles.`, depose);
     } catch (e) {
-      say(`Impossible de lire ce fichier : ${(e as Error).message}`);
+      say(`Impossible de lire ce fichier : ${(e as Error).message}`, true);
     }
   };
 
@@ -683,7 +686,8 @@ export function mount(root: HTMLElement) {
   start().catch((e) => {
     console.warn("[objet]", e);
     root.classList.add("no-gl");
-    say(root.querySelector(".ob-affiche") ? "Sans WebGPU : une image fixe de l'objet." : "Sans WebGPU : l'objet ne peut pas être rendu.");
+    if (root.querySelector(".ob-affiche")) say("Sans WebGPU : une image fixe de l'objet.");
+    else say("Sans WebGPU : l'objet ne peut pas être rendu.", true);
   });
 
   return () => {

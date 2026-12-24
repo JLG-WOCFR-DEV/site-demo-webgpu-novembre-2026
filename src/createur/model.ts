@@ -124,6 +124,13 @@ const OBJET_MODELS = [
   ["nefertiti", "Néfertiti"],
   ["spot", "Vache"],
 ] as const;
+/** Les modèles dont l'auteur doit être nommé (public/models/models.json) : le crédit est la légende de l'objet. */
+export const CREDITS_MODELES: Readonly<Record<string, string>> = {
+  dragon: "Modèle : Stanford 3D Scanning Repository, glTF Khronos Group, CC BY 4.0",
+  lapin: "Modèle : Stanford 3D Scanning Repository",
+  bouddha: "Modèle : Stanford 3D Scanning Repository",
+  nefertiti: "Modèle : Nora Al-Badri et Jan Nikolai Nelles",
+};
 
 /* ───────────────────────── Listes ───────────────────────── */
 
@@ -696,6 +703,15 @@ export function decorVerre(p: Props, nom: string): string {
   return [mots(nom).join(" "), ...couper(max)].filter(Boolean).join("|");
 }
 
+/** Les lettres d'un site : l'initiale de ses mots (trois au plus, sans les petits mots), ou son nom s'il est très court. */
+export function initiales(nom: string): string {
+  const mots = nom.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const forts = mots.filter((m) => !/^(?:l|d|la|le|les|de|du|des|et|a|à|au|aux|en|the|of|and)$/i.test(m));
+  const m = forts.length ? forts : mots;
+  if (m.length === 1 && [...m[0]!].length <= 4) return m[0]!.toUpperCase();
+  return m.slice(0, 3).map((x) => [...x][0]!.toUpperCase()).join("") || "A";
+}
+
 def({
   type: "objet",
   label: "Objet 3D",
@@ -705,7 +721,7 @@ def({
   fields: [
     { key: "style", label: "Rendu", type: "select", choices: c(["verre", "Verre"], ["encre", "Encre"], ["ascii", "ASCII"], ["tramage", "Tramage"], ["particules", "Particules"], ["liquide", "Liquide"]), group: "Objet" },
     { key: "model", label: "Modèle", type: "select", choices: OBJET_MODELS, group: "Objet" },
-    { key: "letters", label: "Lettres", type: "text", when: (p) => p.model === "texte", group: "Objet" },
+    { key: "letters", label: "Lettres", type: "text", hint: "Vide : les initiales du site", when: (p) => p.model === "texte", group: "Objet" },
     { key: "spin", label: "Rotation", type: "range", min: 0, max: 2, step: 0.05, group: "Objet" },
     { key: "decor", label: "Décor derrière le verre", type: "area", hint: "Quatre lignes au plus. Vide : le nom du site et le titre", when: (p) => p.style === "verre", group: "Objet" },
     { key: "layout", label: "Disposition", type: "select", choices: c(["texte", "Avec un texte"], ["seul", "Seul"]), group: "Mise en page" },
@@ -717,7 +733,7 @@ def({
   defaults: {
     style: "verre",
     model: "texte",
-    letters: "UBS",
+    letters: "",
     spin: 0.4,
     decor: "",
     layout: "texte",
@@ -729,9 +745,9 @@ def({
   render: (b, ctx) => {
     const p = b.props;
     const solo = p.layout === "seul";
-    const model = p.model === "texte" ? `texte:${str(p.letters) || "UBS"}` : str(p.model);
+    const model = p.model === "texte" ? `texte:${str(p.letters).trim() || initiales(ctx.site.name)}` : str(p.model);
     // L'image fixe est celle d'un export (affiches-site.ts, tools/affiches.mjs) : dans l'éditeur, l'objet change sans cesse.
-    const tag = `<x-objet style="${esc(p.style)}" model="${esc(model)}"${attr("spin", p.spin)}${p.style === "verre" ? attr("decor", decorVerre(p, ctx.site.name)) : ""}${ctx.preview ? "" : attr("affiche", p.affiche)} label="${esc(str(p.title) || "Objet 3D")} : glisser pour le tourner"></x-objet>`;
+    const tag = `<x-objet style="${esc(p.style)}" model="${esc(model)}"${attr("spin", p.spin)}${p.style === "verre" ? attr("decor", decorVerre(p, ctx.site.name)) : ""}${ctx.preview ? "" : attr("affiche", p.affiche)}${attr("caption", CREDITS_MODELES[model])} label="${esc(str(p.title) || "Objet 3D")} : glisser pour le tourner"></x-objet>`;
     return `${open(b, ctx, "ps-split ps-objet", attr("data-layout", solo ? "seul" : "") + attr("data-side", p.side))}
   <div class="ps-in">
     ${solo ? "" : `<div>${kicker(b, ctx)}${h2(b, ctx)}<div class="ps-body">${paras(p.body, ctx, "body")}</div></div>`}

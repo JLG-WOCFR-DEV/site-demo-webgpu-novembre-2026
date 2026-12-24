@@ -1,7 +1,8 @@
+import fs from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, decorVerre, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug, illisibles, corrigerIllisibles, rootCss } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, CREDITS_MODELES, decorVerre, href, initiales, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug, illisibles, corrigerIllisibles, rootCss } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -344,4 +345,18 @@ test("le décor derrière un verre porte les mots du site, jamais plus de quatre
   assert.equal(decorVerre({ title: "Un titre bien plus long que tout ce que quatre lignes peuvent porter" }, "Folio").split("|").length, 4);
   assert.equal(decorVerre({ title: "Caché", layout: "seul" }, "Folio"), "Folio");
   assert.equal(decorVerre({ title: "Titre", decor: "Eau | sel\n\nLumière" }, "Folio"), "Eau sel|Lumière");
+});
+
+test("les lettres d'un objet 3D sont les initiales du site", () => {
+  for (const [nom, attendu] of [["Atelier Nord", "AN"], ["L'Atelier de la Côte", "AC"], ["Orbital", "O"], ["Folio & Fils et Cie", "FFC"], ["été", "ÉTÉ"], ["—", "A"], ["La", "LA"]] as const) assert.equal(initiales(nom), attendu, nom);
+});
+
+test("un modèle 3D dont l'auteur doit être nommé l'est dans la page", () => {
+  const modeles = JSON.parse(fs.readFileSync("public/models/models.json", "utf8")) as { id: string; credit: string }[];
+  const { site, doc } = fresh();
+  for (const [id] of BLOCKS.objet!.fields.find((f) => f.key === "model")!.choices!) {
+    const du = modeles.some((m) => m.id === id && !/CC0/.test(m.credit));
+    assert.equal(id in CREDITS_MODELES, du, id);
+    assert.equal(/ caption="Modèle : /.test(renderBlock(makeBlock("objet", { model: id }), site, doc)), du, id);
+  }
 });
