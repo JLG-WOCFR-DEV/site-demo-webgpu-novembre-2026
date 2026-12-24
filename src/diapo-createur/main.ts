@@ -33,6 +33,7 @@ import { CLES, ecrire as ecrireStock, lire as lireStock } from "../registre/stoc
 import { monterCoque } from "../studio/coque.ts";
 import { SCHEMA_DIAPO_CREATEUR } from "../studio/coque-plan.ts";
 import { ecouterPalette } from "../nav/declencheur.ts";
+import { annonceur, texteCache } from "../presse/comportements/commun.ts";
 
 // Ctrl+K / ⌘K : la palette de commandes (src/nav/), chargée à la demande — pas dans un cadre d'aperçu.
 if (window.top === window) ecouterPalette({ base: "./" });
@@ -242,6 +243,10 @@ function restore(from: typeof undo, to: typeof undo) {
   render();
   reload();
   refreshThumbs(0);
+  // Plus rien à annuler (ou à rétablir) : le bouton s'est désactivé, le focus va à l'autre.
+  const [u, r] = [$<HTMLButtonElement>("[data-dc-undo]"), $<HTMLButtonElement>("[data-dc-redo]")];
+  if (document.activeElement === u && u.disabled) r.focus();
+  else if (document.activeElement === r && r.disabled) u.focus();
 }
 
 /* ───────────────────────── Aperçu ───────────────────────── */
@@ -250,7 +255,21 @@ const frame = $<HTMLIFrameElement>("[data-dc-frame]");
 const win = () => frame.contentWindow as (Window & typeof globalThis) | null;
 const fdoc = () => frame.contentDocument;
 const inFrame = (cid: string | null) => (cid ? fdoc()?.querySelector<HTMLElement>(`[data-cid="${cid}"]`) ?? null : null);
-const hint = (t: string) => ($("[data-dc-hint]").textContent = t);
+/** Les messages : écrits sous l'aperçu et dits aux lecteurs d'écran ; `dire` faux pour l'aide permanente. */
+const voix = annonceur($(".dc-bar"));
+const hint = (t: string, dire = true) => {
+  $("[data-dc-hint]").textContent = t;
+  if (dire) voix.dire(t);
+};
+/** Réécrit un panneau ; le champ ou le bouton qui avait le focus le retrouve (son voisin, s'il est désactivé). */
+function redessiner(box: HTMLElement, html: string) {
+  const a = document.activeElement;
+  const cle = a && box.contains(a) ? [...a.attributes].find((x) => x.name.startsWith("data-")) : undefined;
+  box.innerHTML = html;
+  if (!cle) return;
+  const trouver = (q: string) => box.querySelector<HTMLElement>(`${q}:not(:disabled)`);
+  (trouver(`[${cle.name}="${CSS.escape(cle.value)}"]`) ?? trouver(`[${cle.name}]`))?.focus({ preventScroll: true });
+}
 
 const hiddenAt = (i: number) => slides()[i]?.hasAttribute("data-masquee") ?? false;
 /** Le rang d'une diapo dans l'aperçu : le même en édition ; en essai, les diapos masquées ne comptent pas. */
@@ -594,18 +613,21 @@ function renameSection(start: number) {
     inp.className = "dc-sec-input";
     inp.value = s.dataset.section ?? "";
     inp.setAttribute("aria-label", "Nom de la section");
+    inp.dataset.op = "rename";
     name.replaceWith(inp);
     inp.focus();
     inp.select();
     let done = false;
+    // Le nom reprend sa place sans refaire la liste : le clic qui a fermé le champ garde sa cible.
     const end = (ok: boolean) => {
       if (done) return;
       done = true;
       const v = inp.value.trim();
+      const auClavier = document.activeElement === inp;
       if (ok && v && v !== s.dataset.section) change(() => (s.dataset.section = v), "none");
-      delete $("[data-dc-slides]").dataset.sig;
-      delete $("[data-dc-sorter-list]").dataset.sig;
+      inp.replaceWith(name);
       renderSlides();
+      if (auClavier) focaliser(li, "rename");
     };
     inp.addEventListener("keydown", (e) => {
       e.stopPropagation();
@@ -656,6 +678,7 @@ function moveSlide(from: number, to: number) {
     cur = to;
   });
   render();
+  voix.dire(`Diapo déplacée en position ${to + 1} sur ${ss.length}.`);
 }
 function stripIds(el: Element) {
   el.removeAttribute("data-cid");
@@ -719,26 +742,50 @@ const lists = () => [$("[data-dc-slides]"), ...(sorter ? [$("[data-dc-sorter-lis
 const slideTools = () =>
   `<div class="dc-slide-tools"><button type="button" class="dc-ic" data-op="up" title="Monter" aria-label="Monter">${icon("up")}</button><button type="button" class="dc-ic" data-op="down" title="Descendre" aria-label="Descendre">${icon("down")}</button><button type="button" class="dc-ic" data-op="hide" title="Masquer / afficher dans le diaporama" aria-label="Masquer ou afficher dans le diaporama">${icon("eyeoff")}</button><button type="button" class="dc-ic" data-op="section" title="Commencer une section ici" aria-label="Commencer une section ici">${icon("flag")}</button><button type="button" class="dc-ic" data-op="dup" title="Dupliquer (Ctrl/⌘ D)" aria-label="Dupliquer">${icon("copy")}</button><button type="button" class="dc-ic" data-op="del" title="Supprimer" aria-label="Supprimer">${icon("trash")}</button></div>`;
 const sectionHead = (sec: Sec, off: boolean) =>
-  `<li class="dc-section${off ? " is-folded" : ""}" data-sec="${sec.start}">
+  `<li class="dc-section${off ? " is-folded" : ""}" data-sec="${sec.start}" data-ref="${sec.el.dataset.cid}">
     <button type="button" class="dc-ic dc-sec-fold" data-op="fold" aria-expanded="${!off}" title="Replier ou déplier la section" aria-label="Replier ou déplier la section ${esc(sec.name)}">${icon(off ? "chevr" : "chevd")}</button>
     <span class="dc-sec-name" title="Double-clic : renommer">${esc(sec.name)}</span><small></small>
     <span class="dc-sec-tools"><button type="button" class="dc-ic" data-op="rename" title="Renommer la section" aria-label="Renommer la section">${icon("pen")}</button><button type="button" class="dc-ic" data-op="secup" title="Monter la section entière" aria-label="Monter la section">${icon("up")}</button><button type="button" class="dc-ic" data-op="secdown" title="Descendre la section entière" aria-label="Descendre la section">${icon("down")}</button><button type="button" class="dc-ic" data-op="secdel" title="Retirer la section (les diapos restent)" aria-label="Retirer la section">${icon("unflag")}</button></span>
   </li>`;
+/** Le focus sur une diapo ou un titre de section ; `op` : sur ce bouton, s'il est actif (il ne se montre qu'au focus de la ligne). */
+function focaliser(li: HTMLElement | null, op?: string) {
+  if (!li) return;
+  const base = li.matches(".dc-section") ? li.querySelector<HTMLElement>('[data-op="fold"]') : li;
+  base?.focus({ preventScroll: true });
+  if (op) li.querySelector<HTMLElement>(`[data-op="${op}"]`)?.focus({ preventScroll: true });
+}
+const texteTouches = texteCache(voix.el, "Flèches : choisir une diapo. Alt et flèches : la déplacer. M : masquer ou afficher. Contrôle D : dupliquer. Suppr : supprimer.");
+for (const l of [$("[data-dc-slides]"), $("[data-dc-sorter-list]")]) l.setAttribute("aria-describedby", texteTouches.id);
+/**
+ * Les listes des diapos. Un seul arrêt de Tab par liste pour les diapos : la choisie (ou la première visible, si sa
+ * section est repliée), puis ses boutons. Le focus survit au redessin : la diapo choisie (ou le titre de section), et le même bouton.
+ */
 function renderSlides() {
   const ss = slides();
   const secs = sections();
   // Une liste n'est refaite que si l'ordre, le nombre, les sections ou leur repli changent : les vignettes déjà chargées restent.
-  const sig = `${ss.map((s) => `${s.dataset.cid}${s.dataset.section !== undefined ? `§${s.dataset.section}` : ""}`).join(",")}|${[...folded].join(",")}`;
+  const sig = `${ss.map((s) => `${s.dataset.cid}${s.dataset.section !== undefined ? "§" : ""}`).join(",")}|${[...folded].join(",")}`;
   const secOf = (i: number) => secs.find((x) => x.start <= i && i < x.end) ?? null;
   const isFolded = (sec: Sec | null) => !!sec && folded.has(sec.el.dataset.cid ?? "");
   for (const list of lists()) {
+    let rendre: (() => void) | undefined;
     if (list.dataset.sig !== sig) {
       list.dataset.sig = sig;
+      if (list.contains(document.activeElement)) {
+        const a = document.activeElement!;
+        const section = a.closest<HTMLElement>(".dc-section")?.dataset.ref;
+        const op = a.closest<HTMLElement>("[data-op]")?.dataset.op;
+        rendre = () => {
+          const titre = section && list.querySelector<HTMLElement>(`.dc-section[data-ref="${section}"]`);
+          if (titre) focaliser(titre, op);
+          else focaliser(list.querySelector<HTMLElement>(`.dc-slide[data-ref="${section ?? ss[cur]?.dataset.cid}"]`), section ? undefined : op);
+        };
+      }
       for (const f of list.querySelectorAll("iframe")) thumbSeen.unobserve(f);
       list.innerHTML = ss
         .map((s, i) => {
           const sec = s.dataset.section !== undefined ? secOf(i) : null;
-          return `${sec ? sectionHead(sec, isFolded(sec)) : ""}<li class="dc-slide" draggable="true" data-i="${i}" tabindex="0"${isFolded(secOf(i)) ? " hidden" : ""}>
+          return `${sec ? sectionHead(sec, isFolded(sec)) : ""}<li class="dc-slide" draggable="true" data-i="${i}" data-ref="${s.dataset.cid}" tabindex="-1"${isFolded(secOf(i)) ? " hidden" : ""}>
         <b>${i + 1}</b><div class="dc-thumb"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-src="${deckUrl.pathname}?vignette=${thumbRev}#${i + 1}"></iframe></div><small></small>
         ${slideTools()}
       </li>`;
@@ -746,13 +793,16 @@ function renderSlides() {
         .join("");
       for (const f of list.querySelectorAll("iframe")) thumbSeen.observe(f);
     }
-    for (const li of list.querySelectorAll<HTMLElement>(".dc-slide")) {
+    const lignes = [...list.querySelectorAll<HTMLElement>(".dc-slide")];
+    const arret = (lignes[cur]?.hidden ? lignes.find((li) => !li.hidden) : lignes[cur]) ?? null;
+    for (const li of lignes) {
       const i = Number(li.dataset.i);
       const s = ss[i]!;
       li.setAttribute("aria-current", String(i === cur));
       li.title = `${i + 1}. ${labelOf(s)}`;
-      li.setAttribute("aria-label", `Diapo ${i + 1} : ${labelOf(s)}`);
       const off = s.hasAttribute("data-masquee");
+      li.setAttribute("aria-label", `Diapo ${i + 1} : ${labelOf(s)}${off ? ", masquée" : ""}`);
+      li.tabIndex = li === arret ? 0 : -1;
       li.classList.toggle("is-off", off);
       const d = dureeOf(s);
       li.querySelector("small")!.textContent = (off ? "masquée · " : "") + (d ? `${mss(d)} · ` : "") + (trOf(s) || "défaut");
@@ -764,12 +814,17 @@ function renderSlides() {
       const k = secs.findIndex((x) => x.start === Number(h.dataset.sec));
       const sec = secs[k];
       if (!sec) continue;
+      const nom = h.querySelector(".dc-sec-name");
+      if (nom) nom.textContent = sec.name;
+      h.querySelector('[data-op="fold"]')!.setAttribute("aria-label", `Replier ou déplier la section ${sec.name}`);
       const n = sec.end - sec.start;
       const d = ss.slice(sec.start, sec.end).filter((x) => !x.hasAttribute("data-masquee")).reduce((a, x) => a + dureeOf(x), 0);
       h.querySelector("small")!.textContent = `${n} diapo${n > 1 ? "s" : ""}${d ? ` · ${mss(d)}` : ""}`;
       h.querySelector<HTMLButtonElement>('[data-op="secup"]')!.disabled = k === 0;
       h.querySelector<HTMLButtonElement>('[data-op="secdown"]')!.disabled = k === secs.length - 1;
     }
+    // Une fois les boutons à jour : un bouton désactivé ou caché ne prend pas le focus.
+    rendre?.();
     list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }
@@ -855,10 +910,10 @@ const clearStep = (el: HTMLElement) => {
 function renderEls() {
   const box = $("[data-dc-els-panel]");
   const s = slide();
-  if (!s) return void (box.innerHTML = "");
+  if (!s) return redessiner(box, "");
   const els = picks(s);
   const marks = stepMarks(s);
-  box.innerHTML = `${
+  redessiner(box, `${
     els.length
       ? `<ul class="dc-els">${els
           .map((e) => {
@@ -868,7 +923,7 @@ function renderEls() {
           })
           .join("")}</ul>`
       : ""
-  }`;
+  }`);
 }
 
 function renderEl() {
@@ -908,7 +963,7 @@ function renderEl() {
     h += field("width", "Largeur de l'élément libre, en % de la diapo (ou la poignée, en bas à droite dans l'aperçu)", num("libWidth", lib.style.width, 3));
   }
   h += field("wand", "Magic Move : le même identifiant sur deux diapos qui se suivent, l'élément vole de l'une à l'autre (transition « deplacement »)", `<input type="text" data-dc-champ="move" value="${esc(el.dataset.move ?? "")}" placeholder="identifiant partagé" spellcheck="false" />`);
-  box.innerHTML = h;
+  redessiner(box, h);
 }
 
 /** La barre d'outils de l'élément choisi : style, gras, italique, apparition, image, mise en forme, ordre. */
@@ -985,7 +1040,7 @@ function render() {
   renderEl();
   status();
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-dc-mode]")) b.setAttribute("aria-pressed", String(b.dataset.dcMode === mode));
-  hint(mode === "edit" ? "clic : choisir · double-clic : écrire · glisser une image : la poser · F5 : présenter" : "→ étape suivante · Échap : revenir à l'édition · P présentateur · ? aide");
+  hint(mode === "edit" ? "clic : choisir · double-clic : écrire · glisser une image : la poser · F5 : présenter" : "→ étape suivante · Échap : revenir à l'édition · P présentateur · ? aide", false);
 }
 
 /* ── Listes des diapos (colonne, bande, trieuse) : choisir, déplacer (glisser, ou boutons), dupliquer, supprimer, sections ── */
@@ -1038,19 +1093,28 @@ function bindList(list: HTMLElement) {
   list.addEventListener("keydown", (e) => {
     const t = e.target as Element;
     if (t.closest("button, input")) return;
-    const act = (op: string) => list.querySelector<HTMLElement>(`[aria-current="true"] [data-op="${op}"]`)?.click();
+    // Les touches agissent sur la diapo qui a le focus.
+    const li = t.closest<HTMLElement>(".dc-slide");
+    if (!li) return;
+    const i = Number(li.dataset.i);
+    const act = (op: string) => li.querySelector<HTMLElement>(`[data-op="${op}"]`)?.click();
     const inSorter = list.matches("[data-dc-sorter-list]");
+    const meta = e.ctrlKey || e.metaKey;
     if (e.key === "Delete") return act("del");
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") return void (e.preventDefault(), act("dup"));
-    if (inSorter && e.key === "Enter") return void (e.preventDefault(), openFromSorter(cur));
-    if (e.key === "ArrowRight" || (!inSorter && e.key === "ArrowDown")) (e.preventDefault(), selectSlide(cur + 1));
-    else if (e.key === "ArrowLeft" || (!inSorter && e.key === "ArrowUp")) (e.preventDefault(), selectSlide(cur - 1));
+    if (meta && e.key.toLowerCase() === "d") return void (e.preventDefault(), act("dup"));
+    if (e.key.toLowerCase() === "m" && !meta && !e.altKey && !e.repeat) {
+      act("hide");
+      return voix.dire(slides()[i]!.hasAttribute("data-masquee") ? "Diapo masquée." : "Diapo affichée.");
+    }
+    if (inSorter && e.key === "Enter") return void (e.preventDefault(), openFromSorter(i));
+    if (meta || !/^Arrow/.test(e.key)) return;
+    e.preventDefault();
+    const sens = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
     // Dans la trieuse, ↑ ↓ mènent à la vignette du dessus, du dessous (les titres de section coupent les rangées).
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const k = sorterRow(list, e.key === "ArrowDown" ? 1 : -1);
-      if (k >= 0) selectSlide(k);
-    } else return;
+    const vers = inSorter && /Up|Down/.test(e.key) ? sorterRow(list, sens, i) : i + sens;
+    if (vers < 0 || vers >= slides().length) return;
+    if (e.altKey) return moveSlide(i, vers);
+    selectSlide(vers);
     list.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
   });
   list.addEventListener("dragstart", (e) => {
@@ -1086,10 +1150,10 @@ bindList($("[data-dc-sorter-list]"));
 
 /* ── Trieuse de diapositives : toutes les vignettes en grand, à la place de l'aperçu ── */
 let sorter = false;
-/** La vignette de la rangée du dessus (−1) ou du dessous (+1), à l'aplomb de la diapo choisie. */
-function sorterRow(list: HTMLElement, dir: 1 | -1) {
+/** La vignette de la rangée du dessus (−1) ou du dessous (+1), à l'aplomb de la diapo `de`. */
+function sorterRow(list: HTMLElement, dir: 1 | -1, de: number) {
   const items = [...list.querySelectorAll<HTMLElement>(".dc-slide:not([hidden])")];
-  const here = items.find((li) => Number(li.dataset.i) === cur)?.getBoundingClientRect();
+  const here = items.find((li) => Number(li.dataset.i) === de)?.getBoundingClientRect();
   if (!here) return -1;
   const cx = here.left + here.width / 2;
   const rows = items.map((li) => ({ i: Number(li.dataset.i), r: li.getBoundingClientRect() })).filter(({ r }) => (dir > 0 ? r.top > here.bottom - 4 : r.bottom < here.top + 4));
@@ -1105,16 +1169,18 @@ function setSorter(on: boolean) {
   sorter = on;
   document.body.classList.toggle("dc--sorter", on);
   const l = $("[data-dc-sorter-list]");
+  const dedans = l.contains(document.activeElement);
   l.hidden = !on;
   $("[data-dc-sorter]").setAttribute("aria-pressed", String(on));
   if (on) {
     delete l.dataset.sig;
     renderSlides();
     l.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
-    hint("trieuse : glisser pour ordonner · double-clic ou Entrée : ouvrir la diapo · Échap : revenir");
+    hint("trieuse : glisser pour ordonner · double-clic ou Entrée : ouvrir la diapo · Échap : revenir", false);
   } else {
     render();
     goFrame(cur);
+    if (dedans) $<HTMLElement>('[data-dc-slides] [aria-current="true"]')?.focus();
   }
 }
 function openFromSorter(i: number) {
@@ -1173,7 +1239,9 @@ const onField = (e: Event, done: boolean) => {
       f.innerHTML = el.innerHTML;
       relayout();
     }
-    if (done) renderEls();
+    // Sans refaire la liste : le clic qui a quitté le champ garde sa cible.
+    const nom = done && document.querySelector(`[data-dc-els-panel] [data-cid="${el.dataset.cid}"] span`);
+    if (nom) nom.textContent = textOf(el) || "—";
   } else if (k === "style" && el) {
     const swap = (x: HTMLElement) => (x.classList.remove(...STYLE_CLASSES), v && x.classList.add(v));
     change(() => swap(el), "live");
@@ -1328,6 +1396,10 @@ const onTool = (e: Event) => {
   } else return;
   renderEls();
   renderEl();
+  if (!b.disabled) return;
+  // Le bouton vient de se désactiver (premier, dernier, plus d'élément) : le focus va à l'inverse, sinon aux éléments.
+  const autre = t === "del" ? null : b.parentElement!.querySelector<HTMLButtonElement>(`[data-t="${t === "up" ? "down" : "up"}"]:not(:disabled)`);
+  (autre ?? $<HTMLElement>("[data-dc-els-panel] button") ?? $<HTMLElement>('[data-dc-slides] [aria-current="true"]'))?.focus();
 };
 const onToolSelect = (e: Event) => {
   const sel = e.target as HTMLSelectElement;
