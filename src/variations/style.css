@@ -233,7 +233,9 @@ kbd {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background: conic-gradient(from 30deg, #ff5a36, #ffb02e, #57d18b, #2a63f2, #b35cff, #ff5a36);
+  /* L'image de conic-gradient(from 30deg, #ff5a36, #ffb02e, #57d18b, #2a63f2, #b35cff, #ff5a36) : dessiné en CSS, ce
+     dégradé fait compiler à Chrome un programme à part, et la première image de la page l'attend plus de 200 ms. */
+  background: url("./marque.webp?inline") center / 100% 100%;
 }
 .vr-systeme {
   display: flex;

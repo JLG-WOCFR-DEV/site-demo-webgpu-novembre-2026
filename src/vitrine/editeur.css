@@ -42,7 +42,12 @@
 .ve-prereglages button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 8px; background: transparent; font-weight: 600; white-space: nowrap; }
 .ve-prereglages button:hover { background: var(--e-survol); }
 .ve-prereglages button[aria-checked="true"] { background: var(--e-panneau); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
-.ve-pastille { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(var(--a) 0 50%, var(--b) 0 75%, var(--c) 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+/* Trois aplats plutôt qu'un dégradé conique : Chrome compile un programme à part pour lui, et la première image de la
+   page l'attend plus de 200 ms. */
+.ve-pastille { position: relative; isolation: isolate; width: 18px; height: 18px; border-radius: 50%; background: var(--a); outline: 1px solid rgb(0 0 0 / 0.2); outline-offset: -1px; }
+.ve-pastille::before, .ve-pastille::after { content: ""; position: absolute; z-index: -1; }
+.ve-pastille::before { inset: 0 50% 50% 0; border-radius: 9px 0 0; background: var(--c); }
+.ve-pastille::after { inset: 50% 50% 0 0; border-radius: 0 0 0 9px; background: var(--b); }
 .ve-outils { display: flex; align-items: center; gap: 2px; margin-left: auto; position: relative; }
 .ve-segments { display: flex; padding: 2px; border-radius: 10px; background: var(--e-fond); }
 .ve-segments button { display: grid; place-items: center; width: 44px; height: 40px; border: 0; border-radius: 8px; background: transparent; }
