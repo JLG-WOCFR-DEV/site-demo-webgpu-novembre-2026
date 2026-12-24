@@ -184,7 +184,7 @@ var y = {
 		}, f = v(e, t, d);
 		addEventListener("resize", f, { signal: t });
 		let h = () => {
-			import("./abysse-1rE_dfGM.js").then((r) => {
+			import("./abysse-B8rnq1R9.js").then((r) => {
 				t.aborted || (l = r.abysse(n, e, (e) => (c = e, d())));
 			}, (e) => console.warn("[presse] descente sans WebGPU", e));
 		}, g = new IntersectionObserver(([e]) => {

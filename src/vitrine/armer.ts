@@ -25,6 +25,7 @@ import { armerGesteTiroir } from "./tiroir-geste.ts";
 import { e, img, prix } from "./html.ts";
 import { icone } from "./icones.ts";
 import { formulaireAchat } from "./sections/avant.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import type { Contexte } from "./types.ts";
 
 export const CLE_PANIER = "vitrine:panier";
@@ -882,7 +883,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     let visible = true;
     let ecoule = 0;
     let dernier = 0;
-    let raf = 0;
+    let raf: () => void;
     let tSortie = 0;
     if (lecture) lecture.setAttribute("aria-pressed", String(auto));
     const aller = (k: number, sens = k > i ? 1 : -1) => {
@@ -911,16 +912,16 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
       ecoule = 0;
     };
     const tic = (t: number) => {
-      raf = requestAnimationFrame(tic);
+      const joue = auto && !pauseSurvol && visible && !document.hidden;
+      raf = demanderImage(tic, joue ? "fluide" : "repos");
       const dt = dernier ? t - dernier : 0;
-      dernier = t;
-      if (!auto || pauseSurvol || !visible || document.hidden) return;
+      dernier = joue ? t : 0;
+      if (!joue) return;
       ecoule += dt;
-      barre?.parentElement?.style.setProperty("--v-progres", String(Math.min(1, ecoule / delai)));
       if (barre) barre.style.transform = `scaleX(${Math.min(1, ecoule / delai)})`;
       if (ecoule >= delai) aller(i + 1, 1);
     };
-    raf = requestAnimationFrame(tic);
+    raf = demanderImage(tic);
     d.querySelector("[data-v-prec]")?.addEventListener("click", () => aller(i - 1, -1));
     d.querySelector("[data-v-suiv]")?.addEventListener("click", () => aller(i + 1, 1));
     for (const p of points) p.addEventListener("click", () => aller(Number(p.dataset.vAller)));
@@ -954,7 +955,7 @@ export function armer(racine: HTMLElement, ctx: Contexte, o: OptionsArmer = {}):
     const io = new IntersectionObserver(([en]) => (visible = !!en?.isIntersecting));
     io.observe(d);
     return () => {
-      cancelAnimationFrame(raf);
+      raf();
       clearTimeout(tSortie);
       io.disconnect();
     };

@@ -21,6 +21,8 @@
  * portée, calculée à quart de résolution puis floutée, sous ce qui se soulève.
  */
 
+import { demanderImage, pasFixes, reveiller } from "../gpu/rythme.ts";
+
 export type ClothMode = "drap" | "rideau" | "suspendu";
 export type Fabric = "jacquard" | "lin" | "velours";
 const MODES: ClothMode[] = ["drap", "rideau", "suspendu"];
@@ -539,17 +541,24 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
       const r = rest();
       for (const b of [posA, posB, prev]) device.queue.writeBuffer(b, 0, r);
       device.queue.writeBuffer(held, 0, new Float32Array(N * 4));
+      agite = performance.now();
     },
-    htmlTexture: () => htmlTex,
+    htmlTexture() {
+      // On vient y réimprimer la section : l'étoffe se redessine, même posée.
+      reveiller();
+      return htmlTex;
+    },
     resize(w, h) {
       if (Math.abs(w - W) < 1 && Math.abs(h - H) < 1) return;
       W = w;
       H = h;
       build();
+      agite = performance.now();
     },
     lastTouch: () => touched,
     stop() {
       stopped = true;
+      io.disconnect();
       for (const b of [posA, posB, prev, held, ubuf]) b.destroy();
       for (const t of [htmlTex, shadowTex, depthTex]) t.destroy();
     },
@@ -558,15 +567,30 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
   let grab = { x: 0, y: 0, state: 0 };
   let touched = 0;
   let stopped = false;
+  let visible = true;
+  const io = new IntersectionObserver(([e]) => (visible = !!e?.isIntersecting));
+  io.observe(canvas);
   const t0 = performance.now();
-  const SUB = 2;
+  const PAS = 1 / 120;
   const ITER = 16;
+  /** Sans vent ni main, l'étoffe s'amortit : passé ce temps (ms), elle est posée et ne se calcule plus. */
+  const POSEE = 8000;
+  let agite = t0;
+  let reglage = "";
+  let avant = t0;
+  const pas = pasFixes(PAS, 4);
 
   const frame = () => {
     if (stopped) return;
-    requestAnimationFrame(frame);
     const now = performance.now();
-    const dt = 1 / 60 / SUB;
+    const r = `${api.mode} ${api.fabric} ${api.wind}`;
+    if (r !== reglage || grab.state || api.wind) agite = now;
+    reglage = r;
+    demanderImage(frame, !visible || now - Math.max(agite, touched) > POSEE ? "repos" : "fluide");
+    const n = pas((now - avant) / 1000);
+    avant = now;
+    if (!visible || !n) return;
+    const dt = PAS;
     const recall = grab.state ? 0 : Math.min(1, Math.max(0, (now - touched - 300) / 900));
     const modeI = MODES.indexOf(api.mode);
     U.set([NX, NY, W / (NX - 1), H / (NY - 1)], 0);
@@ -577,7 +601,7 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
     U[11] = Math.max(70, Math.min(W, H) * 0.14);
     const enc = device.createCommandEncoder();
     const groups = Math.ceil(N / 64);
-    for (let s = 0; s < SUB; s++) {
+    for (let s = 0; s < n; s++) {
       U.set([grab.x, grab.y, grab.state], 8);
       // Chaque sous-pas a ses données : on les pose dans le tampon avant chaque passe (copie dans l'encodeur).
       device.queue.writeBuffer(ubuf, 0, U);
@@ -613,6 +637,6 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
     pass.end();
     device.queue.submit([enc.finish()]);
   };
-  requestAnimationFrame(frame);
+  demanderImage(frame);
   return api;
 }

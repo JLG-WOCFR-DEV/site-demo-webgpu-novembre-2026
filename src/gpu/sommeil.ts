@@ -14,6 +14,8 @@
  * mutation du composant ; et un passage de contrôle toutes les 3 s rattrape ce qui aurait échappé (un décodage d'image
  * qui finit, par exemple) — un tiers d'image par seconde au lieu de soixante.
  */
+import { attenteDe, marquerEspacee } from "./rythme.ts";
+
 export const EVENTS_REVEIL = ["pointerdown", "pointermove", "pointerup", "pointercancel", "click", "input", "change", "wheel", "keydown", "keyup", "resize", "scroll", "popstate", "hashchange", "dragover", "drop", "focusin"];
 const REST_FRAMES = 30;
 const SAFETY_MS = 3000;
@@ -25,6 +27,9 @@ export type Sommeil = {
   /** L'image suivante dans `ms` (à l'heure du mur), pas à la prochaine image de l'écran : la boucle reste éveillée
    *  sans rappel inutile entre deux (cadence film d'un fond animé). Une entrée, une mutation l'avancent aussitôt. */
   plusTard(ms: number): void;
+  /** Après une image dessinée : le mouvement continue, au rythme donné quand personne ne touche à la page (rythme.ts).
+   *  L'écart est un vrai pas d'image (`woke` reste faux) : le mouvement garde sa vitesse. */
+  tenir(rythme: "fluide" | "lent"): void;
   stop(): void;
   readonly asleep: boolean;
   /** Vrai pendant la première image après un sommeil : l'écart avec l'image d'avant n'est pas un pas d'image, une
@@ -52,10 +57,15 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
   let woke = false;
   let attente: ReturnType<typeof setTimeout> | 0 = 0;
   let differe = -1;
+  // L'attente en cours espace un mouvement continu (`tenir`), au lieu de l'interrompre.
+  let continu = false;
+  let espacee = false;
   const tick = (t: number) => {
     raf = 0;
     if (stopped) return;
     reported = false;
+    if (espacee) marquerEspacee(t);
+    espacee = false;
     frame(t);
     woke = false;
     if (stopped) return;
@@ -71,7 +81,8 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
         attente = 0;
         if (stopped || raf) return;
         // Comme au sortir du sommeil : l'écart n'est pas un pas d'image.
-        woke = true;
+        if (continu) espacee = true;
+        else woke = true;
         raf = requestAnimationFrame(tick);
       }, ms);
       return;
@@ -90,7 +101,8 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     if (attente) {
       clearTimeout(attente);
       attente = 0;
-      woke = true;
+      if (continu) espacee = true;
+      else woke = true;
     }
     if (!raf && !stopped) rouse();
   };
@@ -126,6 +138,14 @@ export function sommeil(frame: (t: number) => void, root?: Element | null): Somm
     plusTard(ms) {
       same = 0;
       differe = Math.max(0, ms);
+      continu = false;
+    },
+    tenir(rythme) {
+      same = 0;
+      const ms = attenteDe(rythme);
+      if (!ms) return;
+      differe = ms;
+      continu = true;
     },
     stop() {
       stopped = true;

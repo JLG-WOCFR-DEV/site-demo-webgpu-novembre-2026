@@ -15,6 +15,7 @@
 import archivoUrl from "@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url";
 import bodoniUrl from "@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-normal.woff2?url";
 import { prechauffer, webgl2Present } from "../gpu/prechauffe-webgl.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import { boiteAlpha, couleurDesCoins, couleurRVBA, lirePaires, MATIERES, nettoyerAlpha, pairesElement, rayonHalo, recadrage, retirerFond, tailleRaster, uniformesDe, _enregistrer, type ConfigLogo, type ControleLogo, type Sequence } from "./logo.ts";
 
 type Paper = typeof import("@paper-design/shaders");
@@ -443,7 +444,7 @@ export function monterLogo(el: HTMLElement): ControleLogo {
   let joue = !config.pause;
   let visible = true;
   let pageVisible = !document.hidden;
-  let raf = 0;
+  let raf: (() => void) | null = null;
   let dernier = 0;
   let pousse = 0;
   let cible = 0;
@@ -505,7 +506,7 @@ export function monterLogo(el: HTMLElement): ControleLogo {
 
   const doitJouer = () => joue && visible && pageVisible && !reduit.matches && etat === "pret" && !detruit;
   function boucle(now: number) {
-    raf = 0;
+    raf = null;
     if (!doitJouer()) return;
     const dt = Math.min(64, now - (dernier || now));
     dernier = now;
@@ -514,16 +515,16 @@ export function monterLogo(el: HTMLElement): ControleLogo {
     const facteur = config.survol === "vitesse" ? 1 + 2.5 * pousse : 1;
     t += dt * config.vitesse * facteur;
     image();
-    raf = requestAnimationFrame(boucle);
+    raf = demanderImage(boucle, pousse ? "plein" : "lent");
   }
   function relancer() {
     if (raf || !doitJouer()) return;
     dernier = 0;
-    raf = requestAnimationFrame(boucle);
+    raf = demanderImage(boucle);
   }
   function arreter() {
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
+    raf?.();
+    raf = null;
   }
   /** Mouvement réduit, pause : l'instant fixe. */
   function figer() {

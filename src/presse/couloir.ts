@@ -66,6 +66,7 @@
 
 import { easeOf, type Ease } from "./timeline.ts";
 import { lireCourbe } from "../registre/mouvement/courbes.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import { lireTemps } from "../registre/schema/index.ts";
 
 export type Cote = "droite" | "gauche";
@@ -754,7 +755,7 @@ export function couloir(root: HTMLElement): ControleCouloir | null {
   let pointeurP: number | null = null;
   let enPause = false;
   let visible = true;
-  let raf = 0, dernier = 0;
+  let raf: (() => void) | null = null, dernier = 0;
   let tete = -1;
   let survole: HTMLElement | null = null;
   const survols = new Map<HTMLElement, number>();
@@ -934,7 +935,7 @@ export function couloir(root: HTMLElement): ControleCouloir | null {
   };
 
   const image = (t: number) => {
-    raf = 0;
+    raf = null;
     const dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 1 / 60;
     dernier = t;
     if (glisse != null && trajet && trajet.vers === glisse) {
@@ -975,7 +976,8 @@ export function couloir(root: HTMLElement): ControleCouloir | null {
     peindre();
     const encore = actif();
     root.classList.toggle("couloir-bouge", encore);
-    if (encore) raf = requestAnimationFrame(image);
+    // La marche automatique, à vitesse constante : il suffit qu'elle reste fluide.
+    if (encore) raf = demanderImage(image, glisse != null || tirage ? "plein" : "fluide");
     else {
       dernier = 0;
       // Au repos : un dernier rendu sans franges.
@@ -987,7 +989,7 @@ export function couloir(root: HTMLElement): ControleCouloir | null {
     if (!raf && actif()) {
       dernier = 0;
       root.classList.add("couloir-bouge");
-      raf = requestAnimationFrame(image);
+      raf = demanderImage(image);
     }
   };
 
@@ -1254,10 +1256,10 @@ export function couloir(root: HTMLElement): ControleCouloir | null {
     },
     reglages: () => ({ ...r, pilotage: [...r.pilotage] }),
     index: () => tete,
-    etat: () => ({ decalage, vitesse: v, actif: raf !== 0, panneaux: panneaux.length }),
+    etat: () => ({ decalage, vitesse: v, actif: raf !== null, panneaux: panneaux.length }),
     detruire: () => {
       detruit = true;
-      cancelAnimationFrame(raf);
+      raf?.();
       ro.disconnect();
       io.disconnect();
       focusIt?.detruire();

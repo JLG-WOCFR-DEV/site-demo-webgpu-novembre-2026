@@ -47,6 +47,9 @@ npm run essai:multipage
 # Toutes les pages de dist/ : erreurs, débordement à 360 px, texte caché sous les boutons flottants
 npm run essai:pages
 
+# Ce que chaque page dessine quand personne n'y touche (batterie), et le réveil au premier geste
+npm run essai:repos
+
 # Les mêmes pages dans les moteurs de Safari et de Firefox (une fois : npx playwright install webkit firefox)
 npm run essai:navigateurs
 

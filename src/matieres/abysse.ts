@@ -9,6 +9,7 @@
  * changement de profondeur ou de lampe.
  */
 import { getDevice, recoverable } from "../components/device.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import { clockNow } from "../gpu/clock.ts";
 
 const ONDES = 8;
@@ -214,10 +215,11 @@ async function monter(fond: HTMLElement, section: HTMLElement): Promise<Abysse> 
   const t0 = clockNow();
   const ondes: { x: number; y: number; t: number; f: number }[] = [];
   const lampe = { x: 0, y: 0, visee: null as { x: number; y: number } | null, pret: false };
-  let p = 0, metres = 0, jour = 1, image = 0, visible = false, dernier = 0, precedent = { x: 0, y: 0, t: 0 };
+  let image: (() => void) | null = null;
+  let p = 0, metres = 0, jour = 1, visible = false, dernier = 0, precedent = { x: 0, y: 0, t: 0 };
 
   const dessiner = () => {
-    image = 0;
+    image = null;
     if (!visible || !canvas.width) return;
     const now = clockNow();
     const dt = Math.min(0.1, (now - dernier) / 1000);
@@ -243,10 +245,10 @@ async function monter(fond: HTMLElement, section: HTMLElement): Promise<Abysse> 
     rendu.draw(3);
     rendu.end();
     device.queue.submit([enc.finish()]);
-    if (!calme.matches) demander();
+    if (!calme.matches && !image && visible) image = demanderImage(dessiner, "lent");
   };
   const demander = () => {
-    if (!image && visible) image = requestAnimationFrame(dessiner);
+    if (!image && visible) image = demanderImage(dessiner);
   };
   const lancer = (x: number, y: number, f: number) => {
     if (calme.matches) return;
@@ -297,7 +299,7 @@ async function monter(fond: HTMLElement, section: HTMLElement): Promise<Abysse> 
     arret.abort();
     ro.disconnect();
     io.disconnect();
-    cancelAnimationFrame(image);
+    image?.();
     visible = false;
     canvas.remove();
     section.classList.remove("est-gpu");

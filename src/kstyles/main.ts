@@ -3,6 +3,7 @@ import "./style.css";
 import { LIGHT, SCENE, STYLE } from "./shaders.ts";
 import { mountDebugPanel, setDebugCaps } from "../debug-panel.ts";
 import { clockNow, recordable } from "../gpu/recorder.ts";
+import { demanderImage, imageEspacee } from "../gpu/rythme.ts";
 import { mountPagesNav } from "../pages-nav.ts";
 
 mountPagesNav();
@@ -383,15 +384,16 @@ async function start() {
   let fastFrames = 0;
   const uData = new Float32Array(48);
 
-  const frame = () => {
-    requestAnimationFrame(frame);
+  const frame = (t: number) => {
+    demanderImage(frame, reducedQuery.matches && !rec.busy ? "repos" : state.phase < 1 || rec.busy ? "plein" : "lent");
     if (document.hidden) return;
     const now = clockNow();
     const dtMs = now - last;
     const dt = Math.min(0.1, dtMs / 1000);
     last = now;
-    // La résolution du lancer de rayons suit le temps réel des images.
-    if (dtMs > 30) slowFrames++;
+    // La résolution du lancer de rayons suit le temps réel des images (une image espacée exprès ne compte pas).
+    if (imageEspacee(t)) slowFrames = 0;
+    else if (dtMs > 30) slowFrames++;
     else if (dtMs < 14) fastFrames++;
     if (slowFrames > 20 && scale > 0.34) {
       scale -= 0.07;

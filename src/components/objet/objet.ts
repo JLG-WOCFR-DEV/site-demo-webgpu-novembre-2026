@@ -577,6 +577,7 @@ export function mount(root: HTMLElement) {
       // simulent sur le GPU et une capture compte ses images : la boucle reste éveillée.
       if (rec.busy || si === 4) sleep?.wake();
       else if (sleep?.idem(sData.subarray(4), [...gData.subarray(0, 32), W, H, dpr, si, icount, meshVersion])) return;
+      else sleep?.tenir("fluide");
       device.queue.writeBuffer(gU, 0, gData);
       device.queue.writeBuffer(sU, 0, sData);
 

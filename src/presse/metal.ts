@@ -40,6 +40,7 @@
  * d'écoulement, halo posé), redessinée seulement au redimensionnement.
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 
 /* ───────────────────────── Fonctions pures (testées sous Node) ───────────────────────── */
 
@@ -435,7 +436,7 @@ const els = new Map<HTMLElement, Metal>();
 const reflets = new Set<HTMLElement>();
 let gpu: Partage | null = null;
 let format: GPUTextureFormat = "bgra8unorm";
-let raf = 0;
+let raf: (() => void) | null = null;
 let last = 0;
 let temps = 0;
 let fige = false;
@@ -751,11 +752,11 @@ function remplir(m: Metal) {
 function reveiller() {
   if (!raf && typeof requestAnimationFrame === "function") {
     last = performance.now();
-    raf = requestAnimationFrame(frame);
+    raf = demanderImage(frame);
   }
 }
 function frame(now: number) {
-  raf = 0;
+  raf = null;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (!fige && !reduit) temps += dt;
@@ -775,7 +776,7 @@ function frame(now: number) {
   if (gpu) dessiner(vis);
   majReflets();
   const anime = !reduit && !document.hidden && vis.length > 0;
-  if (anime || fige) reveiller();
+  if ((anime || fige) && !raf) raf = demanderImage(frame, fige ? "plein" : "lent");
 }
 
 function dessiner(vis: Metal[]) {

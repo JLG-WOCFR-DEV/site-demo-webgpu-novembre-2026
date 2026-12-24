@@ -28,6 +28,7 @@ import { settings, TRANSITIONS } from "../state.ts";
 import { CUI_EFFECTS } from "../gpu/cui.ts";
 import { BLOCKS, docTitle, htmlAttrs, normalize, renderBlock, rootCss, type Site } from "./model.ts";
 import { allegerImages, type ManifesteImages } from "./images-site.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import type { FromPreview, ToPreview } from "./protocol.ts";
 
 const root = document.documentElement;
@@ -388,7 +389,7 @@ function drawOverlay() {
 // Les blocs bougent (défilement, épinglage, mise en page) : le calque suit à chaque image tant qu'il y a quelque chose à suivre.
 const follow = () => {
   if (selected || hovered) drawOverlay();
-  requestAnimationFrame(follow);
+  demanderImage(follow, selected || hovered ? "plein" : "lent");
 };
 requestAnimationFrame(follow);
 

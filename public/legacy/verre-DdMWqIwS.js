@@ -295,7 +295,7 @@ function I(e = document) {
 			X = 0, Y();
 		});
 	}
-	let Q = new MutationObserver(Z);
+	let Q = new MutationObserver((e) => e.some((e) => e.type === "attributes" || [...e.addedNodes, ...e.removedNodes].some((e) => e.nodeType === 1)) && Z());
 	Q.observe(e instanceof Document ? n : e, {
 		subtree: !0,
 		childList: !0,

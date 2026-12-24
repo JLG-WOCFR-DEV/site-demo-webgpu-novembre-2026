@@ -21,6 +21,7 @@
  * étirées selon leur vitesse) ; bloom ; brume de chaleur (l'image décalée par
  * le gradient de température).
  */
+import { pasFixes } from "../gpu/rythme.ts";
 import { createBloom, HDR_FORMAT, TONEMAP } from "./hdr.ts";
 
 type Pointer = { x: number; y: number; in: number };
@@ -423,6 +424,7 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
   let sCur = 0;
   let lastP = { x: 0, y: 0, t: 0 };
   let started = false;
+  const pas = pasFixes(1 / 60, 3);
 
   const rebuild = (w: FireWord) => {
     info = w;
@@ -508,7 +510,7 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
   let simT = 0;
   return {
     rebuild,
-    draw(enc: GPUCommandEncoder, view: GPUTextureView, t: number, pw: number, ph: number) {
+    draw(enc: GPUCommandEncoder, view: GPUTextureView, t: number, dt: number, pw: number, ph: number) {
       if (!info || !binds) return;
       const now = performance.now() / 1000;
       // Vitesse du pointeur (cellules/s), lissée.
@@ -520,7 +522,7 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
       }
       lastP = { x: pointer.x, y: pointer.y, t: now };
       // Au premier dessin, deux secondes de simulation : la flamme est déjà prise.
-      const steps = started ? 1 : 120;
+      const steps = started ? pas(dt) : 120;
       started = true;
       for (let k = 0; k < steps; k++) {
         simT += 1 / 60;

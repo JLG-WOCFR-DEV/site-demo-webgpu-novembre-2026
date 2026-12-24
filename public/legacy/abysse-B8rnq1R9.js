@@ -1,7 +1,8 @@
 import { r as e, t } from "./device-DYNslaKn.js";
-import { n } from "./clock-CBWYOqiC.js";
+import { n } from "./rythme-DczKDj2j.js";
+import { n as r } from "./clock-CBWYOqiC.js";
 // src/matieres/abysse.ts
-var r = 8, i = 3.2, a = 3.4, o = `
+var i = 8, a = 3.2, o = 3.4, s = `
 struct U {
   taille: vec2f,
   temps: f32,
@@ -12,7 +13,7 @@ struct U {
   graine: f32,
   lampe: vec4f,
   papier: vec4f,
-  ondes: array<vec4f, ${r}>,
+  ondes: array<vec4f, ${i}>,
 }
 @group(0) @binding(0) var<uniform> u: U;
 
@@ -76,7 +77,7 @@ fn meduse(p0: vec2f, t: f32) -> vec2f {
   // Les ondes : un front qui s'éloigne, plie l'image, et laisse une lueur.
   var front = 0.0;
   var pli = vec2f(0.0);
-  for (var k = 0; k < ${r}; k++) {
+  for (var k = 0; k < ${i}; k++) {
     let o = u.ondes[k];
     if (o.w <= 0.0) { continue; }
     let d = q - o.xy;
@@ -161,7 +162,7 @@ fn meduse(p0: vec2f, t: f32) -> vec2f {
   col += (hash(pos.xy + fract(t) * 91.0) - 0.5) / 170.0;
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)) * sous, sous);
 }
-`, s = (e) => /^#[0-9a-f]{6}$/i.test(e) ? [
+`, c = (e) => /^#[0-9a-f]{6}$/i.test(e) ? [
 	1,
 	3,
 	5
@@ -169,80 +170,80 @@ fn meduse(p0: vec2f, t: f32) -> vec2f {
 	.05,
 	.05,
 	.063
-], c = (t, n, r) => e(() => l(t, n), r, (e) => console.warn("[presse] descente sans WebGPU", e));
-async function l(e, c) {
-	let l = await t(), u = l.createShaderModule({
+], l = (t, n, r) => e(() => u(t, n), r, (e) => console.warn("[presse] descente sans WebGPU", e));
+async function u(e, l) {
+	let u = await t(), d = u.createShaderModule({
 		label: "abysse",
-		code: o
-	}), d = navigator.gpu.getPreferredCanvasFormat(), f = await l.createRenderPipelineAsync({
+		code: s
+	}), f = navigator.gpu.getPreferredCanvasFormat(), p = await u.createRenderPipelineAsync({
 		label: "abysse",
 		layout: "auto",
 		vertex: {
-			module: u,
+			module: d,
 			entryPoint: "vs"
 		},
 		fragment: {
-			module: u,
+			module: d,
 			entryPoint: "fs",
-			targets: [{ format: d }]
+			targets: [{ format: f }]
 		}
-	}), p = /* @__PURE__ */ new Float32Array(48), m = l.createBuffer({
-		size: p.byteLength,
+	}), m = /* @__PURE__ */ new Float32Array(48), h = u.createBuffer({
+		size: m.byteLength,
 		usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-	}), h = l.createBindGroup({
-		layout: f.getBindGroupLayout(0),
+	}), g = u.createBindGroup({
+		layout: p.getBindGroupLayout(0),
 		entries: [{
 			binding: 0,
-			resource: { buffer: m }
+			resource: { buffer: h }
 		}]
-	}), g = document.createElement("canvas");
-	g.setAttribute("aria-hidden", "true");
-	let _ = g.getContext("webgpu");
-	_.configure({
-		device: l,
-		format: d,
+	}), _ = document.createElement("canvas");
+	_.setAttribute("aria-hidden", "true");
+	let v = _.getContext("webgpu");
+	v.configure({
+		device: u,
+		format: f,
 		alphaMode: "premultiplied"
 	});
-	let v = new AbortController(), { signal: y } = v, b = matchMedia("(prefers-reduced-motion: reduce)"), x = n(), S = [], C = {
+	let y = new AbortController(), { signal: b } = y, x = matchMedia("(prefers-reduced-motion: reduce)"), S = r(), C = [], w = {
 		x: 0,
 		y: 0,
 		visee: null,
 		pret: !1
-	}, w = 0, T = 0, E = 1, D = 0, O = !1, k = 0, A = {
+	}, T = null, E = 0, D = 0, O = 1, k = !1, A = 0, j = {
 		x: 0,
 		y: 0,
 		t: 0
-	}, j = () => {
-		if (D = 0, !O || !g.width) return;
-		let e = n(), t = Math.min(.1, (e - k) / 1e3);
-		k = e;
-		let r = b.matches ? 12 : (e - x) / 1e3, o = g.width / g.height, c = C.visee ?? {
-			x: o * (.62 + .1 * Math.sin(r * .21)),
-			y: .46 + .08 * Math.sin(r * .33)
-		}, u = C.pret && !b.matches ? 1 - Math.exp(-t * 7) : 1;
-		for (C.pret = !0, C.x += (c.x - C.x) * u, C.y += (c.y - C.y) * u, p.fill(0), p.set([
-			g.width,
-			g.height,
-			r,
-			w * a,
-			E,
-			Math.max(0, (w - .86) / .14),
-			Math.min(1, T / 900),
+	}, M = () => {
+		if (T = null, !k || !_.width) return;
+		let e = r(), t = Math.min(.1, (e - A) / 1e3);
+		A = e;
+		let i = x.matches ? 12 : (e - S) / 1e3, s = _.width / _.height, l = w.visee ?? {
+			x: s * (.62 + .1 * Math.sin(i * .21)),
+			y: .46 + .08 * Math.sin(i * .33)
+		}, d = w.pret && !x.matches ? 1 - Math.exp(-t * 7) : 1;
+		for (w.pret = !0, w.x += (l.x - w.x) * d, w.y += (l.y - w.y) * d, m.fill(0), m.set([
+			_.width,
+			_.height,
+			i,
+			E * o,
+			O,
+			Math.max(0, (E - .86) / .14),
+			Math.min(1, D / 900),
 			3
-		]), p.set([
-			C.x,
-			C.y,
-			.25 + .95 * (1 - E),
+		]), m.set([
+			w.x,
+			w.y,
+			.25 + .95 * (1 - O),
 			0
-		], 8), p.set(s(getComputedStyle(document.documentElement).getPropertyValue("--paper").trim()), 12); S.length && (e - S[0].t) / 1e3 > i;) S.shift();
-		S.forEach((t, n) => p.set([
+		], 8), m.set(c(getComputedStyle(document.documentElement).getPropertyValue("--paper").trim()), 12); C.length && (e - C[0].t) / 1e3 > a;) C.shift();
+		C.forEach((t, n) => m.set([
 			t.x,
 			t.y,
 			(e - t.t) / 1e3,
 			t.f
-		], 16 + n * 4)), l.queue.writeBuffer(m, 0, p);
-		let d = l.createCommandEncoder(), v = d.beginRenderPass({ colorAttachments: [{
-			view: _.getCurrentTexture().createView(),
+		], 16 + n * 4)), u.queue.writeBuffer(h, 0, m);
+		let f = u.createCommandEncoder(), y = f.beginRenderPass({ colorAttachments: [{
+			view: v.getCurrentTexture().createView(),
 			loadOp: "clear",
 			storeOp: "store",
 			clearValue: [
@@ -252,54 +253,54 @@ async function l(e, c) {
 				0
 			]
 		}] });
-		v.setPipeline(f), v.setBindGroup(0, h), v.draw(3), v.end(), l.queue.submit([d.finish()]), b.matches || M();
-	}, M = () => {
-		!D && O && (D = requestAnimationFrame(j));
-	}, N = (e, t, i) => {
-		b.matches || (S.length === r && S.shift(), S.push({
+		y.setPipeline(p), y.setBindGroup(0, g), y.draw(3), y.end(), u.queue.submit([f.finish()]), !x.matches && !T && k && (T = n(M, "lent"));
+	}, N = () => {
+		!T && k && (T = n(M));
+	}, P = (e, t, n) => {
+		x.matches || (C.length === i && C.shift(), C.push({
 			x: e,
 			y: t,
-			t: n(),
-			f: i
+			t: r(),
+			f: n
 		}));
-	}, P = (t) => {
+	}, F = (t) => {
 		let n = e.getBoundingClientRect();
 		return {
 			x: (t.clientX - n.left) / n.height,
 			y: (t.clientY - n.top) / n.height
 		};
 	};
-	c.addEventListener("pointermove", (e) => {
-		let t = P(e);
-		e.pointerType === "mouse" && (C.visee = t);
-		let r = n();
-		r - A.t > 260 && Math.hypot(t.x - A.x, t.y - A.y) > .12 && (A = {
+	l.addEventListener("pointermove", (e) => {
+		let t = F(e);
+		e.pointerType === "mouse" && (w.visee = t);
+		let n = r();
+		n - j.t > 260 && Math.hypot(t.x - j.x, t.y - j.y) > .12 && (j = {
 			...t,
-			t: r
-		}, N(t.x, t.y, .45)), M();
+			t: n
+		}, P(t.x, t.y, .45)), N();
 	}, {
 		passive: !0,
-		signal: y
-	}), c.addEventListener("pointerdown", (e) => {
-		let t = P(e);
-		C.visee = t, N(t.x, t.y, 1), M();
+		signal: b
+	}), l.addEventListener("pointerdown", (e) => {
+		let t = F(e);
+		w.visee = t, P(t.x, t.y, 1), N();
 	}, {
 		passive: !0,
-		signal: y
-	}), c.addEventListener("pointerleave", () => (C.visee = null, M()), { signal: y }), b.addEventListener("change", M, { signal: y });
-	let F = new ResizeObserver(() => {
+		signal: b
+	}), l.addEventListener("pointerleave", () => (w.visee = null, N()), { signal: b }), x.addEventListener("change", N, { signal: b });
+	let I = new ResizeObserver(() => {
 		let t = Math.min(devicePixelRatio || 1, 1.5);
-		g.width = Math.min(l.limits.maxTextureDimension2D, Math.round(e.clientWidth * t)), g.height = Math.min(l.limits.maxTextureDimension2D, Math.round(e.clientHeight * t)), M();
-	}), I = new IntersectionObserver(([e]) => {
-		O = !!e?.isIntersecting, k = n(), M();
+		_.width = Math.min(u.limits.maxTextureDimension2D, Math.round(e.clientWidth * t)), _.height = Math.min(u.limits.maxTextureDimension2D, Math.round(e.clientHeight * t)), N();
+	}), L = new IntersectionObserver(([e]) => {
+		k = !!e?.isIntersecting, A = r(), N();
 	});
-	return e.append(g), c.classList.add("est-gpu"), F.observe(e), I.observe(e), {
+	return e.append(_), l.classList.add("est-gpu"), I.observe(e), L.observe(e), {
 		avancer(e, t, n) {
-			w = e, T = t, E = n, M();
+			E = e, D = t, O = n, N();
 		},
 		stop: () => {
-			v.abort(), F.disconnect(), I.disconnect(), cancelAnimationFrame(D), O = !1, g.remove(), c.classList.remove("est-gpu"), m.destroy();
+			y.abort(), I.disconnect(), L.disconnect(), T?.(), k = !1, _.remove(), l.classList.remove("est-gpu"), h.destroy();
 		}
 	};
 }
-export { c as abysse };
+export { l as abysse };

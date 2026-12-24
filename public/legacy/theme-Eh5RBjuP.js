@@ -246,7 +246,7 @@ var D = {
 		"menu-organique": {
 			js: 1.4,
 			differe: 74.6,
-			fichiers: ["assets/menu-organique--vPSSNfV.js"]
+			fichiers: ["assets/menu-organique-XjZXP6tM.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -258,9 +258,13 @@ var D = {
 			]
 		},
 		metal: {
-			js: 8.9,
+			js: 9.5,
 			differe: 0,
-			fichiers: ["assets/metal-DvRk4vpg.js", "assets/metal-rjV7sEfl.js"]
+			fichiers: [
+				"assets/metal-CfRnVwIu.js",
+				"assets/metal-ovBEk40K.js",
+				"assets/rythme-C6ki0vMM.js"
+			]
 		},
 		texture: {
 			js: 7.9,
@@ -278,12 +282,13 @@ var D = {
 			fichiers: ["assets/voix-858kwZt4.js", "assets/voix-DPgrKr0p.js"]
 		},
 		ruban: {
-			js: 15.2,
+			js: 15.8,
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/ruban-C_W8y7cz.js",
-				"assets/ruban-ClaS9-Fx.js"
+				"assets/ruban-CYTB8bq6.js",
+				"assets/ruban-DW9tl0qG.js",
+				"assets/rythme-C6ki0vMM.js"
 			]
 		},
 		typo: {
@@ -292,32 +297,34 @@ var D = {
 			fichiers: ["assets/typo-DAsyk88w.js", "assets/typo-u2k9jkqN.js"]
 		},
 		rouleau: {
-			js: 12.6,
+			js: 13.3,
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/rouleau-BjsiWf0Y.js",
-				"assets/rouleau-Sgj4HAdJ.js"
+				"assets/rouleau-BvBr2-Xm.js",
+				"assets/rouleau-Cw6xa57Y.js",
+				"assets/rythme-C6ki0vMM.js"
 			]
 		},
 		couloir: {
-			js: 13.1,
+			js: 13.7,
 			differe: 11.8,
 			fichiers: [
-				"assets/couloir-CF_Dolk1.js",
-				"assets/couloir-CyZGiYUv.js",
+				"assets/couloir-3YS5b8Fu.js",
+				"assets/couloir-CHG3uNnn.js",
+				"assets/rythme-C6ki0vMM.js",
 				"assets/schema-BXzSrKdr.js"
 			]
 		},
 		recit: {
-			js: 3.6,
-			differe: 7.3,
-			fichiers: ["assets/recit-BSMl2jx0.js", "assets/recit-sjfIIoEn.js"]
+			js: 3.7,
+			differe: 7.9,
+			fichiers: ["assets/recit-Cmsatpq7.js", "assets/recit-CvUe2089.js"]
 		},
 		espace: {
 			js: 4.1,
-			differe: 10.3,
-			fichiers: ["assets/espace-3ikLNXrB.js", "assets/espace-Db5sFRxK.js"]
+			differe: 11,
+			fichiers: ["assets/espace-BgoS_kC9.js", "assets/espace-C5mfgFDb.js"]
 		},
 		cimaise: {
 			js: 6.5,
@@ -329,9 +336,9 @@ var D = {
 			]
 		},
 		logo: {
-			js: 12.5,
-			differe: 69.4,
-			fichiers: ["assets/logo-ChYQdmzl.js", "assets/logo-ChxLD6xe.js"]
+			js: 12.6,
+			differe: 70,
+			fichiers: ["assets/logo-0wGKMI9N.js", "assets/logo-Cixe7J-P.js"]
 		},
 		cinetique: {
 			js: 17.3,
@@ -382,8 +389,8 @@ var D = {
 			differe: 58.6,
 			fichiers: [
 				"assets/prechauffe-webgl-DIQx6d6T.js",
-				"assets/verre-B3sSn5lI.js",
-				"assets/verre-BCt384xj.js"
+				"assets/verre-BiWaOO5l.js",
+				"assets/verre-Bwr9A2PG.js"
 			]
 		}
 	}
@@ -497,7 +504,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-iDLfMy9X.js"),
+		charger: () => import("./menu-organique-M9jjHu0S.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -561,7 +568,7 @@ var j = [
 			"data-metal-nom",
 			"data-metal-reflet"
 		],
-		charger: () => import("./metal-kbMuHjFm.js"),
+		charger: () => import("./metal-ThEZpXbB.js"),
 		armer: (e, t) => e.initMetal(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -644,7 +651,7 @@ var j = [
 			"data-ruban-repos",
 			"data-ruban-auto"
 		],
-		charger: () => import("./ruban-BYrwkxkQ.js"),
+		charger: () => import("./ruban-DotHeIhq.js"),
 		armer: (e, t) => e.initRuban(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -697,7 +704,7 @@ var j = [
 			"data-rouleau-respire",
 			"data-rouleau-invite"
 		],
-		charger: () => import("./rouleau-DSfy3tu9.js"),
+		charger: () => import("./rouleau-CTW-k-JD.js"),
 		armer: (e, t) => e.initRouleau(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -714,7 +721,7 @@ var j = [
 		categorie: "image",
 		selecteur: "[data-couloir]",
 		attributs: /* @__PURE__ */ "data-couloir.data-couloir-presets.data-couloir-profondeur.data-couloir-angle.data-couloir-horizon.data-couloir-cote.data-couloir-hauteur.data-couloir-largeur.data-couloir-bande.data-couloir-ecart.data-couloir-filet.data-couloir-vitesse.data-couloir-inertie.data-couloir-pilotage.data-couloir-sens.data-couloir-sansfin.data-couloir-aberration.data-couloir-flou.data-couloir-vide.data-couloir-survol.data-couloir-ouvre.data-couloir-fond.data-couloir-mur.data-couloir-ouverture.data-couloir-mode.data-couloir-commandes.data-couloir-duree.data-couloir-courbe".split("."),
-		charger: () => import("./couloir-DokcfV8X.js"),
+		charger: () => import("./couloir-DW37rTb1.js"),
 		armer: (e, t) => e.initCouloir(t),
 		rendu: "DOM",
 		gpu: "aucun",
@@ -722,7 +729,7 @@ var j = [
 		module: "src/presse/couloir.ts",
 		resume: "Un mur d'images vu en perspective fuyante, qui défile au pointeur, frangé par la vitesse.",
 		exemple: "couloir.html",
-		parametres: () => import("./couloir-Z6kTfKOJ.js")
+		parametres: () => import("./couloir-C0yRcZmt.js")
 	}),
 	A({
 		id: "recit",
@@ -751,7 +758,7 @@ var j = [
 			"data-recit-date",
 			"data-recit-actif"
 		],
-		charger: () => import("./recit-DM8lCKpo.js"),
+		charger: () => import("./recit-BHtq1lNz.js"),
 		armer: (e, t) => e.initRecit(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Un dégradé remplace l'eau ; les trois autres scènes n'emploient pas le GPU.",
@@ -783,7 +790,7 @@ var j = [
 			"data-espace-annee",
 			"data-espace-grand"
 		],
-		charger: () => import("./espace-CwLzznrx.js"),
+		charger: () => import("./espace-aBEuNN3I.js"),
 		armer: (e, t) => e.initEspace(t),
 		rendu: "WebGPU",
 		repliWebGPU: "La liste reste une liste d'images avec leurs légendes.",
@@ -832,7 +839,7 @@ var j = [
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-BygmbONk.js"),
+		charger: () => import("./logo-DFLITReD.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -840,7 +847,7 @@ var j = [
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-CUUnE1it.js")
+		parametres: () => import("./logo-BSoyq0KB.js")
 	}),
 	A({
 		id: "cinetique",
@@ -1074,7 +1081,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
 		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
-		charger: () => import("./verre-BbYQ2RtT.js"),
+		charger: () => import("./verre-DdMWqIwS.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",

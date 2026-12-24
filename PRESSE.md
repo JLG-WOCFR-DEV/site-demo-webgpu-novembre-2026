@@ -44,6 +44,13 @@ l'encre (`data-gl-stage="ink"`) s'étale 8 s à l'écran, puis ralentit et se fi
 Mesure : `npm run build && node tools/mesurer-repos.mjs` (images par seconde, temps du fil principal, délai avant le
 calme ; compteurs dans `__presse.moteur().cadence`).
 
+Les scènes et modules qui dessinent eux-mêmes suivent `src/gpu/rythme.ts` : `demanderImage(image, rythme)` au lieu de
+`requestAnimationFrame`. Trois secondes après la dernière entrée, une matière qui vit sur place (lave, métal, bougies, feu,
+logos) passe à une trentaine d'images par seconde ; un mouvement qu'on suit des yeux (orbite, couloir, ruban qui défile
+seul, liquide) reste à 60 au moins, sans monter aux 120 ou 165 d'un écran rapide ; ce qui ne bouge plus ne dessine plus. Au
+premier geste, chaque image de l'écran. En mouvement réduit, une scène s'arrête au repos. Une simulation à pas fixe compte
+ses pas avec `pasFixes` : sa vitesse ne dépend pas de l'écran. Contrôle : `npm run essai:repos` après le build.
+
 ## Attributs
 
 Dans la leçon 10.2 de `index.html`, `data-contrast-probe` désigne le paragraphe témoin.

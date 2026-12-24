@@ -2,6 +2,7 @@ import "./style.css";
 import { DECOR, EPREUVE } from "./shaders.ts";
 import { mountDebugPanel, setDebugCaps } from "../debug-panel.ts";
 import { clockNow, recordable } from "../gpu/recorder.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import { mountPagesNav } from "../pages-nav.ts";
 
 mountPagesNav();
@@ -255,7 +256,8 @@ async function start() {
   let last = t0;
 
   const frame = () => {
-    requestAnimationFrame(frame);
+    const anime = state.tr < 1 || state.curtain > 0 || rec.busy;
+    demanderImage(frame, reducedQuery.matches && !rec.busy ? "repos" : anime ? "plein" : "lent");
     if (document.hidden) return;
     // Même horloge que celle du clic (performance.now) : l'horodatage passé
     // par requestAnimationFrame peut la devancer.

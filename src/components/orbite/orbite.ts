@@ -17,6 +17,7 @@
  */
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
 import { renderScale } from "../../gpu/governor.ts";
+import { demanderImage } from "../../gpu/rythme.ts";
 import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { onSource } from "../../presse/flight.ts";
@@ -640,7 +641,7 @@ export function mount(root: HTMLElement) {
 
     const frame = () => {
       if (stopped) return;
-      requestAnimationFrame(frame);
+      demanderImage(frame, full && rec.busy ? "plein" : reduced.matches || (!full && !onScreen) ? "repos" : "fluide");
       const now = clockNow();
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
@@ -709,7 +710,7 @@ export function mount(root: HTMLElement) {
       const expo = (num("exposure") * ((t.pw / kP) * (t.ph / kP))) / (896 * 504);
       // Le pas de l'original (× 7 sous-pas) ne grandit jamais : plus vite, c'est plus d'images
       // simulées (jusqu'à 4) ; plus lent, ce sont des pas plus courts. Préchauffage : 150 images.
-      const fr = calm ? 0.15 : dt * 60 * num("simSpeed");
+      const fr = dt * 60 * (calm ? 0.15 : num("simSpeed"));
       const frames = prewarm ? 150 : fr <= 0 ? 0 : fr < 1 ? 1 : Math.min(4, Math.round(fr));
       const timeStep = num("timeStep") * (prewarm ? 1 : Math.min(1, fr));
       prewarm = false;
@@ -785,7 +786,7 @@ export function mount(root: HTMLElement) {
         painted(root);
       }
     };
-    requestAnimationFrame(frame);
+    demanderImage(frame);
   };
 
   start().catch((e) => {

@@ -47,6 +47,7 @@
  * La boucle ne tourne que si le composant est visible, l'onglet affiché et que quelque chose bouge (ou respire).
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { demanderImage, type Rythme } from "../gpu/rythme.ts";
 import { bitmapDe } from "../gpu/decoder.ts";
 import { Ressort, REGLAGES, Vitesse, DECELERATION, projette, oscille, net } from "./gesture.ts";
 
@@ -477,7 +478,7 @@ class Rouleau {
   gpu: Gpu | null = null;
   canvas: HTMLCanvasElement | null = null;
   visible = true;
-  raf = 0;
+  raf: (() => void) | null = null;
   last = 0;
   aMesurer = true;
   fin = false;
@@ -953,24 +954,24 @@ class Rouleau {
   reveiller() {
     if (!this.raf && !this.fin) {
       this.last = performance.now();
-      this.raf = requestAnimationFrame(this.frame);
+      this.raf = demanderImage(this.frame);
     }
   }
   frame = (now: number) => {
-    this.raf = 0;
+    this.raf = null;
     if (this.aMesurer) this.mesurer();
     const dt = fige ? 0 : Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const bouge = this.pas_(dt);
     this.rendre();
     // Hors écran ou onglet caché : la boucle s'arrête ; elle repart à la visibilité.
-    if ((bouge || fige) && this.visible && !document.hidden) this.reveiller();
+    if ((bouge || fige) && this.visible && !document.hidden && !this.raf && !this.fin) this.raf = demanderImage(this.frame, bouge || "plein");
   };
   respireActif() {
     return this.respire && !this.reduit && !!this.gpu;
   }
-  /** Avance l'état de dt secondes ; rend vrai si quelque chose bouge encore. */
-  pas_(dt: number) {
+  /** Avance l'état de dt secondes ; rend le rythme de ce qui bouge encore, ou faux. */
+  pas_(dt: number): Rythme | false {
     const n = this.n();
     this.temps += dt;
     switch (this.mode) {
@@ -1028,7 +1029,8 @@ class Rouleau {
       if (!premier) this.el.dispatchEvent(new CustomEvent("rouleau:change", { detail: { index: i }, bubbles: true }));
     }
     const pli = this.P !== 0 || this.S !== 0 || this.Pv !== 0 || this.Sv !== 0;
-    return this.mode !== "repos" || this.vs !== 0 || pli || this.respireActif();
+    if (this.mode !== "repos" || this.vs !== 0 || pli) return "plein";
+    return this.respireActif() && "lent";
   }
   rendre() {
     const n = this.n();
@@ -1136,8 +1138,8 @@ class Rouleau {
 
   detruire() {
     this.fin = true;
-    if (this.raf) cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.raf?.();
+    this.raf = null;
     this.debrancher();
     this.mo.disconnect();
     this.ro?.disconnect();

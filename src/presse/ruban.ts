@@ -43,6 +43,7 @@
  * quelque chose bouge (la torsade au repos respire : elle tourne tant qu'elle est visible, sauf en mouvement réduit).
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { demanderImage, type Rythme } from "../gpu/rythme.ts";
 import { bitmapDe } from "../gpu/decoder.ts";
 import { Ressort, REGLAGES, Vitesse, DECELERATION, projette } from "./gesture.ts";
 
@@ -862,7 +863,7 @@ class Ruban {
   gpu: Gpu | null = null;
   canvas: HTMLCanvasElement | null = null;
   visible = true;
-  raf = 0;
+  raf: (() => void) | null = null;
   last = 0;
   sale = true;
   aMesurer = true;
@@ -1430,11 +1431,11 @@ class Ruban {
   reveiller() {
     if (!this.raf && !this.fin) {
       this.last = performance.now();
-      this.raf = requestAnimationFrame(this.frame);
+      this.raf = demanderImage(this.frame);
     }
   }
   frame = (now: number) => {
-    this.raf = 0;
+    this.raf = null;
     if (!this.gpu) return;
     if (this.aMesurer) this.mesurer();
     const dt = fige ? 0 : Math.min(0.05, Math.max(0, (now - this.last) / 1000));
@@ -1442,10 +1443,10 @@ class Ruban {
     const bouge = this.pas(dt);
     this.rendre();
     // Hors écran ou onglet caché : la boucle s'arrête ; elle repart à la visibilité (IntersectionObserver, visibilitychange).
-    if ((bouge || fige) && this.visible && !document.hidden) this.reveiller();
+    if ((bouge || fige) && this.visible && !document.hidden && !this.raf && !this.fin) this.raf = demanderImage(this.frame, bouge || "plein");
   };
-  /** Avance l'état de dt secondes ; rend vrai si quelque chose bouge encore. */
-  pas(dt: number) {
+  /** Avance l'état de dt secondes ; rend le rythme de ce qui bouge encore, ou faux. */
+  pas(dt: number): Rythme | false {
     this.temps += dt;
     if (this.fig === "roue") return this.pasRoue(dt);
     if (this.mode === "ressort") {
@@ -1483,9 +1484,12 @@ class Ruban {
     }
     this.sale = true;
     const respire = this.fig === "torsade" && !this.reduit && this.repos > 0;
-    return this.mode !== "libre" || this.v !== 0 || this.vs !== 0 || this.e > 0 || this.autoActif() || respire || lensBouge;
+    // Le défilement automatique tient une vitesse constante : il suffit qu'il reste fluide. La respiration est lente.
+    if (this.autoActif() && this.mode === "libre" && !lensBouge) return "fluide";
+    if (this.mode !== "libre" || this.v !== 0 || this.vs !== 0 || this.e > 0 || lensBouge) return "plein";
+    return respire && "lent";
   }
-  pasRoue(dt: number) {
+  pasRoue(dt: number): Rythme | false {
     const a = this.pos.pas(dt);
     const b = this.fondu.pas(dt);
     if (a) this.majCourant();
@@ -1494,7 +1498,7 @@ class Ruban {
     if (!a && Math.abs(this.vs) < 1e-3) this.vs = 0;
     this.sPrev = p;
     this.sale = true;
-    return a || b || !!this.drag || this.vs !== 0;
+    return (a || b || !!this.drag || this.vs !== 0) && "plein";
   }
   rendre() {
     const g = this.gpu;
@@ -1574,8 +1578,8 @@ class Ruban {
 
   detruire() {
     this.fin = true;
-    if (this.raf) cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.raf?.();
+    this.raf = null;
     this.debrancher();
     this.mo.disconnect();
     this.ro?.disconnect();

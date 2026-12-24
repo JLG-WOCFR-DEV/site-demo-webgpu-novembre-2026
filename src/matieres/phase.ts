@@ -37,6 +37,7 @@
  * pli dans les gouttes fusionnées.
  */
 import { renderScale } from "../gpu/governor.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import { getDevice } from "../components/device.ts";
 
 const MAX = 24;
@@ -550,6 +551,7 @@ export async function mountPhase(root: HTMLElement) {
   let stopped = false;
   let visible = true;
   let wantPng = false;
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)");
   const io = new IntersectionObserver(([e]) => (visible = !!e?.isIntersecting));
   io.observe(root);
   let prev = performance.now();
@@ -558,7 +560,7 @@ export async function mountPhase(root: HTMLElement) {
   const wrap = (x: number, size: number, m: number) => ((((x + m) % (size + 2 * m)) + size + 2 * m) % (size + 2 * m)) - m;
   const frame = () => {
     if (stopped) return;
-    requestAnimationFrame(frame);
+    demanderImage(frame, !visible || cfg.paused || reduit.matches ? "repos" : "lent");
     if (!visible && !wantPng) return;
     const now = performance.now();
     const dt = Math.min(0.05, (now - prev) / 1000);

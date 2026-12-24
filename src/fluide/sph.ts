@@ -28,6 +28,7 @@
  */
 import { getDevice } from "../components/device.ts";
 import { renderScale } from "../gpu/governor.ts";
+import { demanderImage, depuisEntree, reveiller } from "../gpu/rythme.ts";
 
 export const H = 0.35;
 export const REST = 55;
@@ -788,7 +789,8 @@ export async function mountFluide(root: HTMLElement, init: Partial<FluidConfig> 
 
   const frame = () => {
     if (stopped) return;
-    requestAnimationFrame(frame);
+    // Mouvement réduit : le liquide se pose, puis s'arrête jusqu'au geste suivant.
+    demanderImage(frame, !visible || cfg.paused || (reduce.matches && depuisEntree() > 8000) ? "repos" : "fluide");
     if (!visible) {
       prev = performance.now();
       return;
@@ -947,9 +949,11 @@ export async function mountFluide(root: HTMLElement, init: Partial<FluidConfig> 
       Object.assign(cfg, PRESETS[mode], { mode });
       auto = !reduce.matches && mode !== "bassin" && !ptr.touched;
       needSpawn = true;
+      reveiller();
     },
     reset() {
       needSpawn = true;
+      reveiller();
     },
     /**
      * Avance de `frames` images à 1/60 s, sans attendre l'écran (tests, captures, cartes lentes) ; la boucle

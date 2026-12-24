@@ -451,10 +451,12 @@
 .v-pastille[aria-pressed="true"]::after, .v-pastille--choix:has(input:checked)::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 28px; height: 28px; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 1px var(--v-encre); }
 .v-pastille-nom { font-size: var(--v-t-0); color: var(--v-encre-douce); margin-left: 2px; }
 .v-stock { display: flex; align-items: center; gap: 6px; font-size: var(--v-t-0); color: var(--v-encre-douce); }
-.v-stock-point { width: 8px; height: 8px; border-radius: 50%; background: #2e7d4f; flex-shrink: 0; }
+.v-stock-point { width: 8px; height: 8px; border-radius: 50%; background: #2e7d4f; flex-shrink: 0; position: relative; }
 .v-stock--bas { color: var(--v-accent-texte); font-weight: 600; }
-.v-stock--bas .v-stock-point { background: var(--v-accent); animation: v-pouls 1.8s ease-in-out infinite; }
-@keyframes v-pouls { 50% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--v-accent) 25%, transparent); } }
+.v-stock--bas .v-stock-point { background: var(--v-accent); }
+/* Un halo de 4 px, par la seule échelle d'un calque : une ombre animée repeignait la page à chaque image. */
+.v-stock--bas .v-stock-point::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--v-accent); opacity: 0.25; animation: v-pouls 1.8s ease-in-out infinite; }
+@keyframes v-pouls { 50% { transform: scale(2); } }
 /* Compacte : façon grande maison. */
 .v-carte--compacte .v-carte-infos { gap: 0; }
 .v-carte--compacte .v-carte-nom { font-size: var(--v-t-0); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -843,7 +845,7 @@
   .v-diapo-slide .v-hero-img { transform: none !important; transition: none !important; }
   .v-mega, .v-entete, .v-nav-lien::after, .v-fleche, .v-btn { transition-duration: 120ms !important; }
   .v-mega { transform: none !important; }
-  .v-point::before, .v-stock--bas .v-stock-point { animation: none !important; }
+  .v-point::before, .v-stock--bas .v-stock-point::after { animation: none !important; }
   .v-piste { scroll-behavior: auto; }
   .v-faq-item::details-content { transition: none; }
 }

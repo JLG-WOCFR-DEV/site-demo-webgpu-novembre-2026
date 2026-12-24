@@ -32,7 +32,7 @@
       "js": 1.4,
       "differe": 74.6,
       "fichiers": [
-        "assets/menu-organique--vPSSNfV.js"
+        "assets/menu-organique-XjZXP6tM.js"
       ]
     },
     "goo": {
@@ -45,11 +45,12 @@
       ]
     },
     "metal": {
-      "js": 8.9,
+      "js": 9.5,
       "differe": 0,
       "fichiers": [
-        "assets/metal-DvRk4vpg.js",
-        "assets/metal-rjV7sEfl.js"
+        "assets/metal-CfRnVwIu.js",
+        "assets/metal-ovBEk40K.js",
+        "assets/rythme-C6ki0vMM.js"
       ]
     },
     "texture": {
@@ -71,12 +72,13 @@
       ]
     },
     "ruban": {
-      "js": 15.2,
+      "js": 15.8,
       "differe": 0,
       "fichiers": [
         "assets/gesture-DarPHbJj.js",
-        "assets/ruban-C_W8y7cz.js",
-        "assets/ruban-ClaS9-Fx.js"
+        "assets/ruban-CYTB8bq6.js",
+        "assets/ruban-DW9tl0qG.js",
+        "assets/rythme-C6ki0vMM.js"
       ]
     },
     "typo": {
@@ -88,37 +90,39 @@
       ]
     },
     "rouleau": {
-      "js": 12.6,
+      "js": 13.3,
       "differe": 0,
       "fichiers": [
         "assets/gesture-DarPHbJj.js",
-        "assets/rouleau-BjsiWf0Y.js",
-        "assets/rouleau-Sgj4HAdJ.js"
+        "assets/rouleau-BvBr2-Xm.js",
+        "assets/rouleau-Cw6xa57Y.js",
+        "assets/rythme-C6ki0vMM.js"
       ]
     },
     "couloir": {
-      "js": 13.1,
+      "js": 13.7,
       "differe": 11.8,
       "fichiers": [
-        "assets/couloir-CF_Dolk1.js",
-        "assets/couloir-CyZGiYUv.js",
+        "assets/couloir-3YS5b8Fu.js",
+        "assets/couloir-CHG3uNnn.js",
+        "assets/rythme-C6ki0vMM.js",
         "assets/schema-BXzSrKdr.js"
       ]
     },
     "recit": {
-      "js": 3.6,
-      "differe": 7.3,
+      "js": 3.7,
+      "differe": 7.9,
       "fichiers": [
-        "assets/recit-BSMl2jx0.js",
-        "assets/recit-sjfIIoEn.js"
+        "assets/recit-Cmsatpq7.js",
+        "assets/recit-CvUe2089.js"
       ]
     },
     "espace": {
       "js": 4.1,
-      "differe": 10.3,
+      "differe": 11,
       "fichiers": [
-        "assets/espace-3ikLNXrB.js",
-        "assets/espace-Db5sFRxK.js"
+        "assets/espace-BgoS_kC9.js",
+        "assets/espace-C5mfgFDb.js"
       ]
     },
     "cimaise": {
@@ -131,11 +135,11 @@
       ]
     },
     "logo": {
-      "js": 12.5,
-      "differe": 69.4,
+      "js": 12.6,
+      "differe": 70,
       "fichiers": [
-        "assets/logo-ChYQdmzl.js",
-        "assets/logo-ChxLD6xe.js"
+        "assets/logo-0wGKMI9N.js",
+        "assets/logo-Cixe7J-P.js"
       ]
     },
     "cinetique": {
@@ -207,8 +211,8 @@
       "differe": 58.6,
       "fichiers": [
         "assets/prechauffe-webgl-DIQx6d6T.js",
-        "assets/verre-B3sSn5lI.js",
-        "assets/verre-BCt384xj.js"
+        "assets/verre-BiWaOO5l.js",
+        "assets/verre-Bwr9A2PG.js"
       ]
     }
   }

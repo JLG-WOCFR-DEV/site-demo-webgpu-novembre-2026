@@ -14,6 +14,7 @@ import { CLES, ecrireJson, lireJson } from "../registre/stockage.ts";
 import { enhanceAngle } from "../presse/angle.ts";
 import { creerFocusItinerant } from "../presse/comportements/focus-itinerant.ts";
 import { zipBytes } from "../createur/zip.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import {
   alea,
   blocHtml,
@@ -484,7 +485,7 @@ function horloge() {
     if (document.activeElement !== curseurTemps) curseurTemps.value = String(t % max);
     tempsLu.textContent = `${(t / 1000).toFixed(2).replace(".", ",")} s`;
   }
-  requestAnimationFrame(horloge);
+  demanderImage(horloge, ctl?.lecture() && !reduit.matches ? "lent" : "repos");
 }
 
 /* ───────────────────────── Instantanés ───────────────────────── */

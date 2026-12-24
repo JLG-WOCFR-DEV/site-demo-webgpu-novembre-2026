@@ -691,7 +691,8 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
       balayer();
     });
   }
-  const mo = new MutationObserver(planifier);
+  // Un texte qui change ne touche à aucun verre. (Et un script qui écrit l'état du verre dans la page le relançait sans fin.)
+  const mo = new MutationObserver((l) => l.some((m) => m.type === "attributes" || [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1)) && planifier());
   mo.observe(racine instanceof Document ? html : (racine as Node), { subtree: true, childList: true, attributes: true, attributeFilter: ATTRS });
   for (const mq of [mqPlat, mqContraste, mqReduit]) mq.addEventListener?.("change", planifier);
 

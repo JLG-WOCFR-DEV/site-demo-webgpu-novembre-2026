@@ -78,6 +78,8 @@ body.fl[data-fl-light="1"] .fl-head::before {
 }
 .fl-title {
   margin: 0;
+  /* Un seul mot : il dépasse la colonne du texte plutôt que de se couper. */
+  white-space: nowrap;
   font-size: clamp(56px, 10vw, 148px);
   font-weight: 900;
   font-variation-settings: "wdth" 125;

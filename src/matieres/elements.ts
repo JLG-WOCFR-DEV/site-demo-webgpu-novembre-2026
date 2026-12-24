@@ -17,6 +17,7 @@
  * refait en WebGPU, aucun code repris.
  */
 import { renderScale } from "../gpu/governor.ts";
+import { demanderImage, pasFixes } from "../gpu/rythme.ts";
 import { getDevice } from "../components/device.ts";
 import { createEclair } from "./eclair.ts";
 import { createFeu } from "./feu.ts";
@@ -282,14 +283,15 @@ export async function mountElement(root: HTMLElement, kind: Kind, word: string) 
       cur = 0;
     };
     let rain = 0;
+    const pas = pasFixes(1 / 120, 4);
     draw = (enc, view, t, dt) => {
-      // Deux pas de simulation par image ; une goutte sous le pointeur qui bouge, une pluie fine au repos.
+      // Des pas de 1/120 s, autant qu'il en faut ; une goutte sous le pointeur qui bouge, une pluie fine au repos.
       const sx = GW / W;
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0, n = pas(dt); k < n; k++) {
         let drop = [0, 0, 1, 0];
         const moving = pointer.in && performance.now() - pointer.moved < 80;
         if (moving && k === 0) drop = [pointer.x * sx, pointer.y * sx, 3, -0.6];
-        else if (k === 1 && (rain -= dt) < 0) {
+        else if ((rain -= 1 / 120) < 0) {
           rain = 0.25 + Math.random() * 0.6;
           drop = [Math.random() * GW, Math.random() * GH, 2, -0.7];
         }
@@ -321,18 +323,19 @@ export async function mountElement(root: HTMLElement, kind: Kind, word: string) 
     // v2 : fluide simulé, corps noir, braises, étincelles, brume de chaleur (feu.ts).
     const fe = await createFeu(device, format, pointer);
     rebuild = () => fe.rebuild({ W, H, GW, GH, mask, wordTex: wordTex! });
-    draw = (enc, view, t) => fe.draw(enc, view, t, canvas.width, canvas.height);
+    draw = (enc, view, t, dt) => fe.draw(enc, view, t, dt, canvas.width, canvas.height);
   }
 
   let stopped = false;
   let visible = true;
   const io = new IntersectionObserver(([e]) => (visible = !!e?.isIntersecting));
   io.observe(root);
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)");
   const t0 = performance.now();
   let prev = t0;
   const frame = () => {
     if (stopped) return;
-    requestAnimationFrame(frame);
+    demanderImage(frame, !visible || reduit.matches ? "repos" : "lent");
     if (!visible) return;
     const now = performance.now();
     const dt = Math.min(0.05, (now - prev) / 1000);

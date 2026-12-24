@@ -17,6 +17,7 @@
  *     chaque paillette).
  */
 import { renderScale } from "../gpu/governor.ts";
+import { demanderImage } from "../gpu/rythme.ts";
 import { getDevice } from "../components/device.ts";
 
 const SHADER = /* wgsl */ `
@@ -297,9 +298,10 @@ export async function mountPaillettes(root: HTMLElement, opts: Opts = {}) {
   let t0 = performance.now();
   let prev = t0;
   let demo = 0;
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)");
   const frame = () => {
     if (stopped) return;
-    requestAnimationFrame(frame);
+    demanderImage(frame, !visible || reduit.matches ? "repos" : "fluide");
     if (!visible) return;
     const now = performance.now();
     const dt = Math.min(1 / 30, (now - prev) / 1000);
@@ -314,7 +316,7 @@ export async function mountPaillettes(root: HTMLElement, opts: Opts = {}) {
     }
     if (Math.abs(b.width - W) > 1 || Math.abs(b.height - H) > 1) build(b.width, b.height);
     // Au repos, une main invisible écrit une boucle (le tissu est vivant avant qu'on y touche).
-    if (now - lastInput > 4000) {
+    if (now - lastInput > 4000 && !reduit.matches) {
       const a0 = demo;
       demo += dt * 1.6;
       const at = (a: number) => [W * (0.5 + 0.32 * Math.sin(a)), H * (0.5 + 0.3 * Math.sin(a * 2))] as const;

@@ -74,7 +74,7 @@ function sonde() {
   const GL = WebGL2RenderingContext.prototype;
   const lier = GL.linkProgram;
   GL.linkProgram = function (p) {
-    const source = this.getAttachedShaders(p).map((x) => this.getShaderSource(x)).sort((a, b) => b.length - a.length)[0] ?? "";
+    const source = this.getShaderSource(this.getAttachedShaders(p).find((x) => this.getShaderParameter(x, this.SHADER_TYPE) === this.FRAGMENT_SHADER)) ?? "";
     if (source.length > 4000 && !prets.has(source)) vu.programmes.push(source.length);
     return lier.call(this, p);
   };

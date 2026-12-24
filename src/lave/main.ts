@@ -1,5 +1,6 @@
 import "./style.css";
 import { getDevice } from "../components/device.ts";
+import { demanderImage, imageEspacee } from "../gpu/rythme.ts";
 import { beginFrame, clockNow } from "../gpu/clock.ts";
 import { mountPagesNav } from "../pages-nav.ts";
 import { DECELERATION, elastiqueEntre, net, projette, REGLAGES, Ressort, Vitesse2 } from "../presse/gesture.ts";
@@ -386,7 +387,7 @@ function write(c: Card, moving: boolean, now: number) {
 }
 
 function tick(t: number) {
-  beginFrame(t);
+  beginFrame(t, imageEspacee(t));
   const now = clockNow();
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
@@ -406,7 +407,8 @@ function tick(t: number) {
   // Mouvement réduit : le sol est figé ; on ne redessine que ce qui change.
   if (lava && visible && (!reduced() || moving || held || lava.burning || dirty)) lava.frame(now, dt, { hor, hot, reduced: reduced(), theme: sol === "glace" ? 1 : 0, rects: rectsNow(), nrects: Math.min(MAX_RECTS, cards.length) });
   dirty = false;
-  requestAnimationFrame(tick);
+  const agit = moving || held || lava?.burning;
+  demanderImage(tick, agit ? "plein" : reduced() || !lava || !visible ? "repos" : "lent");
 }
 let hot = { x0: 0, x1: 0, k: 0 };
 

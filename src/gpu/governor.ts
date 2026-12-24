@@ -20,6 +20,8 @@
  * est un échantillon. Une page endormie ne mesure rien, et n'en a pas besoin.
  */
 
+import { imageEspacee } from "./rythme.ts";
+
 const MIN = 0.5;
 /**
  * Le plancher : jamais moins d'un pixel d'écran par pixel CSS. Sur un écran Retina, on peut descendre à la moitié
@@ -120,7 +122,7 @@ function sample(now: number) {
  * Facteur d'échelle du rendu (multiplie devicePixelRatio) ; l'appel compte comme une image dessinée.
  * `reprise` : la boucle sort d'une attente voulue (cadence film au repos, src/gpu/cadence.ts) — l'écart avec l'image
  * d'avant n'est pas une image lente, il ne compte pas (sinon 24 images par seconde passeraient pour un écran qui
- * rame, et la page perdrait sa netteté au repos).
+ * rame, et la page perdrait sa netteté au repos). Une boucle espacée par src/gpu/rythme.ts est reconnue seule.
  */
 export function renderScale(reprise = false) {
   // L'horodatage de l'image (le même pour toutes les boucles rAF de cette image), pas l'heure de l'appel : sinon deux
@@ -128,7 +130,7 @@ export function renderScale(reprise = false) {
   // l'écran à 144 Hz, juge toutes les images en retard et descend à la moitié de la netteté (texte pixellisé, v69–v71).
   const t = typeof document !== "undefined" ? (document.timeline?.currentTime as number | null | undefined) : null;
   const now = typeof t === "number" ? t : performance.now();
-  if (reprise) last = now;
+  if (reprise || imageEspacee(now)) last = now;
   else sample(now);
   return scale;
 }

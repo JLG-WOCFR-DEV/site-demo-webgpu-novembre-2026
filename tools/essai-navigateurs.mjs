@@ -115,8 +115,9 @@ async function essayer(nom) {
       await ctx.close();
     }
   }
-  const file = [
-    ...pages.map((f) => () => ouvrir(f, ECRANS[nom], async (p, dire) => {
+  const deFront = (file) => Promise.all(Array.from({ length: 4 }, async () => { while (file.length) await file.shift()(); }));
+  await deFront(
+    pages.map((f) => () => ouvrir(f, ECRANS[nom], async (p, dire) => {
       await p.waitForTimeout(1200);
       const r = await p.evaluate(releve);
       if (r.texte < 60 && !CADRES.test(f)) dire(`${r.texte} caractères de texte`);
@@ -124,9 +125,9 @@ async function essayer(nom) {
       if (r.deborde > 1) dire(`déborde de ${r.deborde} px`);
       if (r.cassees.length) dire(`images illisibles : ${r.cassees.slice(0, 3).join(", ")}`);
     })),
-    ...Object.entries(gestes).map(([titre, faire]) => () => ouvrir(titre, BUREAU, faire)),
-  ];
-  await Promise.all(Array.from({ length: 4 }, async () => { while (file.length) await file.shift()(); }));
+  );
+  // Les gestes ensuite, l'un après l'autre : ils attendent des images, que les autres pages prendraient au processeur.
+  for (const [titre, faire] of Object.entries(gestes)) await ouvrir(titre, BUREAU, faire);
   await nav.close();
 }
 

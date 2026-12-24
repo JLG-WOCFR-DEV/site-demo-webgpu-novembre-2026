@@ -1,82 +1,83 @@
 import { n as e, t } from "./device-DYNslaKn.js";
-import { t as n } from "./decoder-BROE5j8B.js";
-import { c as r, i, n as a, o, r as s, s as c, t as l } from "./gesture-CMJZ6oxw.js";
+import { n } from "./rythme-DczKDj2j.js";
+import { t as r } from "./decoder-BROE5j8B.js";
+import { c as i, i as a, n as o, o as s, r as c, s as l, t as u } from "./gesture-CMJZ6oxw.js";
 // src/presse/rouleau.ts
-function u(e, t) {
+function d(e, t) {
 	if (!(t > 0)) return 0;
 	let n = e % t;
 	return n < 0 ? n + t : n >= t ? 0 : n;
 }
-function d(e, t) {
-	return t > 0 ? u(Math.round(e), t) : -1;
-}
-function f(e, t, n) {
-	return n > 0 ? u(e - t + n / 2, n) - n / 2 : 0;
+function f(e, t) {
+	return t > 0 ? d(Math.round(e), t) : -1;
 }
 function p(e, t, n) {
-	return e + f(u(Math.round(t), n), e, n);
+	return n > 0 ? d(e - t + n / 2, n) - n / 2 : 0;
 }
-function m(e, t, n = l.rapide) {
-	return Math.round(r(e, t, n));
+function m(e, t, n) {
+	return e + p(d(Math.round(t), n), e, n);
 }
-function h(e, t, n, r = .996) {
+function h(e, t, n = u.rapide) {
+	return Math.round(i(e, t, n));
+}
+function g(e, t, n, r = .996) {
 	if (t === 0 || n <= 0) return [e, t];
 	let i = r ** (n * 1e3);
 	return [e + t * (i - 1) / (1e3 * Math.log(r)), t * i];
 }
-function g(e, t, n, r = .06) {
+function _(e, t, n, r = .06) {
 	return n <= 0 ? e : e + (t - e) * (1 - Math.exp(-n / r));
 }
-var _ = .2, ee = .19, v = .014, y = 2.2;
-function b(e, t = !1) {
+var v = .2, ee = .19, y = .014, b = 2.2;
+function x(e, t = !1) {
 	return t || !Number.isFinite(e) ? {
 		P: 0,
 		S: 0
 	} : {
-		P: _ * Math.tanh(Math.abs(e) / y),
-		S: -.19 * Math.tanh(e / y) + 0
+		P: v * Math.tanh(Math.abs(e) / b),
+		S: -.19 * Math.tanh(e / b) + 0
 	};
 }
-function x(e, t = !1) {
+function S(e, t = !1) {
 	return t ? {
 		P: 0,
 		S: 0
 	} : {
-		P: v * (.55 + .45 * Math.sin(e * 1.15)),
-		S: v * .8 * Math.sin(e * .73 + 1.3)
+		P: y * (.55 + .45 * Math.sin(e * 1.15)),
+		S: y * .8 * Math.sin(e * .73 + 1.3)
 	};
 }
-var S = 2 * Math.PI / .62, C = .3;
-function w(e, t, n, r) {
-	let [i, a] = c(e - n, t, r, S, C);
+var C = 2 * Math.PI / .62, w = .3;
+function T(e, t, n, r) {
+	let [i, a] = l(e - n, t, r, C, w);
 	return [n + i, a];
 }
-function te(e, t, n, r) {
+function E(e, t, n, r) {
 	let i = n * Math.cos(Math.PI * e) + r * Math.sin(Math.PI * e), a = Math.max(-1, Math.min(1, t));
 	return -i * Math.sin(Math.PI / 2 * a);
 }
-function T(e, t) {
+function D(e, t) {
 	return Math.max(t * .24, Math.min(t * .36, e * 1.95));
 }
-function E(e, t, n, r, i, a) {
-	return r / 2 + f(e, t, n) * i * a;
+function O(e, t, n, r, i, a) {
+	return r / 2 + p(e, t, n) * i * a;
 }
-var D = (e) => `${String(e + 1).padStart(2, "0")}.`, ne = "\n[data-rouleau] { position: relative; display: block; box-sizing: border-box; height: var(--rouleau-hauteur, 100vh); overflow: hidden; overflow: clip; isolation: isolate;\n  --rouleau-corps: clamp(46px, 9.6vw, 220px); --rouleau-marge: max(20px, 12.8%); color: var(--rouleau-encre, #fff);\n  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: pan-x; cursor: grab; }\n[data-rouleau].rouleau-tenu { cursor: grabbing; }\n[data-rouleau] > a.rouleau-titre { position: absolute; left: var(--rouleau-marge); top: 0; z-index: 2; display: block; margin: 0; padding: 0.02em 0.04em 0.06em;\n  font-size: var(--rouleau-corps); font-weight: 700; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; color: inherit; text-decoration: none;\n  text-shadow: 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.08), 0 2px 18px rgba(0,0,0,.09); will-change: transform; outline: none; -webkit-user-drag: none; }\n[data-rouleau] > a.rouleau-titre:focus-visible { outline: 3px solid var(--rouleau-accent, #e0352b); outline-offset: 0.08em; border-radius: 4px; }\n[data-rouleau] > a.rouleau-titre img, [data-rouleau] > a.rouleau-titre picture { display: none !important; }\n.rouleau-num { position: absolute; right: 100%; top: 0.1em; margin-right: 0.07em; font-size: max(10px, 0.095em); font-weight: 400; letter-spacing: 0.02em; line-height: 1; opacity: .92; }\n.rouleau-plans { position: absolute; inset: 0; z-index: 1; pointer-events: none; }\n.rouleau-plans > img { position: absolute; left: 0; top: 0; display: block; margin: 0; max-width: none; object-fit: cover; will-change: transform; background: rgba(0,0,0,.12); -webkit-user-drag: none; }\n.rouleau-gpu .rouleau-plans { visibility: hidden; }\n.rouleau-canvas { position: absolute !important; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; pointer-events: none; }\n.rouleau-filet { position: absolute; left: 0; top: 50%; z-index: 2; width: min(7.4%, calc(var(--rouleau-marge) - 14px)); height: 1px; background: currentColor; opacity: .9; pointer-events: none; }\n.rouleau-commandes { position: absolute; inset: 0; z-index: 3; pointer-events: none; font-size: 15px; }\n.rouleau-compteur { position: absolute; top: 8%; right: 13.2%; color: var(--rouleau-accent, #e0352b); font-weight: 500; letter-spacing: 0.02em; }\n.rouleau-fleches { position: absolute; right: max(8px, 5.4%); top: 26%; display: flex; flex-direction: column; gap: 20px; pointer-events: auto; }\n.rouleau-fleches button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--rouleau-trait, rgba(0,0,0,.62)); cursor: pointer; transition: background-color .2s; }\n.rouleau-fleches button:hover { background: rgba(0,0,0,.06); }\n.rouleau-fleches button:focus-visible { outline: 2px solid var(--rouleau-accent, #e0352b); outline-offset: 2px; }\n.rouleau-fleches svg { width: 22px; height: 22px; }\n.rouleau-invite { position: absolute; right: 13.2%; bottom: 6%; color: var(--rouleau-encre, #fff); font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.18); }\n@media (max-width: 640px) {\n  [data-rouleau] { --rouleau-corps: clamp(40px, 12.5vw, 90px); --rouleau-marge: 30px; }\n  .rouleau-compteur { right: 20px; top: 20px; }\n  .rouleau-invite { right: 20px; bottom: 20px; font-size: 13px; }\n  .rouleau-fleches { top: auto; bottom: 64px; gap: 8px; right: 12px; }\n  .rouleau-fleches button { background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }\n  .rouleau-filet { width: 16px; }\n}\n", O = !1;
-function k() {
-	if (O || typeof document > "u") return;
-	O = !0;
+var k = (e) => `${String(e + 1).padStart(2, "0")}.`, A = "\n[data-rouleau] { position: relative; display: block; box-sizing: border-box; height: var(--rouleau-hauteur, 100vh); overflow: hidden; overflow: clip; isolation: isolate;\n  --rouleau-corps: clamp(46px, 9.6vw, 220px); --rouleau-marge: max(20px, 12.8%); color: var(--rouleau-encre, #fff);\n  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: pan-x; cursor: grab; }\n[data-rouleau].rouleau-tenu { cursor: grabbing; }\n[data-rouleau] > a.rouleau-titre { position: absolute; left: var(--rouleau-marge); top: 0; z-index: 2; display: block; margin: 0; padding: 0.02em 0.04em 0.06em;\n  font-size: var(--rouleau-corps); font-weight: 700; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; color: inherit; text-decoration: none;\n  text-shadow: 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.08), 0 2px 18px rgba(0,0,0,.09); will-change: transform; outline: none; -webkit-user-drag: none; }\n[data-rouleau] > a.rouleau-titre:focus-visible { outline: 3px solid var(--rouleau-accent, #e0352b); outline-offset: 0.08em; border-radius: 4px; }\n[data-rouleau] > a.rouleau-titre img, [data-rouleau] > a.rouleau-titre picture { display: none !important; }\n.rouleau-num { position: absolute; right: 100%; top: 0.1em; margin-right: 0.07em; font-size: max(10px, 0.095em); font-weight: 400; letter-spacing: 0.02em; line-height: 1; opacity: .92; }\n.rouleau-plans { position: absolute; inset: 0; z-index: 1; pointer-events: none; }\n.rouleau-plans > img { position: absolute; left: 0; top: 0; display: block; margin: 0; max-width: none; object-fit: cover; will-change: transform; background: rgba(0,0,0,.12); -webkit-user-drag: none; }\n.rouleau-gpu .rouleau-plans { visibility: hidden; }\n.rouleau-canvas { position: absolute !important; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; pointer-events: none; }\n.rouleau-filet { position: absolute; left: 0; top: 50%; z-index: 2; width: min(7.4%, calc(var(--rouleau-marge) - 14px)); height: 1px; background: currentColor; opacity: .9; pointer-events: none; }\n.rouleau-commandes { position: absolute; inset: 0; z-index: 3; pointer-events: none; font-size: 15px; }\n.rouleau-compteur { position: absolute; top: 8%; right: 13.2%; color: var(--rouleau-accent, #e0352b); font-weight: 500; letter-spacing: 0.02em; }\n.rouleau-fleches { position: absolute; right: max(8px, 5.4%); top: 26%; display: flex; flex-direction: column; gap: 20px; pointer-events: auto; }\n.rouleau-fleches button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--rouleau-trait, rgba(0,0,0,.62)); cursor: pointer; transition: background-color .2s; }\n.rouleau-fleches button:hover { background: rgba(0,0,0,.06); }\n.rouleau-fleches button:focus-visible { outline: 2px solid var(--rouleau-accent, #e0352b); outline-offset: 2px; }\n.rouleau-fleches svg { width: 22px; height: 22px; }\n.rouleau-invite { position: absolute; right: 13.2%; bottom: 6%; color: var(--rouleau-encre, #fff); font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.18); }\n@media (max-width: 640px) {\n  [data-rouleau] { --rouleau-corps: clamp(40px, 12.5vw, 90px); --rouleau-marge: 30px; }\n  .rouleau-compteur { right: 20px; top: 20px; }\n  .rouleau-invite { right: 20px; bottom: 20px; font-size: 13px; }\n  .rouleau-fleches { top: auto; bottom: 64px; gap: 8px; right: 12px; }\n  .rouleau-fleches button { background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }\n  .rouleau-filet { width: 16px; }\n}\n", j = !1;
+function M() {
+	if (j || typeof document > "u") return;
+	j = !0;
 	let e = document.createElement("style");
-	e.dataset.presseRouleau = "", e.textContent = ne, document.head.append(e);
+	e.dataset.presseRouleau = "", e.textContent = A, document.head.append(e);
 }
-var A = 48, j = 16, M = 5, N = `
+var te = 48, N = 16, P = 5, F = `
 const PI = 3.14159265;
 struct U {
   res: vec4f,    // largeur, hauteur (px appareil), dpr, voile sous les titres (0–1)
   bande: vec4f,  // largeur du bandeau, hauteur, centre x, pas des titres (px appareil)
   pli: vec4f,    // P, S (fractions du pas), parallaxe (0–1), zoom de marge
   grille: vec4f, // NX, NY, marge du maillage en x, en y (unités du bandeau)
-  b: array<vec4f, ${M}>, // centre y (px appareil), calque, éclat (1 courant → 0 voisin), rapport l/h de l'image
-  c: array<vec4f, ${M}>, // chargée (0 / 1)
+  b: array<vec4f, ${P}>, // centre y (px appareil), calque, éclat (1 courant → 0 voisin), rapport l/h de l'image
+  c: array<vec4f, ${P}>, // chargée (0 / 1)
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var samp: sampler;
@@ -162,11 +163,11 @@ fn versClip(p: vec2f) -> vec4f {
   col = mix(voisin, col, clamp(B.z, 0.0, 1.0));
   return vec4f(col * cov, cov);
 }
-`, P = "\n@group(0) @binding(0) var samp: sampler;\n@group(0) @binding(1) var src: texture_2d<f32>;\nstruct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f };\n@vertex fn vs(@builtin(vertex_index) i: u32) -> VO {\n  let x = f32((i << 1u) & 2u);\n  let y = f32(i & 2u);\n  var o: VO;\n  o.pos = vec4f(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);\n  o.uv = vec2f(x, y);\n  return o;\n}\n@fragment fn fs(i: VO) -> @location(0) vec4f { return textureSampleLevel(src, samp, i.uv, 0.0); }\n", F = null;
-function I(e) {
-	if (F && F.device === e) return F;
+`, I = "\n@group(0) @binding(0) var samp: sampler;\n@group(0) @binding(1) var src: texture_2d<f32>;\nstruct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f };\n@vertex fn vs(@builtin(vertex_index) i: u32) -> VO {\n  let x = f32((i << 1u) & 2u);\n  let y = f32(i & 2u);\n  var o: VO;\n  o.pos = vec4f(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);\n  o.uv = vec2f(x, y);\n  return o;\n}\n@fragment fn fs(i: VO) -> @location(0) vec4f { return textureSampleLevel(src, samp, i.uv, 0.0); }\n", L = null;
+function R(e) {
+	if (L && L.device === e) return L;
 	let t = e.createShaderModule({
-		code: N,
+		code: F,
 		label: "presse-rouleau"
 	}), n = e.createBindGroupLayout({ entries: [
 		{
@@ -192,7 +193,7 @@ function I(e) {
 		addressModeU: "clamp-to-edge",
 		addressModeV: "clamp-to-edge"
 	}), i = e.createShaderModule({
-		code: P,
+		code: I,
 		label: "presse-rouleau-mip"
 	}), a = e.createRenderPipeline({
 		label: "presse-rouleau-mip",
@@ -208,16 +209,16 @@ function I(e) {
 		},
 		primitive: { topology: "triangle-list" }
 	});
-	return F = {
+	return L = {
 		device: e,
 		layout: n,
 		mod: t,
 		pipes: /* @__PURE__ */ new Map(),
 		samp: r,
 		mipPipe: a
-	}, F;
+	}, L;
 }
-function L(e, t) {
+function z(e, t) {
 	let n = e.pipes.get(t);
 	return n || (n = e.device.createRenderPipeline({
 		label: `presse-rouleau-${t}`,
@@ -249,8 +250,8 @@ function L(e, t) {
 		}
 	}), e.pipes.set(t, n)), n;
 }
-var R = () => typeof globalThis < "u" && (!!globalThis.__presseBanc || typeof location < "u" && /[?&]presse-banc\b/.test(location.search)), re = 56;
-async function z(e, t, n, r, i) {
+var B = () => typeof globalThis < "u" && (!!globalThis.__presseBanc || typeof location < "u" && /[?&]presse-banc\b/.test(location.search)), ne = 56;
+async function V(e, t, n, r, i) {
 	let a = Math.ceil(n * 4 / 256) * 256, o = e.createBuffer({
 		size: a * r,
 		usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
@@ -272,10 +273,10 @@ async function z(e, t, n, r, i) {
 	let f = d.getContext("2d");
 	return f.fillStyle = i, f.fillRect(0, 0, n, r), f.drawImage(u, 0, 0), d.toDataURL("image/png");
 }
-var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, B = (e, t) => {
+var re = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, H = (e, t) => {
 	let n = Number.parseFloat(e ?? "");
 	return Number.isFinite(n) ? n : t;
-}, V = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 15l7-7 7 7\"/></svg>", H = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 9l7 7 7-7\"/></svg>", U = /* @__PURE__ */ new Map(), W = !1, G = 0, K = null, q = class {
+}, ie = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 15l7-7 7 7\"/></svg>", U = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 9l7 7 7-7\"/></svg>", W = /* @__PURE__ */ new Map(), G = !1, K = 0, q = null, J = class {
 	el;
 	liens = [];
 	nums = [];
@@ -300,8 +301,8 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	vs = 0;
 	v = 0;
 	mode = "repos";
-	ressort = new s(0, a.lacher);
-	vit = new i();
+	ressort = new c(0, o.lacher);
+	vit = new a();
 	drag = null;
 	bloqueClic = !1;
 	molS0 = 0;
@@ -314,11 +315,11 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	Sv = 0;
 	temps = 0;
 	affiche = -1;
-	reduit = ie();
+	reduit = re();
 	gpu = null;
 	canvas = null;
 	visible = !0;
-	raf = 0;
+	raf = null;
 	last = 0;
 	aMesurer = !0;
 	fin = !1;
@@ -329,15 +330,15 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	mo;
 	mq = null;
 	constructor(e) {
-		this.el = e, k(), this.plansBox = document.createElement("div"), this.plansBox.className = "rouleau-plans", this.plansBox.setAttribute("aria-hidden", "true"), this.filet = document.createElement("div"), this.filet.className = "rouleau-filet", this.filet.setAttribute("aria-hidden", "true"), this.commandes = document.createElement("div"), this.commandes.className = "rouleau-commandes", this.compteur = document.createElement("span"), this.compteur.className = "rouleau-compteur", this.compteur.setAttribute("aria-hidden", "true");
+		this.el = e, M(), this.plansBox = document.createElement("div"), this.plansBox.className = "rouleau-plans", this.plansBox.setAttribute("aria-hidden", "true"), this.filet = document.createElement("div"), this.filet.className = "rouleau-filet", this.filet.setAttribute("aria-hidden", "true"), this.commandes = document.createElement("div"), this.commandes.className = "rouleau-commandes", this.compteur = document.createElement("span"), this.compteur.className = "rouleau-compteur", this.compteur.setAttribute("aria-hidden", "true");
 		let t = document.createElement("div");
 		t.className = "rouleau-fleches";
 		let n = document.createElement("button");
-		n.type = "button", n.setAttribute("aria-label", "Titre précédent"), n.innerHTML = V, n.addEventListener("click", () => this.aller(this.indexVise() - 1));
+		n.type = "button", n.setAttribute("aria-label", "Titre précédent"), n.innerHTML = ie, n.addEventListener("click", () => this.aller(this.indexVise() - 1));
 		let r = document.createElement("button");
-		r.type = "button", r.setAttribute("aria-label", "Titre suivant"), r.innerHTML = H, r.addEventListener("click", () => this.aller(this.indexVise() + 1)), t.append(n, r), this.invite = document.createElement("span"), this.invite.className = "rouleau-invite", this.invite.setAttribute("aria-hidden", "true"), this.commandes.append(this.compteur, t, this.invite), e.prepend(this.plansBox), e.append(this.filet, this.commandes), this.lireReglages(), this.collecter();
-		let i = Math.round(B(e.dataset.rouleauDepart, 0));
-		this.liens.length && this.poser(u(i, this.liens.length)), this.mo = new MutationObserver((e) => {
+		r.type = "button", r.setAttribute("aria-label", "Titre suivant"), r.innerHTML = U, r.addEventListener("click", () => this.aller(this.indexVise() + 1)), t.append(n, r), this.invite = document.createElement("span"), this.invite.className = "rouleau-invite", this.invite.setAttribute("aria-hidden", "true"), this.commandes.append(this.compteur, t, this.invite), e.prepend(this.plansBox), e.append(this.filet, this.commandes), this.lireReglages(), this.collecter();
+		let i = Math.round(H(e.dataset.rouleauDepart, 0));
+		this.liens.length && this.poser(d(i, this.liens.length)), this.mo = new MutationObserver((e) => {
 			let t = !1;
 			for (let n of e) if (!(n.target instanceof Node && (this.plansBox.contains(n.target) || this.commandes.contains(n.target)))) {
 				if (n.type === "childList") for (let e of [...n.addedNodes, ...n.removedNodes]) (e instanceof HTMLAnchorElement || e instanceof HTMLImageElement || e instanceof HTMLPictureElement) && (t = !0);
@@ -358,11 +359,11 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				"data-rouleau-invite",
 				"src"
 			]
-		}), typeof ResizeObserver == "function" && (this.ro = new ResizeObserver(() => (this.aMesurer = !0, this.reveiller())), this.ro.observe(e)), K?.observe(e), e.addEventListener("pointerdown", this.onDown), e.addEventListener("pointermove", this.onMove), e.addEventListener("pointerup", this.onUp), e.addEventListener("pointercancel", this.onUp), e.addEventListener("wheel", this.onWheel, { passive: !1 }), e.addEventListener("keydown", this.onKey), e.addEventListener("focusin", this.onFocusIn), e.addEventListener("click", this.onClick, !0), e.addEventListener("dragstart", this.onDragStart), e.addEventListener("scroll", this.onScroll), this.mq = typeof matchMedia == "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null, this.mq?.addEventListener?.("change", this.onReduit), document.fonts?.ready.then(() => (this.aMesurer = !0, this.reveiller())), this.brancher(), this.reveiller();
+		}), typeof ResizeObserver == "function" && (this.ro = new ResizeObserver(() => (this.aMesurer = !0, this.reveiller())), this.ro.observe(e)), q?.observe(e), e.addEventListener("pointerdown", this.onDown), e.addEventListener("pointermove", this.onMove), e.addEventListener("pointerup", this.onUp), e.addEventListener("pointercancel", this.onUp), e.addEventListener("wheel", this.onWheel, { passive: !1 }), e.addEventListener("keydown", this.onKey), e.addEventListener("focusin", this.onFocusIn), e.addEventListener("click", this.onClick, !0), e.addEventListener("dragstart", this.onDragStart), e.addEventListener("scroll", this.onScroll), this.mq = typeof matchMedia == "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null, this.mq?.addEventListener?.("change", this.onReduit), document.fonts?.ready.then(() => (this.aMesurer = !0, this.reveiller())), this.brancher(), this.reveiller();
 	}
 	lireReglages() {
 		let e = this.el.dataset, t = (this.W || this.el.clientWidth || 1024) < 640;
-		this.largeur = Math.max(.2, Math.min(1, B(e.rouleauLargeur, t ? .88 : .655))), this.decalage = Math.max(-.5, Math.min(.5, B(e.rouleauDecalage, t ? .04 : .03))), this.ecart = Math.max(1, Math.min(4, B(e.rouleauEcart, 1.85))), this.respire = e.rouleauRespire !== "0" && e.rouleauRespire !== "false", e.rouleauHauteur && this.el.style.setProperty("--rouleau-hauteur", /^\d+(\.\d+)?$/.test(e.rouleauHauteur) ? `${e.rouleauHauteur}px` : e.rouleauHauteur), this.voile = Math.max(0, Math.min(1, B(getComputedStyle(this.el).getPropertyValue("--rouleau-voile"), .2))), this.invite.textContent = e.rouleauInvite ?? "Glisser pour explorer.", this.invite.hidden = !this.invite.textContent;
+		this.largeur = Math.max(.2, Math.min(1, H(e.rouleauLargeur, t ? .88 : .655))), this.decalage = Math.max(-.5, Math.min(.5, H(e.rouleauDecalage, t ? .04 : .03))), this.ecart = Math.max(1, Math.min(4, H(e.rouleauEcart, 1.85))), this.respire = e.rouleauRespire !== "0" && e.rouleauRespire !== "false", e.rouleauHauteur && this.el.style.setProperty("--rouleau-hauteur", /^\d+(\.\d+)?$/.test(e.rouleauHauteur) ? `${e.rouleauHauteur}px` : e.rouleauHauteur), this.voile = Math.max(0, Math.min(1, H(getComputedStyle(this.el).getPropertyValue("--rouleau-voile"), .2))), this.invite.textContent = e.rouleauInvite ?? "Glisser pour explorer.", this.invite.hidden = !this.invite.textContent;
 	}
 	collecter() {
 		let e = [...this.el.querySelectorAll(":scope > a")];
@@ -371,7 +372,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		this.liens = e, this.nums = [], this.plans = [], this.aspects = [], e.forEach((e, t) => {
 			e.classList.add("rouleau-titre"), e.draggable = !1;
 			let n = document.createElement("span");
-			n.className = "rouleau-num", n.setAttribute("aria-hidden", "true"), n.textContent = D(t), e.prepend(n), this.nums.push(n);
+			n.className = "rouleau-num", n.setAttribute("aria-hidden", "true"), n.textContent = k(t), e.prepend(n), this.nums.push(n);
 			let r = e.querySelector(":scope > img, :scope > picture > img"), i = e.dataset.rouleauImg || r?.currentSrc || r?.dataset.glTex || r?.getAttribute("src") || "", a = document.createElement("img");
 			a.alt = "", a.decoding = "async", a.draggable = !1, i && (a.src = new URL(i, document.baseURI).href);
 			let o = Number(r?.getAttribute("width")), s = Number(r?.getAttribute("height"));
@@ -385,7 +386,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		let e = this.el.clientWidth, t = this.el.clientHeight, n = this.W < 640;
 		this.W = e, this.H = t, e < 640 !== n && this.lireReglages();
 		let r = this.liens[0] && Number.parseFloat(getComputedStyle(this.liens[0]).fontSize) || 120;
-		if (this.pas = T(r, t || 800), this.hTitres = this.liens.map((e) => e.offsetHeight), this.dpr = Math.min(typeof devicePixelRatio == "number" ? devicePixelRatio : 1, 2), this.canvas) {
+		if (this.pas = D(r, t || 800), this.hTitres = this.liens.map((e) => e.offsetHeight), this.dpr = Math.min(typeof devicePixelRatio == "number" ? devicePixelRatio : 1, 2), this.canvas) {
 			let n = Math.max(1, Math.round(e * this.dpr)), r = Math.max(1, Math.round(t * this.dpr));
 			(this.canvas.width !== n || this.canvas.height !== r) && (this.canvas.width = n, this.canvas.height = r);
 		}
@@ -402,10 +403,10 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		return this.liens.length;
 	}
 	indexAffiche() {
-		return d(this.s, this.n());
+		return f(this.s, this.n());
 	}
 	indexVise() {
-		return d(this.mode === "ressort" ? this.ressort.cible : this.s, this.n());
+		return f(this.mode === "ressort" ? this.ressort.cible : this.s, this.n());
 	}
 	poser(e) {
 		this.s = e, this.sPrev = e, this.v = 0, this.ressort.pose(e), this.mode = "repos";
@@ -416,7 +417,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	aller(e, t = !1) {
 		let n = this.n();
 		if (!n) return;
-		let r = u(Math.round(e), n), i = this.mode === "ressort" ? this.ressort.cible : this.s, a = i + f(r, i, n);
+		let r = d(Math.round(e), n), i = this.mode === "ressort" ? this.ressort.cible : this.s, a = i + p(r, i, n);
 		this.reduit ? this.poser(a) : (this.mode !== "ressort" && (this.ressort.x = this.s, this.ressort.v = this.vs), this.ressort.vers(a), this.mode = "ressort", this.v = 0), t && this.liens[r]?.focus({ preventScroll: !0 }), this.reveiller();
 	}
 	lacher(e) {
@@ -424,7 +425,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		this.mode = "libre", this.v = e, Math.abs(e) < 2.5 && this.aimanter(e);
 	}
 	aimanter(e) {
-		let t = m(this.s, e);
+		let t = h(this.s, e);
 		this.ressort.x = this.s, this.ressort.lacher(e, t), this.mode = "ressort", this.v = 0;
 	}
 	onDown = (e) => {
@@ -501,13 +502,13 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		this.reduit = e.matches, this.reduit && this.mode !== "tenu" && this.poser(Math.round(this.mode === "ressort" ? this.ressort.cible : this.s)), this.reveiller();
 	};
 	async brancher() {
-		if (!(G >= 3)) try {
+		if (!(K >= 3)) try {
 			let e = await t();
 			if (this.fin || this.gpu) return;
 			e.lost.then((t) => {
-				t.reason === "destroyed" && this.gpu?.s.device === e && (G++, this.debrancher());
+				t.reason === "destroyed" && this.gpu?.s.device === e && (K++, this.debrancher());
 			});
-			let n = I(e);
+			let n = R(e);
 			(this.aMesurer || !this.W) && this.mesurer();
 			let r = Math.max(1, this.liens.length), i = Math.min(typeof devicePixelRatio == "number" ? devicePixelRatio : 1, 2), { bw: a } = this.bandeau(), o = Math.min(2048, e.limits.maxTextureDimension2D), s = Math.min(o, Math.max(64, Math.round((a || 900) * i * 1.12))), c = Math.min(o, Math.max(64, Math.round(s / 1.5))), l = 96e6 / (5.36 * r);
 			if (s * c > l) {
@@ -545,7 +546,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				]
 			}), m = this.canvas ?? document.createElement("canvas");
 			m.className = "rouleau-canvas", m.setAttribute("aria-hidden", "true"), m.isConnected || this.plansBox.after(m), this.canvas = m;
-			let h = navigator.gpu.getPreferredCanvasFormat(), g = R() ? null : m.getContext("webgpu");
+			let h = navigator.gpu.getPreferredCanvasFormat(), g = B() ? null : m.getContext("webgpu");
 			g?.configure({
 				device: e,
 				format: h,
@@ -558,7 +559,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				ubuf: f,
 				tex: d,
 				bind: p,
-				data: new Float32Array(re),
+				data: new Float32Array(ne),
 				Tw: s,
 				Th: c,
 				levels: u,
@@ -570,11 +571,11 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			typeof navigator < "u" && navigator.gpu && console.warn("[presse:rouleau] WebGPU indisponible, repli CSS", e);
 		}
 	}
-	async charger(e, t, r) {
+	async charger(e, t, n) {
 		try {
 			if (!t.src || (t.complete && t.naturalWidth || await t.decode(), this.gpu !== e)) return;
-			t.naturalWidth && t.naturalHeight && (this.aspects[r] = t.naturalWidth / t.naturalHeight);
-			let i = await n(t, {
+			t.naturalWidth && t.naturalHeight && (this.aspects[n] = t.naturalWidth / t.naturalHeight);
+			let i = await r(t, {
 				resizeWidth: e.Tw,
 				resizeHeight: e.Th,
 				resizeQuality: "high"
@@ -585,9 +586,9 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				origin: [
 					0,
 					0,
-					r
+					n
 				]
-			}, [e.Tw, e.Th]), i.close(), this.mips(e, r), e.charge[r] = !0, this.reveiller();
+			}, [e.Tw, e.Th]), i.close(), this.mips(e, n), e.charge[n] = !0, this.reveiller();
 		} catch (e) {
 			console.warn("[presse:rouleau] image illisible", t.src, e);
 		}
@@ -642,14 +643,14 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		}
 	}
 	reveiller() {
-		!this.raf && !this.fin && (this.last = performance.now(), this.raf = requestAnimationFrame(this.frame));
+		!this.raf && !this.fin && (this.last = performance.now(), this.raf = n(this.frame));
 	}
 	frame = (e) => {
-		this.raf = 0, this.aMesurer && this.mesurer();
-		let t = W ? 0 : Math.min(.05, Math.max(0, (e - this.last) / 1e3));
+		this.raf = null, this.aMesurer && this.mesurer();
+		let t = G ? 0 : Math.min(.05, Math.max(0, (e - this.last) / 1e3));
 		this.last = e;
-		let n = this.pas_(t);
-		this.rendre(), (n || W) && this.visible && !document.hidden && this.reveiller();
+		let r = this.pas_(t);
+		this.rendre(), (r || G) && this.visible && !document.hidden && !this.raf && !this.fin && (this.raf = n(this.frame, r || "plein"));
 	};
 	respireActif() {
 		return this.respire && !this.reduit && !!this.gpu;
@@ -661,7 +662,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				this.glisse && (this.s += this.glisse * e);
 				break;
 			case "libre":
-				[this.s, this.v] = h(this.s, this.v, e), Math.abs(this.v) < 2.5 && this.aimanter(this.v);
+				[this.s, this.v] = g(this.s, this.v, e), Math.abs(this.v) < 2.5 && this.aimanter(this.v);
 				break;
 			case "molette":
 				if (this.molAge += e, this.molAge > .14) {
@@ -675,11 +676,11 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				break;
 			}
 		}
-		e > 0 && (this.vs = g(this.vs, (this.s - this.sPrev) / e, e), Math.abs(this.vs) < .001 && this.s === this.sPrev && (this.vs = 0)), this.sPrev = this.s;
-		let n = b(this.vs, this.reduit || !this.gpu);
+		e > 0 && (this.vs = _(this.vs, (this.s - this.sPrev) / e, e), Math.abs(this.vs) < .001 && this.s === this.sPrev && (this.vs = 0)), this.sPrev = this.s;
+		let n = x(this.vs, this.reduit || !this.gpu);
 		if (this.reduit || !this.gpu) this.P = 0, this.Pv = 0, this.S = 0, this.Sv = 0;
 		else if (e > 0) {
-			[this.P, this.Pv] = w(this.P, this.Pv, n.P, e), [this.S, this.Sv] = w(this.S, this.Sv, n.S, e);
+			[this.P, this.Pv] = T(this.P, this.Pv, n.P, e), [this.S, this.Sv] = T(this.S, this.Sv, n.S, e);
 			let t = (e, t, n) => Math.abs(e - n) < 2e-4 && Math.abs(t) < .002;
 			t(this.P, this.Pv, n.P) && n.P === 0 && (this.P = 0, this.Pv = 0), t(this.S, this.Sv, n.S) && n.S === 0 && (this.S = 0, this.Sv = 0);
 		}
@@ -687,23 +688,23 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		let r = this.indexAffiche();
 		if (r !== this.affiche && r >= 0) {
 			let e = this.affiche < 0;
-			this.affiche = r, this.liens.forEach((e, t) => t === r ? e.setAttribute("aria-current", "true") : e.removeAttribute("aria-current")), this.compteur.textContent = D(r), e || this.el.dispatchEvent(new CustomEvent("rouleau:change", {
+			this.affiche = r, this.liens.forEach((e, t) => t === r ? e.setAttribute("aria-current", "true") : e.removeAttribute("aria-current")), this.compteur.textContent = k(r), e || this.el.dispatchEvent(new CustomEvent("rouleau:change", {
 				detail: { index: r },
 				bubbles: !0
 			}));
 		}
 		let i = this.P !== 0 || this.S !== 0 || this.Pv !== 0 || this.Sv !== 0;
-		return this.mode !== "repos" || this.vs !== 0 || i || this.respireActif();
+		return this.mode !== "repos" || this.vs !== 0 || i ? "plein" : this.respireActif() && "lent";
 	}
 	rendre() {
 		let e = this.n();
 		if (!e || !this.W) return;
 		let t = this.H;
 		for (let n = 0; n < e; n++) {
-			let r = this.liens[n], i = t / 2 + f(n, this.s, e) * this.pas - (this.hTitres[n] ?? 0) / 2;
-			r.style.transform = `translate3d(0, ${o(i, "y", !1)}px, 0)`;
+			let r = this.liens[n], i = t / 2 + p(n, this.s, e) * this.pas - (this.hTitres[n] ?? 0) / 2;
+			r.style.transform = `translate3d(0, ${s(i, "y", !1)}px, 0)`;
 		}
-		let { bw: n, bh: r, cx: i } = this.bandeau(), a = r / 2 + .39 * this.pas + 4, s = 0, c = [
+		let { bw: n, bh: r, cx: i } = this.bandeau(), a = r / 2 + .39 * this.pas + 4, o = 0, c = [
 			-2,
 			2,
 			-1,
@@ -711,14 +712,14 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			0
 		], l = Math.round(this.s);
 		for (let n of c) {
-			let r = u(l + n, e);
-			if (Math.abs(f(r, this.s, e) - (l + n - this.s)) > 1e-4) continue;
-			let i = E(r, this.s, e, t, this.pas, this.ecart);
-			if (i < -a || i > t + a || s >= M) continue;
-			let o = Math.abs(f(r, this.s, e));
-			this.vues[s * 4] = i, this.vues[s * 4 + 1] = r, this.vues[s * 4 + 2] = Math.max(0, 1 - o), this.vues[s * 4 + 3] = this.aspects[r] ?? 1.5, s++;
+			let r = d(l + n, e);
+			if (Math.abs(p(r, this.s, e) - (l + n - this.s)) > 1e-4) continue;
+			let i = O(r, this.s, e, t, this.pas, this.ecart);
+			if (i < -a || i > t + a || o >= P) continue;
+			let s = Math.abs(p(r, this.s, e));
+			this.vues[o * 4] = i, this.vues[o * 4 + 1] = r, this.vues[o * 4 + 2] = Math.max(0, 1 - s), this.vues[o * 4 + 3] = this.aspects[r] ?? 1.5, o++;
 		}
-		if (this.nVues = s, this.gpu) {
+		if (this.nVues = o, this.gpu) {
 			if (this.gpu.ctx) {
 				this.remplir();
 				try {
@@ -728,18 +729,18 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				}
 			}
 		} else for (let o = 0; o < e; o++) {
-			let s = this.plans[o], c = E(o, this.s, e, t, this.pas, this.ecart), l = c < -a || c > t + a;
+			let s = this.plans[o], c = O(o, this.s, e, t, this.pas, this.ecart), l = c < -a || c > t + a;
 			if (s.style.display = l ? "none" : "", l) continue;
-			let u = Math.min(1, Math.abs(f(o, this.s, e)));
+			let u = Math.min(1, Math.abs(p(o, this.s, e)));
 			s.style.width = `${n}px`, s.style.height = `${r}px`, s.style.transform = `translate3d(${i - n / 2}px, ${c - r / 2}px, 0)`, s.style.filter = u > .01 ? `brightness(${1 - .34 * u}) saturate(${1 - .4 * u})` : "";
 		}
 		this.filet.style.top = `${t / 2}px`;
 	}
 	remplir() {
-		let e = this.gpu, t = e.data, n = this.dpr, { bw: r, bh: i, cx: a } = this.bandeau(), o = x(this.temps, this.reduit || !this.respire);
+		let e = this.gpu, t = e.data, n = this.dpr, { bw: r, bh: i, cx: a } = this.bandeau(), o = S(this.temps, this.reduit || !this.respire);
 		t.fill(0), t[0] = Math.max(1, Math.round(this.W * n)), t[1] = Math.max(1, Math.round(this.H * n)), t[2] = n, t[3] = this.voile, t[4] = r * n, t[5] = i * n, t[6] = a * n, t[7] = this.pas * n * Math.max(.35, Math.min(1, r / (3.2 * this.pas))), t[8] = this.P + o.P, t[9] = this.S + o.S, t[10] = this.reduit ? 0 : .85, t[11] = 1.14, t.set([
-			A,
-			j,
+			te,
+			N,
 			2 * n / Math.max(1, r * n),
 			2 * n / Math.max(1, i * n)
 		], 12);
@@ -762,15 +763,15 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				0
 			]
 		}] });
-		this.nVues && (a.setPipeline(L(n.s, t)), a.setBindGroup(0, n.bind), a.draw(288 * j, this.nVues)), a.end(), r.queue.submit([i.finish()]);
+		this.nVues && (a.setPipeline(z(n.s, t)), a.setBindGroup(0, n.bind), a.draw(288 * N, this.nVues)), a.end(), r.queue.submit([i.finish()]);
 	}
 	detruire() {
-		this.fin = !0, this.raf && cancelAnimationFrame(this.raf), this.raf = 0, this.debrancher(), this.mo.disconnect(), this.ro?.disconnect(), K?.unobserve(this.el), this.mq?.removeEventListener?.("change", this.onReduit);
+		this.fin = !0, this.raf?.(), this.raf = null, this.debrancher(), this.mo.disconnect(), this.ro?.disconnect(), q?.unobserve(this.el), this.mq?.removeEventListener?.("change", this.onReduit);
 		let e = this.el;
 		e.removeEventListener("pointerdown", this.onDown), e.removeEventListener("pointermove", this.onMove), e.removeEventListener("pointerup", this.onUp), e.removeEventListener("pointercancel", this.onUp), e.removeEventListener("wheel", this.onWheel), e.removeEventListener("keydown", this.onKey), e.removeEventListener("focusin", this.onFocusIn), e.removeEventListener("click", this.onClick, !0), e.removeEventListener("dragstart", this.onDragStart), e.removeEventListener("scroll", this.onScroll);
 		for (let e of this.nums) e.remove();
 		for (let e of this.liens) e.classList.remove("rouleau-titre"), e.style.transform = "", e.removeAttribute("aria-current");
-		this.plansBox.remove(), this.filet.remove(), this.commandes.remove(), e.classList.remove("rouleau-gpu", "rouleau-tenu"), U.delete(e);
+		this.plansBox.remove(), this.filet.remove(), this.commandes.remove(), e.classList.remove("rouleau-gpu", "rouleau-tenu"), W.delete(e);
 	}
 	api() {
 		return {
@@ -780,26 +781,26 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		};
 	}
 };
-function J(e) {
-	if (W = e, !e) for (let e of U.values()) e.reveiller();
-}
 function ae(e) {
-	for (let t of U.values()) {
+	if (G = e, !e) for (let e of W.values()) e.reveiller();
+}
+function oe(e) {
+	for (let t of W.values()) {
 		t.aMesurer && t.mesurer();
 		for (let n = 0; n < e - 1e-6; n += 1e3 / 60) t.pas_(Math.min(1e3 / 60, e - n) / 1e3);
 		t.rendre();
 	}
 }
-function oe(e, t) {
-	let n = U.get(e);
+function se(e, t) {
+	let n = W.get(e);
 	n && (t.s !== void 0 && (n.poser(t.s), n.vs = 0, n.P = n.Pv = n.S = n.Sv = 0), t.temps !== void 0 && (n.temps = t.temps), t.tenir !== void 0 && (t.tenir === null ? (n.glisse = 0, n.lacher(0)) : (n.mode = "tenu", n.glisse = t.tenir)), n.reveiller());
 }
-function se(e, t) {
-	let n = U.get(e);
+function ce(e, t) {
+	let n = W.get(e);
 	n && (n.glisse = 0, n.lacher(t), n.reveiller());
 }
-function ce(e) {
-	let t = U.get(e);
+function le(e) {
+	let t = W.get(e);
 	return t ? {
 		s: t.s,
 		vs: t.vs,
@@ -814,15 +815,15 @@ function ce(e) {
 		pas: t.pas
 	} : null;
 }
-async function le(e) {
+async function ue(e) {
 	for (let t = 0; t < 200; t++) {
-		let t = U.get(e);
+		let t = W.get(e);
 		if (t?.gpu) return t.gpu.pret;
 		await new Promise((e) => setTimeout(e, 25));
 	}
 }
-async function ue(e, t) {
-	let n = U.get(e), r = n?.gpu;
+async function Y(e, t) {
+	let n = W.get(e), r = n?.gpu;
 	if (!n || !r) return null;
 	n.aMesurer && n.mesurer(), n.rendre(), n.remplir();
 	let i = r.data[0], a = r.data[1], o = r.s.device, s = o.createTexture({
@@ -831,64 +832,64 @@ async function ue(e, t) {
 		usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
 	});
 	n.dessinerDans(s.createView(), "rgba8unorm");
-	let c = await z(o, s, i, a, t);
-	if (R() && n.canvas) {
+	let c = await V(o, s, i, a, t);
+	if (B() && n.canvas) {
 		let e = new Image();
-		e.src = t ? await z(o, s, i, a) : c, await e.decode(), (n.canvas.width !== i || n.canvas.height !== a) && (n.canvas.width = i, n.canvas.height = a);
+		e.src = t ? await V(o, s, i, a) : c, await e.decode(), (n.canvas.width !== i || n.canvas.height !== a) && (n.canvas.width = i, n.canvas.height = a);
 		let r = n.canvas.getContext("2d");
 		r?.clearRect(0, 0, i, a), r?.drawImage(e, 0, 0);
 	}
 	return s.destroy(), c;
 }
-async function Y() {
+async function de() {
 	let e = await t(), n = [];
-	for (let t of [N, P]) {
+	for (let t of [F, I]) {
 		let r = await e.createShaderModule({ code: t }).getCompilationInfo();
 		for (let e of r.messages) n.push(`${e.type} ${e.lineNum}:${e.linePos} ${e.message}`);
 	}
 	return n;
 }
 function X(e) {
-	let t = U.get(e);
-	return t || (Q(), t = new q(e), U.set(e, t)), t.api();
+	let t = W.get(e);
+	return t || (Q(), t = new J(e), W.set(e, t)), t.api();
 }
 var Z = !1;
 function Q() {
 	if (!(Z || typeof document > "u")) {
 		if (Z = !0, typeof IntersectionObserver == "function") {
-			K = new IntersectionObserver((e) => {
+			q = new IntersectionObserver((e) => {
 				for (let t of e) {
-					let e = U.get(t.target);
+					let e = W.get(t.target);
 					e && (e.visible = t.isIntersecting, e.visible && e.reveiller());
 				}
 			}, { rootMargin: "120px" });
-			for (let e of U.keys()) K.observe(e);
+			for (let e of W.keys()) q.observe(e);
 		}
 		document.addEventListener("visibilitychange", () => {
-			if (!document.hidden) for (let e of U.values()) e.reveiller();
+			if (!document.hidden) for (let e of W.values()) e.reveiller();
 		}), e(() => {
-			G++;
-			for (let e of U.values()) e.debrancher();
-			if (G >= 3) return console.warn("[presse:rouleau] pertes d'appareil répétées : repli CSS");
+			K++;
+			for (let e of W.values()) e.debrancher();
+			if (K >= 3) return console.warn("[presse:rouleau] pertes d'appareil répétées : repli CSS");
 			setTimeout(() => {
-				for (let e of U.values()) e.brancher();
+				for (let e of W.values()) e.brancher();
 			}, 300);
 		});
 	}
 }
 var $ = !1;
-function de(e = document) {
+function fe(e = document) {
 	if (typeof document > "u") return;
 	Q();
 	let t = (e) => void X(e);
 	e instanceof HTMLElement && e.matches("[data-rouleau]") && t(e), e.querySelectorAll("[data-rouleau]").forEach(t), e === document && !$ && ($ = !0, new MutationObserver((e) => {
 		for (let n of e) {
 			for (let e of n.addedNodes) e instanceof HTMLElement && (e.matches("[data-rouleau]") ? t(e) : e.querySelectorAll("[data-rouleau]").forEach(t));
-			for (let e of n.removedNodes) if (e instanceof HTMLElement) for (let [t, n] of U) !t.isConnected && (e === t || e.contains(t)) && n.detruire();
+			for (let e of n.removedNodes) if (e instanceof HTMLElement) for (let [t, n] of W) !t.isConnected && (e === t || e.contains(t)) && n.detruire();
 		}
 	}).observe(document.body, {
 		childList: !0,
 		subtree: !0
 	}));
 }
-export { S as PLI_W0, C as PLI_ZETA, _ as P_MAX, v as RESPIRE, ee as S_MAX, y as V0, ae as avancerRouleau, u as boucler, ue as capturerRouleau, E as centreBandeau, m as cibleAimant, p as cibleVers, Y as compilerRouleau, te as deformation, f as ecartBoucle, ce as etatRouleau, J as figerRouleau, d as indexDe, h as inertie, de as initRouleau, se as lacherRouleau, g as lisserVitesse, R as modeBanc, D as numero, T as pasDe, w as pasPli, b as pliCible, oe as poserRouleau, x as respiration, X as rouleau, le as rouleauPret };
+export { C as PLI_W0, w as PLI_ZETA, v as P_MAX, y as RESPIRE, ee as S_MAX, b as V0, oe as avancerRouleau, d as boucler, Y as capturerRouleau, O as centreBandeau, h as cibleAimant, m as cibleVers, de as compilerRouleau, E as deformation, p as ecartBoucle, le as etatRouleau, ae as figerRouleau, f as indexDe, g as inertie, fe as initRouleau, ce as lacherRouleau, _ as lisserVitesse, B as modeBanc, k as numero, D as pasDe, T as pasPli, x as pliCible, se as poserRouleau, S as respiration, X as rouleau, ue as rouleauPret };
