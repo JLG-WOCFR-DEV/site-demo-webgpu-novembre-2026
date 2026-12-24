@@ -72,6 +72,9 @@ export interface Mouvement {
   periode: number;
 }
 
+/** Les préparations d'image de Paper (champ de distance, silhouette floutée). */
+export type Preparation = "liquide-metal" | "gemme-fumee" | "chaleur";
+
 export interface DefMatiere {
   id: Matiere;
   nom: string;
@@ -79,7 +82,7 @@ export interface DefMatiere {
   /** L'export de Paper Shaders qui porte le fragment shader. */
   shader: string;
   /** Préparation de l'image par Paper (champ de distance) : la matière prend le logo comme masque. */
-  preparation: "liquide-metal" | "gemme-fumee" | "chaleur" | null;
+  preparation: Preparation | null;
   /** Le shader lit u_time. */
   temps: boolean;
   /** Période exacte de l'animation (ms de l'horloge), si elle boucle. */

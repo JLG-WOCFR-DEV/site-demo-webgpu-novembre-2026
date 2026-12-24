@@ -16,7 +16,9 @@ import archivoUrl from "@fontsource-variable/archivo/files/archivo-latin-wght-no
 import bodoniUrl from "@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-normal.woff2?url";
 import { prechauffer, webgl2Present } from "../gpu/prechauffe-webgl.ts";
 import { demanderImage } from "../gpu/rythme.ts";
-import { boiteAlpha, couleurDesCoins, couleurRVBA, lirePaires, MATIERES, nettoyerAlpha, pairesElement, rayonHalo, recadrage, retirerFond, tailleRaster, uniformesDe, _enregistrer, type ConfigLogo, type ControleLogo, type Sequence } from "./logo.ts";
+import { boiteAlpha, couleurDesCoins, couleurRVBA, lirePaires, MATIERES, nettoyerAlpha, pairesElement, rayonHalo, recadrage, retirerFond, tailleRaster, uniformesDe, _enregistrer, type ConfigLogo, type ControleLogo, type Preparation, type Sequence } from "./logo.ts";
+import type { Demande, Reponse } from "./logo-atelier.ts";
+import Atelier from "./logo-atelier.ts?worker&inline";
 
 type Paper = typeof import("@paper-design/shaders");
 type Mount = InstanceType<Paper["ShaderMount"]>;
@@ -198,6 +200,40 @@ export function preparerSource(c: ConfigLogo, cote: number, dpr = devicePixelRat
   return p;
 }
 
+let atelier: Worker | null | undefined;
+let numero = 0;
+const attentes = new Map<number, (b: Blob | null) => void>();
+/** La préparation de Paper dans un Worker. null : ce navigateur ou la politique de la page le refuse, à faire ici. */
+async function preparerACote(genre: Preparation, source: HTMLCanvasElement): Promise<Blob | null> {
+  if (atelier === undefined) {
+    atelier = null;
+    if (typeof OffscreenCanvas !== "undefined") {
+      try {
+        atelier = new Atelier();
+        atelier.onmessage = ({ data }: MessageEvent<Reponse>) => {
+          attentes.get(data.n)?.(data.blob);
+          attentes.delete(data.n);
+        };
+        atelier.onerror = () => {
+          atelier = null;
+          for (const rendre of attentes.values()) rendre(null);
+          attentes.clear();
+        };
+      } catch {
+        // Refusé : la page prépare elle-même.
+      }
+    }
+  }
+  if (!atelier) return null;
+  const image = await createImageBitmap(source);
+  return new Promise((rendre) => {
+    if (!atelier) return rendre(null);
+    const n = ++numero;
+    attentes.set(n, rendre);
+    atelier.postMessage({ n, genre, image } satisfies Demande, [image]);
+  });
+}
+
 /** L'image que la matière reçoit : le logo recadré, ou sa préparation par Paper (masques). */
 async function imageMatiere(c: ConfigLogo, s: SourcePreparee): Promise<HTMLImageElement> {
   const kind = MATIERES[c.matiere].preparation;
@@ -206,18 +242,23 @@ async function imageMatiere(c: ConfigLogo, s: SourcePreparee): Promise<HTMLImage
   let p = preparations.get(cle);
   if (!p) {
     p = (async () => {
-      const P = await paper();
-      let blob: Blob;
+      let entree = s.canvas;
       if (kind === "chaleur") {
         // La chaleur lit la luminance d'un logo sombre sur blanc : on lui donne la silhouette (noire, alpha du logo),
         // quelle que soit la couleur du logo.
-        const sil = toile(s.canvas.width, s.canvas.height);
-        const x = ctx2d(sil);
+        entree = toile(s.canvas.width, s.canvas.height);
+        const x = ctx2d(entree);
         x.drawImage(s.canvas, 0, 0);
         x.globalCompositeOperation = "source-in";
         x.fillStyle = "#000";
-        x.fillRect(0, 0, sil.width, sil.height);
-        const b = await new Promise<Blob>((ok, ko) => sil.toBlob((v) => (v ? ok(v) : ko(new Error("Logo : PNG impossible"))), "image/png"));
+        x.fillRect(0, 0, entree.width, entree.height);
+      }
+      const faite = await preparerACote(kind, entree);
+      if (faite) return chargerImage(URL.createObjectURL(faite));
+      const P = await paper();
+      let blob: Blob;
+      if (kind === "chaleur") {
+        const b = await new Promise<Blob>((ok, ko) => entree.toBlob((v) => (v ? ok(v) : ko(new Error("Logo : PNG impossible"))), "image/png"));
         const u = URL.createObjectURL(b);
         try {
           blob = (await P.toProcessedHeatmap(u)).blob;

@@ -245,8 +245,8 @@ var D = {
 		},
 		"menu-organique": {
 			js: 1.4,
-			differe: 74.6,
-			fichiers: ["assets/menu-organique-XjZXP6tM.js"]
+			differe: 74.9,
+			fichiers: ["assets/menu-organique-Dk1Hvlj2.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -337,8 +337,8 @@ var D = {
 		},
 		logo: {
 			js: 12.6,
-			differe: 70,
-			fichiers: ["assets/logo-0wGKMI9N.js", "assets/logo-Cixe7J-P.js"]
+			differe: 73.7,
+			fichiers: ["assets/logo-Bw_WdPlx.js", "assets/logo-CEQUL7L1.js"]
 		},
 		cinetique: {
 			js: 17.7,
@@ -389,12 +389,12 @@ var D = {
 			fichiers: ["assets/douceur-W_MUKAA-.js"]
 		},
 		verre: {
-			js: 6.1,
-			differe: 58.6,
+			js: 6.3,
+			differe: 58.7,
 			fichiers: [
 				"assets/prechauffe-webgl-DIQx6d6T.js",
-				"assets/verre-BiWaOO5l.js",
-				"assets/verre-Bwr9A2PG.js"
+				"assets/verre-BnKkTrNm.js",
+				"assets/verre-l7Fny4ey.js"
 			]
 		}
 	}
@@ -508,7 +508,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-M9jjHu0S.js"),
+		charger: () => import("./menu-organique-D9A9WUap.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -843,7 +843,7 @@ var j = [
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-DFLITReD.js"),
+		charger: () => import("./logo-BMAeVfgQ.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -851,7 +851,7 @@ var j = [
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-BSoyq0KB.js")
+		parametres: () => import("./logo-BzuJvjfE.js")
 	}),
 	A({
 		id: "cinetique",
@@ -1085,7 +1085,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
 		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
-		charger: () => import("./verre-DdMWqIwS.js"),
+		charger: () => import("./verre-tbmjTo4p.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",

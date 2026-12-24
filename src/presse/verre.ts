@@ -403,6 +403,11 @@ function chargerOptique(): Promise<ModuleOptique | null> {
     .then((m) => (optiqueCharge = m));
   return optique;
 }
+/** Un verre qui attend son moteur est flou : la lentille CSS, longue à calculer, serait jetée aussitôt. */
+const enAttente = (etat: EtatVerre): EtatVerre => (etat === "refracte" ? "flou" : etat);
+/** Millisecondes données, à chaque image, aux nouveaux verres optiques hors de l'écran. */
+const BUDGET = 12;
+
 let instance: CtrlVerre | null = null;
 let compteur = 0;
 
@@ -493,6 +498,14 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
     el.style.removeProperty("--verre-filtre");
   };
 
+  /** Le début du balayage en cours : au-delà de `BUDGET` ms, les verres optiques hors de l'écran attendent l'image suivante. */
+  let debut = 0;
+  let loin = new Set<HTMLElement>();
+  const horsEcran = (el: HTMLElement): boolean => {
+    const b = el.getBoundingClientRect();
+    return b.bottom < 0 || b.top > vue.innerHeight;
+  };
+
   /** Réglages, état, carte de déplacement (recalculée seulement quand la taille, le rayon ou le biseau changent). */
   const poser = (el: HTMLElement): void => {
     const lire = lectureDe(el);
@@ -500,8 +513,10 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
     let etat = etatDe(moteur, peuFlouter, mqPlat.matches, r.refraction);
     // Moteur liquide (option) : chargé à la demande ; tant qu'il ne l'est pas, ou sans WebGL2, le verre CSS reste.
     if (r.moteur === "liquide" && !mqPlat.matches) {
-      if (liquideCharge === undefined) void chargerLiquide().then(planifier);
-      else if (liquideCharge) {
+      if (liquideCharge === undefined) {
+        void chargerLiquide().then(planifier);
+        etat = enAttente(etat);
+      } else if (liquideCharge) {
         const options = optionsLiquide(lire);
         const c = couches.get(el);
         if (c) c.regler(options);
@@ -513,8 +528,13 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
     // Moteur optique (option) : idem, chargé à la demande ; avant, le verre CSS reste.
     if (r.moteur === "optique" && etat !== "plat") {
       if (mqContraste.matches) etat = "plat";
-      else if (optiqueCharge === undefined) void chargerOptique().then(planifier);
-      else if (optiqueCharge) {
+      else if (optiqueCharge === undefined) {
+        void chargerOptique().then(planifier);
+        etat = enAttente(etat);
+      } else if (optiqueCharge && !surfaces.has(el) && performance.now() - debut > BUDGET && loin.has(el)) {
+        planifier();
+        etat = enAttente(etat);
+      } else if (optiqueCharge) {
         const { encre: _encre, ...props } = optionsOptique(lire);
         const o = { props, chromium: moteur, reduit: mqReduit.matches };
         const s = surfaces.get(el);
@@ -663,7 +683,10 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
 
   const ro = new ResizeObserver(() => planifier());
   const balayer = (): void => {
+    debut = performance.now();
     const vus = new Set(presents());
+    // Lu avant toute écriture : la mise en page n'est pas refaite à chaque verre.
+    loin = new Set(optiqueCharge ? [...vus].filter((el) => !surfaces.has(el) && horsEcran(el)) : []);
     for (const el of vus) {
       if (!armes.has(el)) {
         armes.set(el, armer(el));

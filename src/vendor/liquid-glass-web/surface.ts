@@ -151,6 +151,37 @@ function fondDe(c: ResolvedGlassConfig, filtre: string | null): string {
   );
 }
 
+/* ───────────────────────── Cuisson ───────────────────────── */
+
+type Cuisson = { lumiere: { mask: string; color: string } | null; corps: string | null; lentille: { urls: [LensPart, string][]; dMax: number } | null };
+/** Les verres d'une page ont souvent le même coin et la même optique, donc les mêmes images : les dernières se gardent. */
+const cuissons = new Map<string, Cuisson>();
+const CUISSONS_MAX = 16;
+
+function cuissonDe(rayon: number, c: ResolvedGlassConfig, optique: GlassOptics, dpr: number, chromium: boolean): Cuisson {
+  const lumiere = lumiereDe(c);
+  const cle = JSON.stringify([rayon, optique, lumiere, c.tintAlpha, c.rimAlphaMin, dpr, chromium]);
+  let r = cuissons.get(cle);
+  if (r) cuissons.delete(cle);
+  else {
+    // Masques : alpha dans Chromium (lu par -webkit-mask-box-image), luminance ailleurs (mask-image).
+    r = {
+      lumiere: bakeLightOverlay(rayon, 0, optique, lumiere, sheetScale(dpr), chromium, encoder),
+      corps: bakeBodyOverlay(rayon, 0, optique, c.tintAlpha, c.rimAlphaMin, sheetScale(dpr), chromium, encoder),
+      lentille: null,
+    };
+    if (chromium) {
+      const tuiles = buildDisplacementTiles(rayon, optique, tileScale(dpr));
+      const sources: Record<LensPart, Tile> = { neutral: tuiles.neutral, ...tuiles.edges, ...tuiles.corners } as Record<LensPart, Tile>;
+      r.lentille = { dMax: tuiles.dMax, urls: LENS_ORDER.flatMap((p) => { const url = encoder(sources[p]); return url ? [[p, url]] : []; }) };
+    }
+  }
+  // La plus récente en dernier ; la plus ancienne sort.
+  cuissons.set(cle, r);
+  if (cuissons.size > CUISSONS_MAX) cuissons.delete(cuissons.keys().next().value!);
+  return r;
+}
+
 /* ───────────────────────── Une surface ───────────────────────── */
 
 type Lentille = { filtre: SVGFilterElement; parties: Record<LensPart, SVGFEImageElement>; deplacement: SVGFEDisplacementMapElement };
@@ -241,10 +272,7 @@ export function monterSurface(el: HTMLElement, options: OptionsSurface): Surface
       return;
     }
     const optique = optiqueDe(c, rayon, o.reduit);
-    // Masques : alpha dans Chromium (lu par -webkit-mask-box-image), luminance ailleurs (mask-image).
-    const alpha = o.chromium;
-    const lumiere = bakeLightOverlay(rayon, 0, optique, lumiereDe(c), sheetScale(dpr), alpha, encoder);
-    const corps = bakeBodyOverlay(rayon, 0, optique, c.tintAlpha, c.rimAlphaMin, sheetScale(dpr), alpha, encoder);
+    const { lumiere, corps, lentille: tuiles } = cuissonDe(rayon, c, optique, dpr, o.chromium);
     if (lumiere && corps) {
       el.style.setProperty("--optique-lumiere-masque", `url("${lumiere.mask}")`);
       el.style.setProperty("--optique-lumiere-couleur", `url("${lumiere.color}")`);
@@ -252,7 +280,7 @@ export function monterSurface(el: HTMLElement, options: OptionsSurface): Surface
       el.style.setProperty("--optique-corps-couleur", `rgb(${c.tintColor.r} ${c.tintColor.g} ${c.tintColor.b})`);
       el.setAttribute("data-verre-optique-cuit", "");
     }
-    if (!o.chromium) {
+    if (!tuiles) {
       lentille?.filtre.remove();
       lentille = null;
       el.style.setProperty("--optique-fond", fondDe(c, null));
@@ -260,12 +288,7 @@ export function monterSurface(el: HTMLElement, options: OptionsSurface): Surface
     }
     lentille ??= creerLentille(id);
     if (!lentille.filtre.isConnected) hoteSvg().append(lentille.filtre);
-    const tuiles = buildDisplacementTiles(rayon, optique, tileScale(dpr));
-    const sources: Record<LensPart, Tile> = { neutral: tuiles.neutral, ...tuiles.edges, ...tuiles.corners } as Record<LensPart, Tile>;
-    for (const p of LENS_ORDER) {
-      const url = encoder(sources[p]);
-      if (url) lentille.parties[p].setAttribute("href", url);
-    }
+    for (const [p, url] of tuiles.urls) lentille.parties[p].setAttribute("href", url);
     const plan = lensLayout(largeur, hauteur, rayon, optique.bezel);
     placer(lentille.filtre, plan.region);
     placer(lentille.parties.neutral, plan.neutral);

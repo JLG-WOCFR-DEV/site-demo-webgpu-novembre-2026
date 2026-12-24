@@ -30,9 +30,9 @@
     },
     "menu-organique": {
       "js": 1.4,
-      "differe": 74.6,
+      "differe": 74.9,
       "fichiers": [
-        "assets/menu-organique-XjZXP6tM.js"
+        "assets/menu-organique-Dk1Hvlj2.js"
       ]
     },
     "goo": {
@@ -136,10 +136,10 @@
     },
     "logo": {
       "js": 12.6,
-      "differe": 70,
+      "differe": 73.7,
       "fichiers": [
-        "assets/logo-0wGKMI9N.js",
-        "assets/logo-Cixe7J-P.js"
+        "assets/logo-Bw_WdPlx.js",
+        "assets/logo-CEQUL7L1.js"
       ]
     },
     "cinetique": {
@@ -208,12 +208,12 @@
       ]
     },
     "verre": {
-      "js": 6.1,
-      "differe": 58.6,
+      "js": 6.3,
+      "differe": 58.7,
       "fichiers": [
         "assets/prechauffe-webgl-DIQx6d6T.js",
-        "assets/verre-BiWaOO5l.js",
-        "assets/verre-Bwr9A2PG.js"
+        "assets/verre-BnKkTrNm.js",
+        "assets/verre-l7Fny4ey.js"
       ]
     }
   }

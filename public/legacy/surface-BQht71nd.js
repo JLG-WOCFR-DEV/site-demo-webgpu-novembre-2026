@@ -273,18 +273,18 @@ function L(e, t) {
 function te(e, t) {
 	return e.thickness * L(e.profile, t / e.bezel);
 }
-function ne(e, t) {
+function R(e, t) {
 	let n = M(t / e.bezel), r = Math.min(1, n + O), i = Math.max(0, n - O), a = (L(e.profile, r) - L(e.profile, i)) / (r - i);
 	return e.thickness / e.bezel * a;
 }
-function R(e, t) {
+function z(e, t) {
 	if (t <= 0 || t >= e.bezel) return 0;
-	let n = Math.atan(ne(e, t)), r = Math.asin(Math.sin(n) / e.ior);
+	let n = Math.atan(R(e, t)), r = Math.asin(Math.sin(n) / e.ior);
 	return te(e, t) * Math.tan(n - r);
 }
-function re(e) {
+function ne(e) {
 	let t = e.bezel / k, n = /* @__PURE__ */ new Float64Array(1201);
-	for (let r = 0; r <= k; r++) n[r] = R(e, r * t);
+	for (let r = 0; r <= k; r++) n[r] = z(e, r * t);
 	let r = Math.max(1, e.maxMultiplier ?? 1), i = Infinity;
 	for (let e = 1; e <= k; e++) i = Math.min(i, 1 + r * (n[e] - n[e - 1]) / t);
 	let a = Math.max(A, Math.min(j, e.minJacobian)), o = i < a, s = /* @__PURE__ */ new Float64Array(1201);
@@ -304,70 +304,70 @@ function re(e) {
 		dMax: c
 	};
 }
-function ie(e, t, n) {
+function re(e, t, n) {
 	if (n <= 0 || n >= t) return 0;
 	let r = n / t * k, i = Math.min(1199, Math.floor(r)), a = r - i;
 	return e[i] * (1 - a) + e[i + 1] * a;
 }
-function z(e) {
+function B(e) {
 	return 128 + Math.round(127 * Math.max(-1, Math.min(1, e)));
 }
-var ae = (e) => Math.min(3, Math.max(1, e || 1)), B = (e) => Math.min(2, Math.max(1, e || 1));
-function V(e, t) {
+var ie = (e) => Math.min(3, Math.max(1, e || 1)), V = (e) => Math.min(2, Math.max(1, e || 1));
+function H(e, t) {
 	return {
 		width: e,
 		height: t,
 		data: new Uint8ClampedArray(e * t * 4)
 	};
 }
-function H(e, t, n, r) {
-	e.data[t] = z(n), e.data[t + 1] = z(r), e.data[t + 2] = 128, e.data[t + 3] = 255;
+function U(e, t, n, r) {
+	e.data[t] = B(n), e.data[t + 1] = B(r), e.data[t + 2] = 128, e.data[t + 3] = 255;
 }
-function oe(e, t, n) {
-	let r = V(e.width, e.height);
+function ae(e, t, n) {
+	let r = H(e.width, e.height);
 	for (let i = 0; i < e.height; i++) for (let a = 0; a < e.width; a++) {
 		let o = t ? e.width - 1 - a : a, s = ((n ? e.height - 1 - i : i) * e.width + o) * 4, c = (i * e.width + a) * 4;
 		r.data[c] = t ? 256 - e.data[s] : e.data[s], r.data[c + 1] = n ? 256 - e.data[s + 1] : e.data[s + 1], r.data[c + 2] = e.data[s + 2], r.data[c + 3] = e.data[s + 3];
 	}
 	return r;
 }
-var se = 2;
-function ce(e, t, n) {
+var oe = 2;
+function se(e, t, n) {
 	let r = t.bezel <= e ? t : {
 		...t,
 		bezel: e
-	}, i = re(r), { dMax: a, clamped: o } = i, s = a > 0 ? 1 / a : 0, c = Math.max(1, Math.round(e * n)), l = e / c, u = V(c, c);
+	}, i = ne(r), { dMax: a, clamped: o } = i, s = a > 0 ? 1 / a : 0, c = Math.max(1, Math.round(e * n)), l = e / c, u = H(c, c);
 	for (let t = 0; t < c; t++) for (let n = 0; n < c; n++) {
-		let i = (n + .5) * l, a = (t + .5) * l, { distance: d, nx: f, ny: p } = C(i - e, a - e, e, e, e), m = -d, h = m > 0 && m < r.bezel ? ie(o, r.bezel, m) : 0;
-		H(u, (t * c + n) * 4, -f * h * s, -p * h * s);
+		let i = (n + .5) * l, a = (t + .5) * l, { distance: d, nx: f, ny: p } = C(i - e, a - e, e, e, e), m = -d, h = m > 0 && m < r.bezel ? re(o, r.bezel, m) : 0;
+		U(u, (t * c + n) * 4, -f * h * s, -p * h * s);
 	}
-	let d = Math.max(1, Math.round(r.bezel * n)), f = r.bezel / d, p = V(se, d), m = V(d, se);
+	let d = Math.max(1, Math.round(r.bezel * n)), f = r.bezel / d, p = H(oe, d), m = H(d, oe);
 	for (let e = 0; e < d; e++) {
-		let t = ie(o, r.bezel, (e + .5) * f) * s;
-		for (let n = 0; n < se; n++) H(p, (e * se + n) * 4, 0, t), H(m, (n * d + e) * 4, t, 0);
+		let t = re(o, r.bezel, (e + .5) * f) * s;
+		for (let n = 0; n < oe; n++) U(p, (e * oe + n) * 4, 0, t), U(m, (n * d + e) * 4, t, 0);
 	}
-	let h = V(1, 1);
-	return H(h, 0, 0, 0), {
+	let h = H(1, 1);
+	return U(h, 0, 0, 0), {
 		dMax: a,
 		rawMinJacobian: i.rawMinJacobian,
 		clampedMinJacobian: i.clampedMinJacobian,
 		folded: i.folded,
 		corners: {
 			tl: u,
-			tr: oe(u, !0, !1),
-			bl: oe(u, !1, !0),
-			br: oe(u, !0, !0)
+			tr: ae(u, !0, !1),
+			bl: ae(u, !1, !0),
+			br: ae(u, !0, !0)
 		},
 		edges: {
 			top: p,
-			bottom: oe(p, !1, !0),
+			bottom: ae(p, !1, !0),
 			left: m,
-			right: oe(m, !0, !1)
+			right: ae(m, !0, !1)
 		},
 		neutral: h
 	};
 }
-var le = [
+var ce = [
 	"neutral",
 	"top",
 	"bottom",
@@ -377,8 +377,8 @@ var le = [
 	"tr",
 	"bl",
 	"br"
-], ue = 1e-6;
-function de(e, t, n, r) {
+], le = 1e-6;
+function ue(e, t, n, r) {
 	if (r > n + 1e-6) throw RangeError(`bezel ${r}px exceeds corner radius ${n}px (b <= R)`);
 	if (n > Math.min(e, t) / 2 + 1e-6) throw RangeError(`radius ${n}px exceeds half the short side of ${e}x${t}`);
 	let i = {
@@ -386,7 +386,7 @@ function de(e, t, n, r) {
 		y: 0,
 		width: e,
 		height: t
-	}, a = e - 2 * n > ue, o = t - 2 * n > ue;
+	}, a = e - 2 * n > le, o = t - 2 * n > le;
 	return {
 		region: i,
 		neutral: { ...i },
@@ -444,8 +444,8 @@ function de(e, t, n, r) {
 		}
 	};
 }
-var fe = (e) => Math.round(255 * M(e));
-function pe(e, t, n, r = !1) {
+var de = (e) => Math.round(255 * M(e));
+function fe(e, t, n, r = !1) {
 	let i = Math.max(1, Math.round(e * t)), a = e / i, o = 2 * i + 1, s = 2 * e + 2, c = (t) => t < i ? (t + .5) * a : t === i ? e + 1 : e + 2 + (t - i - 1 + .5) * a;
 	for (let t = 0; t < o; t++) for (let i = 0; i < o; i++) {
 		let { distance: l, nx: u, ny: d } = C(c(i) - s / 2, c(t) - s / 2, s / 2, s / 2, e), f = M(.5 - l / a);
@@ -462,8 +462,8 @@ function pe(e, t, n, r = !1) {
 		slice: i
 	};
 }
-var me = 1 / 256, he = 32, ge = 4, _e = 2, ve = .001, ye = .7, be = .4;
-function xe(e, t) {
+var pe = 1 / 256, me = 32, he = 4, ge = 2, _e = .001, ve = .7, ye = .4;
+function be(e, t) {
 	if (e <= 0 || t.length === 0) return 0;
 	let n = t.reduce((e, t) => e + t, 0) / t.length;
 	if (n <= 0) return 0;
@@ -479,21 +479,21 @@ function xe(e, t) {
 	}
 	return .5 * (a + o);
 }
-function Se(e, t, n) {
-	let r = t.angleDeg * Math.PI / 180, i = Math.cos(r), a = Math.sin(r), o = Math.hypot(i, a, t.lift), s = i / o, c = a / o, l = t.lift / o, u = t.lift * ye, d = Math.hypot(-i, -a, u), f = -i / d, p = -a / d, m = u / d, h = P(e.ior), g = Math.ceil(e.bezel / me) + 1, _ = new Float64Array(g + 1), v = new Float64Array(g + 1), y = new Float64Array(g + 1).fill(1);
+function xe(e, t, n) {
+	let r = t.angleDeg * Math.PI / 180, i = Math.cos(r), a = Math.sin(r), o = Math.hypot(i, a, t.lift), s = i / o, c = a / o, l = t.lift / o, u = t.lift * ve, d = Math.hypot(-i, -a, u), f = -i / d, p = -a / d, m = u / d, h = P(e.ior), g = Math.ceil(e.bezel / pe) + 1, _ = new Float64Array(g + 1), v = new Float64Array(g + 1), y = new Float64Array(g + 1).fill(1);
 	for (let t = 0; t < g; t++) {
-		let n = ne(e, Math.max(t * me, ve)), r = 1 / Math.sqrt(n * n + 1);
+		let n = R(e, Math.max(t * pe, _e)), r = 1 / Math.sqrt(n * n + 1);
 		_[t] = (F(r, e.ior) - h) / (1 - h), v[t] = n * r, y[t] = r;
 	}
-	let b = t.exponent + be, x = (n, r, i, a) => {
+	let b = t.exponent + ye, x = (n, r, i, a) => {
 		let o = Math.max(0, n), u = Math.min(e.bezel, r);
 		if (u <= o) return {
 			highlight: 0,
 			shade: 0
 		};
-		let d = i * s + a * c, h = i * f + a * p, x = o < _e ? he : ge, S = 0, C = 0;
+		let d = i * s + a * c, h = i * f + a * p, x = o < ge ? me : he, S = 0, C = 0;
 		for (let e = 0; e < x; e++) {
-			let n = (o + (u - o) * (e + .5) / x) / me, r = Math.min(g - 1, Math.floor(n)), i = n - r, a = _[r] + (_[r + 1] - _[r]) * i, s = v[r] + (v[r + 1] - v[r]) * i, c = y[r] + (y[r + 1] - y[r]) * i, f = Math.max(0, s * d + c * l), p = Math.max(0, s * h + c * m), w = f ** t.exponent, T = t.backBounce * p ** b;
+			let n = (o + (u - o) * (e + .5) / x) / pe, r = Math.min(g - 1, Math.floor(n)), i = n - r, a = _[r] + (_[r + 1] - _[r]) * i, s = v[r] + (v[r + 1] - v[r]) * i, c = y[r] + (y[r + 1] - y[r]) * i, f = Math.max(0, s * d + c * l), p = Math.max(0, s * h + c * m), w = f ** t.exponent, T = t.backBounce * p ** b;
 			S += a * Math.min(1, w + T), C += a * Math.max(0, 1 - f - T);
 		}
 		let w = (u - o) / (r - n) / x;
@@ -505,15 +505,15 @@ function Se(e, t, n) {
 	for (let e = 0; e < T; e++) E.push(x(e * n, (e + 1) * n, C, w).highlight), D.push(x(e * n, (e + 1) * n, -C, -w).shade);
 	return {
 		box: x,
-		highlightGain: xe(t.highlight.a, E),
-		shadeGain: xe(t.shade.a, D)
+		highlightGain: be(t.highlight.a, E),
+		shadeGain: be(t.shade.a, D)
 	};
 }
-function Ce(e, t, n, r = 1) {
+function Se(e, t, n, r = 1) {
 	let i = t.bezel <= e ? t : {
 		...t,
 		bezel: e
-	}, a = Math.max(1, Math.round(e * r)), o = Se(i, n, e / a), s = 2 * a + 1, c = new Uint8ClampedArray(s * s), l = new Uint8ClampedArray(s * s * 3), u = (e, t, n, r) => {
+	}, a = Math.max(1, Math.round(e * r)), o = xe(i, n, e / a), s = 2 * a + 1, c = new Uint8ClampedArray(s * s), l = new Uint8ClampedArray(s * s * 3), u = (e, t, n, r) => {
 		if (e - r / 2 >= i.bezel) return {
 			hA: 0,
 			sA: 0
@@ -524,9 +524,9 @@ function Ce(e, t, n, r = 1) {
 			sA: Math.min(1, o.shadeGain * a.shade)
 		};
 	};
-	return pe(e, r, (e, t) => {
+	return fe(e, r, (e, t) => {
 		let { hA: r, sA: i } = u(t.s, t.nx, t.ny, t.pixel);
-		c[e] = fe(t.coverage * (r + i * (1 - r))), r + i * (1 - r) <= 0 && t.s < t.pixel / 2 && ({hA: r, sA: i} = u(t.pixel / 2, t.nx, t.ny, t.pixel));
+		c[e] = de(t.coverage * (r + i * (1 - r))), r + i * (1 - r) <= 0 && t.s < t.pixel / 2 && ({hA: r, sA: i} = u(t.pixel / 2, t.nx, t.ny, t.pixel));
 		let a = r, o = i * (1 - r), s = (e, t) => a + o > 0 ? Math.round((e * a + t * o) / (a + o)) : e;
 		l[e * 3] = s(n.highlight.r, n.shade.r), l[e * 3 + 1] = s(n.highlight.g, n.shade.g), l[e * 3 + 2] = s(n.highlight.b, n.shade.b);
 	}, !0), {
@@ -546,14 +546,14 @@ function Ce(e, t, n, r = 1) {
 		}
 	};
 }
-function we(e, t, n, r, i = 1, a = 0) {
+function Ce(e, t, n, r, i = 1, a = 0) {
 	let o = t.bezel <= e ? t : {
 		...t,
 		bezel: e
 	}, s = Math.max(1, Math.round(e * i)), c = 2 * s + 1, l = new Uint8ClampedArray(c * c), u = I(n, o.thickness);
-	return pe(e, i, (e, t) => {
+	return fe(e, i, (e, t) => {
 		let i = Math.min(Math.max(t.s, 0) + a, o.bezel), s = te(o, i), c = Math.max(Math.min(r, n), 1 - Math.exp(-u * s));
-		l[e] = fe(t.coverage * c);
+		l[e] = de(t.coverage * c);
 	}), {
 		size: c,
 		slice: s,
@@ -562,7 +562,7 @@ function we(e, t, n, r, i = 1, a = 0) {
 		alpha: l
 	};
 }
-function Te(e, t, n, r) {
+function we(e, t, n, r) {
 	let i = _(e, 1, t), a = {};
 	for (let e of p) {
 		let t = i.tiles[e];
@@ -573,22 +573,22 @@ function Te(e, t, n, r) {
 	}
 	return S(x(i, a, n));
 }
-function Ee(e, t, n, r, i, a, o) {
-	let { alpha: s, color: c } = Ce(e, n, r, i), l = Te(s, t, a, o), u = Te(c, t, !1, o);
+function Te(e, t, n, r, i, a, o) {
+	let { alpha: s, color: c } = Se(e, n, r, i), l = we(s, t, a, o), u = we(c, t, !1, o);
 	return !l || !u ? null : {
 		mask: l,
 		color: u
 	};
 }
-function De(e, t, n, r, i, a, o, s) {
-	return Te(we(e, n, r, i, a, t), t, o, s);
+function Ee(e, t, n, r, i, a, o, s) {
+	return we(Ce(e, n, r, i, a, t), t, o, s);
 }
 // src/vendor/liquid-glass-web/core/cssColor.ts
-var U = (e, [t, n, r]) => [
+var W = (e, [t, n, r]) => [
 	e[0][0] * t + e[0][1] * n + e[0][2] * r,
 	e[1][0] * t + e[1][1] * n + e[1][2] * r,
 	e[2][0] * t + e[2][1] * n + e[2][2] * r
-], Oe = [
+], De = [
 	[
 		3.2409699419045226,
 		-1.537383177570094,
@@ -604,7 +604,7 @@ var U = (e, [t, n, r]) => [
 		-.20397695888897652,
 		1.0569715142428786
 	]
-], ke = [
+], Oe = [
 	[
 		.4865709486482162,
 		.26566769316909306,
@@ -620,7 +620,7 @@ var U = (e, [t, n, r]) => [
 		.04511338185890264,
 		1.043944368900976
 	]
-], Ae = [
+], ke = [
 	[
 		.5766690429101305,
 		.1855582379065463,
@@ -636,7 +636,7 @@ var U = (e, [t, n, r]) => [
 		.07068885253582723,
 		.9913375368376388
 	]
-], je = [
+], Ae = [
 	[
 		.7977666449006423,
 		.13518129740053308,
@@ -652,7 +652,7 @@ var U = (e, [t, n, r]) => [
 		0,
 		.8251046025104602
 	]
-], Me = [
+], je = [
 	[
 		.6369580483012914,
 		.14461690358620832,
@@ -668,7 +668,7 @@ var U = (e, [t, n, r]) => [
 		.028072693049087428,
 		1.060985057710791
 	]
-], Ne = [
+], Me = [
 	[
 		.955473421488075,
 		-.02309845494876471,
@@ -684,11 +684,11 @@ var U = (e, [t, n, r]) => [
 		-.020507649298898964,
 		1.330365926242124
 	]
-], Pe = [
+], Ne = [
 	.3457 / .3585,
 	1,
 	.2958 / .3585
-], Fe = (e, t) => Math.sign(e) * t(Math.abs(e)), W = (e) => Fe(e, (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4), Ie = (e) => Fe(e, (e) => e <= .0031308 ? e * 12.92 : 1.055 * e ** (1 / 2.4) - .055), Le = (e) => Fe(e, (e) => e ** (563 / 256)), Re = (e) => Fe(e, (e) => e <= 16 / 512 ? e / 16 : e ** 1.8), ze = 1.09929682680944, Be = .018053968510807, Ve = (e) => Fe(e, (e) => e < Be * 4.5 ? e / 4.5 : ((e + ze - 1) / ze) ** (1 / .45));
+], Pe = (e, t) => Math.sign(e) * t(Math.abs(e)), Fe = (e) => Pe(e, (e) => e <= .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4), Ie = (e) => Pe(e, (e) => e <= .0031308 ? e * 12.92 : 1.055 * e ** (1 / 2.4) - .055), Le = (e) => Pe(e, (e) => e ** (563 / 256)), Re = (e) => Pe(e, (e) => e <= 16 / 512 ? e / 16 : e ** 1.8), ze = 1.09929682680944, Be = .018053968510807, Ve = (e) => Pe(e, (e) => e < Be * 4.5 ? e / 4.5 : ((e + ze - 1) / ze) ** (1 / .45));
 function He([e, t, n]) {
 	let r = (e + .3963377774 * t + .2158037573 * n) ** 3, i = (e - .1055613458 * t - .0638541728 * n) ** 3, a = (e - .0894841775 * t - 1.291485548 * n) ** 3;
 	return [
@@ -708,9 +708,9 @@ function Ue([e, t, n]) {
 function We([e, t, n]) {
 	let r = 24389 / 27, i = 216 / 24389, a = (e + 16) / 116, o = t / 500 + a, s = a - n / 200, c = o ** 3 > i ? o ** 3 : (116 * o - 16) / r, l = e > r * i ? ((e + 16) / 116) ** 3 : e / r, u = s ** 3 > i ? s ** 3 : (116 * s - 16) / r;
 	return [
-		c * Pe[0],
-		l * Pe[1],
-		u * Pe[2]
+		c * Ne[0],
+		l * Ne[1],
+		u * Ne[2]
 	];
 }
 var Ge = (e, t, n) => {
@@ -756,7 +756,7 @@ function Qe(e, t, n) {
 	return He(Ge(e, t, n)).map(Ie);
 }
 function $e(e) {
-	return Ue(e.map(W));
+	return Ue(e.map(Fe));
 }
 function et(e) {
 	let t = e.map(Ie);
@@ -866,7 +866,7 @@ function at(e) {
 				e[0],
 				e[1],
 				e[2]
-			].map((e) => W(e / 255)),
+			].map((e) => Fe(e / 255)),
 			alpha: e[3]
 		} : null;
 	}
@@ -887,7 +887,7 @@ function at(e) {
 		let r = n, i;
 		switch (e) {
 			case "srgb": return {
-				lin: r.map(W),
+				lin: r.map(Fe),
 				alpha: l
 			};
 			case "srgb-linear": return {
@@ -895,28 +895,28 @@ function at(e) {
 				alpha: l
 			};
 			case "display-p3":
-				i = U(ke, r.map(W));
+				i = W(Oe, r.map(Fe));
 				break;
 			case "a98-rgb":
-				i = U(Ae, r.map(Le));
+				i = W(ke, r.map(Le));
 				break;
 			case "prophoto-rgb":
-				i = U(Ne, U(je, r.map(Re)));
+				i = W(Me, W(Ae, r.map(Re)));
 				break;
 			case "rec2020":
-				i = U(Me, r.map(Ve));
+				i = W(je, r.map(Ve));
 				break;
 			case "xyz":
 			case "xyz-d65":
 				i = r;
 				break;
 			case "xyz-d50":
-				i = U(Ne, r);
+				i = W(Me, r);
 				break;
 			default: return null;
 		}
 		return {
-			lin: U(Oe, i),
+			lin: W(De, i),
 			alpha: l
 		};
 	}
@@ -931,7 +931,7 @@ function at(e) {
 				G(f, 255)
 			];
 			return e.some((e) => e === null) ? null : {
-				lin: e.map((e) => W(e / 255)),
+				lin: e.map((e) => Fe(e / 255)),
 				alpha: l
 			};
 		}
@@ -940,7 +940,7 @@ function at(e) {
 		case "hwb": {
 			let e = nt(u), t = G(d.endsWith("%") ? d : `${d}%`, 1), n = G(f.endsWith("%") ? f : `${f}%`, 1);
 			return e === null || t === null || n === null ? null : {
-				lin: (i === "hwb" ? Je(e, t, n) : qe(e, t, n)).map(W),
+				lin: (i === "hwb" ? Je(e, t, n) : qe(e, t, n)).map(Fe),
 				alpha: l
 			};
 		}
@@ -963,7 +963,7 @@ function at(e) {
 				t = Ge(e, Math.max(0, n), r);
 			}
 			return {
-				lin: U(Oe, U(Ne, We(t))),
+				lin: W(De, W(Me, We(t))),
 				alpha: l
 			};
 		}
@@ -1619,7 +1619,7 @@ function bt(e, t, n, r = 48) {
 	};
 }
 function xt(e, t, n, r, i = 1) {
-	let a = e * .5, o = t * .5, s = Math.min(n, a, o), c = Math.max(2, Math.min(r.bezel, s)), { dMax: l, clamped: u } = re({
+	let a = e * .5, o = t * .5, s = Math.min(n, a, o), c = Math.max(2, Math.min(r.bezel, s)), { dMax: l, clamped: u } = ne({
 		...r,
 		bezel: c
 	}), d = l > 0 ? 1 / l : 0, f = u.length - 1, p = Math.max(2, Math.round(e * i)), m = Math.max(2, Math.round(t * i)), h = e / p, g = t / m, _ = new Uint8ClampedArray(p * m * 4);
@@ -1636,7 +1636,7 @@ function xt(e, t, n, r, i = 1) {
 				continue;
 			}
 			let g = m / c * f, v = Math.min(f - 1, Math.floor(g)), y = g - v, b = (u[v] * (1 - y) + u[v + 1] * y) * d;
-			_[i] = z(-l.nx * b), _[i + 1] = z(-l.ny * b), _[i + 2] = 128, _[i + 3] = 255;
+			_[i] = B(-l.nx * b), _[i + 1] = B(-l.ny * b), _[i + 2] = 128, _[i + 3] = 255;
 		}
 	}
 	return {
@@ -1649,7 +1649,7 @@ function xt(e, t, n, r, i = 1) {
 	};
 }
 function St(e, t, n, r, i, a, o = 1) {
-	let s = Math.min(n.r, n.hw, n.hh, r.r, r.hw, r.hh), c = Math.max(2, Math.min(a.bezel, s)), { dMax: l, clamped: u } = re({
+	let s = Math.min(n.r, n.hw, n.hh, r.r, r.hw, r.hh), c = Math.max(2, Math.min(a.bezel, s)), { dMax: l, clamped: u } = ne({
 		...a,
 		bezel: c
 	}), d = l > 0 ? 1 / l : 0, f = u.length - 1, p = Math.max(2, Math.round(e * o)), m = Math.max(2, Math.round(t * o)), h = e / p, g = t / m, _ = new Uint8ClampedArray(p * m * 4), v = {
@@ -1668,7 +1668,7 @@ function St(e, t, n, r, i, a, o = 1) {
 				continue;
 			}
 			let g = Math.hypot(s, l), b = Math.min(1, g), x = g > 1e-4 ? s / g * b : 0, S = g > 1e-4 ? l / g * b : 0, C = m / c * f, w = Math.min(f - 1, Math.floor(C)), T = C - w, E = (u[w] * (1 - T) + u[w + 1] * T) * d;
-			_[a] = z(-x * E), _[a + 1] = z(-S * E), _[a + 2] = 128, _[a + 3] = 255;
+			_[a] = B(-x * E), _[a + 1] = B(-S * E), _[a + 2] = 128, _[a + 3] = 255;
 		}
 	}
 	return {
@@ -1696,7 +1696,7 @@ function Dt(e, t, n) {
 		n.toFixed(3)
 	].join("|"), i = Tt.get(r);
 	if (i) return i;
-	let a = Se(e, t, n), o = t.angleDeg * Math.PI / 180, s = Math.cos(o), c = Math.sin(o), l = n * .5, u = /* @__PURE__ */ new Float32Array(4225), d = /* @__PURE__ */ new Float32Array(4225);
+	let a = xe(e, t, n), o = t.angleDeg * Math.PI / 180, s = Math.cos(o), c = Math.sin(o), l = n * .5, u = /* @__PURE__ */ new Float32Array(4225), d = /* @__PURE__ */ new Float32Array(4225);
 	for (let t = 0; t <= wt; t++) {
 		let n = -1 + 2 * t / wt, r = Math.sqrt(Math.max(0, 1 - n * n)), i = n * s - r * c, o = n * c + r * s;
 		for (let n = 0; n <= Ct; n++) {
@@ -1733,12 +1733,12 @@ function kt(e, t, n, r, i, a) {
 	}, _ = Math.min(h.r, g.r), v = Math.max(2, Math.min(a.optics.bezel, _)), y = {
 		...a.optics,
 		bezel: v
-	}, b = Dt(y, a.lighting, p), x = Ct / v, S = wt * .5, C = I(a.bodyAlpha, y.thickness), w = Math.min(a.rimAlphaMin, a.bodyAlpha), { bodyRgb: T, scrimRgb: E, scrimAlpha: D, edgeRgb: O, edgeAlpha: k, borderWidth: A, lighting: j, shadowAlpha: M = 0 } = a, N = j.highlight, ee = j.shade, P = M > .001, F = T.r, L = T.g, ne = T.b, R = Math.max(w, 1 - Math.exp(-C * y.thickness));
+	}, b = Dt(y, a.lighting, p), x = Ct / v, S = wt * .5, C = I(a.bodyAlpha, y.thickness), w = Math.min(a.rimAlphaMin, a.bodyAlpha), { bodyRgb: T, scrimRgb: E, scrimAlpha: D, edgeRgb: O, edgeAlpha: k, borderWidth: A, lighting: j, shadowAlpha: M = 0 } = a, N = j.highlight, ee = j.shade, P = M > .001, F = T.r, L = T.g, R = T.b, z = Math.max(w, 1 - Math.exp(-C * y.thickness));
 	if (D > .005) {
-		let e = D + R * (1 - D);
-		e > 1e-6 && (F = (E.r * D + F * R * (1 - D)) / e, L = (E.g * D + L * R * (1 - D)) / e, ne = (E.b * D + ne * R * (1 - D)) / e), R = e;
+		let e = D + z * (1 - D);
+		e > 1e-6 && (F = (E.r * D + F * z * (1 - D)) / e, L = (E.g * D + L * z * (1 - D)) / e, R = (E.b * D + R * z * (1 - D)) / e), z = e;
 	}
-	let re = Math.round(F), ie = Math.round(L), z = Math.round(ne), ae = Math.round(255 * J(R)), B = p * .5, V = v + B;
+	let ne = Math.round(F), re = Math.round(L), B = Math.round(R), ie = Math.round(255 * J(z)), V = p * .5, H = v + V;
 	for (let e = 0; e < u; e++) {
 		let t = (e + .5) * f - o;
 		for (let n = 0; n < l; n++) {
@@ -1752,19 +1752,19 @@ function kt(e, t, n, r, i, a) {
 				continue;
 			}
 			let f = (e * l + n) * 4, _ = -a;
-			if (_ >= V && u >= .999) {
-				m[f] = re, m[f + 1] = ie, m[f + 2] = z, m[f + 3] = ae;
+			if (_ >= H && u >= .999) {
+				m[f] = ne, m[f + 1] = re, m[f + 2] = B, m[f + 3] = ie;
 				continue;
 			}
 			let j = 0, F = 0, I = 0, L = 0;
-			if (A > 0 && k > .005 && _ - B < A) {
-				let e = k * (Math.max(0, Math.min(A, _ + B) - Math.max(0, _ - B)) / p);
+			if (A > 0 && k > .005 && _ - V < A) {
+				let e = k * (Math.max(0, Math.min(A, _ + V) - Math.max(0, _ - V)) / p);
 				e > 1e-5 && (j = O.r, F = O.g, I = O.b, L = e);
 			}
-			let ne = te(y, Math.min(Math.max(_, 0) + A, v)), R = Math.max(w, 1 - Math.exp(-C * ne));
-			if (R > 1e-5) {
-				let e = R + L * (1 - R);
-				e > 1e-6 && (j = (T.r * R + j * L * (1 - R)) / e, F = (T.g * R + F * L * (1 - R)) / e, I = (T.b * R + I * L * (1 - R)) / e), L = e;
+			let R = te(y, Math.min(Math.max(_, 0) + A, v)), z = Math.max(w, 1 - Math.exp(-C * R));
+			if (z > 1e-5) {
+				let e = z + L * (1 - z);
+				e > 1e-6 && (j = (T.r * z + j * L * (1 - z)) / e, F = (T.g * z + F * L * (1 - z)) / e, I = (T.b * z + I * L * (1 - z)) / e), L = e;
 			}
 			if (D > .005) {
 				let e = D + L * (1 - D);
@@ -1780,11 +1780,11 @@ function kt(e, t, n, r, i, a) {
 					}
 				}
 			}
-			let H = J(L * u);
+			let U = J(L * u);
 			if (P && u < .999) {
-				let e = Y(r, t - 1, h, g, i), n = Y(r, t - 6, h, g, i), a = Ot(e, 1.5) * (M * .52), o = J(a + Ot(n, 9) * (M * .72) * (1 - a)) * (1 - u), s = J(H + o);
-				s > 1e-6 && (m[f] = Math.round((j * H + 15 * o) / s), m[f + 1] = Math.round((F * H + 20 * o) / s), m[f + 2] = Math.round((I * H + 32 * o) / s), m[f + 3] = Math.round(255 * s));
-			} else m[f] = Math.round(j), m[f + 1] = Math.round(F), m[f + 2] = Math.round(I), m[f + 3] = Math.round(255 * H);
+				let e = Y(r, t - 1, h, g, i), n = Y(r, t - 6, h, g, i), a = Ot(e, 1.5) * (M * .52), o = J(a + Ot(n, 9) * (M * .72) * (1 - a)) * (1 - u), s = J(U + o);
+				s > 1e-6 && (m[f] = Math.round((j * U + 15 * o) / s), m[f + 1] = Math.round((F * U + 20 * o) / s), m[f + 2] = Math.round((I * U + 32 * o) / s), m[f + 3] = Math.round(255 * s));
+			} else m[f] = Math.round(j), m[f + 1] = Math.round(F), m[f + 2] = Math.round(I), m[f + 3] = Math.round(255 * U);
 		}
 	}
 	return {
@@ -2117,7 +2117,39 @@ function gn(e, t) {
 		Math.abs(e.contrast - 1) > .005 ? `contrast(${e.contrast.toFixed(2)})` : ""
 	].filter(Boolean).join(" ") || "none";
 }
-function _n(e) {
+var _n = /* @__PURE__ */ new Map(), vn = 16;
+function yn(e, t, n, r, i) {
+	let a = hn(t), o = JSON.stringify([
+		e,
+		n,
+		a,
+		t.tintAlpha,
+		t.rimAlphaMin,
+		r,
+		i
+	]), s = _n.get(o);
+	if (s) _n.delete(o);
+	else if (s = {
+		lumiere: Te(e, 0, n, a, ie(r), i, cn),
+		corps: Ee(e, 0, n, t.tintAlpha, t.rimAlphaMin, ie(r), i, cn),
+		lentille: null
+	}, i) {
+		let t = se(e, n, V(r)), i = {
+			neutral: t.neutral,
+			...t.edges,
+			...t.corners
+		};
+		s.lentille = {
+			dMax: t.dMax,
+			urls: ce.flatMap((e) => {
+				let t = cn(i[e]);
+				return t ? [[e, t]] : [];
+			})
+		};
+	}
+	return _n.set(o, s), _n.size > vn && _n.delete(_n.keys().next().value), s;
+}
+function bn(e) {
 	let t = document.createElementNS(Z, "filter");
 	$(t, {
 		id: e,
@@ -2131,7 +2163,7 @@ function _n(e) {
 	});
 	let n = {}, r = document.createElementNS(Z, "feMerge");
 	r.setAttribute("result", "carte");
-	for (let e of le) {
+	for (let e of ce) {
 		let i = document.createElementNS(Z, "feImage");
 		$(i, {
 			preserveAspectRatio: "none",
@@ -2154,7 +2186,7 @@ function _n(e) {
 		deplacement: i
 	};
 }
-var vn = [
+var xn = [
 	"--optique-fond",
 	"--optique-ombre",
 	"--optique-arete",
@@ -2163,9 +2195,9 @@ var vn = [
 	"--optique-corps-masque",
 	"--optique-corps-couleur",
 	"--optique-lueur-r"
-], yn = 0;
-function bn(e, t) {
-	let n = `presse-verre-optique-${++yn}`, r = t, i = ut(r.props), a = null, o = "", c = /^(input|img|textarea|select|br|hr|video|canvas|iframe)$/i.test(e.tagName) ? null : document.createElement("span");
+], Sn = 0;
+function Cn(e, t) {
+	let n = `presse-verre-optique-${++Sn}`, r = t, i = ut(r.props), a = null, o = "", c = /^(input|img|textarea|select|br|hr|video|canvas|iframe)$/i.test(e.tagName) ? null : document.createElement("span");
 	c && (c.setAttribute("aria-hidden", "true"), c.setAttribute("data-verre-lueur", ""), e.append(c));
 	let l = () => {
 		let t = e.offsetWidth, c = e.offsetHeight;
@@ -2186,26 +2218,18 @@ function bn(e, t) {
 			e.style.setProperty("--optique-fond", gn(d, null)), e.removeAttribute("data-verre-optique-cuit"), a?.filtre.remove(), a = null;
 			return;
 		}
-		let m = mn(d, u, r.reduit), h = r.chromium, g = Ee(u, 0, m, hn(d), ae(l), h, cn), _ = De(u, 0, m, d.tintAlpha, d.rimAlphaMin, ae(l), h, cn);
-		if (g && _ && (e.style.setProperty("--optique-lumiere-masque", `url("${g.mask}")`), e.style.setProperty("--optique-lumiere-couleur", `url("${g.color}")`), e.style.setProperty("--optique-corps-masque", `url("${_}")`), e.style.setProperty("--optique-corps-couleur", `rgb(${d.tintColor.r} ${d.tintColor.g} ${d.tintColor.b})`), e.setAttribute("data-verre-optique-cuit", "")), !r.chromium) {
+		let m = mn(d, u, r.reduit), { lumiere: h, corps: g, lentille: _ } = yn(u, d, m, l, r.chromium);
+		if (h && g && (e.style.setProperty("--optique-lumiere-masque", `url("${h.mask}")`), e.style.setProperty("--optique-lumiere-couleur", `url("${h.color}")`), e.style.setProperty("--optique-corps-masque", `url("${g}")`), e.style.setProperty("--optique-corps-couleur", `rgb(${d.tintColor.r} ${d.tintColor.g} ${d.tintColor.b})`), e.setAttribute("data-verre-optique-cuit", "")), !_) {
 			a?.filtre.remove(), a = null, e.style.setProperty("--optique-fond", gn(d, null));
 			return;
 		}
-		a ??= _n(n), a.filtre.isConnected || ln().append(a.filtre);
-		let v = ce(u, m, B(l)), y = {
-			neutral: v.neutral,
-			...v.edges,
-			...v.corners
-		};
-		for (let e of le) {
-			let t = cn(y[e]);
-			t && a.parties[e].setAttribute("href", t);
-		}
-		let b = de(t, c, u, m.bezel);
-		un(a.filtre, b.region), un(a.parties.neutral, b.neutral);
-		for (let [e, t] of Object.entries(b.edges)) un(a.parties[e], t);
-		for (let [e, t] of Object.entries(b.corners)) un(a.parties[e], t);
-		a.deplacement.setAttribute("scale", dn(2 * v.dMax * Math.max(0, pn(d, r.reduit)))), e.style.setProperty("--optique-fond", gn(d, n));
+		a ??= bn(n), a.filtre.isConnected || ln().append(a.filtre);
+		for (let [e, t] of _.urls) a.parties[e].setAttribute("href", t);
+		let v = ue(t, c, u, m.bezel);
+		un(a.filtre, v.region), un(a.parties.neutral, v.neutral);
+		for (let [e, t] of Object.entries(v.edges)) un(a.parties[e], t);
+		for (let [e, t] of Object.entries(v.corners)) un(a.parties[e], t);
+		a.deplacement.setAttribute("scale", dn(2 * _.dMax * Math.max(0, pn(d, r.reduit)))), e.style.setProperty("--optique-fond", gn(d, n));
 	}, u = new ResizeObserver(l);
 	return u.observe(e, { box: "border-box" }), l(), {
 		regler(e) {
@@ -2216,14 +2240,14 @@ function bn(e, t) {
 		},
 		detruire() {
 			u.disconnect(), a?.filtre.remove(), c?.remove();
-			for (let t of vn) e.style.removeProperty(t);
+			for (let t of xn) e.style.removeProperty(t);
 			e.removeAttribute("data-verre-optique"), e.removeAttribute("data-verre-optique-cuit");
 		}
 	};
 }
-var xn = () => t("verre-fusion", () => Zt(document.createElement("canvas"))), Sn = /* @__PURE__ */ new Set();
-function Cn(e) {
-	let t = ++yn, n = `presse-verre-fusion-${t}`, r = `presse-verre-masque-${t}`, i = [], a = 0, o = ut(), s = !1, c = !1, l = document.createElement("div");
+var wn = () => t("verre-fusion", () => Zt(document.createElement("canvas"))), Tn = /* @__PURE__ */ new Set();
+function En(e) {
+	let t = ++Sn, n = `presse-verre-fusion-${t}`, r = `presse-verre-masque-${t}`, i = [], a = 0, o = ut(), s = !1, c = !1, l = document.createElement("div");
 	l.setAttribute("aria-hidden", "true"), l.setAttribute("data-verre-union", ""), l.hidden = !0;
 	let u = document.createElement("div");
 	u.setAttribute("data-verre-union-fond", "");
@@ -2330,7 +2354,7 @@ function Cn(e) {
 			borderWidth: +(c.edgeRingAlpha > .005),
 			shadowAlpha: c.shadowAlpha,
 			padCss: an,
-			scale: ae(i)
+			scale: ie(i)
 		};
 		if (g === void 0 && (g = Zt(d)), g?.render(e, t, n, r, a, f)) return;
 		let p = kt(e, t, n, r, a, f);
@@ -2352,10 +2376,10 @@ function Cn(e) {
 			i.ior,
 			i.minJacobian,
 			i.maxMultiplier ?? 1,
-			B(c)
+			V(c)
 		].map((e) => typeof e == "number" ? e.toFixed(3) : e).join("|");
 		if (!y || y.cle !== d) {
-			let e = B(c), t = xt(l.hw * 2, l.hh * 2, l.r, i, e), n = xt(u.hw * 2, u.hh * 2, u.r, i, e), r = cn(t.tile), a = cn(n.tile);
+			let e = V(c), t = xt(l.hw * 2, l.hh * 2, l.r, i, e), n = xt(u.hw * 2, u.hh * 2, u.r, i, e), r = cn(t.tile), a = cn(n.tile);
 			if (!r || !a) return;
 			y = {
 				cle: d,
@@ -2391,7 +2415,7 @@ function Cn(e) {
 			S(!1), v = "aucun";
 			return;
 		}
-		let r = h(), { tile: i, dMax: o } = St(e.w, e.h, e.a, e.b, a, t, B(window.devicePixelRatio || 1)), c = cn(i);
+		let r = h(), { tile: i, dMax: o } = St(e.w, e.h, e.a, e.b, a, t, V(window.devicePixelRatio || 1)), c = cn(i);
 		if (!c) return;
 		let l = e.w.toFixed(2), u = e.h.toFixed(2);
 		$(r.filtre, {
@@ -2474,7 +2498,7 @@ function Cn(e) {
 	};
 	e.addEventListener("transitionrun", ee), e.addEventListener("transitionend", P), e.addEventListener("transitioncancel", P);
 	let F = new ResizeObserver(() => A());
-	return F.observe(e), addEventListener("resize", A), Sn.add(A), {
+	return F.observe(e), addEventListener("resize", A), Tn.add(A), {
 		regler(e, t, n, r, l) {
 			let u = JSON.stringify(n) !== JSON.stringify(o) || r !== s || l !== c || t !== a;
 			for (let t of i) e.includes(t) || F.unobserve(t);
@@ -2483,56 +2507,56 @@ function Cn(e) {
 		},
 		suivre: A,
 		detruire() {
-			k(), F.disconnect(), Sn.delete(A), removeEventListener("resize", A), e.removeEventListener("transitionrun", ee), e.removeEventListener("transitionend", P), e.removeEventListener("transitioncancel", P), M && cancelAnimationFrame(M), g?.destroy(), l.remove(), f.remove(), m?.filtre.remove();
+			k(), F.disconnect(), Tn.delete(A), removeEventListener("resize", A), e.removeEventListener("transitionrun", ee), e.removeEventListener("transitionend", P), e.removeEventListener("transitioncancel", P), M && cancelAnimationFrame(M), g?.destroy(), l.remove(), f.remove(), m?.filtre.remove();
 		}
 	};
 }
-var wn = 64, Tn = /* @__PURE__ */ new WeakMap(), En = /* @__PURE__ */ new WeakMap(), Dn = 250, On = /* @__PURE__ */ new Set(), kn = null;
-function An(e, t, n) {
-	if (kn ??= document.createElement("canvas").getContext("2d", { willReadFrequently: !0 }), !kn) return null;
-	Object.assign(kn.canvas, {
+var Dn = 64, On = /* @__PURE__ */ new WeakMap(), kn = /* @__PURE__ */ new WeakMap(), An = 250, jn = /* @__PURE__ */ new Set(), Mn = null;
+function Nn(e, t, n) {
+	if (Mn ??= document.createElement("canvas").getContext("2d", { willReadFrequently: !0 }), !Mn) return null;
+	Object.assign(Mn.canvas, {
 		width: t,
 		height: n
 	});
 	try {
-		return kn.drawImage(e, 0, 0, t, n), kn.getImageData(0, 0, t, n);
+		return Mn.drawImage(e, 0, 0, t, n), Mn.getImageData(0, 0, t, n);
 	} catch {
-		return kn = null, null;
+		return Mn = null, null;
 	}
 }
-function jn(t, n, r) {
-	let i = Math.min(1, wn / Math.max(n, r)), a = Math.max(1, Math.round(n * i)), o = Math.max(1, Math.round(r * i));
+function Pn(t, n, r) {
+	let i = Math.min(1, Dn / Math.max(n, r)), a = Math.max(1, Math.round(n * i)), o = Math.max(1, Math.round(r * i));
 	if (!(t instanceof HTMLImageElement)) {
-		let e = En.get(t);
-		if (e || En.set(t, e = {
+		let e = kn.get(t);
+		if (e || kn.set(t, e = {
 			image: void 0,
 			lue: -Infinity,
 			attendue: !1,
 			neuve: !1
-		}), e.neuve && (e.neuve = !1, e.lue = performance.now()), e.attendue || performance.now() - e.lue < Dn) return e.image;
+		}), e.neuve && (e.neuve = !1, e.lue = performance.now()), e.attendue || performance.now() - e.lue < An) return e.image;
 		let n = e, r = nn(t, a, o);
 		return r ? (e.attendue = !0, r.then((e) => {
 			Object.assign(n, {
 				image: e,
 				attendue: !1,
 				neuve: !0
-			}), On.forEach((e) => e());
-		}), e.image) : (e.lue = performance.now(), e.image = An(t, a, o));
+			}), jn.forEach((e) => e());
+		}), e.image) : (e.lue = performance.now(), e.image = Nn(t, a, o));
 	}
-	let s = t.currentSrc || t.src, c = Tn.get(t);
+	let s = t.currentSrc || t.src, c = On.get(t);
 	if (c?.src === s) return c.image;
 	let l = {
 		src: s,
 		image: void 0
 	};
-	Tn.set(t, l), e(t, {
+	On.set(t, l), e(t, {
 		resizeWidth: a,
 		resizeHeight: o
 	}).then((e) => {
-		l.image = An(e, a, o), e.close();
-	}).catch(() => l.image = null).then(() => On.forEach((e) => e()));
+		l.image = Nn(e, a, o), e.close();
+	}).catch(() => l.image = null).then(() => jn.forEach((e) => e()));
 }
-function Mn(e, t, n) {
+function Fn(e, t, n) {
 	let r = e.getBoundingClientRect(), i = e instanceof HTMLImageElement ? e.naturalWidth : e instanceof HTMLVideoElement ? e.videoWidth : e.width, a = e instanceof HTMLImageElement ? e.naturalHeight : e instanceof HTMLVideoElement ? e.videoHeight : e.height;
 	if (r.width <= 0 || r.height <= 0 || i <= 0 || a <= 0) return null;
 	let o = e instanceof HTMLCanvasElement ? "fill" : getComputedStyle(e).objectFit, s = i / r.width, c = a / r.height, l = 0, u = 0;
@@ -2542,7 +2566,7 @@ function Mn(e, t, n) {
 	}
 	let d = (t - r.left - l) * s, f = (n - r.top - u) * c;
 	if (d < 0 || f < 0 || d >= i || f >= a) return null;
-	let p = jn(e, i, a);
+	let p = Pn(e, i, a);
 	if (!p) return p;
 	let m = 4 * (Math.floor(f / a * p.height) * p.width + Math.floor(d / i * p.width)), h = p.data;
 	return h[m + 3] > 20 ? [
@@ -2551,16 +2575,16 @@ function Mn(e, t, n) {
 		h[m + 2]
 	] : null;
 }
-var Nn = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)/;
-function Pn(e) {
-	let t = Nn.exec(getComputedStyle(e).backgroundColor);
+var In = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)/;
+function Ln(e) {
+	let t = In.exec(getComputedStyle(e).backgroundColor);
 	return t && (t[4] === void 0 ? 1 : t[4].endsWith("%") ? Number.parseFloat(t[4]) / 100 : Number(t[4])) >= .9 ? [
 		Number(t[1]),
 		Number(t[2]),
 		Number(t[3])
 	] : null;
 }
-function Fn(e, t) {
+function Rn(e, t) {
 	let n = (n) => e.some((e) => e.contains(n)) || n.closest("[data-verre-union], [data-verre-lueur]") != null || t.contains(n) && n !== t && n.closest("[data-verre]") != null, r = [], i = !1;
 	for (let t of e) {
 		let e = t.getBoundingClientRect();
@@ -2570,16 +2594,16 @@ function Fn(e, t) {
 			let c = null;
 			for (let e of document.elementsFromPoint(o, s)) if (!n(e)) {
 				if (e instanceof HTMLImageElement || e instanceof HTMLVideoElement || e instanceof HTMLCanvasElement) {
-					let t = Mn(e, o, s);
+					let t = Fn(e, o, s);
 					if (t === void 0) {
 						i = !0;
 						break;
 					}
 					c = t;
 				}
-				if (c ??= Pn(e), c) break;
+				if (c ??= Ln(e), c) break;
 			}
-			r.push(c ?? Pn(document.body) ?? Pn(document.documentElement) ?? [
+			r.push(c ?? Ln(document.body) ?? Ln(document.documentElement) ?? [
 				255,
 				255,
 				255
@@ -2588,14 +2612,14 @@ function Fn(e, t) {
 	}
 	return i ? null : r;
 }
-function In(e) {
+function zn(e) {
 	let t = [], n = .18, r = {
 		committed: null,
 		candidate: null,
 		candidateSince: null
 	}, i = 0, a = 0, o = 0, s = 0, c = -Infinity, l = () => {
 		if (a = 0, c = performance.now(), !t.length) return;
-		let o = Fn(t, e);
+		let o = Rn(t, e);
 		if (!o?.length) return;
 		let s = r.committed ?? void 0, l = Kt(o, {
 			baseTintAlpha: n,
@@ -2605,7 +2629,7 @@ function In(e) {
 		let d = r.committed;
 		if (d) {
 			let t = d === "light" ? "clair" : "sombre";
-			e.getAttribute("data-verre-encre-etat") !== t && (e.setAttribute("data-verre-encre-etat", t), Sn.forEach((e) => e())), d === l.polarity && (e.style.setProperty("--optique-voile", l.scrimRgb.join(" ")), e.style.setProperty("--optique-voile-alpha", String(l.scrimAlpha)));
+			e.getAttribute("data-verre-encre-etat") !== t && (e.setAttribute("data-verre-encre-etat", t), Tn.forEach((e) => e())), d === l.polarity && (e.style.setProperty("--optique-voile", l.scrimRgb.join(" ")), e.style.setProperty("--optique-voile-alpha", String(l.scrimAlpha)));
 		}
 		r.candidate && !i && (i = window.setTimeout(() => {
 			i = 0, u();
@@ -2622,13 +2646,13 @@ function In(e) {
 	return addEventListener("scroll", u, {
 		capture: !0,
 		passive: !0
-	}), addEventListener("resize", u), document.addEventListener("load", d, !0), On.add(u), {
+	}), addEventListener("resize", u), document.addEventListener("load", d, !0), jn.add(u), {
 		regler(e, r, i) {
 			t = e, n = r, i && !o && (o = window.setInterval(u, 300)), !i && o && (clearInterval(o), o = 0), u();
 		},
 		detruire() {
-			removeEventListener("scroll", u, { capture: !0 }), removeEventListener("resize", u), document.removeEventListener("load", d, !0), On.delete(u), a && cancelAnimationFrame(a), i && clearTimeout(i), s && clearTimeout(s), o && clearInterval(o), e.removeAttribute("data-verre-encre-etat"), e.style.removeProperty("--optique-voile"), e.style.removeProperty("--optique-voile-alpha");
+			removeEventListener("scroll", u, { capture: !0 }), removeEventListener("resize", u), document.removeEventListener("load", d, !0), jn.delete(u), a && cancelAnimationFrame(a), i && clearTimeout(i), s && clearTimeout(s), o && clearInterval(o), e.removeAttribute("data-verre-encre-etat"), e.style.removeProperty("--optique-voile"), e.style.removeProperty("--optique-voile-alpha");
 		}
 	};
 }
-export { xn as chaufferFusion, In as monterEncre, Cn as monterFusion, bn as monterSurface };
+export { wn as chaufferFusion, zn as monterEncre, En as monterFusion, Cn as monterSurface };
