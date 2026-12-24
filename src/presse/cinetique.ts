@@ -69,6 +69,7 @@
  * Mouvement réduit : un fondu court, sans découpe ; les composants en boucle restent immobiles.
  */
 import { reducedMotion } from "./timeline.ts";
+import { parTranches } from "./tranches.ts";
 import { courbeCss } from "../registre/mouvement/courbes.ts";
 
 /* ───────────────────────── Fonctions pures (testées sous Node) ───────────────────────── */
@@ -2809,6 +2810,13 @@ export function cinetique(el: HTMLElement): CinetiqueApi {
   return p;
 }
 
+/** Traite tout de suite ce qui est à l'écran ou à moins d'une demi-hauteur ; rend le reste. */
+function proches(els: HTMLElement[], faire: (el: HTMLElement) => void): HTMLElement[] {
+  const pres = new Set(els.filter((el) => { const r = el.getBoundingClientRect(); return r.top < innerHeight * 1.5 && r.bottom > -innerHeight * 0.5; }));
+  pres.forEach(faire);
+  return els.filter((el) => !pres.has(el));
+}
+
 function installer() {
   if (arme || !enDom()) return;
   arme = true;
@@ -2829,8 +2837,12 @@ function installer() {
       for (const p of instances.values()) p.invalider(false);
     });
   });
+  // Une police arrivée change toutes les mesures : ce qui se voit tout de suite, le reste par tranches.
+  let tour = 0;
   const tout = () => {
-    for (const p of instances.values()) p.invalider(true);
+    const t = ++tour;
+    const loin = proches([...instances.keys()], (el) => instances.get(el)?.invalider(true));
+    if (loin.length) void parTranches(loin, (el) => instances.get(el)?.invalider(true), () => t === tour);
   };
   void document.fonts?.ready.then(tout);
   document.fonts?.addEventListener?.("loadingdone", tout);
@@ -2866,10 +2878,11 @@ function installer() {
   mo.observe(document.body, { childList: true, subtree: true });
 }
 
-/** Arme les éléments présents et à venir sous `root`. */
+/** Arme les éléments présents et à venir sous `root` : ceux de l'écran tout de suite, les autres dans la foulée. */
 export function initCinetique(root: ParentNode = document) {
   if (!enDom()) return;
   installer();
   if (root instanceof HTMLElement && root.matches(SELECTEUR)) armer(root);
-  root.querySelectorAll<HTMLElement>(SELECTEUR).forEach((el) => armer(el));
+  const loin = proches([...root.querySelectorAll<HTMLElement>(SELECTEUR)], armer);
+  if (loin.length) void parTranches(loin, (el) => void (el.isConnected && armer(el)));
 }

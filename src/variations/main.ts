@@ -23,6 +23,7 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./style.css";
 import { mountPagesNav } from "../pages-nav.ts";
 import { filtreLook, LOOKS, tuileGrain } from "../presse/look.ts";
+import { parTranches } from "../presse/tranches.ts";
 import { contrasteHex, contrasteSous, hex, versRvb, type Oklch } from "../presse/oklch.ts";
 import {
   attributsTexte,
@@ -824,7 +825,7 @@ function majModes() {
   $("[data-vr-intensite-champ]").hidden = ui.mode !== "voisines";
 }
 /** La planche : N systèmes, selon le mode, à partir du compteur de tirage (déterministe). */
-function tirerPlanche(nouvelle = false) {
+function tirerPlanche(nouvelle = false, rendu = rendrePlanche) {
   if (nouvelle) ui.tirage = (ui.tirage + 1) >>> 0;
   sauverUi();
   const n = ui.nombre;
@@ -836,13 +837,14 @@ function tirerPlanche(nouvelle = false) {
     if (ui.mode === "croisement") return croiserSystemes(courant, partenaire, g, verrous);
     return tirerAvecVerrous(g);
   });
-  rendrePlanche();
+  rendu();
 }
 let tuiles: HTMLElement[] = [];
-function rendrePlanche() {
+/** Garnit les vignettes de `debut` à `fin` (toutes par défaut). */
+function rendrePlanche(debut = 0, fin = planche.length) {
   // On garde les cadres existants (images déjà décodées) et on n'ajoute ou retire que la différence.
   while (tuiles.length > planche.length) tuiles.pop()!.remove();
-  while (tuiles.length < planche.length) {
+  while (tuiles.length < fin) {
     const li = document.createElement("li");
     li.className = "vr-tuile";
     // La composition est un frère du bouton (pas son contenu : un bouton ne contient que du texte courant) ; le bouton,
@@ -866,7 +868,8 @@ function rendrePlanche() {
     grille.append(li);
     tuiles.push(li);
   }
-  planche.forEach((s, i) => {
+  planche.slice(debut, fin).forEach((s, k) => {
+    const i = debut + k;
     const li = tuiles[i]!;
     li.dataset.i = String(i);
     const b = li.querySelector<HTMLButtonElement>(".vr-tuile-appliquer")!;
@@ -881,7 +884,7 @@ function rendrePlanche() {
     coeur.setAttribute("aria-label", `Garder la variation ${i + 1} dans les instantanés`);
     coeur.title = "Garder dans les instantanés";
   });
-  gpu?.dessiner(planche, tuiles.map((t) => t.querySelector<HTMLElement>(".vr-compo-cadre")!));
+  if (tuiles.length === planche.length) gpu?.dessiner(planche, tuiles.map((t) => t.querySelector<HTMLElement>(".vr-compo-cadre")!));
 }
 grille.addEventListener("click", (e) => {
   const t = e.target as Element;
@@ -1194,22 +1197,22 @@ function majBarre() {
  * instantanés et la planche — des centaines de nœuds qu'il ne sert à rien de refaire à chaque cran d'un curseur.
  */
 let differe = 0;
+const RESTE = [rendreCode, rendreContrastes, majLien, rendreBande];
 function rendreReste() {
   clearTimeout(differe);
   differe = 0;
-  rendreCode();
-  rendreContrastes();
-  majLien();
-  rendreBande();
+  for (const f of RESTE) f();
   rendrePlanche();
 }
-function rendre(o: { animer?: boolean; leger?: boolean } = {}) {
+/** À l'ouverture, `reste` est à la charge de l'appelant. */
+function rendre(o: { animer?: boolean; leger?: boolean; reste?: boolean } = {}) {
   habiller(cadreA, courant);
   if (o.animer) rejouer(cadreA);
   majControles();
   majVerrous();
   majBarre();
   majAB();
+  if (o.reste === false) return;
   if (o.leger) {
     clearTimeout(differe);
     differe = window.setTimeout(rendreReste, 140);
@@ -1371,8 +1374,11 @@ construireFamilles();
 construireModes();
 majModes();
 mountPagesNav();
-rendre({ animer: true });
-tirerPlanche();
+// La composition et les réglages d'abord ; puis le code, les contrastes et chaque vignette, un par tranche, pour que la
+// page se montre et réponde pendant ce temps. Un geste entre-temps a déjà tout rendu : il ne reste alors rien à garnir.
+rendre({ animer: true, reste: false });
+tirerPlanche(false, () => {});
+void parTranches([...RESTE, ...planche.map((_, i) => () => void (tuiles.length === i && i < planche.length && rendrePlanche(i, i + 1)))], (f) => f(), undefined, 0);
 
 if (params.has("webgpu")) {
   void import("./planche-gpu.ts").then(async (m) => {
