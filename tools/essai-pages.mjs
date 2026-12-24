@@ -8,7 +8,8 @@
  * boutons flottants (« Pages », « Studio », recherche, débogage), une API HTML-in-Canvas présente mais qui échoue, et quatre
  * façons de figer la page : une photo du site décodée sur le fil principal (`createImageBitmap(img)`, voir
  * src/gpu/decoder.ts), plus de deux shaders compilés d'affilée sans `Async`, un gros programme WebGL lié sans avoir été
- * préparé (src/gpu/prechauffe-webgl.ts), et une vidéo relue sur le fil principal (src/gpu/lire-image.ts).
+ * préparé (src/gpu/prechauffe-webgl.ts), et une vidéo relue sur le fil principal (src/gpu/lire-image.ts). Refuse aussi une
+ * photo téléchargée dans son fichier d'origine alors que `npm run images` en a préparé des versions légères.
  */
 import fs from "node:fs";
 import { chromium } from "playwright";
@@ -25,6 +26,8 @@ if (!pages.length) throw new Error("Aucune page dans dist/ : npm run build d'abo
 const srv = await demarrerServeurStatique(dossier, "/");
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] });
 const constats = [];
+/** Les photos qui ont des versions légères : « plates/x.jpg », « conference/x.jpg ». */
+const allegees = new Set(Object.keys(JSON.parse(fs.readFileSync(`${dossier}/img/manifest.json`, "utf8"))));
 
 /** Dans la page : débordement, et textes sous un bouton flottant. */
 function relever() {
@@ -106,6 +109,11 @@ async function visiter(fichier, largeur) {
     if (/HTML-in-Canvas indisponible|html-in-canvas\]/.test(m.text())) dire(m.text().slice(0, 160));
     else if (m.type() === "error" && !/Failed to load resource/.test(m.text())) dire(`console ${m.text().slice(0, 160)}`);
   });
+  const lourdes = new Set();
+  page.on("request", (q) => {
+    const chemin = decodeURI(new URL(q.url()).pathname).slice(1);
+    if (allegees.has(chemin)) lourdes.add(chemin);
+  });
   await page.addInitScript(sonde);
   try {
     await page.goto(srv.url + fichier, { waitUntil: "load" });
@@ -117,6 +125,7 @@ async function visiter(fichier, largeur) {
     if (fige.shaders > 2) dire(`${fige.shaders} shaders compilés sans Async`);
     if (fige.programmes.length) dire(`${fige.programmes.length} programme(s) WebGL lié(s) sans préparation : ${fige.programmes.join(", ")} caractères`);
     if (fige.videos) dire(`vidéo relue ${fige.videos} fois sur le fil principal`);
+    if (lourdes.size) dire(`photo(s) d'origine téléchargée(s) au lieu de leur version légère : ${[...lourdes].join(", ")}`);
     if (r.deborde > 1) dire(`déborde de ${r.deborde} px`);
     if (r.recouverts.length && !RECOUVREMENT_VOULU.has(fichier)) dire(`sous les boutons flottants : ${r.recouverts.join(" ; ")}`);
   } catch (e) {

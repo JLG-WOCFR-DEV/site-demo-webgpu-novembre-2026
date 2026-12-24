@@ -598,9 +598,10 @@ class Rouleau {
       nm.textContent = numero(i);
       a.prepend(nm);
       this.nums.push(nm);
-      // La source : data-rouleau-img, ou l'<img> (éventuellement dans un <picture>) du lien.
+      // La source : data-rouleau-img, ou l'<img> (éventuellement dans un <picture>) du lien : la version
+      // choisie par le navigateur, ou la version préparée s'il n'a pas encore choisi.
       const inner = a.querySelector<HTMLImageElement>(":scope > img, :scope > picture > img");
-      const src = a.dataset.rouleauImg || inner?.currentSrc || inner?.getAttribute("src") || "";
+      const src = a.dataset.rouleauImg || inner?.currentSrc || inner?.dataset.glTex || inner?.getAttribute("src") || "";
       const im = document.createElement("img");
       im.alt = "";
       im.decoding = "async";

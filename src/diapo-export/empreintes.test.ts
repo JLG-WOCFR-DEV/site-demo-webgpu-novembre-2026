@@ -45,7 +45,7 @@ const ATTENDU: Record<string, { modele: string; pptx: string; html: string }> = 
   "conference.html": {
     modele: "ca65bdbf13484d7ecb3bd31e05a1bae70228635941be3eee926f35414e4fa6eb",
     pptx: "c3b2cb9c4cb75f7de2ce1f26224e4af4391d1f103ac1e6d4c00656d64c6af2f3",
-    html: "7677bb4d2771972a6bef6433d1f7e0f07a913ecc38fa90fe4324c7654044c30c",
+    html: "0e8e939a5716e0c21f9f07fcc8b20bd4aac87c65b0e62afc952ec7a910122547",
   },
 };
 

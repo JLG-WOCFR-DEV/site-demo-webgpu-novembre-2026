@@ -372,7 +372,7 @@ var ie = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			e.classList.add("rouleau-titre"), e.draggable = !1;
 			let n = document.createElement("span");
 			n.className = "rouleau-num", n.setAttribute("aria-hidden", "true"), n.textContent = D(t), e.prepend(n), this.nums.push(n);
-			let r = e.querySelector(":scope > img, :scope > picture > img"), i = e.dataset.rouleauImg || r?.currentSrc || r?.getAttribute("src") || "", a = document.createElement("img");
+			let r = e.querySelector(":scope > img, :scope > picture > img"), i = e.dataset.rouleauImg || r?.currentSrc || r?.dataset.glTex || r?.getAttribute("src") || "", a = document.createElement("img");
 			a.alt = "", a.decoding = "async", a.draggable = !1, i && (a.src = new URL(i, document.baseURI).href);
 			let o = Number(r?.getAttribute("width")), s = Number(r?.getAttribute("height"));
 			this.aspects.push(o > 0 && s > 0 ? o / s : 1.5), a.addEventListener("load", () => {

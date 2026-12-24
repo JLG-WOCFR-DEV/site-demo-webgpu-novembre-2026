@@ -118,6 +118,11 @@ try {
   }
   async function planche(nom) {
     const page = await ouvrir(nom);
+    // Un composant se monte à son approche : la page est parcourue une fois, comme par un lecteur.
+    for (const c of ["liquide", "grille", "galerie"]) {
+      await page.evaluate((c) => document.querySelector(`[data-presse-component="${c}"]`).scrollIntoView({ block: "center", behavior: "instant" }), c);
+      await page.waitForTimeout(1200);
+    }
     const bilan = async (quoi, depuis) => {
       await page.waitForFunction(([n, depuis]) => document.querySelectorAll(".is-gl[data-presse-component], .gr-gl[data-presse-component]").length >= n && window.__planches.length > depuis, [3, depuis], { timeout: 12000 }).catch(() => echecs.push(`${nom}, ${quoi} : les trois composants ne s'allument pas`));
       // Les envois sont finis quand leur nombre ne bouge plus.

@@ -57,7 +57,7 @@ if (seq) {
   seq.querySelectorAll<HTMLButtonElement>("[data-seq-fill]").forEach((b) => b.addEventListener("click", () => api?.fill(Number(b.dataset.seqFill) as 0 | 1)));
   lazy(seq, async () =>
     recoverable(
-      () => mountPaillettes(seq, { image: "./plates/flower.jpg", word: "UBS" }),
+      () => mountPaillettes(seq, { image: "./img/flower-1408.webp", word: "UBS" }),
       (a) => {
         api = a;
         a.setMetal(st.metal);

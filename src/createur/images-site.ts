@@ -5,7 +5,7 @@
  *
  * Pur, sur la chaîne HTML : l'archive du Créateur (navigateur) et l'export sur disque (Node) l'emploient tous deux.
  */
-export type ManifesteImages = Readonly<Record<string, { widths: readonly number[]; base: string; mips: string }>>;
+export type ManifesteImages = Readonly<Record<string, { widths: readonly number[]; base: string; mips?: string }>>;
 
 const LARGE = "(max-width: 1240px) 100vw, 1240px";
 /** La place d'une photo, d'après la classe de son cadre. */
@@ -29,7 +29,7 @@ export function allegerImages(html: string, manifeste: ManifesteImages): string 
     const sizes = attribut(m, "sizes") ?? PLACES.find(([c]) => cadre !== null && c.test(cadre))?.[1] ?? (moteur ? LARGE : "(max-width: 760px) 100vw, 50vw");
     // Les plans du moteur lisent la plus grande variante si celle de la page est trop petite ; les composants (grille,
     // liquide, galerie) lisent leur chaîne de réductions.
-    const pourGpu = moteur ? ` data-gl-tex="${url(e.widths.at(-1)!)}"` : ` data-gl-mips="./${e.mips}"`;
+    const pourGpu = moteur ? ` data-gl-tex="${url(e.widths.at(-1)!)}"` : e.mips ? ` data-gl-mips="./${e.mips}"` : "";
     const img = m.replace(/\ssizes="[^"]*"/, "").replace(/^<img/i, `<img${pourGpu}${/\sdecoding=/.test(m) ? "" : ' decoding="async"'}`);
     return `<picture><source type="image/avif" srcset="${e.widths.map((l) => `${url(l)} ${l}w`).join(", ")}" sizes="${sizes}">${img}</picture>`;
   });

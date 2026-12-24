@@ -570,7 +570,9 @@ function renderLinks() {
   linksList.innerHTML = [...site.pages.map((p) => `<option value="./${esc(fileOf(p))}">${esc(p.title)}</option>`), ...anchors.map((a) => `<option value="#${esc(a)}">Ancre de la page</option>`)].join("");
 }
 const fieldId = (k: string) => `cr-f-${k.replace(/[^a-z0-9-]/gi, "")}`;
-const thumb = (src: Value | undefined) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" />` : `<span>—</span>`);
+/** Une photo de la bibliothèque, en petit : la variante préparée de 480 px (tools/images.py). */
+const petite = (src: string) => src.replace(/^\.\/plates\/([\w-]+)\.jpg$/, "./img/$1-480.webp");
+const thumb = (src: Value | undefined) => (src ? `<img src="${esc(petite(String(src)))}" alt="" loading="lazy" />` : `<span>—</span>`);
 /** Une icône de l'inspecteur (traits, 24 × 24), décorative : le nom est dit à côté. */
 const ico = (paths: string) => `<svg class="cr-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`;
 
@@ -893,7 +895,7 @@ let pickFor: HTMLButtonElement | null = null;
 function pickImage(btn: HTMLButtonElement) {
   pickFor = btn;
   const cur = btn.value;
-  picker.innerHTML = `<div class="cr-picker-grid">${PHOTOS.map((p) => `<button type="button" data-pick="${esc(p.src)}" aria-pressed="${p.src === cur}" title="${esc(p.title)}"><img src="${esc(p.src)}" alt="${esc(p.title)}" loading="lazy" /></button>`).join("")}</div><label class="cr-picker-url"><span>Ou une adresse</span><input type="text" data-pick-url placeholder="https://… ou ./images/photo.jpg" value="${PHOTOS.some((p) => p.src === cur) ? "" : esc(cur)}" /></label>`;
+  picker.innerHTML = `<div class="cr-picker-grid">${PHOTOS.map((p) => `<button type="button" data-pick="${esc(p.src)}" aria-pressed="${p.src === cur}" title="${esc(p.title)}"><img src="${esc(petite(p.src))}" alt="${esc(p.title)}" loading="lazy" /></button>`).join("")}</div><label class="cr-picker-url"><span>Ou une adresse</span><input type="text" data-pick-url placeholder="https://… ou ./images/photo.jpg" value="${PHOTOS.some((p) => p.src === cur) ? "" : esc(cur)}" /></label>`;
   pickerPop.ouvrir(btn);
 }
 function setPicked(src: string) {

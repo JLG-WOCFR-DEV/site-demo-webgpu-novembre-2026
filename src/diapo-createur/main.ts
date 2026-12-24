@@ -24,6 +24,7 @@ import { zipBytes } from "../createur/zip.ts";
 import { COLORS, STYLES, STYLE_CLASSES, bakeSavedEdits, saveRunning, savedSettings, styleSheet } from "../presse/diapo-editeur.ts";
 import { BRIS, NOMS_BRIS, SLIDE_TRANSITIONS, estBris } from "../gpu/slide-transition.ts";
 import { creerFichierDisque } from "../presse/disque.ts";
+import { changerSource } from "../presse/source-image.ts";
 import { monterHubStudio } from "../studio/hub.ts";
 import { TRANSITIONS } from "../state.ts";
 import { PRESETS } from "../presse/timeline.ts";
@@ -1181,7 +1182,7 @@ const onField = (e: Event, done: boolean) => {
     renderEls();
     renderEl();
   } else if (k === "src" && el) {
-    if (done) change(() => el.setAttribute("src", v));
+    if (done) change(() => changerSource(el, v));
   } else if (k === "alt" && el) change(() => el.setAttribute("alt", v), "none", typing);
   else if (k === "capture" && el) {
     if (done) change(() => (el.dataset.capture = v.replace(/[^\w-]/g, "")));
@@ -1380,7 +1381,7 @@ async function importImage(f: File, cid: string | null) {
   const path = importPath(f);
   await putFile(PATH, path, f);
   change(() => {
-    if (el.matches("img")) el.setAttribute("src", `./${path}`);
+    if (el.matches("img")) changerSource(el, `./${path}`);
     else {
       // Le cadre de capture devient une vraie figure, comme quand son fichier existe.
       const img = doc.createElement("img");

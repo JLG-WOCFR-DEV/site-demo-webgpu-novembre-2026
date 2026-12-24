@@ -542,5 +542,114 @@
    "img/app-liquide-1200.webp",
    "img/app-liquide.mips.avif"
   ]
+ },
+ "conference/gi-jour.jpg": {
+  "hash": "9a3d0ff805f2",
+  "w": 1984,
+  "h": 1306,
+  "widths": [
+   480,
+   960,
+   1440,
+   1984
+  ],
+  "base": "img/conference-gi-jour",
+  "color": "#39312a",
+  "palette": [
+   "#3d3229",
+   "#2e2015",
+   "#181a1c"
+  ],
+  "files": [
+   "img/conference-gi-jour-480.avif",
+   "img/conference-gi-jour-480.webp",
+   "img/conference-gi-jour-960.avif",
+   "img/conference-gi-jour-960.webp",
+   "img/conference-gi-jour-1440.avif",
+   "img/conference-gi-jour-1440.webp",
+   "img/conference-gi-jour-1984.avif",
+   "img/conference-gi-jour-1984.webp"
+  ]
+ },
+ "conference/gi-nuit.jpg": {
+  "hash": "443d95a1a1f3",
+  "w": 1984,
+  "h": 1306,
+  "widths": [
+   480,
+   960,
+   1440,
+   1984
+  ],
+  "base": "img/conference-gi-nuit",
+  "color": "#0f0a09",
+  "palette": [
+   "#040100",
+   "#171213",
+   "#010000"
+  ],
+  "files": [
+   "img/conference-gi-nuit-480.avif",
+   "img/conference-gi-nuit-480.webp",
+   "img/conference-gi-nuit-960.avif",
+   "img/conference-gi-nuit-960.webp",
+   "img/conference-gi-nuit-1440.avif",
+   "img/conference-gi-nuit-1440.webp",
+   "img/conference-gi-nuit-1984.avif",
+   "img/conference-gi-nuit-1984.webp"
+  ]
+ },
+ "conference/pcss.png": {
+  "hash": "fb8e4274798f",
+  "w": 1400,
+  "h": 390,
+  "widths": [
+   480,
+   960,
+   1400
+  ],
+  "base": "img/conference-pcss",
+  "color": "#312621",
+  "palette": [
+   "#3f322c",
+   "#322723",
+   "#180e0b"
+  ],
+  "files": [
+   "img/conference-pcss-480.avif",
+   "img/conference-pcss-480.webp",
+   "img/conference-pcss-960.avif",
+   "img/conference-pcss-960.webp",
+   "img/conference-pcss-1400.avif",
+   "img/conference-pcss-1400.webp"
+  ]
+ },
+ "conference/piece-16h.jpg": {
+  "hash": "5578e53592b8",
+  "w": 1920,
+  "h": 960,
+  "widths": [
+   480,
+   960,
+   1440,
+   1920
+  ],
+  "base": "img/conference-piece-16h",
+  "color": "#372920",
+  "palette": [
+   "#231007",
+   "#170c06",
+   "#514135"
+  ],
+  "files": [
+   "img/conference-piece-16h-480.avif",
+   "img/conference-piece-16h-480.webp",
+   "img/conference-piece-16h-960.avif",
+   "img/conference-piece-16h-960.webp",
+   "img/conference-piece-16h-1440.avif",
+   "img/conference-piece-16h-1440.webp",
+   "img/conference-piece-16h-1920.avif",
+   "img/conference-piece-16h-1920.webp"
+  ]
  }
 }

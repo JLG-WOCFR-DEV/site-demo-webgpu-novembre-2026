@@ -323,6 +323,9 @@ async function landAnywhere(p: Pending) {
   fadeOut(p.el, 300);
 }
 
+/** Une photo arrive d'une autre page : sa place peut être dans n'importe quel composant. */
+export const volAttendu = () => (pending ? !pending.claimed : !!read());
+
 let settle: () => void = () => {};
 const settled = new Promise<void>((r) => (settle = r));
 /** Les composants de la page sont montés : une image non réclamée peut chercher sa place. */

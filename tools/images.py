@@ -3,11 +3,11 @@
     python3 tools/images.py          # ne refait que les photos modifiées
     python3 tools/images.py --force  # tout refaire
 
-Pour chaque photo de public/plates/*.jpg (l'original, gardé tel quel) :
+Pour chaque photo de public/plates/*.jpg et chaque capture de public/conference/ (l'original, gardé tel quel) :
 
 - trois largeurs pour le HTML, en AVIF et WebP (public/img/<nom>-<l>.avif|webp) :
   le navigateur choisit selon l'écran (srcset, sizes) ;
-- la chaîne de mipmaps du GPU, filtrée ici (Lanczos) et rangée en bande dans une
+- pour les photos de plates/, la chaîne de mipmaps du GPU, filtrée ici (Lanczos) et rangée en bande dans une
   seule image (public/img/<nom>.mips.avif) : 768×512, 384×256, 192×128, 96×64
   côte à côte. Le moteur la décode une fois et copie chaque niveau, au lieu de
   décoder l'original de 1728 px et de le réduire quatre fois à l'exécution ;
@@ -27,11 +27,15 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "public" / "plates"
+CAPTURES = ROOT / "public" / "conference"
 OUT = ROOT / "public" / "img"
 WIDTHS = [480, 960, 1440]
+# Une capture se montre en plein écran, avec du texte et des traits fins : jusqu'à sa taille d'origine.
+MAX_CAPTURE = 1984
 # Bande de mipmaps : dimensions du niveau 0 et nombre de niveaux (contrat avec src/gpu/photos.ts).
 MIP_W, MIP_H, MIPS = 768, 512, 4
 Q_AVIF, Q_WEBP, Q_MIPS = 58, 76, 78
+Q_CAPTURE = 82
 
 
 def digest(p: Path) -> str:
@@ -67,11 +71,14 @@ def main():
     force = "--force" in sys.argv
     OUT.mkdir(parents=True, exist_ok=True)
     man_path = OUT / "manifest.json"
-    manifest = json.loads(man_path.read_text()) if man_path.exists() and not force else {}
+    manifest = json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() and not force else {}
     before = after = 0
-    for src in sorted(SRC.glob("*.jpg")):
-        key = f"plates/{src.name}"
-        name = src.stem
+    captures = [p for p in CAPTURES.iterdir() if p.suffix in (".jpg", ".png")]  # un WebP est déjà léger
+    for src in sorted(SRC.glob("*.jpg")) + sorted(captures):
+        capture = src.parent == CAPTURES
+        key = f"{src.parent.name}/{src.name}"
+        name = f"conference-{src.stem}" if capture else src.stem
+        plafond = MAX_CAPTURE if capture else WIDTHS[-1]
         h = digest(src)
         entry = manifest.get(key)
         files = []
@@ -81,18 +88,21 @@ def main():
                 entry["palette"] = palette(Image.open(src).convert("RGB"))
         else:
             im = Image.open(src).convert("RGB")
-            widths = [w for w in WIDTHS if w < im.width] + [min(im.width, WIDTHS[-1])]
+            widths = [w for w in WIDTHS if w < im.width] + [min(im.width, plafond)]
             widths = sorted(set(widths))
+            # Une capture garde ses couleurs entières (4:4:4) : des sombres et des traits fins, montrés en grand.
+            chroma = {"subsampling": "4:4:4"} if capture else {}
             for w in widths:
                 hh = round(im.height * w / im.width)
                 r = im.resize((w, hh), Image.LANCZOS)
-                for ext, kw in (("avif", {"quality": Q_AVIF, "speed": 4}), ("webp", {"quality": Q_WEBP, "method": 6})):
+                for ext, kw in (("avif", {"quality": Q_CAPTURE if capture else Q_AVIF, "speed": 4, **chroma}), ("webp", {"quality": Q_CAPTURE if capture else Q_WEBP, "method": 6})):
                     f = OUT / f"{name}-{w}.{ext}"
                     r.save(f, **kw)
                     files.append(f"img/{f.name}")
-            mf = OUT / f"{name}.mips.avif"
-            mip_strip(im).save(mf, quality=Q_MIPS, speed=4)
-            files.append(f"img/{mf.name}")
+            if not capture:
+                mf = OUT / f"{name}.mips.avif"
+                mip_strip(im).save(mf, quality=Q_MIPS, speed=4)
+                files.append(f"img/{mf.name}")
             avg = im.resize((1, 1), Image.BOX).getpixel((0, 0))
             entry = {
                 "hash": h,
@@ -100,8 +110,7 @@ def main():
                 "h": im.height,
                 "widths": widths,
                 "base": f"img/{name}",
-                "mips": f"img/{mf.name}",
-                "mipLayout": [MIP_W, MIP_H, MIPS],
+                **({} if capture else {"mips": f"img/{mf.name}", "mipLayout": [MIP_W, MIP_H, MIPS]}),
                 "color": "#%02x%02x%02x" % avg,
                 "palette": palette(im),
                 "files": files,
@@ -110,8 +119,8 @@ def main():
             print(f"{key} : {len(files)} fichiers")
         before += src.stat().st_size
         after += (ROOT / "public" / f"{entry['base']}-{entry['widths'][-1]}.avif").stat().st_size
-    man_path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
-    print(f"originaux {before / 1e6:.2f} Mo → plus grande largeur en AVIF {after / 1e6:.2f} Mo")
+    man_path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
+    print(f"originaux {before / 1e6:.2f} Mo, plus grande largeur en AVIF {after / 1e6:.2f} Mo")
 
 
 if __name__ == "__main__":

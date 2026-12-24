@@ -8,7 +8,7 @@
  * CSS) n'a pas d'entrée.
  */
 import { onDeviceLost, simulateDeviceLoss } from "../components/device.ts";
-import { flightSettled, initFlights } from "./flight.ts";
+import { flightSettled, initFlights, volAttendu } from "./flight.ts";
 import { initSweep } from "./sweep.ts";
 
 type Mount = (root: HTMLElement) => () => void;
@@ -42,25 +42,63 @@ const REGISTRY: Record<string, () => Promise<{ mount: Mount }>> = {
 // Map (et non WeakMap) : après une perte de l'appareil GPU, il faut pouvoir parcourir les composants montés.
 const mounted = shared.mounted;
 
-/** Anime tous les composants présents sous `root` ; renvoie le nombre de composants montés. */
+/**
+ * Les composants encore loin de l'écran : leur HTML suffit, leur code, leurs photos et leur scène attendent qu'on
+ * s'approche à un écran et demi. La valeur : à appeler quand le navigateur a dit une première fois s'il est proche.
+ */
+const lointains = new Map<Element, () => void>();
+const guet =
+  typeof IntersectionObserver === "undefined"
+    ? null
+    : new IntersectionObserver(
+        (vus) => {
+          for (const v of vus) {
+            if (v.isIntersecting) {
+              guet!.unobserve(v.target);
+              void monter(v.target as HTMLElement).then(lointains.get(v.target));
+              lointains.delete(v.target);
+            } else lointains.get(v.target)?.();
+          }
+        },
+        { rootMargin: "150% 100%" },
+      );
+function oublier(el: Element) {
+  guet?.unobserve(el);
+  lointains.get(el)?.();
+  lointains.delete(el);
+}
+
+async function monter(el: HTMLElement) {
+  const load = REGISTRY[el.dataset.presseComponent ?? ""];
+  if (!load || mounted.has(el)) return;
+  try {
+    const { mount } = await load();
+    // Le temps du chargement, il a pu être retiré de la page, ou monté par un autre appel.
+    if (el.isConnected && !mounted.has(el)) mounted.set(el, mount(el));
+  } catch (e) {
+    console.warn(`[presse] composant ${el.dataset.presseComponent}`, e);
+  }
+}
+
+/**
+ * Anime les composants sous `root` : ceux qui sont proches de l'écran tout de suite, les autres quand on s'en approche.
+ * Tous d'un coup si une photo arrive d'une autre page, ou si l'adresse porte un état (`?photo=…`) : l'un d'eux l'attend.
+ * Renvoie le nombre de composants montés aussitôt.
+ */
 export async function mountComponents(root: ParentNode = document) {
-  const els = [...root.querySelectorAll<HTMLElement>("[data-presse-component]")].filter((el) => !mounted.has(el));
-  let n = 0;
+  const els = [...root.querySelectorAll<HTMLElement>("[data-presse-component]")].filter((el) => !mounted.has(el) && !lointains.has(el));
+  const tous = !guet || volAttendu() || location.search.length > 1;
   await Promise.all(
-    els.map(async (el) => {
-      const load = REGISTRY[el.dataset.presseComponent ?? ""];
-      if (!load) return;
-      try {
-        const { mount } = await load();
-        mounted.set(el, mount(el));
-        n++;
-      } catch (e) {
-        console.warn(`[presse] composant ${el.dataset.presseComponent}`, e);
-      }
+    els.map((el) => {
+      if (tous) return monter(el);
+      return new Promise<void>((ok) => {
+        lointains.set(el, ok);
+        guet.observe(el);
+      });
     }),
   );
   flightSettled();
-  return n;
+  return els.filter((el) => mounted.has(el)).length;
 }
 
 /**
@@ -144,6 +182,7 @@ export function unmountComponents(root: ParentNode = document) {
   // La racine elle-même peut être un composant (le Créateur remplace un composant seul).
   if (root instanceof HTMLElement && root.dataset.presseComponent) els.push(root);
   for (const el of els) {
+    oublier(el);
     mounted.get(el)?.();
     mounted.delete(el);
   }

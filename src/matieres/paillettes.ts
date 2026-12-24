@@ -144,7 +144,7 @@ export async function mountPaillettes(root: HTMLElement, opts: Opts = {}) {
   const setImage = async (kind: "mot" | "photo") => {
     let src: ImageBitmap | OffscreenCanvas;
     if (kind === "photo") {
-      const res = await fetch(opts.image ?? "./plates/flower.jpg");
+      const res = await fetch(opts.image ?? "./img/flower-1408.webp");
       src = await createImageBitmap(await res.blob());
     } else {
       const c = new OffscreenCanvas(1600, 900);

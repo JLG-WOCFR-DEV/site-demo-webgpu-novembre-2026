@@ -27,6 +27,7 @@ import { setMotionLevel, type MotionLevel } from "../motion-scale.ts";
 import { settings, TRANSITIONS } from "../state.ts";
 import { CUI_EFFECTS } from "../gpu/cui.ts";
 import { BLOCKS, docTitle, htmlAttrs, normalize, renderBlock, rootCss, type Site } from "./model.ts";
+import { allegerImages, type ManifesteImages } from "./images-site.ts";
 import type { FromPreview, ToPreview } from "./protocol.ts";
 
 const root = document.documentElement;
@@ -230,9 +231,14 @@ let selected = "";
 const shown = new Map<string, { html: string; el: HTMLElement }>();
 let started = false;
 
+/** Les variantes préparées des photos, lues avant le premier rendu : l'aperçu montre celles que publiera l'export. */
+let variantes: ManifesteImages = {};
+
 function nodeOf(html: string) {
-  const frag = expand(html);
-  return remember(frag.firstElementChild as HTMLElement);
+  const t = document.createElement("template");
+  t.content.append(expand(html));
+  t.innerHTML = allegerImages(t.innerHTML, variantes);
+  return remember(t.content.firstElementChild as HTMLElement);
 }
 
 function applyPage(s: Site, first: boolean) {
@@ -526,6 +532,10 @@ addEventListener("message", (e: MessageEvent) => {
   }
 });
 addEventListener("presse:gpu-failed", () => send({ type: "gpu", ok: false }));
+
+variantes = await fetch("./img/manifest.json")
+  .then((r) => (r.ok ? (r.json() as Promise<ManifesteImages>) : {}))
+  .catch(() => ({}));
 
 // Seul dans un onglet (« Voir le site ») : le site enregistré par l'éditeur, comme publié.
 if (parent === window || new URLSearchParams(location.search).has("seul")) {

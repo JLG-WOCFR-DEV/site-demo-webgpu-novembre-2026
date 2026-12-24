@@ -2,6 +2,7 @@ import "./style.css";
 import { mountDebugPanel } from "../debug-panel.ts";
 import { mountPagesNav } from "../pages-nav.ts";
 import { mountComponents } from "../presse/components.ts";
+import { changerSource } from "../presse/source-image.ts";
 import { EASE, SPRINGS, springStep } from "../presse/tokens.ts";
 import { mountNoise } from "./noise.ts";
 import { recoverable } from "../components/device.ts";
@@ -415,7 +416,7 @@ wakeLoop();
     };
     const open = (row: HTMLButtonElement) => {
       from = row;
-      cImg.src = row.dataset.img!;
+      changerSource(cImg, row.dataset.img!);
       cTitle.textContent = row.querySelector(".df-row-name")!.textContent;
       cMeta.textContent = `${row.querySelector(".df-row-cat")!.textContent} · ${row.querySelector(".df-row-year")!.textContent}`;
       cDesc.textContent = row.dataset.desc ?? "";

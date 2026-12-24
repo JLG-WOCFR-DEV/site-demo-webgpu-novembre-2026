@@ -212,7 +212,8 @@ const SONDE = (regles) => {
       if (moteurCanvas(this.canvas)) {
         f.role = "moteur";
         f.attache = true;
-      } else if (this.canvas instanceof HTMLElement && this.canvas.closest("[data-presse-component]")) {
+      } else {
+        // Un composant, ou un module qui dessine lui-même (métal, voix) : l'appareil partagé doit lui rester.
         f.composants = true;
       }
     }
