@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Presse — vérificateur GPU : compile, dans le vrai Dawn, tous les shaders WGSL que les pages du build créent au
-// chargement (donc après le minifieur WGSL). Usage : npm run build && npm run gpu:verifier
+// chargement (donc après le minifieur WGSL), puis dans Naga, le compilateur de Firefox (si cargo est là). Usage : npm run build && npm run gpu:verifier
 //   --racine <dossier>   le build (dist)             --pages a.html,b.html   restreindre
 //   --json               rapport JSON                --exiger                échouer (code 5) s'il n'y a pas d'adaptateur
 //   --attente <ms>       délai par page (1800)
@@ -21,6 +21,14 @@ const args = process.argv.slice(2);
 const opt = (nom, defaut) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : defaut);
 const json = args.includes("--json");
 const racine = path.resolve(opt("--racine", "dist"));
+
+/** `ok` vaut null sans cargo : rien n'a été vérifié. */
+function passerNaga(modules) {
+  const lot = { modules: modules.map((m) => ({ nom: `${m.id} (${m.pages.slice(0, 3).join(", ")})`, source: m.code })) };
+  const r = spawnSync("cargo", ["run", "--quiet", "-p", "presse-cli", "--", "verifier-wgsl", "-"], { input: JSON.stringify(lot), encoding: "utf8", cwd: path.dirname(import.meta.dirname) });
+  if (r.error) return { ok: null, texte: "Naga sauté : cargo absent." };
+  return { ok: r.status === 0, texte: `${r.stdout}${r.stderr}`.trim() };
+}
 
 try {
   if (!fs.existsSync(path.join(racine, "index.html"))) {
@@ -51,9 +59,10 @@ try {
   const messages = await compiler(dawn.device, modules);
   dawn.fermer();
   const resultat = resumer(modules, crees, messages);
-  if (json) console.log(JSON.stringify({ adaptateur: dawn.adaptateur, pages: pages.length, ...resultat }, null, 1));
-  else console.log(formaterRapport(resultat, dawn.adaptateur));
-  process.exit(resultat.erreurs.length ? 1 : 0);
+  const naga = passerNaga(modules);
+  if (json) console.log(JSON.stringify({ adaptateur: dawn.adaptateur, pages: pages.length, ...resultat, naga }, null, 1));
+  else console.log(`${formaterRapport(resultat, dawn.adaptateur)}\n${naga.texte}`);
+  process.exit(resultat.erreurs.length || naga.ok === false ? 1 : 0);
 } catch (e) {
   console.error(`Erreur interne : ${e?.stack ?? e}`);
   process.exit(4);

@@ -41,7 +41,7 @@ test("le manifeste déclare ce que chaque page charge, image de partage en tête
   doc.catalogue = [{ ...doc.catalogue![0]!, photoUrl: "https://cdn.exemple.test/alba.webp" }, doc.catalogue![1]!];
   const { manifeste } = rendreSite(doc, { ...SITE, collections });
   const [accueil, , alba, nacre] = manifeste.pages;
-  assert.ok(accueil!.ressources.includes("vitrine/campagne.webm"));
+  for (const film of ["vitrine/campagne.mp4", "vitrine/campagne.webm"]) assert.ok(accueil!.ressources.includes(film), film);
   assert.equal(alba!.ressources[0], "https://cdn.exemple.test/alba.webp");
   assert.equal(nacre!.ressources[0], "boutique/rouille.jpg");
   assert.ok(nacre!.ressources.includes("boutique/rouille-d-600.webp"));

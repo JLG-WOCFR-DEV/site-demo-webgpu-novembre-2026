@@ -509,7 +509,18 @@ export async function demarrerServeurStatique(
       return;
     }
     const ext = path.extname(abs).toLowerCase();
-    res.writeHead(200, { "Content-Type": TYPES_MIME[ext] ?? "application/octet-stream" });
+    const type = TYPES_MIME[ext] ?? "application/octet-stream";
+    const taille = fs.statSync(abs).size;
+    // Safari ne lit une vidéo que par morceaux (`Range`).
+    const plage = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    const debut = Number(plage?.[1] ?? 0);
+    const fin = Math.min(plage?.[2] ? Number(plage[2]) : taille - 1, taille - 1);
+    if (plage && debut <= fin) {
+      res.writeHead(206, { "Content-Type": type, "Content-Length": fin - debut + 1, "Content-Range": `bytes ${debut}-${fin}/${taille}`, "Accept-Ranges": "bytes" });
+      fs.createReadStream(abs, { start: debut, end: fin }).pipe(res);
+      return;
+    }
+    res.writeHead(200, { "Content-Type": type, "Content-Length": taille, "Accept-Ranges": "bytes" });
     fs.createReadStream(abs).pipe(res);
   });
 

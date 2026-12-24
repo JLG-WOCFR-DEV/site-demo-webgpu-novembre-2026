@@ -280,6 +280,10 @@ export function mount(root: HTMLElement) {
   /* ───── Glisser pour réordonner ───── */
 
   for (const c of cards) {
+    // Sans cela, Firefox emporte l'image de la carte à la place de la carte.
+    c.el.addEventListener("dragstart", (e) => {
+      if (!(e.target as Element).closest("a")) e.preventDefault();
+    });
     c.el.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || !c.shown) return;
       // Un lien dans la carte (la légende) reste un lien : on ne la saisit pas.

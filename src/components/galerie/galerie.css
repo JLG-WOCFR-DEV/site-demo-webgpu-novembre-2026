@@ -92,6 +92,9 @@
     display: none;
   }
 }
+.x-galerie.no-gl {
+  cursor: auto;
+}
 .x-galerie.is-gl .gx-list {
   position: absolute;
   inset: auto auto 0 0;

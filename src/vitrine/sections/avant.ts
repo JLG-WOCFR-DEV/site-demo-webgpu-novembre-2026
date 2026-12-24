@@ -92,6 +92,17 @@ function texteHero(t: { etiquette?: unknown; titre?: unknown; texte?: unknown; b
   return `<div class="v-hero-texte">${t.etiquette ? `<p class="v-etiquette">${e(t.etiquette)}</p>` : ""}<h${niveau} class="v-hero-titre" id="${idT}">${e(t.titre)}</h${niveau}>${t.texte ? `<p class="v-hero-sous">${e(t.texte)}</p>` : ""}${t.b1 || t.b2 ? `<div class="v-boutons">${bouton(String(t.b1 ?? ""), t.l1 ?? "#")}${bouton(String(t.b2 ?? ""), t.l2 ?? "#", true)}</div>` : ""}</div>`;
 }
 
+/** Le film fourni existe en deux formats : le MP4 d'abord, que Safari lit sans peine. Sinon, le type suit l'extension. */
+function sourcesVideo(src: string, base: string): string {
+  const adresses = src === "vitrine/campagne.webm" ? ["vitrine/campagne.mp4", src] : [src];
+  return adresses
+    .map((a) => {
+      const type = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm" }[/\.(\w+)(?:[?#]|$)/.exec(a)?.[1]?.toLowerCase() ?? ""];
+      return `<source src="${e(/^(https?:)?\/\//.test(a) ? a : base + a)}"${type ? ` type="${type}"` : ""}>`;
+    })
+    .join("");
+}
+
 function rendreHero(s: Section, ctx: Contexte): string {
   const g = s.reglages;
   const niveau = niveauHero(s, ctx);
@@ -112,7 +123,7 @@ function rendreHero(s: Section, ctx: Contexte): string {
       const src = String(g.video ?? "").trim();
       const auto = !ctx.edition;
       const media = src
-        ? `<video class="v-hero-video" ${auto ? "autoplay " : ""}muted loop playsinline preload="metadata" poster="${e(ctx.base + "vitrine/campagne-affiche.jpg")}" aria-hidden="true" tabindex="-1" data-v-video><source src="${e(/^(https?:)?\/\//.test(src) ? src : ctx.base + src)}" type="video/webm"></video>`
+        ? `<video class="v-hero-video" ${auto ? "autoplay " : ""}muted loop playsinline preload="metadata" poster="${e(ctx.base + "vitrine/campagne-affiche.jpg")}" aria-hidden="true" tabindex="-1" data-v-video>${sourcesVideo(src, ctx.base)}</video>`
         : imgHero(g.image).replace('class="v-hero-img"', 'class="v-hero-img v-hero-img--anime"');
       const ctrl = `<div class="v-video-ctrl"><button type="button" class="v-rond" data-v-lecture aria-pressed="${auto}" aria-label="Lecture de la vidéo">${icone("pause", 18, "v-ic v-ic-pause")}${icone("lecture", 18, "v-ic v-ic-lecture")}</button>${src && g.son ? `<button type="button" class="v-rond" data-v-son aria-pressed="false" aria-label="Son">${icone("muet", 18, "v-ic v-ic-muet")}${icone("son", 18, "v-ic v-ic-son")}</button>` : ""}</div>`;
       corps = `<div class="v-hero-media">${media}</div>${voile}${texteHero(t, niveau, idT)}${ctrl}`;

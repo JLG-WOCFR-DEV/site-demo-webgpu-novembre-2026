@@ -323,15 +323,15 @@ var D = {
 			js: 6.5,
 			differe: 0,
 			fichiers: [
-				"assets/cimaise-BKEyolSV.js",
-				"assets/cimaise-BsPGq2CD.js",
+				"assets/cimaise-2czbo6fD.js",
+				"assets/cimaise-BvEWV8r-.js",
 				"assets/gesture-DarPHbJj.js"
 			]
 		},
 		logo: {
 			js: 12.5,
 			differe: 68.3,
-			fichiers: ["assets/logo-BQ6Nm_H_.js", "assets/logo-ycKoFZK8.js"]
+			fichiers: ["assets/logo-D4TnZU2I.js", "assets/logo-_9DKjaZz.js"]
 		},
 		cinetique: {
 			js: 17.3,
@@ -811,7 +811,7 @@ var j = [
 			"data-cimaise-molette",
 			"data-cimaise-grand"
 		],
-		charger: () => import("./cimaise-B3U_BpRR.js"),
+		charger: () => import("./cimaise-CIrdX44T.js"),
 		armer: (e, t) => e.initCimaise(t),
 		rendu: "DOM",
 		gpu: "aucun",
@@ -828,7 +828,7 @@ var j = [
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-DJ6z-YGZ.js"),
+		charger: () => import("./logo-eKo8L6vX.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -836,7 +836,7 @@ var j = [
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-CRZDCMvk.js")
+		parametres: () => import("./logo-6uNUY-3V.js")
 	}),
 	A({
 		id: "cinetique",

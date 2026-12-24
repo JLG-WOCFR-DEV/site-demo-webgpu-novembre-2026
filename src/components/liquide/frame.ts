@@ -174,7 +174,8 @@ export function mountFrame(root: HTMLElement, relayout: (mutate: () => void) => 
       b.disabled = bw != null && bw >= m;
     }
   };
-  const ro = new ResizeObserver(read);
+  // À l'image suivante : le texte du relevé peut changer la taille observée (« ResizeObserver loop » dans Safari).
+  const ro = new ResizeObserver(() => requestAnimationFrame(read));
   ro.observe(stage);
   ro.observe(frame);
   // Un filtre ou un mélange change la première rangée sans changer la taille.

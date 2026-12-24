@@ -241,6 +241,7 @@ function y(i) {
 	for (let e of ["pointerup", "pointercancel"]) k.addEventListener(e, (e) => {
 		e.pointerId === q?.id && Y(e);
 	}, { signal: u });
+	for (let e of ["selectstart", "dragstart"]) k.addEventListener(e, (e) => e.preventDefault(), { signal: u });
 	let X = 0, Z = 0;
 	i.addEventListener("wheel", (e) => {
 		if (e.ctrlKey || !F() || q) return;

@@ -715,7 +715,8 @@ avec `$env:Path += ';C:\Program Files\Git\usr\bin'`. Consigner les tests ignoré
 | WGSL | `node --experimental-strip-types tools/verifier-wgsl-rust.mjs` et `npm run gpu:verifier`. Vérifier que le nouveau module fait partie de chaque inventaire concerné |
 | Mouvement | Comparer les constats de `npm run valider` par fichier et règle. `npm run mouvement:audit` régénère un document |
 | Vitrine, Folio | `node tools/visual/vitrine-panier.mjs` et `node tools/visual/folio-interactions.mjs` avec Chrome installé si nécessaire |
-| Page | `npm run essai:pages` après le build : 49 pages à 1280 et 360 px |
+| Page | `npm run essai:pages` après le build : toutes les pages à 1280 et 360 px |
+| Safari, Firefox | `npm run essai:navigateurs` après le build : toutes les pages et huit gestes dans WebKit et Firefox, sans fenêtre, donc sans WebGPU (le repli) ; `npm run gpu:verifier` compile aussi les shaders avec Naga, le compilateur de Firefox |
 | Moteur | `npm run essai:repli`, `node tools/essai-composition.mjs` puis mesures ci-dessous |
 | Budget | `npm run budgets` et `npm run -s presse -- doctor vitrine-maison.html --navigateur` sur la démo du dépôt |
 

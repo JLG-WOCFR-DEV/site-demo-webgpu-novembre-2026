@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+/**
+ * Presse — toutes les pages de dist/ dans le moteur de Safari (WebKit, taille d'un téléphone) et dans Firefox, sans fenêtre.
+ *
+ *   npx playwright install webkit firefox      (une fois)
+ *   npm run build && npm run essai:navigateurs [-- webkit,firefox] [--dossier dist]
+ *
+ * Refuse : un chargement qui ne finit pas, une erreur de script, une ressource absente, un débordement, un contenu caché ;
+ * et, au toucher : le menu, le panier, un film qui ne joue pas, une photo ou une carte que le navigateur emporte à la place
+ * de la page, des vignettes de logo absentes.
+ * Ces deux moteurs n'ont pas WebGPU sans fenêtre : on voit ici le repli. Les shaders se vérifient avec gpu:verifier (Naga,
+ * le compilateur de Firefox) et les effets sur un appareil réel (docs/ESSAI-APPAREILS.md).
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import * as playwright from "playwright";
+import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
+
+const d = process.argv.indexOf("--dossier");
+const dossier = d < 0 ? "dist" : process.argv[d + 1];
+const moteurs = (process.argv.slice(2, d < 0 ? undefined : d)[0] ?? "webkit,firefox").split(",");
+const pages = fs.readdirSync(dossier).filter((f) => f.endsWith(".html"));
+if (!pages.length) throw new Error("Aucune page dans dist/ : npm run build d'abord.");
+/** Des cadres d'aperçu, remplis par leur éditeur : presque pas de texte seuls. */
+const CADRES = /apercu|createur-site/;
+const ECRANS = { webkit: { viewport: { width: 390, height: 844 }, hasTouch: true }, firefox: { viewport: { width: 1280, height: 800 } } };
+const BUREAU = { viewport: { width: 1280, height: 800 } };
+const srv = await demarrerServeurStatique(dossier, "/");
+const constats = [];
+
+const releve = () => {
+  const corps = document.querySelector("main") ?? document.body;
+  return {
+    texte: document.body.innerText.trim().length,
+    cache: !corps.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+    deborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    cassees: [...document.images].filter((i) => i.complete && !i.naturalWidth && i.currentSrc).map((i) => i.currentSrc.split("/").pop()),
+  };
+};
+
+/** Tire d'un point vers un autre, sans sortir de la fenêtre. */
+async function tirer(p, x, y, dx) {
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + dx, y, { steps: 4 });
+  await p.waitForTimeout(120);
+  await p.mouse.up();
+}
+const centre = async (p, sel) => {
+  const b = await p.locator(sel).first().boundingBox();
+  return [b.x + b.width / 2, b.y + b.height / 2, b.width];
+};
+/** Le film joue : assez d'images, et l'heure avance. */
+const joue = (p, sel) => p.waitForFunction((s) => { const v = document.querySelector(s); return v.readyState >= 3 && v.currentTime > 0.2; }, sel, { timeout: 8000 });
+
+const gestes = {
+  async "goo.html : le menu Pages s'ouvre"(p) {
+    await p.locator(".pages-pill").click();
+    await p.locator("#pages-pop a:visible").first().waitFor();
+  },
+  async "boutique.html : le panier s'ouvre"(p) {
+    await p.locator(".intro-passer").click({ timeout: 3000 }).catch(() => {});
+    await p.locator('[data-ouvrir="panier"]').click();
+    await p.locator("dialog[open], [role=dialog]").first().waitFor();
+  },
+  async "espace.html : la liste reste lisible sans WebGPU"(p) {
+    await p.locator("main img").first().waitFor();
+  },
+  async "experiences.html : le film joue"(p) {
+    await p.locator("#ex-essai-verre").click();
+    await joue(p, "#ex-video");
+  },
+  async "verre-optique.html : le film joue"(p) {
+    await p.locator("#video").evaluate((v) => void v.play());
+    await joue(p, "#video");
+  },
+  async "cimaise.html : tirer trois fois change trois fois de photo"(p) {
+    await p.waitForSelector("#figures.cimaise-prete .cimaise-la");
+    const [x, y, l] = await centre(p, "#figures .cimaise-scene");
+    for (const photo of [11, 10, 9]) {
+      await tirer(p, x, y, -l * 0.55);
+      await p.waitForFunction((v) => { const e = window.__cimaises.get("figures").etat(); return e.pose && e.photo === v; }, photo, { timeout: 12000 }); // Firefox sans fenêtre dessine au processeur
+    }
+  },
+  async "liquide.html : la main emporte la carte, pas l'image"(p) {
+    await p.evaluate(() => addEventListener("dragstart", (e) => { window.__emporte = !e.defaultPrevented; }));
+    const [x, y] = await centre(p, ".lq-card .lq-img");
+    await tirer(p, x, y, 120);
+    assert.notEqual(await p.evaluate(() => window.__emporte), true, "le navigateur emporte l'image");
+  },
+  async "logos.html : une vignette par matière"(p) {
+    await p.waitForFunction(() => {
+      const v = [...document.querySelectorAll("button[data-cle] img")];
+      return v.length >= 10 && v.every((i) => !i.hidden && i.naturalWidth);
+    }, null, { timeout: 15000 });
+  },
+};
+
+async function essayer(nom) {
+  const nav = await playwright[nom].launch({ headless: true });
+  async function ouvrir(fichier, ecran, faire) {
+    const ctx = await nav.newContext(ecran);
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
+    const dire = (m) => constats.push(`${nom} ${fichier} : ${m}`);
+    p.on("pageerror", (e) => dire(`erreur ${e.message.slice(0, 160)}`));
+    p.on("response", (r) => r.status() >= 400 && dire(`${r.status()} ${r.url().replace(srv.url, "")}`));
+    p.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && dire(`console ${m.text().slice(0, 160)}`));
+    try {
+      await p.goto(srv.url + fichier.split(" ")[0], { waitUntil: "load", timeout: 15000 });
+      await faire(p, dire);
+    } catch (e) {
+      dire(e.message.split("\n")[0]);
+    } finally {
+      await ctx.close();
+    }
+  }
+  const file = [
+    ...pages.map((f) => () => ouvrir(f, ECRANS[nom], async (p, dire) => {
+      await p.waitForTimeout(1200);
+      const r = await p.evaluate(releve);
+      if (r.texte < 60 && !CADRES.test(f)) dire(`${r.texte} caractères de texte`);
+      if (r.cache) dire("contenu caché");
+      if (r.deborde > 1) dire(`déborde de ${r.deborde} px`);
+      if (r.cassees.length) dire(`images illisibles : ${r.cassees.slice(0, 3).join(", ")}`);
+    })),
+    ...Object.entries(gestes).map(([titre, faire]) => () => ouvrir(titre, BUREAU, faire)),
+  ];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (file.length) await file.shift()(); }));
+  await nav.close();
+}
+
+try {
+  await Promise.all(moteurs.map(essayer));
+} finally {
+  await srv.fermer();
+}
+if (constats.length) {
+  console.error(constats.sort().join("\n"));
+  process.exit(1);
+}
+console.log(`OK navigateurs (${moteurs.join(", ")}) : ${pages.length} pages et ${Object.keys(gestes).length} gestes dans chacun.`);

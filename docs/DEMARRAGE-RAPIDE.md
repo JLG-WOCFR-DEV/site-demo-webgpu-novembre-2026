@@ -47,6 +47,9 @@ npm run essai:multipage
 # Toutes les pages de dist/ : erreurs, débordement à 360 px, texte caché sous les boutons flottants
 npm run essai:pages
 
+# Les mêmes pages dans les moteurs de Safari et de Firefox (une fois : npx playwright install webkit firefox)
+npm run essai:navigateurs
+
 # Navigation de la boutique au hasard (suites rejouables par leur graine), gestes, sélection des six sites
 npm run essai:navigation
 npm run essai:gestes

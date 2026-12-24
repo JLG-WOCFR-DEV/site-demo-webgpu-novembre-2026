@@ -247,9 +247,12 @@ export function masqueDe(c: ConfigLogo, s: SourcePreparee): Promise<Masque | nul
         const cv = toile(s.canvas.width + 2 * pad, s.canvas.height + 2 * pad);
         const x = ctx2d(cv);
         // La silhouette floutée, renforcée (trois couches), puis nette par-dessus : opaque dans le logo, fondue autour.
-        x.filter = `blur(${(R / 2).toFixed(1)}px)`;
-        for (let i = 0; i < 3; i++) x.drawImage(s.canvas, pad, pad);
-        x.filter = "none";
+        // Le flou vient d'une ombre, dessinée hors du cadre et décalée dedans : Safari ignore `filter` sur un canvas.
+        x.shadowColor = "#000";
+        x.shadowBlur = R;
+        x.shadowOffsetX = cv.width;
+        for (let i = 0; i < 3; i++) x.drawImage(s.canvas, pad - cv.width, pad);
+        x.shadowColor = "transparent";
         x.drawImage(s.canvas, pad, pad);
         const b = await new Promise<Blob>((ok, ko) => cv.toBlob((v) => (v ? ok(v) : ko(new Error("Logo : PNG impossible"))), "image/png"));
         return { canvas: cv, url: URL.createObjectURL(b), pad };
@@ -365,7 +368,8 @@ async function creerHorsEcran(config: ConfigLogo, source: SourcePreparee, l: num
   const img = await imageMatiere(config, source);
   const dpr = Math.max(1, devicePixelRatio || 1);
   const r = Math.max(dpr, k);
-  const m = await monter(div, config, img, 0, { minPixelRatio: k, maxPixelCount: Math.ceil(l * r + 2) * Math.ceil(h * r + 2), conserver: true });
+  // Le plafond est la taille voulue : dans Safari, Paper grossit le canvas selon le zoom qu'il devine (une barre latérale suffit).
+  const m = await monter(div, config, img, 0, { minPixelRatio: k, maxPixelCount: Math.ceil(l * r) * Math.ceil(h * r), conserver: true });
   // Le ResizeObserver de Paper donne sa taille au canvas : on l'attend.
   // (Largeur ET hauteur : le canvas naît en 300 × 150, une largeur de 300 px ne prouve rien.)
   const pret = () => Math.abs(m.canvasElement.width - Math.round(l * r)) <= 2 && Math.abs(m.canvasElement.height - Math.round(h * r)) <= 2;

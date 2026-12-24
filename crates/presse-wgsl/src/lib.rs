@@ -50,6 +50,18 @@ impl std::fmt::Display for ErreurWgsl {
 
 impl std::error::Error for ErreurWgsl {}
 
+/// Ce qu'un navigateur peut offrir : le socle WebGPU et ses options normalisées. Les capacités natives de `naga`
+/// (`f64`, `i64`, tableaux de liaisons, tracé de rayons…) sont refusées, comme dans Firefox.
+const CAPACITES_WEB: Capabilities = Capabilities::MULTISAMPLED_SHADING
+    .union(Capabilities::CUBE_ARRAY_TEXTURES)
+    .union(Capabilities::SHADER_FLOAT16)
+    .union(Capabilities::SHADER_FLOAT16_IN_FLOAT32)
+    .union(Capabilities::DUAL_SOURCE_BLENDING)
+    .union(Capabilities::CLIP_DISTANCES)
+    .union(Capabilities::PRIMITIVE_INDEX)
+    .union(Capabilities::SUBGROUP)
+    .union(Capabilities::TEXTURE_EXTERNAL);
+
 /// Analyse, valide et réfléchit une source WGSL.
 pub fn valider_et_reflechir(source: &str) -> Result<RapportModule, ErreurWgsl> {
     let module = wgsl::parse_str(source).map_err(|err| ErreurWgsl {
@@ -57,7 +69,7 @@ pub fn valider_et_reflechir(source: &str) -> Result<RapportModule, ErreurWgsl> {
         detail: err.emit_to_string(source),
     })?;
 
-    let mut validateur = Validator::new(ValidationFlags::all(), Capabilities::all());
+    let mut validateur = Validator::new(ValidationFlags::all(), CAPACITES_WEB);
     validateur.validate(&module).map_err(|err| ErreurWgsl {
         etape: "validation",
         detail: err.emit_to_string(source),
@@ -164,6 +176,15 @@ fn fs() -> @location(0) vec4f {
     fn rejette_un_wgsl_invalide() {
         let err = valider_et_reflechir("@vertex fn vs() -> vec4f { return vec4f(1.0); }")
             .expect_err("sortie sans @builtin(position) doit échouer");
+        assert_eq!(err.etape, "validation");
+    }
+
+    #[test]
+    fn rejette_ce_qu_un_navigateur_n_offre_pas() {
+        let err = valider_et_reflechir(
+            "var<private> x: f64; @compute @workgroup_size(1) fn cs() { x = 1.0lf; }",
+        )
+        .expect_err("f64 n'existe pas en WebGPU");
         assert_eq!(err.etape, "validation");
     }
 }

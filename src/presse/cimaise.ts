@@ -416,6 +416,9 @@ export function armerCimaise(racine: HTMLElement): ControleCimaise | null {
     }, { signal });
   }
 
+  // Safari sélectionne le texte voisin malgré `user-select`, puis emporte cette sélection : le doigt ne se relève jamais.
+  for (const type of ["selectstart", "dragstart"]) scene.addEventListener(type, (e) => e.preventDefault(), { signal });
+
   let cumul = 0, attente = 0;
   racine.addEventListener("wheel", (e) => {
     if (e.ctrlKey || !capture() || prise) return;
