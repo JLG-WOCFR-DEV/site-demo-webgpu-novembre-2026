@@ -3,14 +3,20 @@
  * Presse — les affiches des scènes 3D : l'image fixe qui tient la place d'une scène pendant qu'elle se prépare, et la
  * remplace sans WebGPU. Chacune est lue dans la toile de la vraie page, à l'image même que le GPU dessine en premier.
  *
+ * Les sites du Créateur n'en ont pas besoin : leur export prend les leurs (src/createur/affiches-site.ts). Orbital, site
+ * de référence écrit sans navigateur, garde la sienne ici.
+ *
  *   npm run build && npm run affiches                 écrit public/affiches/*.webp
  *   npm run build && npm run affiches -- --verifier   compare sans écrire ; code retour 1 si une scène a changé
  *
  * À relancer quand une de ces scènes change. Il faut un GPU et le Chrome installé.
  */
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { chromium } from "playwright";
-import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
+import { siteReferenceParId } from "../src/createur/sites-reference.ts";
+import { construireSiteCreateur, demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
 const SORTIE = "public/affiches";
 /** Écart moyen toléré (0 à 255) entre une affiche et sa scène, vues en 64 × 36. */
@@ -21,7 +27,7 @@ const REGARDS = ["monet", "lavis", "popup", "cyano", "temps", "nuit", "maquette"
 /**
  * `ecran` : largeur, hauteur, densité. `toile` : le sélecteur de la toile. `clic` : ce qu'on choisit d'abord, en
  * mouvement réduit (la scène posée, sans entrée en scène). `rogne` : la part utile, centrée ; `carre` la réduit à un
- * carré de la hauteur (objets), `contenu` à ce qui n'est pas transparent (galerie).
+ * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `site` : la page est celle d'un site de référence, écrit pour l'occasion.
  */
 const AFFICHES = [
   { nom: "theatre-rideau", page: "kerguehennec.html", toile: "#k-gl", ecran: [1920, 1080, 1], qualite: 0.6 },
@@ -30,6 +36,7 @@ const AFFICHES = [
   { nom: "atelier-ascii", page: "atelier.html", toile: ".ob-gl", ecran: [1280, 800, 1.5], rogne: "carre", qualite: 0.8 },
   { nom: "vase-encre", page: "presse.html", toile: ".ob-gl", ecran: [1280, 800, 1.5], rogne: "carre", qualite: 0.8 },
   { nom: "galerie-tonneau", page: "galerie.html", toile: ".gx-gl", ecran: [1280, 800, 1.5], rogne: "contenu", qualite: 0.75 },
+  { nom: "orbital-vase", site: "orbital", page: "index.html", toile: ".ob-gl", ecran: [1280, 1000, 1.5], qualite: 0.8 },
 ];
 
 /** Dans la page : lit la toile voulue dans l'image même où elle vient d'être dessinée. */
@@ -71,6 +78,14 @@ async function preparer({ png, rogne, qualite, ancienne }) {
   }
   const c = toile(l, h);
   c.drawImage(im, (l - im.width) / 2, (h - im.height) / 2);
+  if (rogne === "carre") {
+    // Le papier de la scène a du grain : une coupe nette se verrait sur le fond uni de la figure.
+    const fondu = c.createLinearGradient(0, 0, l, 0);
+    for (const [ou, alpha] of [[0, 0], [0.08, 1], [0.92, 1], [1, 0]]) fondu.addColorStop(ou, `rgb(0 0 0 / ${alpha})`);
+    c.globalCompositeOperation = "destination-in";
+    c.fillStyle = fondu;
+    c.fillRect(0, 0, l, h);
+  }
   const vignette = (source) => {
     const v = toile(64, 36);
     v.fillStyle = "#808080";
@@ -91,6 +106,14 @@ async function preparer({ png, rogne, qualite, ancienne }) {
 }
 
 const srv = await demarrerServeurStatique("dist", "/");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "presse-affiches-"));
+const sites = new Map();
+for (const id of new Set(AFFICHES.map((a) => a.site).filter(Boolean))) {
+  const site = siteReferenceParId(id).construire();
+  for (const b of site.pages.flatMap((p) => p.blocks)) delete b.props.affiche;
+  await construireSiteCreateur(site, path.join(tmp, id), { origine: "https://affiches.exemple.test", base: "/" });
+  sites.set(id, await demarrerServeurStatique(path.join(tmp, id), "/"));
+}
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] });
 const defauts = [];
 try {
@@ -103,7 +126,7 @@ try {
       const contexte = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, reducedMotion: a.clic ? "reduce" : "no-preference" });
       const page = await contexte.newPage();
       await page.addInitScript(guetter, a.toile);
-      await page.goto(new URL(a.page, srv.url).href);
+      await page.goto(new URL(a.page, (sites.get(a.site) ?? srv).url).href);
       await page.locator(a.toile).first().scrollIntoViewIfNeeded();
       const lire = () => page.waitForFunction(() => window.__affiche, null, { timeout: 20000, polling: 50 }).then((v) => v.jsonValue());
       let png = await lire();
@@ -125,7 +148,8 @@ try {
   await Promise.all([ouvrier(), ouvrier(), ouvrier()]);
 } finally {
   await browser.close();
-  await srv.fermer();
+  await Promise.all([srv, ...sites.values()].map((s) => s.fermer()));
+  fs.rmSync(tmp, { recursive: true, force: true });
 }
 if (defauts.length) {
   console.error(`Affiches à refaire (npm run affiches) :\n  ${defauts.join("\n  ")}`);

@@ -231,7 +231,7 @@ export const SITES_REFERENCE: readonly ModeleSiteReference[] = [
         surtitre: "Objets · Édition",
         titreHero: "Orbital\nFormes tournées",
         accroche: "Chaque pièce associe une vue 3D optionnelle à ses photographies et cotes exactes.",
-        scene: makeBlock("objet", { model: "vase-glb", kicker: "Vue 3D", title: "Le vase, sous tous ses angles", body: "Le verre courbe ce qui se trouve derrière lui. Glissez pour le tourner ; ses photographies et ses cotes sont sur sa page." }),
+        scene: makeBlock("objet", { model: "vase-glb", affiche: "./affiches/orbital-vase.webp", kicker: "Vue 3D", title: "Le vase, sous tous ses angles", body: "Le verre courbe ce qui se trouve derrière lui. Glissez pour le tourner ; ses photographies et ses cotes sont sur sa page." }),
         chapitres: [
           {
             title: "Vase Soufflé",

@@ -28,23 +28,21 @@
   width: 100%;
   height: 100%;
 }
-/* L'image fixe, à l'échelle exacte de la scène : un carré de la hauteur de la figure ; plus haut que large, la caméra
-   recule (« dist » dans objet.ts) et le carré suit. */
+/* L'image fixe, à l'échelle exacte de la scène : la hauteur de la figure, centrée ; plus haut que large, la caméra
+   recule (« dist » dans objet.ts) et l'image suit. */
 .x-objet:has(.ob-affiche) { container-type: size; }
 .x-objet .ob-affiche {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 100cqh;
+  width: auto;
   height: 100cqh;
   max-width: none;
   transform: translate(-50%, -50%);
-  /* Le papier de la scène a du grain : les bords du carré se fondent dans le fond uni de la figure. */
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   pointer-events: none;
 }
 @container (max-aspect-ratio: 1) {
-  .x-objet .ob-affiche { width: max(94cqw, 51.7cqh); height: max(94cqw, 51.7cqh); }
+  .x-objet .ob-affiche { height: max(94cqw, 51.7cqh); }
 }
 .x-objet .ob-gl[data-peinte] ~ .ob-affiche { display: none; }
 /* Sans WebGPU ni image fixe, une ligne suffit : pas de cadre vide à la place de l'objet. */
@@ -62,7 +60,7 @@
   pointer-events: none;
 }
 /* Posée sur l'objet et son ombre : son propre fond. */
-.x-objet:not(.no-gl) .ob-status:not(:empty) {
+.x-objet:is(:not(.no-gl), :has(.ob-affiche)) .ob-status:not(:empty) {
   padding: 3px 7px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--paper, #efeee8) 88%, transparent);

@@ -140,6 +140,9 @@ try {
     const absentes = await page.evaluate(() => [...document.images].filter((x) => x.complete && !x.naturalWidth && x.currentSrc).map((x) => x.currentSrc));
     if (absentes.length) echecs.push(`archive ZIP : photos absentes ${absentes}`);
     if (![...recus.keys()].some((f) => f.endsWith(".avif"))) echecs.push("archive ZIP : aucune photo en AVIF");
+    // L'objet 3D a son image fixe, prise à l'export.
+    const fixes = await page.evaluate(() => [...document.querySelectorAll(".x-objet")].map((o) => o.querySelector(".ob-affiche")?.naturalWidth ?? 0));
+    if (!fixes.length || fixes.some((l) => l < 200)) echecs.push(`archive ZIP : image fixe d'un objet 3D absente (${fixes})`);
     await page.close();
   }
   /** Les quatre récits dans l'aperçu du Créateur : armés, réécrits sur place, réarmés quand leur source change ; puis dans le ZIP. */

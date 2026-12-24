@@ -707,7 +707,8 @@ def({
     const p = b.props;
     const solo = p.layout === "seul";
     const model = p.model === "texte" ? `texte:${str(p.letters) || "UBS"}` : str(p.model);
-    const tag = `<x-objet style="${esc(p.style)}" model="${esc(model)}"${attr("spin", p.spin)} label="${esc(str(p.title) || "Objet 3D")} : glisser pour le tourner"></x-objet>`;
+    // L'image fixe est celle d'un export (affiches-site.ts, tools/affiches.mjs) : dans l'éditeur, l'objet change sans cesse.
+    const tag = `<x-objet style="${esc(p.style)}" model="${esc(model)}"${attr("spin", p.spin)}${ctx.preview ? "" : attr("affiche", p.affiche)} label="${esc(str(p.title) || "Objet 3D")} : glisser pour le tourner"></x-objet>`;
     return `${open(b, ctx, "ps-split ps-objet", attr("data-layout", solo ? "seul" : "") + attr("data-side", p.side))}
   <div class="ps-in">
     ${solo ? "" : `<div>${kicker(b, ctx)}${h2(b, ctx)}<div class="ps-body">${paras(p.body, ctx, "body")}</div></div>`}
