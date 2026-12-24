@@ -318,7 +318,7 @@
   margin: 0 0 8px;
   font: 500 12px/1.4 var(--f-mono, monospace);
   letter-spacing: 0.12em;
-  color: var(--spot, #c8321c);
+  color: color-mix(in srgb, var(--spot, #c8321c) 85%, black);
 }
 .x-grille .gr-title {
   margin: 0;

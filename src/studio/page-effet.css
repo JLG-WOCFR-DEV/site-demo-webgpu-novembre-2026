@@ -68,7 +68,7 @@
 .st-cadre { position: relative; display: flex; flex-direction: column; flex: 0 1 var(--st-largeur); width: var(--st-largeur); max-width: 100%; min-width: 0; margin: 0; }
 .st-compare .st-cadre { flex-basis: min(var(--st-largeur), calc(50% - 8px)); }
 .st-cadre[hidden] { display: none; }
-.st-cadre figcaption { flex: 0 0 auto; padding: 0 2px 6px; color: var(--st-doux); font: 500 12px/1 var(--st-texte-police); }
+.st-cadre figcaption { flex: 0 0 auto; padding: 0 2px 6px; color: var(--st-texte); font: 500 12px/1 var(--st-texte-police); }
 .st-cadre figcaption[hidden] { display: none; }
 .st-cadre iframe {
   flex: 1 1 auto;
@@ -262,7 +262,7 @@ kbd { display: inline-block; min-width: 22px; padding: 3px 6px; border-radius: 5
 /* Les exemples 16 à 19. */
 .pr-ex { container-type: inline-size; position: relative; min-height: 104px; overflow: clip; border-radius: 6px; }
 .pr-ex-lentille { display: flex; align-items: center; justify-content: center; background: url("/boutique/campagne-1000.jpg") 50% 30% / cover; }
-.pr-ex-lentille span { padding: 10px 14px; background: rgb(32 36 42 / 0.55); color: #fff; font-size: 12px; font-weight: 600; backdrop-filter: blur(var(--ex-epaisseur)) saturate(1.4); box-shadow: inset 0 0 var(--ex-epaisseur) rgb(255 255 255 / 0.55); }
+.pr-ex-lentille span { padding: 10px 14px; background: rgb(32 36 42 / 0.72); color: #fff; font-size: 12px; font-weight: 600; backdrop-filter: blur(var(--ex-epaisseur)) saturate(1.4); box-shadow: inset 0 0 var(--ex-epaisseur) rgb(255 255 255 / 0.55); }
 .pr-ex-lentille span:first-child { border-radius: 99px 0 0 99px; }
 .pr-ex-lentille span:last-child { border-radius: 0 99px 99px 0; }
 .pr-ex-lentille[data-repli] span { background: #141311; backdrop-filter: none; box-shadow: none; }

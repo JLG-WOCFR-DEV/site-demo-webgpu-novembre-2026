@@ -4,13 +4,18 @@
  *
  *   npm run build && npm run essai:contrastes [-- boutique.html,studio.html] [--dossier dist] [--tout]
  *
- * La page défile écran par écran, à 1280 et 390 px. On relève la couleur de chaque ligne de texte (opacité des parents
- * comprise), on photographie la page texte caché, et on compare aux pixels qui étaient derrière : canvas, photo et verre
- * compris. Refuse moins de 4,5:1 (3:1 pour un grand texte : 24 px, ou 18,66 px en gras), seuils AA de WCAG 2.2.
+ * Deux relevés, à 1280 et 390 px : la page défile écran par écran (`--defile` : lui seul) ; puis on descend les panneaux
+ * internes et on ouvre ce qui est fermé, une chose à la fois : onglets, volets, menus, dialogues, palette Ctrl+K
+ * (`--ouverts` : lui seul). Un écran dont les couleurs suivent le thème du système est relu en sombre.
+ *
+ * On relève la couleur de chaque ligne de texte (opacité des parents comprise), on photographie la page texte caché, et on
+ * compare aux pixels qui étaient derrière : canvas, photo et verre compris. Refuse moins de 4,5:1 (3:1 pour un
+ * grand texte : 24 px, ou 18,66 px en gras), seuils AA de WCAG 2.2.
  * Hors du relevé, comme dans WCAG : commandes désactivées, décor (`aria-hidden`), texte recouvert ou caché.
  * `--tout` affiche aussi les textes à moins de 5:1 ; `--vues dossier` y range une vignette de chaque constat, avec le texte puis sans.
  */
 import fs from "node:fs";
+import { Worker } from "node:worker_threads";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
@@ -25,10 +30,32 @@ if (!pages.length) throw new Error("Aucune page dans dist/ : npm run build d'abo
 const EN_ROUTE = ".df-wheel-names li:not(.is-on), .df-roller-words li:not([style*='--ink']), .df-drum-words li";
 /** Au plus tant d'écrans par page : au-delà, on les espace. */
 const ECRANS = 14;
+/** Au plus tant de crans pour descendre un panneau. */
+const CRANS = 4;
+/** Ce qu'un bouton ordinaire n'ouvre pas : une touche, un clic (« > » : l'un après l'autre), une adresse, ou `montrer` ce que la page garde pour un choix précis. Chaque geste part d'une page neuve. */
+const GESTES = {
+  "boutique.html": ["clic .carte-ouvrir > clic #fiche .tailles :is(input, button) > clic #fiche-ajouter", "clic .carte-ouvrir > clic #fiche .tailles :is(input, button) > clic #fiche-ajouter > clic #fiche [data-fermer] > clic [data-ouvrir=panier]", "clic .carte-ouvrir > clic #fiche .tailles :is(input, button) > clic #fiche-ajouter > clic #fiche [data-fermer] > clic [data-ouvrir=panier] > clic #commander", "montrer #vide"],
+  "bris-de-verre.html": ["touche e", "touche ?"],
+  "cimaise.html": ["clic [data-salle=paysages]", "clic [data-salle=lumiere]", "clic [data-salle=modernes]"],
+  "conference.html": ["touche e", "touche ?"],
+  "couloir.html": ["clic #ouvrir-reglages"],
+  "createur.html": ["clic [data-cr-open=templates]", "clic [data-cr-open=export]"],
+  "diapo-demos.html": ["touche e", "touche ?"],
+  "espace.html": ["clic [data-vue=regarder] > attendre 2500 > focus #champ > touche Enter", "clic [data-vue=annees] > attendre 2500"],
+  "galerie.html": ["focus .gx-btn > touche ArrowRight > touche Enter"],
+  "grille.html": ["pointe 0.5 0.55"],
+  "lave.html": ["montrer .lv-empty"],
+  "matieres.html": ["montrer .mt-ranges"],
+  "sampler.html": ["montrer [data-sp-form]", "adresse #matiere-enveloppe", "adresse #plan-calques", "adresse #texte-atlas", "adresse #texte-ressorts", "adresse #calcul-encre"],
+  "studio-effet.html": ["touche b"],
+  "variations.html": ["clic [data-vr-garder] > clic .vr-inst-b", "montrer .vr-champ"],
+  "vitrine.html": ["clic #ve-exporter"],
+};
+const parties = ["defile", "ouverts"].filter((p) => !process.argv.some((a) => a === "--defile" || a === "--ouverts") || process.argv.includes(`--${p}`));
 const srv = await demarrerServeurStatique(dossier, "/");
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] });
 const constats = new Map();
-let mesures = 0;
+let mesures = 0, ouvertures = 0, sombres = 0;
 
 const lum = ([r, g, b]) => {
   const f = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -122,10 +149,30 @@ const CACHER = "*,*::before,*::after,*::placeholder{-webkit-text-fill-color:tran
 const v = process.argv.indexOf("--vues");
 const vues = v < 0 ? null : process.argv[v + 1];
 
-/** Les lignes de l'écran affiché qui n'atteignent pas leur seuil. */
-async function mesurer(page, cdp) {
-  const photo = async () => PNG.sync.read(Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data, "base64"));
-  const cle = (l) => `${l.nom} ${l.texte} ${l.r.map(Math.round)}`;
+/** Le décodage des photos, sur quatre fils : sur un seul, toutes les pages l'attendaient. */
+const fils = Array.from({ length: 4 }, () => new Worker(`const { parentPort } = require("node:worker_threads"); const { PNG } = require("pngjs");
+parentPort.on("message", ({ n, b64 }) => { const p = PNG.sync.read(Buffer.from(b64, "base64")); parentPort.postMessage({ n, width: p.width, height: p.height, data: p.data }); });`, { eval: true }));
+const attentes = new Map();
+let photos = 0;
+for (const f of fils) {
+  f.on("message", ({ n, width, height, data }) => {
+    const png = new PNG({ width, height });
+    png.data = Buffer.from(data.buffer, data.byteOffset, data.length);
+    attentes.get(n)(png);
+    attentes.delete(n);
+  });
+}
+const decoder = (b64) => new Promise((suite) => {
+  const n = photos++;
+  attentes.set(n, suite);
+  fils[n % fils.length].postMessage({ n, b64 });
+});
+
+const cle = (l) => `${l.nom} ${l.texte} ${l.r.map(Math.round)}`;
+
+/** Les lignes de l'écran affiché qui n'atteignent pas leur seuil. `dessous` : celles qui étaient là avant qu'un panneau s'ouvre, à présent dans son ombre. */
+async function mesurer(page, cdp, dessous) {
+  const photo = async () => decoder((await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data);
   const avant = await page.evaluate(relever, EN_ROUTE);
   const image = vues && (await photo());
   const cache = await page.addStyleTag({ content: CACHER });
@@ -134,7 +181,7 @@ async function mesurer(page, cdp) {
   await cache.evaluate((s) => s.remove());
   // Un texte qui a bougé pendant la photo n'était plus devant ce fond.
   const apres = new Set((await page.evaluate(relever, EN_ROUTE)).map(cle));
-  const lignes = avant.filter((l) => apres.has(cle(l)));
+  const lignes = avant.filter((l) => apres.has(cle(l)) && !dessous?.has(cle(l)));
   const faibles = [];
   for (const l of lignes) {
     const [, y0, , y1] = l.r;
@@ -153,14 +200,14 @@ async function mesurer(page, cdp) {
     // (data-gl-text) reste sur la photo : son fond est la couleur la plus présente.
     const pire = points[Math.floor(points.length * (l.repeint ? 0.6 : 0.25))];
     const seuil = l.grand ? 3 : 4.5;
-    if (pire.r < (tout && !l.grand ? 5 : seuil)) faibles.push({ ...l, ...pire, a, seuil });
+    if (pire.r < (tout && !l.grand ? 5 : seuil)) faibles.push({ ...l, ...pire, boite: l.r, a, seuil });
   }
   return { faibles, lues: lignes.length, image, png };
 }
 
 /** La ligne avec son texte, puis sans. */
 function ranger(nom, l, { image, png }) {
-  const [x0, y0, x1, y1] = l.r;
+  const [x0, y0, x1, y1] = l.boite;
   const [w, h] = [Math.min(image.width, Math.max(260, Math.ceil(x1 - x0) + 60)), Math.min(image.height, Math.max(70, Math.ceil(y1 - y0) + 40))];
   const [gx, gy] = [Math.max(0, Math.min(image.width - w, Math.round((x0 + x1 - w) / 2))), Math.max(0, Math.min(image.height - h, Math.round((y0 + y1 - h) / 2)))];
   const vue = new PNG({ width: w, height: 2 * h });
@@ -170,57 +217,238 @@ function ranger(nom, l, { image, png }) {
   fs.writeFileSync(`${vues}/${nom.replace(/[^\w.-]+/g, "_")}.png`, PNG.sync.write(vue));
 }
 
-async function visiter(fichier, largeur) {
-  const ctx = await browser.newContext({ viewport: { width: largeur, height: 800 }, reducedMotion: "reduce" });
+/** L'aspect des éléments visibles : change-t-il avec le thème du système ? */
+const aspect = () => {
+  let s = "";
+  for (const e of document.querySelectorAll("body, body *")) {
+    if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    const c = getComputedStyle(e);
+    s += c.color + c.backgroundColor + c.borderTopColor;
+  }
+  return s;
+};
+
+/** Mesure l'écran affiché, en clair, puis en sombre si l'aspect change. */
+async function regarder(v, etat) {
+  const { page } = v;
+  const clair = await page.evaluate(aspect);
+  await comparer(v, etat);
+  await page.emulateMedia({ colorScheme: "dark" });
+  if ((await page.evaluate(aspect)) !== clair) {
+    sombres++;
+    await comparer(v, `${etat} sombre`);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+async function comparer({ page, cdp, fichier, largeur, dessous }, etat) {
+  let m = await mesurer(page, cdp, dessous);
+  mesures += m.lues;
+  const cleDe = (l) => `${fichier}${etat.endsWith("sombre") ? " (sombre)" : ""} | ${l.nom}`;
+  if (!m.faibles.some((l) => !(constats.get(cleDe(l))?.r <= l.r))) return;
+  // Une photo en route au moment de la mesure ne compte pas : le défaut doit se voir deux fois.
+  const vus = new Set(m.faibles.map((l) => l.nom + l.texte));
+  await page.waitForTimeout(700);
+  m = await mesurer(page, cdp, dessous);
+  for (const l of m.faibles.filter((x) => vus.has(x.nom + x.texte))) {
+    const cle = cleDe(l);
+    const deja = constats.get(cle);
+    if (deja && deja.r <= l.r) {
+      deja.n++;
+      continue;
+    }
+    constats.set(cle, { r: l.r, seuil: l.seuil, texte: l.texte, largeur, etat, fond: l.fond, encre: l.c.slice(0, 3), a: l.a, n: (deja?.n ?? 0) + 1 });
+    if (vues) ranger(cle, l, m);
+  }
+}
+
+/** Les panneaux qui défilent dans leur propre cadre : on les descend, puis on les remonte. */
+async function panneaux(v, etat) {
+  const n = await v.page.evaluate(() => {
+    window.__panneaux = [...document.querySelectorAll("body *")].filter((e) => {
+      if (e.scrollHeight < e.clientHeight + 40 || e.clientHeight < 120 || e.clientWidth < 120 || !/auto|scroll/.test(getComputedStyle(e).overflowY)) return false;
+      const r = e.getBoundingClientRect();
+      const [x, y] = [(Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2, (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2];
+      return e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.contains(document.elementFromPoint(x, y));
+    });
+    return Math.max(0, ...window.__panneaux.map((e) => Math.ceil((e.scrollHeight - e.clientHeight) / (e.clientHeight * 0.85))));
+  });
+  for (let k = 1; k <= Math.min(n, CRANS); k++) {
+    await v.page.evaluate(([k, n]) => window.__panneaux.forEach((e) => (e.scrollTop = ((e.scrollHeight - e.clientHeight) * k) / n)), [k, Math.min(n, CRANS)]);
+    await v.page.waitForTimeout(150);
+    await regarder(v, `${etat}, panneau ${k}`);
+  }
+  await v.page.evaluate(() => window.__panneaux.forEach((e) => (e.scrollTop = 0)));
+}
+
+/** Ce que la page tient fermé, chaque élément marqué `data-essai` : onglets, volets, boutons qui ouvrent, dialogues. */
+function reperer() {
+  const sortie = [];
+  const familles = (window.__familles ??= new Map());
+  const visible = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0;
+  const marquer = (genre, e, famille, max) => {
+    const n = familles.get(famille) ?? 0;
+    if (n >= max || e.dataset.essai || e.matches(":disabled, [aria-disabled=true]") || e.closest("[aria-hidden=true], [inert]")) return;
+    familles.set(famille, n + 1);
+    e.dataset.essai = String((window.__essai = (window.__essai ?? 0) + 1));
+    sortie.push({ genre, id: e.dataset.essai, nom: `${genre} ${e.id || e.getAttribute("aria-label") || e.textContent.trim().replace(/\s+/g, " ").slice(0, 24) || e.className}` });
+  };
+  for (const e of document.querySelectorAll("[role=tab][aria-selected=false]")) if (visible(e)) marquer("onglet", e, ...(e.closest(".pages-pop") && !location.pathname.endsWith("/sampler-presse.html") ? ["onglet du menu Pages", 1] : ["onglet", 8]));
+  for (const e of document.querySelectorAll("details:not([open]) > summary")) if (visible(e)) marquer("volet", e, `volet ${e.className}`, 5);
+  const boutons = [...document.querySelectorAll("button[aria-expanded=false], button[aria-haspopup], button[popovertarget], [role=button][aria-expanded=false]")].filter(visible);
+  const famille = (e) => `${e.className} ${(e.getAttribute("aria-controls") ?? "").replace(/\d+/g, "")}`;
+  for (const e of boutons) marquer("bouton", e, famille(e), boutons.filter((b) => famille(b) === famille(e)).length > 4 ? 1 : 4);
+  return sortie;
+}
+
+/** Ouvre une à une les choses fermées de l'écran, les mesure, les referme. */
+async function ouvrir(v, prefixe = "") {
+  const { page } = v;
+  for (const { genre, id, nom } of await page.evaluate(reperer)) {
+    const etat = prefixe + nom;
+    const la = await page.evaluate(([id, genre]) => {
+      const e = document.querySelector(`[data-essai="${id}"]`);
+      if (!e?.checkVisibility()) return false;
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      window.__avant = genre === "onglet" ? e.closest("[role=tablist]")?.querySelector("[aria-selected=true]") : null;
+      return true;
+    }, [id, genre]);
+    if (!la) continue;
+    const dehors = v.dessous;
+    if (genre === "bouton" && !dehors) v.dessous = new Set((await page.evaluate(relever, EN_ROUTE)).map(cle));
+    await page.evaluate((id) => {
+      const e = document.querySelector(`[data-essai="${id}"]`);
+      e.focus({ preventScroll: true });
+      e.click();
+    }, id);
+    await page.waitForTimeout(450);
+    ouvertures++;
+    await regarder(v, etat);
+    await panneaux(v, etat);
+    // Les onglets, volets et menus de ce qui vient de s'ouvrir : un niveau de plus.
+    if (!prefixe) await ouvrir(v, `${nom} > `);
+    if (genre === "onglet") await page.evaluate(() => window.__avant?.isConnected && window.__avant.click());
+    else await refermer(page, id, genre);
+    v.dessous = dehors;
+    await page.waitForTimeout(80);
+  }
+}
+
+async function refermer(page, id, genre) {
+  if (genre === "bouton") await page.keyboard.press("Escape");
+  await page.waitForTimeout(80);
+  await page.evaluate(([id, genre]) => {
+    const e = document.querySelector(`[data-essai="${id}"]`);
+    if (genre === "volet") {
+      if (e?.parentElement?.open) e.click();
+      return;
+    }
+    const boite = e?.closest("dialog, [popover]");
+    for (const d of document.querySelectorAll("dialog[open]")) if (d !== boite) d.close();
+    for (const p of document.querySelectorAll("[popover]")) if (p !== boite && p.matches(":popover-open")) p.hidePopover();
+    if (e?.getAttribute("aria-expanded") === "true") e.click();
+  }, [id, genre]);
+}
+
+/** Un geste de `GESTES` : les étapes, puis la mesure de ce qui a paru. */
+async function gester(v, geste) {
+  const { page } = v;
+  if (!/^(montrer|adresse)/.test(geste)) v.dessous = new Set((await page.evaluate(relever, EN_ROUTE)).map(cle));
+  for (const etape of geste.split(" > ")) {
+    const [, verbe, cible] = etape.match(/^(\S+) (.+)$/);
+    if (verbe === "touche") await page.keyboard.press(cible);
+    else if (verbe === "attendre") await page.waitForTimeout(Number(cible));
+    else if (verbe === "adresse") {
+      await page.goto("about:blank");
+      await page.goto(srv.url + v.fichier + cible, { waitUntil: "load" });
+      await page.waitForTimeout(1200);
+    }
+    else if (verbe === "pointe") {
+      const [x, y] = cible.split(" ").map(Number);
+      await page.mouse.click(x * v.largeur, y * 800);
+    } else {
+      const n = await page.evaluate(([verbe, cible]) => {
+        const tous = [...document.querySelectorAll(cible)];
+        if (verbe === "montrer") {
+          for (const e of tous) e.hidden = false;
+          tous[0]?.scrollIntoView({ block: "start", behavior: "instant" });
+          return tous.length;
+        }
+        const e = tous.find((x) => x.checkVisibility()) ?? tous[0];
+        if (verbe === "focus") e?.focus();
+        else e?.click();
+        return e ? 1 : 0;
+      }, [verbe, cible]);
+      if (!n) throw new Error(`« ${cible} » introuvable (geste ${geste})`);
+    }
+    await page.waitForTimeout(600);
+  }
+  ouvertures++;
+  const etat = `geste ${geste.split(" > ").at(-1)}`;
+  await regarder(v, etat);
+  await panneaux(v, etat);
+}
+
+async function visiter(partie, fichier, largeur, geste) {
+  const ctx = await browser.newContext({ viewport: { width: largeur, height: 800 }, reducedMotion: "reduce", colorScheme: "light" });
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
+  const v = { page, cdp, fichier, largeur };
   try {
     await page.goto(srv.url + fichier, { waitUntil: "load" });
     await page.addStyleTag({ content: "*,*::before,*::after,*::placeholder{transition:none!important}" });
     await page.waitForTimeout(1800);
-    // Une page qui tient dans l'écran (overflow: hidden) ne défile pas pour le visiteur.
-    const course = await page.evaluate(() => ([document.documentElement, document.body].some((e) => /hidden|clip/.test(getComputedStyle(e).overflowY)) ? 0 : document.documentElement.scrollHeight - innerHeight));
-    const n = Math.min(ECRANS, Math.ceil(Math.max(0, course) / 700) + 1);
-    for (let k = 0; k < n; k++) {
-      const haut = Math.round((course * k) / Math.max(1, n - 1));
-      if (k) {
-        await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), haut);
-        await page.waitForTimeout(500);
-      }
-      let m = await mesurer(page, cdp);
-      mesures += m.lues;
-      if (!m.faibles.length) continue;
-      // Une photo en route au moment de la mesure ne compte pas : le défaut doit se voir deux fois.
-      const vus = new Set(m.faibles.map((l) => l.nom + l.texte));
-      await page.waitForTimeout(700);
-      m = await mesurer(page, cdp);
-      for (const l of m.faibles.filter((x) => vus.has(x.nom + x.texte))) {
-        const cle = `${fichier} | ${l.nom}`;
-        const deja = constats.get(cle);
-        if (deja && deja.r <= l.r) {
-          deja.n++;
-          continue;
-        }
-        constats.set(cle, { r: l.r, seuil: l.seuil, texte: l.texte, largeur, y: haut, fond: l.fond, encre: l.c.slice(0, 3), a: l.a, n: (deja?.n ?? 0) + 1 });
-        if (vues) ranger(cle, l, m);
+    if (partie === "defile") await defiler(v);
+    else if (geste) await gester(v, geste);
+    else {
+      await panneaux(v, "page");
+      await ouvrir(v);
+      // La palette de commandes, vide puis avec une recherche.
+      v.dessous = new Set((await page.evaluate(relever, EN_ROUTE)).map(cle));
+      await page.keyboard.press("Control+k");
+      if (await page.waitForSelector(".pal[open]", { timeout: 1500 }).catch(() => null)) {
+        ouvertures++;
+        await page.waitForTimeout(200);
+        await regarder(v, "palette");
+        await page.keyboard.type("verre");
+        await page.waitForTimeout(300);
+        await regarder(v, "palette, recherche");
       }
     }
   } catch (e) {
-    constats.set(`${fichier} | ${e.message.split("\n")[0]}`, { r: 0, seuil: 1, texte: "", largeur, y: 0, fond: [], encre: [], a: 1, n: 1 });
+    constats.set(`${fichier} | ${e.message.split("\n")[0]}`, { r: 0, seuil: 1, texte: "", largeur, etat: partie, fond: [], encre: [], a: 1, n: 1 });
   } finally {
     await ctx.close();
   }
 }
 
+async function defiler(v) {
+  const { page } = v;
+  // Une page qui tient dans l'écran (overflow: hidden) ne défile pas pour le visiteur.
+  const course = await page.evaluate(() => ([document.documentElement, document.body].some((e) => /hidden|clip/.test(getComputedStyle(e).overflowY)) ? 0 : document.documentElement.scrollHeight - innerHeight));
+  const n = Math.min(ECRANS, Math.ceil(Math.max(0, course) / 700) + 1);
+  for (let k = 0; k < n; k++) {
+    const haut = Math.round((course * k) / Math.max(1, n - 1));
+    if (k) {
+      await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), haut);
+      await page.waitForTimeout(500);
+    }
+    await regarder(v, `y=${haut}`);
+  }
+}
+
 try {
-  const file = pages.flatMap((f) => [[f, 1280], [f, 390]]);
-  await Promise.all(Array.from({ length: 12 }, async () => { while (file.length) await visiter(...file.shift()); }));
-  if (!choix && mesures < 5000) constats.set("relevé", { r: 0, seuil: 1, texte: `${mesures} lignes seulement : le relevé ne regarde plus rien`, largeur: 0, y: 0, fond: [], encre: [], a: 1, n: 1 });
+  // Les plus longues d'abord (variations, vitrines, studio, sampler : la fin de l'alphabet), les courtes comblent.
+  const file = parties.flatMap((p) => pages.flatMap((f) => [undefined, ...(p === "ouverts" ? (GESTES[f] ?? []) : [])].flatMap((g) => [[p, f, 1280, g], [p, f, 390, g]])).reverse());
+  await Promise.all(Array.from({ length: 20 }, async () => { while (file.length) await visiter(...file.shift()); }));
+  if (!choix && parties.includes("ouverts") && ouvertures < 400) constats.set("ouvertures", { r: 0, seuil: 1, texte: `${ouvertures} seulement : les menus ne s'ouvrent plus`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
+  if (!choix && mesures < 5000) constats.set("relevé", { r: 0, seuil: 1, texte: `${mesures} lignes seulement : le relevé ne regarde plus rien`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
 } finally {
   await browser.close();
+  await Promise.all(fils.map((f) => f.terminate()));
   await srv.fermer();
 }
-const lignes = [...constats].sort(([a], [b]) => a.localeCompare(b)).map(([cle, c]) => `${cle} « ${c.texte} » : ${c.r.toFixed(2)}:1 (${c.seuil} au moins) @${c.largeur} y=${c.y}, encre ${c.encre.join(",")}${c.a < 0.99 ? ` à ${Math.round(c.a * 100)} %` : ""} sur ${c.fond.join(",")}${c.n > 1 ? ` ×${c.n}` : ""}`);
+const lignes = [...constats].sort(([a], [b]) => a.localeCompare(b)).map(([cle, c]) => `${cle} « ${c.texte} » : ${c.r.toFixed(2)}:1 (${c.seuil} au moins) @${c.largeur} ${c.etat}, encre ${c.encre.join(",")}${c.a < 0.99 ? ` à ${Math.round(c.a * 100)} %` : ""} sur ${c.fond.join(",")}${c.n > 1 ? ` ×${c.n}` : ""}`);
 if (lignes.length) console.error(lignes.join("\n"));
 if ([...constats.values()].some((c) => c.r < c.seuil)) process.exit(1);
-console.log(`OK contrastes : ${pages.length} pages, ${mesures} lignes de texte, à 1280 et 390 px.`);
+console.log(`OK contrastes : ${pages.length} pages, ${mesures} lignes de texte, à 1280 et 390 px ; ${ouvertures} ouvertures, ${sombres} écrans relus en sombre.`);

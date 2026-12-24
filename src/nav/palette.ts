@@ -84,7 +84,7 @@ const CSS = `
 }
 .pal-champ input::placeholder { color: var(--pl-doux); opacity: 1; }
 .pal-champ:focus-within { box-shadow: inset 0 -2px 0 var(--pl-accent); }
-.pal kbd { display: inline-block; min-width: 1.6em; padding: 3px 5px; border: 1px solid var(--pl-filet); border-radius: 4px; font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; color: var(--pl-encre); text-align: center; }
+.pal kbd { display: inline-block; background: none; min-width: 1.6em; padding: 3px 5px; border: 1px solid var(--pl-filet); border-radius: 4px; font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; color: var(--pl-encre); text-align: center; }
 .pal-liste { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px; scroll-padding: 6px; }
 .pal-g { padding: 10px 10px 4px; font: 700 11px/1.2 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pl-doux); }
 .pal-o { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }

@@ -50,7 +50,8 @@ npm run essai:pages
 # Ce que chaque page dessine quand personne n'y touche (batterie), et le réveil au premier geste
 npm run essai:repos
 
-# Chaque ligne de texte contre les pixels derrière elle (photo, canvas, verre), sur ordinateur et téléphone
+# Chaque ligne de texte contre les pixels derrière elle (photo, canvas, verre), sur ordinateur et téléphone, menus et
+# dialogues ouverts, en clair et en sombre (une moitié seule : -- --defile, ou -- --ouverts)
 npm run essai:contrastes
 
 # Les mêmes pages dans les moteurs de Safari et de Firefox (une fois : npx playwright install webkit firefox)

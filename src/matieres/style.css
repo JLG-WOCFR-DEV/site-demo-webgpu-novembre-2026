@@ -225,7 +225,7 @@ body.mt {
   font: 500 11px/1.4 "IBM Plex Mono", monospace;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  opacity: 0.6;
+  opacity: 0.8;
 }
 .mt-group[hidden] {
   display: none;

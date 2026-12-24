@@ -1492,7 +1492,7 @@ html.gl-on .menu {
 }
 .sheet-num {
   font: 500 12px/1 var(--f-mono);
-  color: var(--spot);
+  color: color-mix(in srgb, var(--spot) 82%, black);
 }
 .sheet-title {
   font: 800 clamp(14px, 1.6vw, 22px) / 1.05 var(--f-display);
@@ -1949,6 +1949,7 @@ html.gl-on .menu[data-style="planche"] .sheet {
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 24px;
+  container-type: inline-size;
 }
 .sp-block[hidden] {
   display: none;
@@ -1957,7 +1958,10 @@ html.gl-on .menu[data-style="planche"] .sheet {
   width: 100%;
 }
 .sp-hero .display {
-  font-size: clamp(48px, 7vw, 110px);
+  font-size: clamp(36px, 14cqi, 110px);
+}
+.sp-hero .display .line--ink {
+  padding-left: 18cqi;
 }
 .sp-info {
   max-width: 70ch;

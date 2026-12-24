@@ -50,7 +50,7 @@ html.presse-anim-reduite .pages-pop:popover-open { animation: none; }
   border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
 .pn-chercher { min-width: min(260px, 52vw); justify-content: flex-start; color: var(--pn-doux); }
-.pn-chercher kbd { margin-left: auto; font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; padding: 4px 6px; border: 1px solid var(--pn-filet); border-radius: 4px; color: var(--pn-encre); }
+.pn-chercher kbd { margin-left: auto; background: none; font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; padding: 4px 6px; border: 1px solid var(--pn-filet); border-radius: 4px; color: var(--pn-encre); }
 .pn-fermer { width: 40px; padding: 0; justify-content: center; }
 .pn-chercher:hover, .pn-fermer:hover { background: var(--pn-survol); }
 .pn-corps { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }

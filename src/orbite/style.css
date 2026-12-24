@@ -175,6 +175,10 @@ body.op-open .x-orbite .or-hint {
   color: inherit;
   font: inherit;
 }
+.op-line input::placeholder {
+  color: inherit;
+  opacity: 0.75;
+}
 .op-panel button {
   min-height: 30px;
   padding: 0 12px;

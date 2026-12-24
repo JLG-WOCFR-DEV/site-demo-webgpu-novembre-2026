@@ -896,7 +896,8 @@ Piège : ouvrir Dawn puis lancer Chromium dans le même processus fait avorter N
    opacités), comparé au relevé précédent — ce qui est apparu, a disparu, a bougé, avant de regarder les pixels.
 3. **Contraste réel** : la page photographiée texte caché, puis chaque bloc de texte comparé aux pixels composés
    derrière lui (canvas GPU, verre, flou compris) ; 4,5:1, ou 3:1 pour le grand texte.
-   `npm run essai:contrastes`, après le build, fait cette mesure seule, sur toutes les pages et sur téléphone.
+   `npm run essai:contrastes`, après le build, fait cette mesure seule, sur toutes les pages et sur téléphone, contenus
+   fermés ouverts un à un (menus, onglets, volets, dialogues, palette), et en sombre pour ce qui suit le thème.
 4. **Mise en page** : 320, 390, 768 et 1280 px × texte à 150 %, allemand long, droite à gauche — débordement
    horizontal, texte coupé, cibles de moins de 24 px (WCAG 2.2), cibles qui se chevauchent.
 5. **Au repos** : images demandées et soumissions GPU par seconde quand rien ne se passe.

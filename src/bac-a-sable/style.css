@@ -9,6 +9,9 @@
   --bas-doux: #5c5247;
   --bas-filet: rgba(22, 17, 13, 0.16);
   --bas-accent: #c8321c;
+  --bas-sur-accent: #fff;
+  --bas-bon: #1f6f43;
+  --bas-alerte: #9a4708;
   --bas-code-fond: #181614;
   --bas-code-encre: #f2ede2;
 }
@@ -21,6 +24,9 @@
     --bas-doux: #b4a997;
     --bas-filet: rgba(239, 230, 210, 0.16);
     --bas-accent: #ff7a5c;
+    --bas-sur-accent: #16110d;
+    --bas-bon: #7ed3a2;
+    --bas-alerte: #f2b27a;
     --bas-code-fond: #100f0e;
     --bas-code-encre: #f2ede2;
     color-scheme: dark;
@@ -34,6 +40,9 @@
   --bas-doux: #b4a997;
   --bas-filet: rgba(239, 230, 210, 0.16);
   --bas-accent: #ff7a5c;
+  --bas-sur-accent: #16110d;
+  --bas-bon: #7ed3a2;
+  --bas-alerte: #f2b27a;
   --bas-code-fond: #100f0e;
   --bas-code-encre: #f2ede2;
   color-scheme: dark;
@@ -122,7 +131,7 @@ body.bas {
 .bas-btn--fort {
   border-color: var(--bas-accent);
   background: var(--bas-accent);
-  color: #fff;
+  color: var(--bas-sur-accent);
 }
 @media (hover: hover) and (pointer: fine) {
   .bas-btn:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
@@ -266,11 +275,11 @@ body.bas {
 }
 .bas-etat-gpu[data-etat="gpu"] {
   border-color: color-mix(in srgb, #2e8b57 45%, transparent);
-  color: #1f6f43;
+  color: var(--bas-bon);
 }
 .bas-etat-gpu[data-etat="repli"] {
   border-color: color-mix(in srgb, #b45309 45%, transparent);
-  color: #9a4708;
+  color: var(--bas-alerte);
 }
 
 .bas-cadre {
