@@ -1050,6 +1050,23 @@ Les coûts des effets ont été régénérés et vérifiés sur le build. Le tab
 
 ---
 
+### 7c — Une composition écrite à la mesure de la page (2026-12-24)
+
+La note 7b supposait qu'une constante `override` à faux écarte le code de son groupe. Ce n'est vrai qu'à la fin : le
+compilateur du pilote lit et déroule d'abord tout. Temps de calcul de la composition légère, une pipeline à la fois
+(Chrome, D3D12) : 616 ms ; 272 ms si les quatre gros groupes manquent au texte ; 45 ms si les petits effets manquent aussi.
+
+- `composite(masque)` (`src/gpu/wgsl.ts`) remplace les constantes : un groupe absent n'est pas écrit. Trois petits
+  groupes s'ajoutent aux quatre gros : impression des chapitres, trame, effets rares (poussière, froissé, déchirures,
+  écran du sommaire, vision simulée, grille). `COMPOSITE` reste le module complet, pour les outils.
+- `elaguer` retire aussi les fonctions jamais appelées et les commentaires : le processus GPU relit tout le texte à chaque
+  module sans rien afficher pendant ce temps (20 ms avant, 2 à 5 ms pour les petites variantes, 13 ms pour la plus grosse mesurée).
+- La première image attend une pipeline qui n'a que les petits groupes visibles en arrivant. Les autres petits se
+  compilent 2 s après elle, ou dès qu'une image les demande ; un gros groupe emporte tous les petits.
+- Arrivée de la scène (`gl-on`), médianes avant et après en alternance : accueil 1105 → 803 ms, `presse.html` 1068 → 760,
+  `sampler.html` 1152 → 837. Programme inconnu du pilote (toute première visite) : 1330 → 587 ms de compilation.
+- Preuve : `tools/essai-composition.mjs --avant`, sept scénarios en mouvement réduit, 0,00 % de pixels changés.
+
 ## Lot 8 — Repli HTML : sans WebGPU, échec, perte du GPU, reprise (2026-12-01)
 
 **Objet.** Vérifier dans un vrai navigateur ce que promet Presse (`AGENTS.md`, `PRESSE.md`) : sans WebGPU, la page

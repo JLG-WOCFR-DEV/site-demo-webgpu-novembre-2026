@@ -15,8 +15,8 @@ import { AtlasTitres, CLE_CASSE, lettresTitres, type LettresVoulues } from "./at
 import { ATLAS_SIZE, ELEM_STRIDE, GLYPH_STRIDE, MORPH_MS, TextLayer, type BakedAtlas } from "./text.ts";
 import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { seuilHalo } from "./seuil-halo.ts";
-import { constantesComposition, CUI, groupeDuType, KINDS_AT, masqueComposition, meilleureComposition, PAPER as GROUPE_PAPER, STAGES_AT } from "./composite-plein.ts";
-import { BLOOM, BOXES, COMPOSITE, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
+import { CUI, groupeDuType, IMPRESSION, KINDS_AT, LOURDS, masqueComposition, meilleureComposition, PAPER as GROUPE_PAPER, PETITS, RARES, STAGES_AT, TRAME } from "./composite-plein.ts";
+import { BLOOM, BOXES, composite, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
 import { renderScale } from "./governor.ts";
 import { cadence, CONTROLE_MS, Empreinte, garderScene, imageLegere, jusquALaTranche, type SceneRendue } from "./cadence.ts";
 import { EVENTS_REVEIL } from "./sommeil.ts";
@@ -70,6 +70,8 @@ const STAGE_KIND: Record<string, number> = {
   // Filtres d'image de Paper Shaders (data-gl-filter) : n'importe quel élément.
   "paper-filtre": 12,
 };
+/** Ce qui s'imprime en entrant dans l'écran. */
+const CHAPITRES = ".chapter, .colophon, [data-gl-print]";
 /** Nom de la plaque : data-gl-stage (démonstrations), sinon data-gl-material. */
 const stageName = (s: HTMLElement) => s.dataset.glStage ?? s.dataset.glMaterial ?? (s.dataset.glFilter !== undefined ? "paper-filtre" : "");
 /**
@@ -236,11 +238,35 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   });
 
   /* ───── Pipelines ───── */
+  const stages = () => [...document.querySelectorAll<HTMLElement>("[data-gl-stage], [data-gl-material], [data-gl-filter]")].filter((s) => stageName(s) !== "dechirure");
+  /** Le groupe d'effets de composition qu'une plaque demande (le filtre du chapitre 06 peut être un filtre de Paper). */
+  const groupeStage = (s: HTMLElement) => {
+    const k = STAGE_KIND[stageName(s)] ?? 0;
+    const g = k === 3 && chapterPaper(settings.filter, 100) ? GROUPE_PAPER : groupeDuType(k);
+    return g === TRAME && !settings.chain.trame ? 0 : g;
+  };
+  const impressionActive = () => settings.chain.print && !motion.reduced && settings.transition.style !== TRANSITION_NONE;
+  /** Les groupes que la première image montrera, d'après les réglages et le premier écran. */
+  const masqueDePage = () => {
+    let m = settings.cui.effect > 0 ? CUI : 0;
+    for (const s of stages()) {
+      const r = s.getBoundingClientRect();
+      if (r.width > 0 && r.bottom > 0 && r.top < innerHeight) m |= groupeStage(s);
+    }
+    if (impressionActive() && document.querySelector(CHAPITRES)) m |= IMPRESSION;
+    const D = settings.debug;
+    if ((settings.crease.on && !motion.reduced) || settings.a11y.vision > 0 || D.col || D.row || D.ctr || document.querySelector('[data-gl-material="dechirure"]')) m |= RARES;
+    return m;
+  };
   const planeMod = device.createShaderModule({ label: "plane", code: `${PLANE}\n${PEEL}` });
   const glyphMod = device.createShaderModule({ label: "glyph", code: GLYPH });
   const boxMod = device.createShaderModule({ label: "boxes", code: BOXES });
   const bloomMod = device.createShaderModule({ label: "bloom", code: BLOOM });
-  const postMod = device.createShaderModule({ label: "composite", code: COMPOSITE });
+  // Composition (lot 7b) : un module et une pipeline par masque de groupes d'effets (voir composite-plein.ts). La légère
+  // n'a que ceux de la première image ; les autres suivent.
+  const masqueLeger = masqueDePage() & PETITS;
+  const moduleComposition = (masque: number) => device.createShaderModule({ label: "composite", code: composite(masque) });
+  const postMod = moduleComposition(masqueLeger);
   const simMod = device.createShaderModule({ label: "sim", code: SIM });
   const layersMod = device.createShaderModule({ label: "layers", code: LAYERS });
   const sheetMod = device.createShaderModule({ label: "sheet", code: SHEET });
@@ -309,18 +335,16 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   const prePipe$ = bloomPipe("fs_prefilter");
   const downPipe$ = bloomPipe("fs_down");
   const upPipe$ = bloomPipe("fs_up", additive);
-  // Composition (lot 7b) : une pipeline par masque de groupes d'effets coûteux (voir composite-plein.ts). La légère
-  // (masque 0) se compile en quelques centaines de ms et sert la première image ; les autres seulement à la demande.
   const postPipeLayout = device.createPipelineLayout({ bindGroupLayouts: [postLayout] });
-  const postPipeline = (masque: number) =>
+  const postPipeline = (label: string, module: GPUShaderModule) =>
     device.createRenderPipelineAsync({
-      label: masque ? `composite-${masque}` : "composite-leger",
+      label,
       layout: postPipeLayout,
-      vertex: { module: postMod, entryPoint: "vs" },
-      fragment: { module: postMod, entryPoint: "fs", constants: constantesComposition(masque), targets: [{ format }] },
+      vertex: { module, entryPoint: "vs" },
+      fragment: { module, entryPoint: "fs", targets: [{ format }] },
       primitive: { topology: "triangle-list" },
     });
-  const postPipe$ = postPipeline(0);
+  const postPipe$ = postPipeline("composite-leger", postMod);
 
   const simPipe$ = device.createComputePipelineAsync({
     label: "sim",
@@ -465,23 +489,25 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   });
   const [shadowPipe, planePipe, peelFlatPipe, peelCurlPipe, glyphPipe, boxPipe, prePipe, downPipe, upPipe, postPipe, simPipe, inkSimPipe, inkDrawPipe, layersPipe, tracePipe, firePipe, procPipe, sheetPipe] = await Promise.all([shadowPipe$, planePipe$, peelFlatPipe$, peelCurlPipe$, glyphPipe$, boxPipe$, prePipe$, downPipe$, upPipe$, postPipe$, simPipe$, inkSimPipe$, inkDrawPipe$, layersPipe$, tracePipe$, firePipe$, procPipe$, sheetPipe$, modulesValides, porteeValide]);
   // Les pipelines de composition prêtes, par masque, et celles en cours. Le masque demandé ne fait que croître
-  // (`compositionVoulue`) : une page qui a montré un filtre puis une matière compile {filtre} puis {filtre, matière},
-  // jamais plus de quatre fois. Une compilation longue en cours retient le processus GPU, jusqu'à la page suivante
-  // si l'on part (lot 7b, mesuré) : rien ne se compile sans plaque proche ni effet choisi.
-  const postPipes = new Map<number, GPURenderPipeline>([[0, postPipe]]);
+  // (`compositionVoulue`) : une page qui a montré un filtre puis une matière compile {filtre} puis {filtre, matière}.
+  // Un gros groupe emporte tous les petits, pour ne pas le recompiler à cause d'eux : jamais plus de cinq fois. Une compilation longue en cours retient le processus GPU, jusqu'à la page suivante
+  // si l'on part (lot 7b, mesuré) : aucun gros groupe ne se compile sans plaque proche ni effet choisi.
+  const postPipes = new Map<number, GPURenderPipeline>([[masqueLeger, postPipe]]);
   const postEnCours = new Map<number, Promise<GPURenderPipeline | null>>();
-  let compositionVoulue = 0;
+  let compositionVoulue = masqueLeger;
   const ANTICIPER_MS = 2000;
   let premiereImage = Number.POSITIVE_INFINITY;
   let compositionManque = false;
   let surComposition = () => {};
   const demanderComposition = (masque: number) => {
-    compositionVoulue |= masque;
-    const m = compositionVoulue;
-    if (!m || postPipes.has(m)) return Promise.resolve(postPipes.get(m) ?? null);
+    compositionVoulue |= masque & LOURDS ? masque | PETITS : masque;
+    return preparerComposition(compositionVoulue);
+  };
+  const preparerComposition = (m: number): Promise<GPURenderPipeline | null> => {
+    if (postPipes.has(m)) return Promise.resolve(postPipes.get(m) ?? null);
     let p = postEnCours.get(m);
     if (!p) {
-      p = postPipeline(m).then(
+      p = postPipeline(`composite-${m}`, moduleComposition(m)).then(
         (pipe) => {
           postPipes.set(m, pipe);
           postEnCours.delete(m);
@@ -490,6 +516,8 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
         },
         (err) => {
           console.warn("[pli] composition indisponible", m, err);
+          // Un gros groupe refusé ne prive pas la page des petits.
+          if (m & LOURDS) void preparerComposition(masqueLeger | PETITS);
           return null;
         },
       );
@@ -500,7 +528,10 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   /** La pipeline de composition de cette image, d'après ses uniformes déjà écrits. */
   const pipeComposition = (post: Float32Array) => {
     const m = masqueComposition(post);
-    if (!m) return postPipe;
+    if ((m & masqueLeger) === m) {
+      compositionManque = false;
+      return postPipe;
+    }
     void demanderComposition(m);
     const choix = meilleureComposition(postPipes.keys(), m);
     // Un groupe manque à cette image (la pipeline qui l'a se compile) : le moteur sera réveillé à son arrivée.
@@ -910,7 +941,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   // front d'impression l'atteint. Le focus clavier imprime tout le chapitre.
   const DOM_INK = ".controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button";
   const onFocus = (e: FocusEvent) => {
-    const ch = (e.target as Element | null)?.closest?.(".chapter, .colophon, [data-gl-print]");
+    const ch = (e.target as Element | null)?.closest?.(CHAPITRES);
     const st = ch ? printDepth.get(ch) : undefined;
     if (st) st.target = 1e6;
   };
@@ -935,7 +966,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       if (r.height > 0 && r.bottom > 0 && r.top < cssH) introPending = false;
     }
     const marge = cssH * settings.transition.width * 2.6;
-    for (const ch of document.querySelectorAll(".chapter, .colophon, [data-gl-print]")) {
+    for (const ch of document.querySelectorAll(CHAPITRES)) {
       const r = ch.getBoundingClientRect();
       if (r.height <= 0 || r.bottom <= 0 || r.top >= cssH) continue;
       const page = (ch as HTMLElement).dataset?.glPrint === "page";
@@ -952,12 +983,6 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   let pvx = 0;
   let pvy = 0;
 
-  const stages = () => [...document.querySelectorAll<HTMLElement>("[data-gl-stage], [data-gl-material], [data-gl-filter]")].filter((s) => stageName(s) !== "dechirure");
-  /** Le groupe d'effets de composition qu'une plaque demande (le filtre du chapitre 06 peut être un filtre de Paper). */
-  const groupeStage = (s: HTMLElement) => {
-    const k = STAGE_KIND[stageName(s)] ?? 0;
-    return k === 3 && chapterPaper(settings.filter, 100) ? GROUPE_PAPER : groupeDuType(k);
-  };
   // Pointeur amorti de la matière lentille, et sa force au survol.
   const lensP = { x: 0, y: 0, k: 0 };
   // Le pointeur, suivi par le moteur lui-même : une page Presse n'a pas d'autre script pour le faire
@@ -1330,7 +1355,12 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     const now = clockNow();
     const time = (now - t0) / 1000;
     const reduced = motion.reduced;
-    if (premiereImage === Number.POSITIVE_INFINITY) premiereImage = now;
+    if (premiereImage === Number.POSITIVE_INFINITY) {
+      premiereImage = now;
+      // Les petits groupes d'office, au même délai que l'anticipation des gros : ouvrir le sommaire ou changer un
+      // réglage ne fait plus attendre personne.
+      setTimeout(() => void (destroyed || demanderComposition(PETITS)), ANTICIPER_MS);
+    }
     // Sommaire ouvert : la page est masquée (inert), le GPU ne peint que les feuilles.
     const menuOpen = menuGL.open;
     if (menuOpen) menuGL.step?.(now);
@@ -1592,12 +1622,12 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
 
     /* Transition : impression des chapitres */
     const P = settings.transition;
-    const printOn = c.print && !reduced && P.style !== TRANSITION_NONE;
+    const printOn = impressionActive();
     const atBottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
     let nch = 0;
     if (printOn !== encreAvec) ((encreAvec = printOn), encreGen++);
     const printEase = 1 - Math.exp(-dt * P.speed);
-    for (const ch of menuOpen ? [] : document.querySelectorAll(".chapter, .colophon, [data-gl-print]")) {
+    for (const ch of menuOpen ? [] : document.querySelectorAll(CHAPITRES)) {
       const r = ch.getBoundingClientRect();
       let st = printDepth.get(ch);
       if (!st) {
@@ -2188,12 +2218,8 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   // Une page dont le premier écran montre déjà un filtre, une matière ou un effet Canvas UI attend la pipeline qui les
   // a, comme avant le lot 7b : sa première image n'arrive pas sans l'effet qu'on y voit.
   {
-    let premier = settings.cui.effect > 0 ? CUI : 0;
-    for (const s of stages()) {
-      const r = s.getBoundingClientRect();
-      if (r.width > 0 && r.bottom > 0 && r.top < innerHeight) premier |= groupeStage(s);
-    }
-    if (premier) await demanderComposition(premier);
+    const premier = masqueDePage();
+    if (premier & ~masqueLeger) await demanderComposition(premier);
   }
   images.collect();
   await images.visibles(400);
@@ -2262,7 +2288,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     },
     /** Remet chaque chapitre au papier vierge : les transitions se rejouent. */
     replayPrint: () => {
-      for (const ch of document.querySelectorAll(".chapter, .colophon, [data-gl-print]")) printDepth.set(ch, { shown: 0, target: 0 });
+      for (const ch of document.querySelectorAll(CHAPITRES)) printDepth.set(ch, { shown: 0, target: 0 });
       for (const el of document.querySelectorAll(".is-printed")) el.classList.remove("is-printed");
       reveiller();
     },

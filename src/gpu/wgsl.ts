@@ -1673,21 +1673,59 @@ export const MAX_STAGES = 8;
 export const MAX_CHAPTERS = 12;
 
 /**
- * Les effets de composition dont la compilation coûte (lot 7b) : ensemble, 2 à 3 s de pilote, contre 0,3 à 0,6 s pour
- * le reste. Chacun est une constante surchargeable du module : à faux, la traduction écarte son code. Le moteur
- * compile la pipeline légère (toutes à faux) pour la première image, puis une pipeline avec les seuls groupes qu'une
- * plaque proche de l'écran demande (src/gpu/composite-plein.ts). Ordre = bits du masque.
+ * Les effets de composition, par groupes (bits d'un masque) : le moteur compile pour la première image les seuls groupes
+ * qu'elle montre, les autres ensuite (src/gpu/composite-plein.ts).
+ *
+ * Un groupe absent n'est pas écrit du tout. Derrière une constante surchargeable à faux (lot 7b), le compilateur du
+ * pilote lisait et déroulait encore tout son code : 0,6 s de calcul, contre 0,05 s pour le texte sans aucun groupe.
  */
-export const COMPOSITE_GROUPES = ["COMPOSITE_FILTRES", "COMPOSITE_PAPER", "COMPOSITE_MATIERES", "COMPOSITE_CUI"] as const;
+export const GROUPES = {
+  /** Filtres d'image du chapitre 06. */
+  FILTRES: 1,
+  /** Filtres de Paper Shaders. */
+  PAPER: 2,
+  /** Matières sur le HTML vivant. */
+  MATIERES: 4,
+  /** Effets d'après Canvas UI. */
+  CUI: 8,
+  /** Transition d'impression des chapitres. */
+  IMPRESSION: 16,
+  /** Trame quadrichromique des plaques. */
+  TRAME: 32,
+  /** Poussière, papier froissé, bords déchirés, écran du sommaire, vision simulée, grille de mise en page. */
+  RARES: 64,
+} as const;
+export const TOUS = 127;
 
-export const COMPOSITE = /* wgsl */ `
+/**
+ * Un module sans ses commentaires ni les fonctions que ses points d'entrée n'atteignent pas : le processus GPU relit
+ * tout le texte à chaque module, et n'affiche rien pendant ce temps (20 ms pour la composition entière). Compte les
+ * accolades : la construction retire les sauts de ligne (presse/build/wgsl.ts).
+ */
+export function elaguer(wgsl: string, entrees: string[]): string {
+  const source = wgsl.replace(/\/\/.*|\/\*[^]*?\*\//g, "");
+  const fonctions = new Map<string, string>();
+  let reste = "";
+  let lu = 0;
+  for (const m of source.matchAll(/\bfn (\w+)\(/g)) {
+    let fin = source.indexOf("{", m.index) + 1;
+    for (let n = 1; n > 0; fin++) n += source[fin] === "{" ? 1 : source[fin] === "}" ? -1 : 0;
+    fonctions.set(m[1]!, source.slice(m.index, fin));
+    reste += source.slice(lu, m.index) + (entrees.includes(m[1]!) ? source.slice(m.index, fin) : "");
+    lu = fin;
+  }
+  const gardees = new Set(entrees);
+  // Un ensemble se parcourt avec ce qu'on lui ajoute en chemin.
+  for (const nom of gardees) for (const [appel] of fonctions.get(nom)!.matchAll(/\w+(?=\()/g)) if (fonctions.has(appel)) gardees.add(appel);
+  return reste + source.slice(lu) + [...gardees].filter((nom) => !entrees.includes(nom)).map((nom) => "\n" + fonctions.get(nom)!).join("");
+}
+
+/** Le module de composition, avec les groupes du masque et eux seuls. */
+export function composite(masque: number): string {
+  const si = (groupe: number, wgsl: string) => (masque & groupe ? wgsl : "");
+  const G = GROUPES;
+  return elaguer(/* wgsl */ `
 ${FULLSCREEN_VS}
-
-// Groupes d'effets coûteux à compiler (COMPOSITE_GROUPES) : vrais par défaut, mis à faux pipeline par pipeline.
-override COMPOSITE_FILTRES: bool = true;
-override COMPOSITE_PAPER: bool = true;
-override COMPOSITE_MATIERES: bool = true;
-override COMPOSITE_CUI: bool = true;
 
 struct Post {
   res: vec4f,      // pw, ph, dpr, time
@@ -2598,16 +2636,18 @@ fn fs(in: VsOut) -> @location(0) vec4f {
     }
   }
 
+${si(G.RARES, `
   // Sommaire : l'écran CRT bombe l'image, on relit donc la scène ailleurs.
   let scr = screen_warp(px);
   if (scr.z > 0.5) { return vec4f(0.025, 0.025, 0.028, 1.0); }
   lens += scr.xy;
-
+`)}
   // Matière lentille, sur n'importe quel élément qui la porte.
   if (kind > 9.5 && kind < 10.5) {
     lens += lens_material(px, stage);
   }
 
+${si(G.RARES, `
   // Papier froissé : là où le pointeur est passé, la page entière se plie,
   // texte et images compris ; puis elle se défroisse.
   var creaseG = vec2f(0.0);
@@ -2622,11 +2662,11 @@ fn fs(in: VsOut) -> @location(0) vec4f {
       lens += off;
     }
   }
-
+`)}
   // Tri de pixels : la traînée relit la ligne du front, plus haut.
-  lens.y -= sort_pull(px);
+  ${si(G.IMPRESSION, "lens.y -= sort_pull(px);")}
   // Effets d'après Canvas UI : d'abord la déviation de la lecture.
-  if (COMPOSITE_CUI) { lens += cui_offset(px); }
+  ${si(G.CUI, "lens += cui_offset(px);")}
   // Courbure (d'après Aristide Benoist) : quand la page file, elle se bombe comme une feuille sur un cylindre — les
   // bords haut et bas se resserrent, le milieu traîne un peu derrière le geste ; au repos, la page est plane.
   let bendK = u.filt.w;
@@ -2642,18 +2682,14 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   }
   var col = select(source(px, lens), u.paper.rgb, bentOut);
 
-  if (COMPOSITE_FILTRES && kind > 2.5 && kind < 3.5) {
-    col = image_filter(px, stage);
-  } else if (COMPOSITE_PAPER && kind > 11.5 && kind < 12.5) {
-    col = paper_filter(px, stage, stageIdx);
-  } else if (COMPOSITE_MATIERES && kind > 3.5 && kind < 9.5) {
-    col = matter(kind, px, stage);
-  } else if (kind > 10.5 && kind < 11.5 && u.matter.w > 0.001) {
-    col = m_dust(px, stage, u.matter.w);
-  }
+  // Un pixel n'a qu'un type de plaque : ces conditions s'excluent.
+  ${si(G.FILTRES, "if (kind > 2.5 && kind < 3.5) { col = image_filter(px, stage); }")}
+  ${si(G.PAPER, "if (kind > 11.5 && kind < 12.5) { col = paper_filter(px, stage, stageIdx); }")}
+  ${si(G.MATIERES, "if (kind > 3.5 && kind < 9.5) { col = matter(kind, px, stage); }")}
+  ${si(G.RARES, "if (kind > 10.5 && kind < 11.5 && u.matter.w > 0.001) { col = m_dust(px, stage, u.matter.w); }")}
   // … puis la couleur.
-  if (COMPOSITE_CUI) { col = cui_color(px, col, lens); }
-
+  ${si(G.CUI, "col = cui_color(px, col, lens);")}
+${si(G.TRAME, `
   if (u.chain.z > 0.5) {
     if (kind > 0.5 && kind < 1.5) {
       let ht = halftone(px, lens, 5.5, 0.06, 0.12);
@@ -2666,7 +2702,8 @@ fn fs(in: VsOut) -> @location(0) vec4f {
       col = mix(col, ht, u.trame.w);
     }
   }
-
+`)}
+${si(G.IMPRESSION, `
   let pr = printed(px, col);
   if (min(pr.x, min(pr.y, pr.z)) < 0.999 || pr.w > 0.001) {
     // Bord humide : l'encre fraîche est plus dense. On renforce l'écart au
@@ -2675,7 +2712,8 @@ fn fs(in: VsOut) -> @location(0) vec4f {
     col = mix(u.paper.rgb, wetCol, pr.xyz);
   }
   col *= print_shade;
-
+`)}
+${si(G.RARES, `
   if (creaseM > 0.002) {
     // Éclairage rasant venu du haut à gauche sur le relief des plis.
     let n = normalize(vec3f(-creaseG * creaseM * 2.4, 1.0));
@@ -2686,7 +2724,7 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   if (u.tear.x > 0.5) {
     col = tear_edge(px, col);
   }
-
+`)}
   if (u.chain2.x > 0.5) {
     let amp = u.chain2.x;
     // Fibre : bruit lent, seulement là où il y a du papier.
@@ -2702,11 +2740,12 @@ fn fs(in: VsOut) -> @location(0) vec4f {
   // Cours d'accessibilité : encre délavée (pour faire échouer la mesure de
   // contraste), puis simulation de vision sur l'image finale.
   col = mix(col, u.paper.rgb, u.a11y.y);
-  col = simulate_vision(clamp(col, vec3f(0.0), vec3f(1.0)), u.a11y.x);
-
+  col = clamp(col, vec3f(0.0), vec3f(1.0));
+${si(G.RARES, `
+  col = simulate_vision(col, u.a11y.x);
   col = screen_finish(col, px);
   if (u.grid.x > 0.5) { col = grid_overlay(px, col); }
-  return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
+`)}  return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
 }
 
 fn to_linear(c: vec3f) -> vec3f {
@@ -2743,4 +2782,8 @@ fn simulate_vision(srgb: vec3f, kind: f32) -> vec3f {
   let o = vec3f(dot(r0, c), dot(r1, c), dot(r2, c));
   return to_srgb(clamp(o, vec3f(0.0), vec3f(1.0)));
 }
-`;
+`, ["vs", "fs"]);
+}
+
+/** Le module complet : tous les groupes. */
+export const COMPOSITE = /* @__PURE__ */ composite(TOUS);
