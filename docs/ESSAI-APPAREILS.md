@@ -2,7 +2,7 @@
 
 Une boutique, deux sites du Créateur et deux pages de galerie, à parcourir sur cinq appareils. Compter la boutique,
 Orbital, Abysses, l'espace et la cimaise sur chaque téléphone ; le lecteur d'écran et les deux autres machines ont leur
-propre liste, plus courte.
+propre liste, plus courte. Le lecteur d'écran parcourt aussi les trois éditeurs.
 
 Un geste est **bloquant** s'il empêche de lire, de naviguer ou d'arriver à la commande simulée. Le reste est un défaut à
 noter, sans arrêter l'essai.
@@ -34,14 +34,15 @@ Ne jamais utiliser `tailscale funnel` ici : il rend l'adresse publique.
 **WebGPU est-il actif ?** Ouvrir une fiche produit et toucher la photo : une loupe ronde apparaît sur la photo agrandie.
 Sans loupe, on essaie le repli ; le noter, puis continuer.
 
-**L'espace et la cimaise** ne font pas partie de cette sélection. Arrêter le serveur (Ctrl+C), puis, dans la même fenêtre :
+**L'espace, la cimaise et les éditeurs** ne font pas partie de cette sélection. Arrêter le serveur (Ctrl+C), puis, dans la même fenêtre :
 
 ```powershell
 npm run build
 npx vite preview --port 8080 --strictPort --host 127.0.0.1
 ```
 
-Le port ne change pas : le câble ou Tailscale restent réglés. Ouvrir `/espace.html` et `/cimaise.html` à la même adresse.
+Le port ne change pas : le câble ou Tailscale restent réglés. Ouvrir `/espace.html` et `/cimaise.html` à la même adresse. Les
+éditeurs, au lecteur d'écran seulement : voir la partie 3.
 
 Les commandes du PC ont été essayées, y compris avec un nom d'hôte en `.ts.net`. Le câble Android et `tailscale serve`
 ne l'ont pas encore été.
@@ -137,6 +138,26 @@ NVDA avec Chrome, ou VoiceOver avec Safari. Tout au clavier, si possible sans re
 | L6 | Ajouter au panier sans taille, puis avec | L'erreur puis la réussite sont annoncées, une seule fois chacune |
 | L7 | Orbital : atteindre le vase, puis utiliser les flèches | Le vase a un nom ; noter si les flèches le tournent ou sont gardées par le lecteur |
 
+### Les trois éditeurs
+
+Même serveur que l'espace et la cimaise. Ouvrir une **fenêtre privée** : les éditeurs enregistrent dans le navigateur, et
+l'essai ne doit pas toucher à un vrai travail.
+
+Si les flèches lisent la page au lieu de changer de ligne, le lecteur les garde. Avec NVDA, faire Inser + Espace pour les
+rendre à l'éditeur ; avec VoiceOver, vérifier que la navigation rapide est éteinte (flèches gauche et droite ensemble). **Noter
+s'il a fallu le faire** : c'est le point le plus incertain pour L11 à L14. Sur Mac, Alt se dit Option, Ctrl se dit Cmd.
+
+| Nº | Geste | Attendu |
+|---|---|---|
+| L8 | `/createur.html` : Tab jusqu'à la liste « Blocs de la page », puis flèche bas deux fois | « Ouverture », puis « Bandeau défilant », avec l'état choisi et le rang. Un seul Tab suffit pour quitter la liste |
+| L9 | Alt + flèche bas ; puis Espace, flèche bas, Échap | « déplacé en position 4 sur 11 » ; puis « pris », « position 5 sur 11 » et « Déplacement annulé » |
+| L10 | M, M, Ctrl + D, Suppr, Ctrl + Z | « masqué » se dit avec le nom ; la suppression est annoncée ; on reste toujours dans la liste. Noter si « Enregistré », dit après chaque geste, gêne |
+| L11 | `/diapo-createur.html?doc=diapo-demos.html` : Tab jusqu'à la liste « Diapos », flèche bas, Alt + flèche bas, M deux fois | « Diapo 2 : Transition : feuille », « Diapo déplacée en position 3 sur 16 », « Diapo masquée », « Diapo affichée » |
+| L12 | Suppr, puis accepter la question | La question nomme la diapo ; après la réponse, on est sur la diapo suivante, pas en haut de la page |
+| L13 | Champ « Durée prévue sur cette diapo » : écrire « abc », puis Tab | « Durée illisible : écrivez 1:20 ou 80 (secondes). » |
+| L14 | `/vitrine.html` : Tab jusqu'aux sections, flèche bas, Entrée, Alt + flèche bas, M, Suppr | « Les univers », « déplacé en position 5 sur 10 », « Les univers masquée », « Les univers supprimée » ; on reste dans la liste |
+| L15 | Choisir « Nos services » ; dans l'inspecteur, bouton « Descendre Livraison offerte », puis Entrée deux fois | L'élément descend de deux rangs, le bouton garde le focus et reste nommé |
+
 ## 4. Mac mini et machine Linux
 
 Le but est de voir Metal et Vulkan, pas de refaire tout le parcours.
@@ -158,6 +179,8 @@ Sur le Mac, faire M1 à M5 dans Chrome puis dans Safari. Sur Linux, relever d'ab
 | B9 | Au doigt, la loupe s'arrêtait aussitôt : le navigateur reprenait le geste pour faire défiler | Corrigé ; `npm run essai:gestes` le vérifie au doigt simulé, téléphone droit et couché. À confirmer sur un vrai téléphone |
 | C10 | Pincer la photo ne l'agrandissait pas et changeait parfois de photo | Corrigé ; `npm run essai:cimaise` le vérifie au doigt simulé. À confirmer sur un vrai téléphone, surtout dans Safari |
 | C9 | Paysages, téléphone couché (844 × 390) : le haut du titre « L'Incendie du Parlement » était coupé, et on ne pouvait pas y remonter | Corrigé dans les quatre salles ; vérifié par `npm run essai:cimaise` |
+| L8 à L15 | Dans les trois éditeurs, le focus se perdait après presque chaque action ; des états et des messages n'étaient pas dits | Corrigé ; `npm run essai:createur` rejoue 50 gestes au clavier. Ce que le lecteur dit vraiment reste à écouter |
+| L12, L14 | Diaporamas et boutiques : la touche « supprimer » d'un Mac (Retour arrière) ne faisait rien | Corrigé ; essayé au clavier simulé |
 | E4 | Espace, fiche ouverte : pincer la photo ne l'agrandissait pas et passait à une autre peinture | Corrigé ; `npm run essai:espace` le vérifie au doigt simulé. À confirmer sur un vrai téléphone, surtout dans Safari |
 
 Ont réussi au doigt simulé : B3, O1, O2, E7, écarter les doigts (E2), ouvrir une fiche (E3), la glisser vers la gauche (E4)

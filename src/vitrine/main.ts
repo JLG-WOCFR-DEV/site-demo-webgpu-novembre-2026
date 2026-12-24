@@ -473,7 +473,7 @@ liste.addEventListener("keydown", (ev) => {
   const vers = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[ev.key];
   if (vers !== undefined) (ev.preventDefault(), items[vers]?.focus());
   else if (ev.key === "Enter") agir("choisir");
-  else if (ev.key === "Delete") agir("supprimer");
+  else if (ev.key === "Delete" || ev.key === "Backspace") agir("supprimer"); // Retour arrière : « supprimer » sur un Mac
   else if (ev.key.toLowerCase() === "m" && !ev.repeat) agir("masquer");
 });
 creerReordonner(liste, {

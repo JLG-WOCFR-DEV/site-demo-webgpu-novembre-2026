@@ -1100,7 +1100,8 @@ function bindList(list: HTMLElement) {
     const act = (op: string) => li.querySelector<HTMLElement>(`[data-op="${op}"]`)?.click();
     const inSorter = list.matches("[data-dc-sorter-list]");
     const meta = e.ctrlKey || e.metaKey;
-    if (e.key === "Delete") return act("del");
+    // Retour arrière : la touche « supprimer » des claviers Mac.
+    if (e.key === "Delete" || e.key === "Backspace") return void (e.preventDefault(), act("del"));
     if (meta && e.key.toLowerCase() === "d") return void (e.preventDefault(), act("dup"));
     if (e.key.toLowerCase() === "m" && !meta && !e.altKey && !e.repeat) {
       act("hide");
