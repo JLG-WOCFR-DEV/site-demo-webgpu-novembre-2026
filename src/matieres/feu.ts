@@ -1,18 +1,19 @@
 /**
  * Lettres en feu, v2 : une vraie flamme, simulée.
  *
- * Fluide 2D (grille ≈ 320 cellules de large, pas fixe 1/60 s), en calcul :
+ * Fluide 2D (grille de 120 à 340 cellules de large, pas fixe 1/60 s), en calcul :
  *   1. rotationnel de la vitesse ;
  *   2. vitesse : advection semi-lagrangienne, flottabilité (la chaleur monte,
- *      la fumée pèse un peu), confinement de la vorticité (garde les volutes
- *      que la grille effacerait), turbulence en bruit rotationnel (sans
+ *      le gaz jaillit, la fumée pèse un peu), confinement de la vorticité dans
+ *      l'air chaud (garde les volutes que la grille effacerait), turbulence en bruit rotationnel (sans
  *      divergence) pondérée par la chaleur, souffle du pointeur ;
  *   3. divergence, 24 itérations de Jacobi sur la pression, projection
  *      (le champ redevient incompressible : la flamme s'enroule au lieu de gonfler) ;
- *   4. température et fumée advectées ; la flamme refroidit (exponentielle),
- *      la fumée naît de ce qui brûle et se dissipe ; le combustible, ce sont
- *      les lettres : un peu partout, beaucoup sur les bords du haut et les
- *      contours, par plaques qui vacillent et montent.
+ *   4. température, fumée et gaz advectés (lecture bicubique : les langues de
+ *      feu restent nettes). Les lettres donnent le gaz, surtout sur leurs bords
+ *      du haut, par plaques qui vacillent ; il se dilate en sortant, monte, et
+ *      brûle en route : c'est ce qui fait la hauteur de la flamme. Elle refroidit
+ *      par rayonnement et laisse la fumée, qui se dissipe.
  *
  * Rendu HDR : couleur de corps noir tirée de la température (rouge sombre →
  * orange → jaune → blanc, intensité ∝ T^1,8), fumée qui assombrit ; lettres en
@@ -51,7 +52,7 @@ struct P {
   grid: vec4f,   // largeur, hauteur (cellules), dt, temps
   phys: vec4f,   // flottabilité, refroidissement, vorticité, turbulence
   ptr: vec4f,    // pointeur : x, y (cellules), vx, vy (cellules/s)
-  ptr2: vec4f,   // rayon (cellules), présent, fumée, combustible
+  ptr2: vec4f,   // rayon (cellules), présent, fumée, échelle (cellules pour une de la grille de référence)
 };
 @group(0) @binding(0) var<uniform> P_: P;
 fn inGrid(p: vec2i) -> vec2i { return clamp(p, vec2i(0), vec2i(P_.grid.xy) - 1); }
@@ -90,15 +91,16 @@ fn c(p: vec2i) -> f32 { return textureLoad(curl, inGrid(p), 0).r; }
   // Advection : on remonte la vitesse, on lit ce qui était là.
   var v = textureSampleLevel(vel, samp, uv - v0 * dt / size, 0.0).xy;
   let s = textureLoad(scal, p, 0);
-  // Flottabilité : la chaleur monte (y vers le bas), la fumée pèse un peu.
-  v.y -= (s.r * P_.phys.x - s.g * P_.phys.x * 0.12) * dt;
-  // Confinement de la vorticité.
+  // Flottabilité : la chaleur monte (y vers le bas), le gaz jaillit des lettres, la fumée pèse un peu.
+  v.y -= (s.r + 2.2 * s.b - 0.12 * s.g) * P_.phys.x * dt;
+  // Confinement de la vorticité, dans l'air chaud seulement : ailleurs il entretiendrait des tourbillons qui s'emballent.
+  let chaud = min(s.r + s.g, 1.0);
   let w = c(p);
   let g = vec2f(abs(c(p + vec2i(1, 0))) - abs(c(p - vec2i(1, 0))), abs(c(p + vec2i(0, 1))) - abs(c(p - vec2i(0, 1)))) * 0.5;
   let N = g / (length(g) + 1e-5);
-  v += P_.phys.z * vec2f(N.y * w, -N.x * w) * dt;
+  v += P_.phys.z * chaud * vec2f(N.y * w, -N.x * w) * dt;
   // Turbulence sans divergence (rotationnel d'un bruit), là où il fait chaud.
-  let q = vec2f(p) * 0.09 + vec2f(0.0, t * 1.6);
+  let q = vec2f(p) / P_.ptr2.w * 0.09 + vec2f(0.0, t * 1.6);
   let e = 0.5;
   let dpy = fbm(q + vec2f(0.0, e)) - fbm(q - vec2f(0.0, e));
   let dpx = fbm(q + vec2f(e, 0.0)) - fbm(q - vec2f(e, 0.0));
@@ -107,7 +109,10 @@ fn c(p: vec2i) -> f32 { return textureLoad(curl, inGrid(p), 0).r; }
   let d = vec2f(p) - P_.ptr.xy;
   let k = exp(-dot(d, d) / (P_.ptr2.x * P_.ptr2.x)) * P_.ptr2.y;
   v += P_.ptr.zw * k * 0.35;
-  v *= 0.998;
+  // Les lettres (s.a) arrêtent le vent de côté : la flamme en sort debout au lieu de glisser à plat dessus.
+  v.x *= exp(-25.0 * s.a * dt);
+  // L'air froid ralentit : sinon le courant d'air tourne dans l'image et couche la flamme.
+  v *= exp(-mix(2.5, 0.15, chaud) * dt);
   // Bords : rien ne sort par les côtés ni par le bas ; le haut est ouvert.
   if (p.x == 0 || p.x == i32(size.x) - 1) { v.x = 0.0; }
   if (p.y == i32(size.y) - 1) { v.y = min(v.y, 0.0); }
@@ -115,16 +120,21 @@ fn c(p: vec2i) -> f32 { return textureLoad(curl, inGrid(p), 0).r; }
 }
 `;
 
+/** Dilatation du gaz à la sortie des lettres (1/s) ; les scalaires s'y diluent d'autant. */
+const DETENTE = "5.0";
 const DIVERGENCE = /* wgsl */ `
 ${PARAMS}
 @group(0) @binding(1) var vel: texture_2d<f32>;
 @group(0) @binding(2) var outD: texture_storage_2d<r32float, write>;
+@group(0) @binding(3) var scal: texture_2d<f32>;
 fn v(p: vec2i) -> vec2f { return textureLoad(vel, inGrid(p), 0).xy; }
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let p = vec2i(id.xy);
   if (any(p >= vec2i(P_.grid.xy))) { return; }
   let d = 0.5 * (v(p + vec2i(1, 0)).x - v(p - vec2i(1, 0)).x + v(p + vec2i(0, 1)).y - v(p - vec2i(0, 1)).y);
-  textureStore(outD, p, vec4f(d, 0.0, 0.0, 0.0));
+  // Le gaz qui sort des lettres prend de la place : il décolle au lieu de rester à plat dessus.
+  let s = textureLoad(scal, p, 0);
+  textureStore(outD, p, vec4f(d - ${DETENTE} * s.b * s.a, 0.0, 0.0, 0.0));
 }
 `;
 
@@ -161,6 +171,9 @@ fn pr(p: vec2i) -> f32 {
   if (any(p >= vec2i(P_.grid.xy))) { return; }
   var v = textureLoad(vel, p, 0).xy;
   v -= 0.5 * vec2f(pr(p + vec2i(1, 0)) - pr(p - vec2i(1, 0)), pr(p + vec2i(0, 1)) - pr(p - vec2i(0, 1)));
+  // La projection a changé la vitesse des bords : ils restent fermés.
+  if (p.x == 0 || p.x == i32(P_.grid.x) - 1) { v.x = 0.0; }
+  if (p.y == i32(P_.grid.y) - 1) { v = vec2f(0.0); }
   textureStore(outV, p, vec4f(v, 0.0, 1.0));
 }
 `;
@@ -173,6 +186,26 @@ ${NOISE}
 @group(0) @binding(3) var word: texture_2d<f32>;
 @group(0) @binding(4) var samp: sampler;
 @group(0) @binding(5) var outS: texture_storage_2d<rgba16float, write>;
+const COMBUSTION = 3.0;   // 1/s
+/** Lecture bicubique (Catmull-Rom), bornée par les quatre voisins : la lecture bilinéaire, refaite 60 fois par seconde, efface les langues de feu. */
+fn lire(x: vec2f) -> vec4f {
+  let b = floor(x - 0.5);
+  let f = x - 0.5 - b;
+  let i = vec2i(b);
+  let wx = vec4f(f.x * (-0.5 + f.x * (1.0 - 0.5 * f.x)), 1.0 + f.x * f.x * (-2.5 + 1.5 * f.x), f.x * (0.5 + f.x * (2.0 - 1.5 * f.x)), f.x * f.x * (-0.5 + 0.5 * f.x));
+  let wy = vec4f(f.y * (-0.5 + f.y * (1.0 - 0.5 * f.y)), 1.0 + f.y * f.y * (-2.5 + 1.5 * f.y), f.y * (0.5 + f.y * (2.0 - 1.5 * f.y)), f.y * f.y * (-0.5 + 0.5 * f.y));
+  var somme = vec4f(0.0);
+  var bas = vec4f(1e9);
+  var haut = vec4f(-1e9);
+  for (var y = 0; y < 4; y++) {
+    for (var x4 = 0; x4 < 4; x4++) {
+      let c = textureLoad(scal, inGrid(i + vec2i(x4 - 1, y - 1)), 0);
+      somme += c * wx[x4] * wy[y];
+      if ((x4 == 1 || x4 == 2) && (y == 1 || y == 2)) { bas = min(bas, c); haut = max(haut, c); }
+    }
+  }
+  return clamp(somme, bas, haut);
+}
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let p = vec2i(id.xy);
   let size = P_.grid.xy;
@@ -181,23 +214,30 @@ ${NOISE}
   let t = P_.grid.w;
   let uv = (vec2f(p) + 0.5) / size;
   let v = textureLoad(vel, p, 0).xy;
-  var s = textureSampleLevel(scal, samp, uv - v * dt / size, 0.0);
+  let s = lire(vec2f(p) + 0.5 - v * dt);
   var T = s.r;
   var smoke = s.g;
-  // Refroidissement : rapide pour les petites flammes, lent pour le cœur chaud.
-  T = T * exp(-P_.phys.y * dt) - 0.04 * dt;
-  smoke = smoke * exp(-0.55 * dt) + max(T, 0.0) * P_.ptr2.z * dt;
+  var gaz = s.b;
   // Le combustible : les lettres, surtout leurs bords du haut et leurs contours.
   let m = textureSampleLevel(word, samp, uv, 0.0).r;
-  let up = textureSampleLevel(word, samp, uv - vec2f(0.0, 3.0 / size.y), 0.0).r;
+  let dilue = exp(-${DETENTE} * gaz * m * dt);
+  gaz *= dilue;
+  T *= dilue;
+  let up = textureSampleLevel(word, samp, uv - vec2f(0.0, 3.0 * P_.ptr2.w / size.y), 0.0).r;
   let blur = textureSampleLevel(word, samp, uv, 2.5).r;
   let top = clamp(m - up, 0.0, 1.0);
   let rim = m * clamp(1.0 - blur, 0.0, 1.0);
   // Des plaques qui vacillent et montent : la flamme ne brûle jamais partout à la fois.
-  let flick = smoothstep(0.3, 0.75, fbm(vec2f(p) * vec2f(0.07, 0.11) + vec2f(0.0, t * 2.2)));
-  let src = m * (0.04 + 1.2 * top + 0.45 * rim) * (0.25 + 0.95 * flick) * P_.ptr2.w;
-  T = min(T + src * dt * 5.5, 1.4);
-  textureStore(outS, p, vec4f(max(T, 0.0), clamp(smoke, 0.0, 2.0), 0.0, 1.0));
+  let flick = smoothstep(0.3, 0.7, fbm(vec2f(p) / P_.ptr2.w * vec2f(0.13, 0.06) + vec2f(0.0, t * 1.7)));
+  gaz = min(gaz + m * (0.004 + 1.0 * top + 0.1 * rim) * (0.05 + 1.1 * flick) * 7.0 * dt, 1.0);
+  // Le gaz brûle en montant : la flamme reste chaude jusqu'à ce qu'il n'y en ait plus. Trop dense, il manque d'air et brûle mal.
+  let brule = gaz * (1.0 - exp(-COMBUSTION * (1.0 - 0.75 * gaz) * dt));
+  gaz -= brule;
+  T = min(T + brule * 2.6, 1.4);
+  // Refroidissement par rayonnement (vite quand c'est très chaud), plus une part fixe qui coupe net la pointe des flammes.
+  T = max(T - (P_.phys.y * T * T + 0.4) * dt, 0.0);
+  smoke = smoke * exp(-0.55 * dt) + T * P_.ptr2.z * dt;
+  textureStore(outS, p, vec4f(max(T, 0.0), clamp(smoke, 0.0, 2.0), max(gaz, 0.0), m));
 }
 `;
 
@@ -256,10 +296,10 @@ struct U { res: vec4f };   // largeur, hauteur (px css), 0, temps
 /** Corps noir (≈ 900 K → 1800 K) : la couleur, et une intensité qui grimpe vite avec la température. */
 fn fireColor(T: f32) -> vec3f {
   let t = clamp(T, 0.0, 1.6);
-  var c = mix(vec3f(0.45, 0.025, 0.0), vec3f(1.0, 0.22, 0.02), smoothstep(0.08, 0.45, t));
-  c = mix(c, vec3f(1.0, 0.58, 0.14), smoothstep(0.4, 0.85, t));
-  c = mix(c, vec3f(1.0, 0.9, 0.68), smoothstep(0.85, 1.35, t));
-  return c * pow(max(t - 0.06, 0.0), 2.0) * 2.0;
+  var c = mix(vec3f(0.45, 0.025, 0.0), vec3f(1.0, 0.2, 0.015), smoothstep(0.08, 0.5, t));
+  c = mix(c, vec3f(1.0, 0.48, 0.08), smoothstep(0.45, 1.0, t));
+  c = mix(c, vec3f(1.0, 0.8, 0.45), smoothstep(1.0, 1.5, t));
+  return c * pow(max(t - 0.06, 0.0), 1.8) * 1.7;
 }
 /** Voronoï : F2 − F1 (petit sur les arêtes : les fissures). */
 fn cracks(p: vec2f) -> f32 {
@@ -297,7 +337,7 @@ fn cracks(p: vec2f) -> f32 {
   col = mix(col, letter, m);
   // La fumée assombrit ce qui est derrière ; la flamme s'ajoute (moins dense devant les lettres, qu'on voie la braise).
   col *= exp(-smoke * 0.7);
-  col += fireColor(T) * mix(1.0, 0.55, m);
+  col += fireColor(T) * mix(1.0, 0.3, m);
   return vec4f(col, 1.0);
 }
 `;
@@ -428,7 +468,7 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
 
   const rebuild = (w: FireWord) => {
     info = w;
-    SW = Math.max(120, Math.min(340, Math.round(w.W / 2.4)));
+    SW = Math.max(120, Math.min(340, Math.round(w.W / 1.8)));
     SH = Math.max(60, Math.round((SW * w.H) / w.W));
     cs = w.W / SW;
     for (const k of Object.keys(tex)) for (const t of tex[k]!) t.destroy();
@@ -458,7 +498,8 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
     binds = {
       curl: [0, 1].map((k) => bg(curlP, [pu, V(tex.vel![k]!), V(tex.curl![0]!)])),
       vel: [],
-      div: [0, 1].map((k) => bg(divP, [pu, V(tex.vel![k]!), V(tex.div![0]!)])),
+      // divergence : vitesse vel[k], scalaires scal[j] (indice 2k + j)
+      div: [0, 1, 2, 3].map((n) => bg(divP, [pu, V(tex.vel![n >> 1]!), V(tex.div![0]!), V(tex.scal![n & 1]!)])),
       jac: [0, 1].map((k) => bg(jacP, [pu, V(tex.pres![k]!), V(tex.div![0]!), V(tex.pres![1 - k]!)])),
       // projection : lit vel[k] et pres[0], écrit vel[1-k]
       proj: [0, 1].map((k) => bg(projP, [pu, V(tex.vel![k]!), V(tex.pres![0]!), V(tex.vel![1 - k]!)])),
@@ -491,7 +532,7 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
     run(curlP, b.curl[vCur]!);
     run(velP, b.vel[vCur * 2 + sCur]!);
     vCur = 1 - vCur;
-    run(divP, b.div[vCur]!);
+    run(divP, b.div[vCur * 2 + sCur]!);
     for (let k = 0; k < JACOBI; k++) run(jacP, b.jac[k & 1]!);
     // JACOBI pair : la dernière pression est dans pres[0].
     run(projP, b.proj[vCur]!);
@@ -502,8 +543,10 @@ export async function createFeu(device: GPUDevice, format: GPUTextureFormat, poi
   };
 
   const writeParams = (simT: number, pv: { x: number; y: number; vx: number; vy: number; on: number }) => {
-    // flottabilité, refroidissement (1/s), vorticité, turbulence ; pointeur ; rayon, présent, fumée, combustible
-    device.queue.writeBuffer(PU, 0, new Float32Array([SW, SH, 1 / 60, simT, 165, 1.5, 26, 34, pv.x, pv.y, pv.vx, pv.vy, 26, pv.on, 0.5, 1]));
+    // Les longueurs suivent la grille : la flamme garde sa taille par rapport à l'image, sur une vignette comme en pleine largeur.
+    const e = Math.min(SW / 152, SH / 190);
+    // flottabilité, refroidissement, vorticité, turbulence ; pointeur ; rayon, présent, fumée, échelle
+    device.queue.writeBuffer(PU, 0, new Float32Array([SW, SH, 1 / 60, simT, 170 * e, 1.7, 8, 60 * e, pv.x, pv.y, pv.vx, pv.vy, 26 * e, pv.on, 0.5, e]));
     device.queue.writeBuffer(pxU, 0, new Float32Array([cs, spawnCount, 0, 0]));
   };
 
