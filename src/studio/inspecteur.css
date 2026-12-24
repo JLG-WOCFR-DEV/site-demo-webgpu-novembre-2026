@@ -24,7 +24,7 @@
 .ins-attr { margin-left: auto; color: var(--st-doux); font: 400 11px/1 var(--st-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ins-mini { display: inline-grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--st-doux); cursor: pointer; }
 .ins-auto[aria-pressed="true"] { background: var(--st-accent-doux); color: var(--st-accent-texte); }
-.ins-champ[data-auto="oui"] .ins-ligne { opacity: 0.55; }
+.ins-champ[data-auto="oui"] .ins-ligne { opacity: 0.72; }
 .ins-champ[data-auto="oui"] .ins-ligne:focus-within { opacity: 0.85; }
 .ins-aide { margin: 0; color: var(--st-doux); font-size: 11.5px; line-height: 1.35; }
 .ins-ligne { display: flex; align-items: center; gap: 8px; min-width: 0; }

@@ -56,6 +56,7 @@
 .dc-slide[aria-current="true"] .dc-slide-tools { display: flex; }
 .dc-slide-tools button { flex: 1; min-height: 26px; padding: 2px 4px; font-size: 12px; }
 .dc-add { padding: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.dc ::placeholder { color: var(--dim); opacity: 1; }
 .dc-add label { display: grid; gap: 4px; color: var(--dim); font-size: 12px; }
 
 .dc-stage { grid-area: apercu; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 16px; gap: 8px; min-width: 0; min-height: 0; }

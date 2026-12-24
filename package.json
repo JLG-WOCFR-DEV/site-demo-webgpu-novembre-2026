@@ -36,6 +36,7 @@
     "essai:navigation": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-navigation.mjs",
     "essai:pages": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-pages.mjs",
     "essai:repos": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-repos.mjs",
+    "essai:contrastes": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-contrastes.mjs",
     "essai:navigateurs": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-navigateurs.mjs",
     "essai:gestes": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-lot25.mjs",
     "essai:verre": "node tools/essai-lot26.mjs",

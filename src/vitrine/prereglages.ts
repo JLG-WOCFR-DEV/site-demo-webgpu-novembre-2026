@@ -33,7 +33,7 @@ const MAISON: Prereglage = {
       type: "entete", variante: "menu",
       reglages: { collant: true, transparent: true, ouverture: "clic", libelles: "icones", menu: [{ libelle: "Nouveautés", collection: "nouveautes", mega: true, image: "campagne" }, { libelle: "Prêt-à-porter", collection: "tout", mega: true, image: "accueilCouleur" }, { libelle: "Écharpes", collection: "categorie:echarpes", mega: true, image: "echarpeCouleur" }, { libelle: "Bijoux", collection: "categorie:bijoux", mega: true, image: "bijouFleur" }, { libelle: "La Maison", collection: "tout", mega: false, image: "accueilNb" }] },
     },
-    { type: "hero", variante: "video", reglages: { etiquette: "Automne-hiver", titre: "Les heures douces", texte: "", bouton1: "Découvrir", lien1: "nouveautes", bouton2: "La collection", lien2: "tout", hauteur: "plein", position: "bas-centre", voile: 0.35, espace: "aucun" } },
+    { type: "hero", variante: "video", reglages: { etiquette: "Automne-hiver", titre: "Les heures douces", texte: "", bouton1: "Découvrir", lien1: "nouveautes", bouton2: "La collection", lien2: "tout", hauteur: "plein", position: "bas-centre", voile: 0.45, espace: "aucun" } },
     {
       type: "categories", variante: "grille",
       reglages: {
@@ -51,7 +51,7 @@ const MAISON: Prereglage = {
       },
     },
     { type: "collection", variante: "carrousel", reglages: { titre: "Nouveautés", sousTitre: "", collection: "nouveautes", nombre: 8, colonnes: 4, fleches: "tete", points: false, presentation: "detouree", survol: "seconde", badges: false, pastilles: false, stock: false, favoris: true, achatRapide: "panneau", alignement: "centre", espacement: 4, ratio: "portrait" } },
-    { type: "hero", variante: "diaporama", reglages: { hauteur: "grand", transition: "glissement", fleches: true, points: false, progression: false, compteur: true, auto: false, position: "bas-gauche", voile: 0.25, espace: "normal", diapos: [
+    { type: "hero", variante: "diaporama", reglages: { hauteur: "grand", transition: "glissement", fleches: true, points: false, progression: false, compteur: true, auto: false, position: "bas-gauche", voile: 0.5, espace: "normal", diapos: [
       { image: "echarpeCouleur", etiquette: "Découvrez l'univers", titre: "La laine, tissée lentement", texte: "", bouton: "Les écharpes", lien: "categorie:echarpes" },
       { image: "bijouFleur", etiquette: "Découvrez l'univers", titre: "L'argent, gravé à la main", texte: "", bouton: "Les bijoux", lien: "categorie:bijoux" },
       { image: "rayuresNoires", etiquette: "Découvrez l'univers", titre: "La rayure, élargie", texte: "", bouton: "Les rayures", lien: "categorie:rayures" },
@@ -80,7 +80,7 @@ const DISTRICT: Prereglage = {
   plan: plan("Quai Nord", [
     { type: "annonce", variante: "rotatif", reglages: { couleur: "encre", delai: 5, messages: [{ texte: "Livraison offerte dès 120 €", lien: "", cible: "tout" }, { texte: "Jusqu'à −25 % sur une sélection", lien: "En profiter", cible: "promotions" }, { texte: "Retours gratuits sous 30 jours", lien: "", cible: "tout" }] } },
     { type: "entete", variante: "classique", reglages: { collant: true, transparent: false, ouverture: "survol", libelles: "icones", menu: [{ libelle: "Nouveautés", collection: "nouveautes", mega: false, image: "campagne" }, { libelle: "Femme", collection: "tout", mega: true, image: "rouille" }, { libelle: "Accessoires", collection: "categorie:echarpes", mega: true, image: "echarpeCouleur" }, { libelle: "Meilleures ventes", collection: "meilleures-ventes", mega: false, image: "pervenche" }, { libelle: "Promotions", collection: "promotions", mega: false, image: "sapin" }] } },
-    { type: "hero", variante: "diaporama", reglages: { hauteur: "grand", transition: "zoom", fleches: true, points: true, progression: true, compteur: false, auto: true, delai: 6, pauseSurvol: true, position: "bas-gauche", voile: 0.35, espace: "aucun", diapos: [
+    { type: "hero", variante: "diaporama", reglages: { hauteur: "grand", transition: "zoom", fleches: true, points: true, progression: true, compteur: false, auto: true, delai: 6, pauseSurvol: true, position: "bas-gauche", voile: 0.5, espace: "aucun", diapos: [
       { image: "campagne", etiquette: "Nouvelle saison", titre: "Couleurs franches", texte: "Pulls, hauts amples et pantalons larges.", bouton: "Acheter les nouveautés", lien: "nouveautes" },
       { image: "rayuresRouges", etiquette: "Best-seller", titre: "La marinière", texte: "En rouge ou en encre, coupe ample.", bouton: "Voir les rayures", lien: "categorie:rayures" },
       { image: "sapin", etiquette: "Jusqu'à −25 %", titre: "Dernières tailles", texte: "Une sélection à prix doux, jusqu'à épuisement.", bouton: "Voir les promotions", lien: "promotions" },
@@ -117,7 +117,7 @@ const TRIBUS: Prereglage = {
   plan: plan("Fil & Terre", [
     { type: "annonce", variante: "newsletter", reglages: { couleur: "accent", remise: 10 } },
     { type: "entete", variante: "centre", reglages: { collant: true, ouverture: "survol", libelles: "icones", menu: [{ libelle: "Nouveautés", collection: "nouveautes", mega: false, image: "campagne" }, { libelle: "Meilleures ventes", collection: "meilleures-ventes", mega: false, image: "rouille" }, { libelle: "Vêtements", collection: "tout", mega: true, image: "lilas" }, { libelle: "Accessoires", collection: "categorie:echarpes", mega: true, image: "violetEcharpe" }, { libelle: "Par matière", collection: "matiere:lin", mega: true, image: "sauge" }] } },
-    { type: "hero", variante: "duo", reglages: { etiquette: "", titre: "Tissé, teint, cousu", texte: "Des vêtements en fibres naturelles, faits pour durer.", bouton1: "Découvrir", lien1: "nouveautes", bouton2: "", image: "accueilCouleur", image2: "violetEcharpe", hauteur: "grand", position: "bas-centre", voile: 0.3, espace: "aucun" } },
+    { type: "hero", variante: "duo", reglages: { etiquette: "", titre: "Tissé, teint, cousu", texte: "Des vêtements en fibres naturelles, faits pour durer.", bouton1: "Découvrir", lien1: "nouveautes", bouton2: "", image: "accueilCouleur", image2: "violetEcharpe", hauteur: "grand", position: "bas-centre", voile: 0.42, espace: "aucun" } },
     { type: "categories", variante: "grille", reglages: { titre: "", colonnes: 4, ratio: "carre", legende: "dessous", nombre: true, espace: "normal", tuiles: [
       { collection: "categorie:hauts", image: "lilas", titre: "", accroche: "" },
       { collection: "categorie:pantalons", image: "olive", titre: "", accroche: "" },

@@ -5,7 +5,7 @@
   font: 1rem/1.5 "Archivo Variable", system-ui, sans-serif;
 }
 .experiences * { box-sizing: border-box }
-.experiences a { color: inherit; text-underline-offset: .24em }
+:where(.experiences) a { color: inherit; text-underline-offset: .24em }
 .experiences a:focus-visible { outline: 2px solid #883222; outline-offset: 4px }
 .ex-barre, .experiences main { width: min(91%, 95rem); margin-inline: auto }
 .ex-barre { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid #b9b5a9; padding: 1rem 0 }

@@ -367,7 +367,7 @@ var D = {
 		folio: {
 			js: 7.8,
 			differe: 0,
-			fichiers: ["assets/folio-PtgTU8mG.js", "assets/gesture-DarPHbJj.js"]
+			fichiers: ["assets/folio-D7og8eXl.js", "assets/gesture-DarPHbJj.js"]
 		},
 		rail: {
 			js: 3.5,

@@ -11,7 +11,7 @@
       :root {
         --papier: #efebe1;
         --encre: #1d1b18;
-        --gris: #6c675d;
+        --gris: #615c53;
         --filet: #d6d0c2;
         --nuit: #121216;
         --f-titre: "Bodoni Moda Variable", "Bodoni Moda", Didot, serif;
@@ -60,7 +60,7 @@
       .bulle.lui { background: #fbf9f4; border: 1px solid #e2dccd; border-bottom-left-radius: 4px; }
       .champ { margin-top: 18px; display: flex; align-items: flex-end; gap: 10px; padding: 12px 12px 12px 18px; border-radius: 22px; background: #fbf9f4; border: 1px solid #ddd6c6; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03), 0 10px 30px -18px rgba(40, 30, 10, 0.35); }
       .champ textarea { flex: 1; min-height: 52px; max-height: 160px; resize: none; border: 0; outline: 0; background: transparent; font: 400 16px/1.5 var(--f-texte); color: var(--encre); padding: 6px 0; }
-      .champ textarea::placeholder { color: #9a9488; }
+      .champ textarea::placeholder { color: var(--gris); opacity: 1; }
       .rond { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 99px; border: 1px solid #d8d1c1; background: #fff; color: var(--encre); cursor: pointer; transition: background 0.2s, color 0.2s; }
       .rond svg { width: 18px; height: 18px; }
       .rond[aria-pressed="true"] { background: #1d1b18; color: #fff; border-color: #1d1b18; }
@@ -96,8 +96,8 @@
       .dictee .etiquette { font: 600 11px/1 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gris); }
       .dictee.nuit .etiquette { color: #8f8b83; }
       .dictee .texte { font: 400 clamp(18px, 2.4vw, 24px)/1.35 var(--f-titre); min-height: 1.35em; }
-      .dictee .texte span { color: #9a9488; }
-      .dictee.nuit .texte span { color: #6f6b64; }
+      .dictee .texte span { color: var(--gris); }
+      .dictee.nuit .texte span { color: #8f8b83; }
       .dictee .rond { width: 46px; height: 46px; }
       .dictee.nuit .rond { background: #24242b; color: #ece8df; border-color: #34343d; }
       .dictee.nuit .rond[aria-pressed="true"] { background: #ece8df; color: #121216; }

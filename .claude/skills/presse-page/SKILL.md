@@ -258,7 +258,7 @@ Régénérer après toute modification de PRESSE.md ou de `src/registre/effets.t
 | oui : allume la micro-interaction, non : l'éteint — sur un bloc de douceur, pour ses cibles | `data-douceur-appui`, `data-douceur-entree`, `data-douceur-cascade`, `data-douceur-revele`, `data-douceur-survol`, `data-douceur-maintien`, `data-douceur-onglets`, `data-douceur-flou` | oui, non | DOM | pages-nav, sauf `data-presse-manuel` | — |
 | **Verre** — une surface de verre qui réfracte le fond au bord, avec flou, reflet de bord qui suit le pointeur et retour d'appui… | `data-verre` | clair, teinte, backdrop-filter, prefers-reduced-transparency | WebGL2 | pages-nav, sauf `data-presse-manuel` | verre-optique.html |
 | Moteur : css, liquide, optique ou webgpu | `data-verre-moteur`, `data-verre-vivant` | css, liquide, optique, webgpu, plat, oui, non | WebGL2 | pages-nav (toujours) | experiences.html |
-| Moteur liquide : couvrance du voile du verre clair, un nombre de 0 à 1 | `data-verre-voile` | — | DOM | à importer : `src/presse/verre.ts` | — |
+| Moteur liquide : couvrance du voile du verre clair, un nombre de 0 à 1 | `data-verre-voile` | — | DOM | à importer : `src/presse/verre.ts` | verre-optique.html |
 | Moteur optique : indice de réfraction, épaisseur du plateau, angle d'où vient la lumière | `data-verre-indice`, `data-verre-epaisseur`, `data-verre-lumiere` | — | DOM | à importer : `src/presse/verre.ts` | — |
 | Moteur optique : la coupe du bord, cercle, c2 ou superellipse | `data-verre-profil` | cercle, c2, superellipse | DOM | à importer : `src/presse/verre.ts` | — |
 | Moteur optique : auto — l'encre passe au clair ou au sombre selon ce qui est derrière, avec juste assez de voile… | `data-verre-encre` | auto | DOM | pages-nav (toujours) | verre-optique.html |

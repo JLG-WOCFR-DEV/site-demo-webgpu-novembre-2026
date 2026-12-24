@@ -64,7 +64,7 @@ body.fl[data-fl-light="1"] .fl-head {
   position: absolute;
   inset: -60px -90px -50px -70px;
   z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--night) 78%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--night) 92%, transparent) 62%, transparent);
 }
 body.fl[data-fl-light="1"] .fl-head::before {
   background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 80%, transparent), transparent);
@@ -74,7 +74,10 @@ body.fl[data-fl-light="1"] .fl-head::before {
   font: 500 12px/1.4 "IBM Plex Mono", monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #f06a4b;
+  color: #ff8b6e;
+}
+body.fl[data-fl-light="1"] :is(.fl-kicker, .fl-group) {
+  color: #a12d16;
 }
 .fl-title {
   margin: 0;
@@ -95,7 +98,6 @@ body.fl[data-fl-light="1"] .fl-head::before {
   margin: 10px 0 0;
   font: 11px/1.5 "IBM Plex Mono", monospace;
   color: var(--fg-dim);
-  opacity: 0.85;
   max-width: 52ch;
 }
 

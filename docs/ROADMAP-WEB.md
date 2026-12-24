@@ -717,6 +717,7 @@ avec `$env:Path += ';C:\Program Files\Git\usr\bin'`. Consigner les tests ignoré
 | Vitrine, Folio | `node tools/visual/vitrine-panier.mjs` et `node tools/visual/folio-interactions.mjs` avec Chrome installé si nécessaire |
 | Page | `npm run essai:pages` après le build : toutes les pages à 1280 et 360 px |
 | Repos | `npm run essai:repos` après le build : images dessinées sans geste, avec et sans mouvement réduit, et réveil au geste |
+| Contrastes | `npm run essai:contrastes` après le build : chaque ligne de texte des 51 pages contre les pixels derrière elle, à 1280 et 390 px ; 4,5:1, ou 3:1 pour un grand texte |
 | Safari, Firefox | `npm run essai:navigateurs` après le build : toutes les pages et huit gestes dans WebKit et Firefox, sans fenêtre, donc sans WebGPU (le repli) ; `npm run gpu:verifier` compile aussi les shaders avec Naga, le compilateur de Firefox |
 | Moteur | `npm run essai:repli`, `node tools/essai-composition.mjs` puis mesures ci-dessous |
 | Budget | `npm run budgets` et `npm run -s presse -- doctor vitrine-maison.html --navigateur` sur la démo du dépôt |

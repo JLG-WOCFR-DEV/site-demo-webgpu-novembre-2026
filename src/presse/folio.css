@@ -9,6 +9,7 @@
 .folio-pret button { cursor: pointer; }
 .folio-pret button:focus-visible, .folio-pret input:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .folio-barre input { width: min(100%,13rem); }
+.folio-barre input::placeholder { color: color-mix(in srgb,currentColor 75%,transparent); opacity: 1; }
 .folio-barre button[aria-pressed=true] { background: var(--folio-encre,#25241f); color: var(--folio-papier,#faf9f5); }
 .folio-pret > [data-folio-piste] { position: relative; grid-column: 1 / -1; min-width: 0; }
 .folio-pret figure { margin: 0; }

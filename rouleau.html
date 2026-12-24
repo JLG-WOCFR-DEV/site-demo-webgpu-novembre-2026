@@ -8,13 +8,15 @@
     <meta name="theme-color" content="#d9d9d9" />
     <script type="module" src="/src/presse/essais/rouleau.ts"></script>
     <style>
-      :root { --fond: #d9d9d9; --f-texte: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif; }
+      :root { --fond: #3a3937; --f-texte: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif; }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; background: var(--fond); }
       body { font: 400 16px/1.4 var(--f-texte); color: #1d1b17; overflow: hidden; }
       main { height: 100%; }
       h1.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-      [data-rouleau] { height: 100vh; height: 100dvh; font-family: var(--f-texte); font-variation-settings: "wdth" 100; }
+      [data-rouleau] { height: 100vh; height: 100dvh; font-family: var(--f-texte); font-variation-settings: "wdth" 100;
+        /* Titres blancs sur fond foncé : lisibles aussi là où ils dépassent de la photo. */
+        --rouleau-accent: #ff7a6c; --rouleau-trait: rgba(255, 255, 255, 0.85); }
     </style>
   </head>
   <body>

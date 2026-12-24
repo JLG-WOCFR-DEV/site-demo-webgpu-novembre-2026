@@ -5,7 +5,7 @@
 :root {
   --paper: #efeeea;
   --ink: #111;
-  --mute: #8d8a83;
+  --mute: #66635d;
   --line: #d6d3cb;
   --spot: #c8321c;
   --pad: clamp(16px, 6vw, 96px);
@@ -503,11 +503,12 @@ body.df {
 }
 .df-rail-steps li {
   --r: 0;
-  opacity: calc(0.25 + 0.75 * var(--r));
+  /* L'image se découvre ; le texte, lui, reste lisible avant son tour. */
+  opacity: calc(0.82 + 0.18 * var(--r));
 }
 .df-rail-n {
   font: 500 12px/1 "IBM Plex Mono", monospace;
-  color: var(--mute);
+  color: #44423e;
 }
 .df-rail-steps li.is-on .df-rail-n {
   color: var(--spot);
@@ -520,7 +521,7 @@ body.df {
 .df-rail-steps p {
   margin: 0 0 18px;
   font-size: 15px;
-  color: #55534e;
+  color: #44423e;
 }
 .df-rail-steps img {
   width: 100%;

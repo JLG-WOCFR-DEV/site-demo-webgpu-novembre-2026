@@ -1727,7 +1727,7 @@ html.gl-on .menu[data-style="planche"] .sheet {
   font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--spot);
+  color: #8f1f0f; /* plis, gouttes et givre assombrissent le papier : plus profond que --spot */
 }
 .matter-title {
   margin-top: 10px !important;
@@ -2006,14 +2006,6 @@ html.gl-on .menu[data-style="planche"] .sheet {
   .sp-scroll-hint {
     order: 3;
   }
-  .chapter.sp-page {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding-block: 36px;
-  }
-  .sp-page--rev .sp-page-text {
-    order: 0;
-  }
   .sp-side {
     order: 4;
     position: static;
@@ -2105,6 +2097,24 @@ html.gl-on .menu[data-style="planche"] .sheet {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+/* Téléphone, après les règles qu'elles remplacent : une planche tient sur une colonne, et l'inspecteur défile avec la
+   page (collé, il couvrirait les planches). */
+@media (max-width: 860px) {
+  .chapter.sp-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 36px;
+  }
+  .sp-page--rev .sp-page-text {
+    order: 0;
+  }
+  .sp-inspector {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-left: 0;
+  }
 }
 @media (max-width: 1099px) and (min-width: 861px) {
   /* Écran moyen : les échantillons passent au-dessus ; le spécimen et
