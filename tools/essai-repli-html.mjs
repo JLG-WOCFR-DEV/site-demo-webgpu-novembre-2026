@@ -45,6 +45,7 @@ import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 
@@ -504,6 +505,12 @@ async function ouvrir(nav, page, regles) {
 const imageGpu = (p, ms = 20000) =>
   p.waitForFunction(() => window.__essai?.image !== null && document.documentElement.classList.contains("gl-on"), null, { timeout: ms }).then(() => true, () => false);
 const glOnDe = (p, ms) => p.waitForFunction(() => document.documentElement.classList.contains("gl-on"), null, { timeout: ms }).then(() => true, () => false);
+/**
+ * Attend qu'une condition de la page soit vraie, puis rend si elle l'est. Une machine chargée met plus longtemps ; une
+ * page en défaut n'y arrive jamais : le délai est large, et seul un vrai défaut le consomme.
+ */
+const PATIENCE = 15000;
+const jusqua = (p, f, arg = null) => p.waitForFunction(f, arg, { timeout: PATIENCE, polling: 50 }).then(() => true, () => false);
 const deuxImages = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 /** Les références d'une page, prises sans WebGPU : encre du premier écran, ordre de focus. */
@@ -542,9 +549,7 @@ async function controler(p, page, attendu, ko, nom, { naviguer = false } = {}) {
     const t0 = e.textures;
     await p.mouse.move(700, 450);
     await p.mouse.move(760, 480, { steps: 4 });
-    await p.waitForTimeout(400);
-    const t1 = (await p.evaluate(ETAT)).textures;
-    if (t1 <= t0) dit("le moteur ne rend plus (aucune texture du canvas demandée après un mouvement du pointeur)");
+    if (!(await jusqua(p, (n) => window.__essai.textures > n, t0))) dit("le moteur ne rend plus (aucune texture du canvas demandée après un mouvement du pointeur)");
     mesure.apport = await apportCanvas(p);
     if (!(mesure.apport >= 0.01)) dit(`le canvas n'ajoute que ${(mesure.apport * 100).toFixed(2)} % de pixels`);
   }
@@ -575,9 +580,7 @@ async function navigation(p, page, ko, nom) {
   if (diapo) {
     const avant = await p.evaluate(() => [...document.querySelectorAll("[data-diapo-slide]")].findIndex((s) => s.classList.contains("is-active")));
     await p.keyboard.press("ArrowRight");
-    const ok = await p
-      .waitForFunction((i) => [...document.querySelectorAll("[data-diapo-slide]")].findIndex((s) => s.classList.contains("is-active")) !== i, avant, { timeout: 4000 })
-      .then(() => true, () => false);
+    const ok = await jusqua(p, (i) => [...document.querySelectorAll("[data-diapo-slide]")].findIndex((s) => s.classList.contains("is-active")) !== i, avant);
     if (!ok) ko.push(`${nom} : → ne change pas de diapo`);
     await p.keyboard.press("ArrowLeft");
     await p.waitForTimeout(600);
@@ -596,9 +599,17 @@ async function navigation(p, page, ko, nom) {
   });
   if (!href) return "aucun lien interne";
   const depart = p.url();
-  await p.click("[data-essai-lien]", { timeout: 4000 }).catch((e) => ko.push(`${nom} : lien ${href} non cliquable (${e.message.split("\n")[0]})`));
-  const ok = await p.waitForURL((u) => u.href !== depart, { timeout: 5000 }).then(() => true, () => false);
-  if (!ok) ko.push(`${nom} : le lien ${href} ne mène nulle part`);
+  // Ce qui compte est la page suivante, dès qu'elle remplace celle-ci. `click` ne rend la main que plus tard : deux à
+  // quatre secondes quand d'autres Chrome occupent la carte graphique, alors que le visiteur est déjà ailleurs.
+  const parti = p.waitForURL((u) => u.href !== depart, { timeout: PATIENCE, waitUntil: "commit" }).then(() => true, () => false);
+  const refus = p.click("[data-essai-lien]", { timeout: PATIENCE - 1000 }).then(() => null, (e) => e.message);
+  const ok = await parti;
+  if (!ok) {
+    const m = stripVTControlCharacters((await refus) ?? "");
+    // La raison est dans le journal du clic : lien recouvert (et par quoi), invisible, ou qui bouge.
+    const raison = m && (/^.*(?:intercepts pointer events|is not (?:visible|stable|enabled)|outside of the viewport).*$/m.exec(m)?.[0] ?? m.split("\n")[0]).replace(/^[\s-]+/, "");
+    ko.push(raison ? `${nom} : lien ${href} non cliquable (${raison})` : `${nom} : le lien ${href}, cliqué, ne mène nulle part`);
+  }
   return ok ? `lien ${href}` : "échec";
 }
 
@@ -638,7 +649,8 @@ async function scenario(nav, page, nom) {
   try {
     if (nom === "sans-webgpu" || nom === "adaptateur-nul" || nom === "echec-pipeline") {
       // Le moteur ne prend jamais la main : la page reste son HTML, entièrement utilisable.
-      await p.waitForTimeout(nom === "echec-pipeline" ? 4000 : 2000);
+      if (nom === "echec-pipeline") await jusqua(p, () => window.__essai.refus > 0);
+      await p.waitForTimeout(2000);
       const e = await p.evaluate(ETAT);
       if (nom === "echec-pipeline" && !e.refus) ko.push("aucune pipeline refusée : la sonde n'a pas pris (étiquette changée ?)");
       if (e.glOn || e.image !== null) ko.push("le moteur a pris la main malgré l'échec");
@@ -652,7 +664,9 @@ async function scenario(nav, page, nom) {
         el?.scrollIntoView({ block: "center", behavior: "instant" });
         return !!el;
       });
-      await p.waitForTimeout(2500);
+      if (plaque) await jusqua(p, () => window.__essai.refus > 0);
+      // Le temps qu'une boucle de recompilation, s'il y en a une, se voie.
+      await p.waitForTimeout(1500);
       await p.evaluate(() => window.scrollTo(0, 0));
       await p.waitForTimeout(800);
       const e = await p.evaluate(ETAT);
@@ -698,6 +712,7 @@ async function scenario(nav, page, nom) {
         M.encreRelais = encre(refs[page].ref, relais);
         if (!(M.encreRelais >= 0.8)) ko.push(`reprise : encre ${(M.encreRelais * 100).toFixed(1)} % à la première image (blanc au relais)`);
         // Les composants (presse.html) se remontent sur l’appareil partagé : on leur laisse le temps.
+        if (base.composants !== null) await jusqua(p, (n) => window.__presse?.mounted?.() === n, base.composants);
         await p.waitForTimeout(2500);
         M.apres = await controler(p, page, "gpu", ko, "reprise·gpu");
         const imgApres = await capture(p);
@@ -764,12 +779,14 @@ async function crashGpu(page) {
 }
 
 const resultats = [];
-const nav = await lancer();
-console.log(`Chrome ${nav.version()} · ${BASE}`);
 let echecs = 0;
-for (const page of PAGES) {
+/** Tous les scénarios d'une page, dans un navigateur à elle ; son compte rendu s'écrit d'un bloc. */
+async function essayer(page) {
+  const nav = await lancer();
+  const lignes = [];
+  const dire = (l) => lignes.push(l);
   await referenceDe(nav, page);
-  console.log(`\n${page} · référence sans WebGPU : encre ${(refs[page].ref.n / (refs[page].ref.w * refs[page].ref.h) * 100).toFixed(1)} % de l'écran, ${refs[page].focus.length} focus au clavier`);
+  dire(`\n${page} · Chrome ${nav.version()} · référence sans WebGPU : encre ${(refs[page].ref.n / (refs[page].ref.w * refs[page].ref.h) * 100).toFixed(1)} % de l'écran, ${refs[page].focus.length} focus au clavier`);
   for (const sc of SCENARIOS) {
     const r = await scenario(nav, page, sc);
     resultats.push(r);
@@ -779,20 +796,23 @@ for (const page of PAGES) {
     const resume = [m.html && `HTML encre ${pc(m.html.encre)}`, m.gpu && `GPU encre ${pc(m.gpu.encre)} canvas +${pc(m.gpu.apport)}`, m.avant && `avant ${pc(m.avant.encre)}`, m.html && m.avant && `après perte ${pc(m.html.encre)}`, m.encreRelais !== undefined && `relais ${pc(m.encreRelais)}`, m.apres && `reprise ${pc(m.apres.encre)} canvas +${pc(m.apres.apport)}`, m.ecartAvantApres !== undefined && `écart avant/après ${pc(m.ecartAvantApres)}`, m.seconde && `seconde perte ${pc(m.seconde.encre)}`, m.refus !== undefined && `${m.refus} refus`, m.devicesMoteur !== undefined && `${m.devicesMoteur} devices moteur`]
       .filter(Boolean)
       .join(" · ");
-    console.log(`  ${r.ko.length ? "ÉCHEC" : "ok   "} ${sc.padEnd(15)} ${resume}${m.adaptateur ? ` · adaptateur ${m.adaptateur}` : ""}`);
-    for (const k of r.ko) console.log(`        ! ${k}`);
+    dire(`  ${r.ko.length ? "ÉCHEC" : "ok   "} ${sc.padEnd(15)} ${resume}${m.adaptateur ? ` · adaptateur ${m.adaptateur}` : ""}`);
+    for (const k of r.ko) dire(`        ! ${k}`);
   }
   if (a.includes("--crash-gpu")) {
     const r = await crashGpu(page);
     resultats.push(r);
     const m = r.mesures;
     const etat = m.etat ? `${m.revenu ? "GPU revenu" : "resté au HTML"} · encre ${(m.etat.encre * 100).toFixed(1)} %${m.etat.apport !== undefined ? ` · canvas +${(m.etat.apport * 100).toFixed(1)} %` : ""}` : "";
-    console.log(`  ${r.ko.length ? "ÉCHEC" : "ok   "} crash-gpu       devices perdus : ${(m.perte ?? []).join(" ; ") || "aucun"} · ${etat}`);
-    for (const k of r.ko) console.log(`        ! ${k}`);
+    dire(`  ${r.ko.length ? "ÉCHEC" : "ok   "} crash-gpu       devices perdus : ${(m.perte ?? []).join(" ; ") || "aucun"} · ${etat}`);
+    for (const k of r.ko) dire(`        ! ${k}`);
     echecs += r.ko.length;
   }
+  await nav.close();
+  console.log(lignes.join("\n"));
 }
-await nav.close();
+// Les pages ensemble : rien ici ne mesure une vitesse, et chaque attente guette un événement.
+await Promise.all(PAGES.map(essayer));
 serveur.close();
 if (opt("json", "")) await writeFile(opt("json", ""), JSON.stringify(resultats, null, 2));
 console.log(echecs ? `\n${echecs} contrôle(s) en échec.` : "\nTous les contrôles tiennent.");
