@@ -1,4 +1,5 @@
 import "./style.css";
+import { estPeinte, peindre } from "../gpu/affiche.ts";
 import { DECOR, EPREUVE } from "./shaders.ts";
 import { mountDebugPanel, setDebugCaps } from "../debug-panel.ts";
 import { clockNow, recordable } from "../gpu/recorder.ts";
@@ -76,6 +77,7 @@ const state = {
 
 /* ───── Interface ───── */
 
+let sansGpu = false;
 const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-scene]")];
 const card = {
   num: document.querySelector<HTMLElement>("[data-card-num]")!,
@@ -83,6 +85,16 @@ const card = {
   text: document.querySelector<HTMLElement>("[data-card-text]")!,
   alt: document.querySelector<HTMLElement>("[data-card-alt]")!,
 };
+
+/** L'image fixe à la place de la toile. */
+function poserAffiche(nom: string) {
+  const image = document.querySelector<HTMLImageElement>("[data-k-affiche]");
+  if (!image || estPeinte(document.getElementById("k-gl") as HTMLCanvasElement)) return;
+  const src = `./affiches/${nom}.webp`;
+  if (image.getAttribute("src") === src) return;
+  image.parentElement!.querySelector("source")?.remove();
+  image.src = src;
+}
 
 function showCard(i: number) {
   const t = TABLEAUX[i]!;
@@ -95,6 +107,8 @@ function showCard(i: number) {
   if (fb) fb.textContent = t.alt;
   for (const b of buttons) b.setAttribute("aria-pressed", String(Number(b.dataset.scene) === i));
   document.documentElement.dataset.scene = String(i);
+  // Sans WebGPU, le tableau choisi est une image fixe ; avant le premier dessin, le rideau reste fermé.
+  if (sansGpu) poserAffiche(`theatre-${i + 1}`);
 }
 
 function choose(i: number) {
@@ -354,6 +368,7 @@ async function start() {
     rec.copy(enc, ctx.getCurrentTexture());
     device.queue.submit([enc.finish()]);
     rec.after();
+    peindre(canvas);
   };
   requestAnimationFrame(frame);
 }
@@ -361,6 +376,8 @@ async function start() {
 start().catch((err) => {
   console.warn("[kerguehennec]", err);
   document.documentElement.classList.add("k-nogpu");
+  sansGpu = true;
+  showCard(state.to);
   const s = document.querySelector("[data-k-status]");
   if (s) s.textContent = "Sans WebGPU : les tableaux restent décrits en texte.";
 });

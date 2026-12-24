@@ -19,6 +19,7 @@ import { renderScale } from "../../gpu/governor.ts";
 import { frameInterval } from "../../gpu/clock.ts";
 import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
 import { getDevice } from "../device.ts";
+import { peindre } from "../../gpu/affiche.ts";
 import { parseGLB, writeGLB } from "./gltf.ts";
 import { MODELS, loadModel } from "./meshfile.ts";
 import { inflate, maskFromSource, type Mesh, pebble, relief, torusKnot, vase } from "./meshes.ts";
@@ -155,6 +156,8 @@ const css = (root: HTMLElement, name: string, fb: string) => {
 export function mount(root: HTMLElement) {
   const canvas = root.querySelector<HTMLCanvasElement>(".ob-gl")!;
   const status = root.querySelector<HTMLElement>("[data-ob-status]");
+  /** L'image fixe ne montre que l'objet et le rendu du HTML : un autre choix la retire. */
+  const retirerAffiche = () => root.querySelector(".ob-affiche")?.remove();
   const d = root.dataset;
   let cfg: ObjetConfig = {
     style: (STYLES as readonly string[]).includes(d.style ?? "") ? (d.style as ObjetStyle) : "ascii",
@@ -263,11 +266,13 @@ export function mount(root: HTMLElement) {
     set(p) {
       const prev = cfg;
       cfg = { ...cfg, ...p };
+      if (cfg.style !== prev.style || cfg.model !== prev.model) retirerAffiche();
       sleep?.wake();
       root.dataset.style = cfg.style;
       if (p.model && p.model !== prev.model) void load(p.model);
     },
     load: (src) => {
+      retirerAffiche();
       if (typeof src === "string") cfg = { ...cfg, model: src };
       return load(src);
     },
@@ -643,6 +648,7 @@ export function mount(root: HTMLElement) {
       rec.copy(enc, out);
       device.queue.submit([enc.finish()]);
       painted(root);
+      peindre(canvas);
       rec.after();
       void wire;
     };
@@ -652,7 +658,7 @@ export function mount(root: HTMLElement) {
   start().catch((e) => {
     console.warn("[objet]", e);
     root.classList.add("no-gl");
-    say("Sans WebGPU : l'objet ne peut pas être rendu.");
+    say(root.querySelector(".ob-affiche") ? "Sans WebGPU : une image fixe de l'objet." : "Sans WebGPU : l'objet ne peut pas être rendu.");
   });
 
   return () => {

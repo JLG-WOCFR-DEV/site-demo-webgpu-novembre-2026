@@ -253,7 +253,7 @@ const galerie: Render = (a, children, ctx) => {
     })
     .join("\n");
   return `<section class="x-galerie" data-presse-component="galerie"${data}${a.full !== undefined ? " data-full" : ""} tabindex="0" aria-roledescription="galerie" aria-label="${esc(a.label ?? "Galerie : flèches pour parcourir, Entrée pour ouvrir")}">
-  <canvas class="gx-gl" aria-hidden="true"></canvas>
+  <canvas class="gx-gl" aria-hidden="true"></canvas>${affiche(a, "gx-affiche")}
   <ol class="gx-list" aria-label="${esc(a.label ?? "Photos")}">
 ${li}
   </ol>
@@ -329,14 +329,17 @@ ${items.map((it) => `    <li class="or-item" data-id="${esc(it.id)}" data-title=
 /**
  * <x-objet style="verre" model="texte:UBS" label="Les lettres UBS en verre">
  * Styles : ascii, tramage, encre, verre, particules, liquide. Modèle : texte:…,
- * noeud, galet, vase, ou l'URL d'un GLB, d'un SVG, d'une image.
+ * noeud, galet, vase, ou l'URL d'un GLB, d'un SVG, d'une image. affiche : l'image fixe montrée avant la scène et sans WebGPU.
  */
 const OB_ATTRS = ["style", "model", "cell", "amount", "frost", "spin"];
+/** L'image fixe d'une scène (tools/affiches.mjs), posée sur la toile jusqu'à son premier dessin (src/gpu/affiche.ts). */
+const affiche = (a: Record<string, string>, classe: string) =>
+  a.affiche ? `\n  <img class="${classe}" src="${esc(a.affiche)}" alt="" aria-hidden="true"${a.full !== undefined ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" draggable="false">` : "";
 const objet: Render = (a) => {
   const data = OB_ATTRS.filter((k) => a[k] !== undefined).map((k) => ` data-${k}="${esc(a[k]!)}"`).join("");
   const label = a.label ?? "Objet en 3D : glisser pour le tourner, flèches au clavier ; déposez un fichier GLB, SVG ou une image pour le remplacer";
   return `<figure class="x-objet" data-presse-component="objet"${data}${a.full !== undefined ? " data-full" : ""} tabindex="0" role="img" aria-label="${esc(label)}">
-  <canvas class="ob-gl" aria-hidden="true"></canvas>
+  <canvas class="ob-gl" aria-hidden="true"></canvas>${affiche(a, "ob-affiche")}
   <figcaption class="ob-status" data-ob-status aria-live="polite">${esc(a.caption ?? "")}</figcaption>
 </figure>`;
 };

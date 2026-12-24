@@ -27,6 +27,7 @@ import { renderScale } from "../../gpu/governor.ts";
 import { SPRINGS, springStep } from "../../presse/tokens.ts";
 import { lintOn, lintSample } from "../../presse/motion-lint.ts";
 import { getDevice } from "../device.ts";
+import { peindre } from "../../gpu/affiche.ts";
 import { ARRANGEMENTS, apply, type ArrangeName, type Ctx, DEG, type Inst, mod, OPTIONS, type Pose, pose, rotation, stackDir } from "./arrange.ts";
 import { BACKDROP, GALERIE, MAX_ITEMS, STRIDE } from "./shader.ts";
 import { hot } from "../../presse/components.ts";
@@ -171,6 +172,8 @@ function parseConfig(root: HTMLElement): Config {
 export function mount(root: HTMLElement) {
   const full = root.hasAttribute("data-full");
   const canvas = root.querySelector<HTMLCanvasElement>(".gx-gl")!;
+  /** L'image fixe ne montre que l'arrangement du HTML, aucune photo ouverte : un autre état la retire. */
+  const affiche = () => root.querySelector(".gx-affiche");
   const detail = root.querySelector<HTMLElement>("[data-gx-detail]");
   const detailMedia = detail?.querySelector<HTMLElement>(".gx-detail-media") ?? null;
   const detailCap = detail?.querySelector<HTMLElement>(".gx-detail-cap") ?? null;
@@ -183,6 +186,8 @@ export function mount(root: HTMLElement) {
 
   let items0 = 0;
   const param = root.dataset.param;
+  // Une photo demandée par l'adresse : l'image fixe montrerait la galerie fermée.
+  if (param && new URLSearchParams(location.search).get(param)) affiche()?.remove();
   const items: ItemInfo[] = [...root.querySelectorAll<HTMLElement>(".gx-item")].map((el) => {
     const img = el.querySelector("img")!;
     const w = Number(img.getAttribute("width")) || img.naturalWidth || 3;
@@ -1053,6 +1058,7 @@ export function mount(root: HTMLElement) {
       const prev = cfg;
       cfg = { ...cfg, ...p };
       if (p.arrange && p.arrange !== prev.arrange) {
+        affiche()?.remove();
         // Nouvel arrangement : ses options par défaut, puis celles données.
         const o: Config["options"] = {};
         for (const s of OPTIONS[cfg.arrange]) o[s.key] = s.def;
@@ -1227,6 +1233,12 @@ export function mount(root: HTMLElement) {
       ],
     }));
 
+    if (affiche()) {
+      // L'image fixe montre déjà la scène posée : les photos y sont, sans entrée en cascade.
+      for (const i of presentIdx) Object.assign(presence[i]!, { from: 1, target: 1, p: 1, t0: 0, delay: 0 });
+      trans.clear();
+      lastSwitch = -1e9;
+    }
     root.classList.add("is-gl");
     let last = clockNow();
     const radius = () => Number.parseFloat(getComputedStyle(root).getPropertyValue("--gallery-radius")) || 10;
@@ -1335,6 +1347,7 @@ export function mount(root: HTMLElement) {
       if (full) rec.copy(enc, out);
       device.queue.submit([enc.finish()]);
       painted(root);
+      peindre(canvas);
       if (full) rec.after();
     };
     sleep = sommeil(frame, root);

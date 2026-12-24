@@ -138,6 +138,17 @@ a {
   color: var(--k-soft);
   font-style: italic;
 }
+/* L'image fixe du décor, posée sur la toile jusqu'à son premier dessin ; sans WebGPU, elle reste. */
+.k-affiche img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#k-gl[data-peinte] ~ .k-affiche {
+  display: none;
+}
 .k-nogpu .k-fallback {
   display: grid;
 }

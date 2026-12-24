@@ -24,6 +24,7 @@
     "verify": "npm run typecheck && npm run lint && npm run verify:rattle && npm run verify:rust && npm test && npm run valider",
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\" \"tools/presse/*.test.ts\" \"tools/gpu-verifier/*.test.ts\"",
     "images": "python3 tools/images.py",
+    "affiches": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/affiches.mjs",
     "test:visual": "node tools/visual/run.mjs",
     "check": "node tools/presse-check.mjs",
     "valider": "node tools/valider-page.mjs",

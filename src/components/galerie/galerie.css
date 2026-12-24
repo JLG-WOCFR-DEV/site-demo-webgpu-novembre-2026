@@ -45,6 +45,39 @@
   white-space: nowrap;
 }
 
+/* L'image fixe du premier arrangement, à sa taille (préparée à une densité de 1,5) et au centre, comme la scène. */
+.x-galerie .gx-affiche {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  zoom: 0.6667;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.x-galerie .gx-gl[data-peinte] ~ .gx-affiche,
+.x-galerie.no-gl .gx-affiche {
+  display: none;
+}
+@media (scripting: none) {
+  .x-galerie .gx-affiche {
+    display: none;
+  }
+}
+
+/* Pendant que la scène se prépare, l'image fixe la remplace déjà : la liste reste au clavier, pas à l'œil. */
+@media (scripting: enabled) {
+  .x-galerie:has(.gx-affiche):not(.no-gl) .gx-list {
+    position: absolute;
+    inset: auto auto 0 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* La liste : avec WebGPU, invisible à l'œil mais au clavier ; sans, une rangée qui défile. */
 .x-galerie .gx-list {
   display: flex;

@@ -1,5 +1,6 @@
 import "../k1910/style.css";
 import "./style.css";
+import { estPeinte, peindre } from "../gpu/affiche.ts";
 import { LIGHT, SCENE, STYLE } from "./shaders.ts";
 import { mountDebugPanel, setDebugCaps } from "../debug-panel.ts";
 import { clockNow, recordable } from "../gpu/recorder.ts";
@@ -245,6 +246,16 @@ function buildMenu() {
   showCard();
 }
 
+/** L'image fixe à la place de la toile. */
+function poserAffiche(nom: string) {
+  const image = document.querySelector<HTMLImageElement>("[data-k-affiche]");
+  if (!image || estPeinte(document.getElementById("k-gl") as HTMLCanvasElement)) return;
+  const src = `./affiches/${nom}.webp`;
+  if (image.getAttribute("src") === src) return;
+  image.parentElement!.querySelector("source")?.remove();
+  image.src = src;
+}
+
 function showCard() {
   const s = STYLES[state.style]!;
   const e = s.entries[state.entry]!;
@@ -255,6 +266,8 @@ function showCard() {
   for (const b of menu.querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number((b as HTMLElement).dataset.entry) === state.entry));
   for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number((b as HTMLElement).dataset.style) === state.style));
   document.documentElement.dataset.style = s.id;
+  // Sans WebGPU, ou avant le premier dessin : le regard choisi, en image fixe.
+  poserAffiche(`regard-${s.id}`);
 }
 
 function chooseStyle(i: number) {
@@ -485,6 +498,7 @@ async function start() {
     rec.copy(enc, ctx.getCurrentTexture());
     device.queue.submit([enc.finish()]);
     rec.after();
+    peindre(canvas);
   };
   requestAnimationFrame(frame);
 }
