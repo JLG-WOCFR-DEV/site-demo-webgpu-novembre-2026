@@ -127,11 +127,12 @@ html.gl-on body,
 html.gl-on html {
   background: transparent;
 }
-html.gl-on [data-gl-text] {
+/* .gl-lecture : le temps que le moteur lise les vraies couleurs (src/gpu/text.ts). */
+html.gl-on:where(:not(.gl-lecture)) [data-gl-text] {
   color: transparent;
 }
 html.gl-on [data-gl-text] a,
-html.gl-on [data-gl-text] .code-inline {
+html.gl-on:where(:not(.gl-lecture)) [data-gl-text] .code-inline {
   color: var(--ink);
 }
 html.gl-on img[data-gl-img],

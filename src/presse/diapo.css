@@ -517,12 +517,12 @@ html.diapo-impression-notes [data-diapo-slide] {
 }
 
 /* Couleur directe (Créateur : style en ligne --couleur) : elle passe devant les styles de paragraphe ; sous le GPU
-   (html.gl-on), le texte DOM reste transparent — le moteur lit la couleur sans cette classe. */
+   (html.gl-on), le texte DOM reste transparent — le moteur lit la couleur sous .gl-lecture. */
 [data-diapo] [data-diapo-slide] [style*="--couleur"] {
   color: var(--couleur) !important;
 }
-html.gl-on [data-diapo] [data-diapo-slide] [data-gl-text][style*="--couleur"],
-html.gl-on [data-diapo] [data-diapo-slide] [data-gl-text] [style*="--couleur"] {
+html.gl-on:where(:not(.gl-lecture)) [data-diapo] [data-diapo-slide] [data-gl-text][style*="--couleur"],
+html.gl-on:where(:not(.gl-lecture)) [data-diapo] [data-diapo-slide] [data-gl-text] [style*="--couleur"] {
   color: transparent !important;
 }
 

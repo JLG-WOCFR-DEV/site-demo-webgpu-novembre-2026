@@ -312,9 +312,9 @@ export class TextLayer {
 
   private layoutInner(dpr: number) {
     const root = document.documentElement;
-    // Les couleurs sont lues sans la classe qui rend le texte DOM transparent.
-    const had = root.classList.contains("gl-on");
-    if (had) root.classList.remove("gl-on");
+    // Les couleurs sont lues sans la règle qui rend le texte DOM transparent. La classe gl-on reste : la retirer
+    // refaisait les styles de toute la page, et pouvait changer les coupures de lignes que l'on mesure.
+    root.classList.add("gl-lecture");
 
     const containers = [...document.querySelectorAll<HTMLElement>("[data-gl-text]")];
     const out: number[] = [];
@@ -388,7 +388,7 @@ export class TextLayer {
       this.elems.push({ el, fx, kin: Math.max(0, KINETIC.indexOf(el.dataset.glKinetic ?? "")), count: idx, first, revealStart: revealed.get(el) ?? -1, rv, lh, lines, w0: box.width });
     });
 
-    if (had) root.classList.add("gl-on");
+    root.classList.remove("gl-lecture");
     for (const el of this.morphPrev.keys()) if (!el.isConnected) (this.morphPrev.delete(el), this.morphSince.delete(el));
 
     // Entrelacement f32/u32 selon la struct WGSL (16 mots par glyphe).

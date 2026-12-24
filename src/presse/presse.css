@@ -25,7 +25,8 @@ html.gl-on .presse-canvas {
 html.gl-on body {
   background: transparent;
 }
-html.gl-on [data-gl-text] {
+/* .gl-lecture : le temps que le moteur lise les vraies couleurs (src/gpu/text.ts). */
+html.gl-on:where(:not(.gl-lecture)) [data-gl-text] {
   color: transparent;
 }
 html.gl-on [data-gl-text] a {
