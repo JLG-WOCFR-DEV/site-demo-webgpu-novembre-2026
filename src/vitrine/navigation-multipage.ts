@@ -136,6 +136,8 @@ export function armerNavigationMultipage(racine: HTMLElement, options: OptionsNa
   let course = 0;
   let minuterieDefilement = 0;
   let avance: { url: string; html: Promise<string | null> } | undefined;
+  /** La page a changé depuis le premier clic d'une série : la fin d'un double clic ne vise rien de la nouvelle. */
+  let serieAncienne = false;
 
   racine.dataset.vTransitionEtat = "repos";
 
@@ -205,6 +207,7 @@ export function armerNavigationMultipage(racine: HTMLElement, options: OptionsNa
     racine.removeAttribute("data-vm-active");
     racine.querySelector("main")!.replaceWith(document.importNode(nouvelle.querySelector("main")!, true));
     affichee = pageDe(location);
+    serieAncienne = true;
     libererPage = options.rehydraterPage();
     options.apresChangement?.();
     racine.dispatchEvent(new CustomEvent("vitrine:vue", { bubbles: true }));
@@ -332,6 +335,13 @@ export function armerNavigationMultipage(racine: HTMLElement, options: OptionsNa
     voler(source, sens, arrivee);
   }
 
+  const finDeSerie = (ev: MouseEvent) => {
+    if (ev.detail < 2) serieAncienne = false;
+    if (!serieAncienne) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+
   const surClic = (ev: MouseEvent) => {
     if (ev.defaultPrevented) return;
     const lien = (ev.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
@@ -369,6 +379,7 @@ export function armerNavigationMultipage(racine: HTMLElement, options: OptionsNa
   };
 
   const { signal } = cycle;
+  racine.addEventListener("click", finDeSerie, { signal, capture: true });
   racine.addEventListener("click", surClic, { signal });
   racine.addEventListener("pointerover", (ev) => ev.pointerType === "mouse" && preparer(ev), { signal, passive: true });
   racine.addEventListener("pointerdown", preparer, { signal, passive: true });

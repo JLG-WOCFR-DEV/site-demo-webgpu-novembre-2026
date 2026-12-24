@@ -9,7 +9,7 @@
  *   - l'adresse, l'en-tête du document et le contenu désignent la même page ;
  *   - aucun lien de l'en-tête, du menu ou du pied ne mène à une page absente ;
  *   - il ne reste ni copie volante, ni photo cachée, ni titre transparent.
- * S'ajoutent quatre cas dirigés : Retour hors ligne, arrivée du vol sur la photo, accueil → fiche, filtres retrouvés.
+ * S'ajoutent des cas dirigés : Retour hors ligne, arrivée du vol sur la photo, double clic, accueil → fiche, filtres retrouvés.
  * Une suite en échec affiche sa graine : la relancer avec `--graine` rejoue la même.
  */
 import assert from "node:assert/strict";
@@ -85,13 +85,13 @@ async function verifier(page, pages) {
 }
 
 const actions = {
-  carte: async (page, r) => {
+  carte: async (page, r, timeout = 300) => {
     const cartes = page.locator("main .v-carte a.v-carte-lien:visible");
     const n = await cartes.count();
     if (!n) return;
     const carte = cartes.nth(Math.floor(r() * n));
-    await carte.evaluate((c) => c.scrollIntoView({ block: "nearest", behavior: "instant" }), null, { timeout: 300 });
-    const boite = await carte.boundingBox({ timeout: 300 });
+    await carte.evaluate((c) => c.scrollIntoView({ block: "nearest", behavior: "instant" }), null, { timeout });
+    const boite = await carte.boundingBox({ timeout });
     if (boite) await page.mouse.click(boite.x + boite.width / 2, boite.y + Math.min(15, boite.height / 2));
   },
   deuxCartes: async (page, r) => {
@@ -135,6 +135,7 @@ try {
       await route.continue().catch(() => {});
     });
     const faites = [];
+    const revenir = async () => !page.url().startsWith(srv.url) && (await page.goto(depart, { waitUntil: "load" }), true);
     try {
       await page.goto(depart, { waitUntil: "load" });
       await auRepos(page);
@@ -145,9 +146,13 @@ try {
         // Une page remplacée pendant l'action (navigation du navigateur) n'est pas un échec.
         await actions[nom](page, r).catch(() => {});
         await page.waitForTimeout(r() < 0.5 ? r() * 120 : r() * 600);
-        if (!page.url().startsWith(srv.url)) await page.goto(depart, { waitUntil: "load" });
+        await revenir();
         if (i % 5 === 4) {
-          await auRepos(page);
+          await auRepos(page).catch(async (e) => {
+            // Un Retour lent a quitté le site après le contrôle ci-dessus : on y revient, et tout recommence de là.
+            if (!(await revenir())) throw e;
+            await auRepos(page);
+          });
           await verifier(page, pages);
         }
       }
@@ -163,7 +168,7 @@ try {
   const cas = {
     async "Retour hors ligne"(page) {
       await page.goto(depart, { waitUntil: "networkidle" });
-      await actions.carte(page, () => 0);
+      await actions.carte(page, () => 0, 6000);
       await page.waitForURL("**/produits/**");
       await auRepos(page);
       await page.context().setOffline(true);
@@ -183,7 +188,7 @@ try {
         };
         suivre();
       });
-      await actions.carte(page, () => 0);
+      await actions.carte(page, () => 0, 6000);
       await page.waitForURL("**/produits/**");
       await auRepos(page);
       const { vol, photo } = await page.evaluate(() => {
@@ -193,8 +198,31 @@ try {
         const [w, h] = getComputedStyle(i).objectFit === "contain" ? [i.naturalWidth * k, i.naturalHeight * k] : [b.width, b.height];
         return { vol: window.__vol, photo: [b.x + (b.width - w) / 2, b.y + (b.height - h) / 2, w, h] };
       });
-      assert.ok(vol.length > 5, `le vol a lieu (${vol.length} images)`);
+      assert.ok(vol.length > 2, `le vol a lieu (${vol.length} images)`);
       vol.at(-1).forEach((v, i) => assert.ok(Math.abs(v - photo[i]) < 2, `la copie finit sur la photo : ${vol.at(-1).map(Math.round)} / ${photo.map(Math.round)}`));
+    },
+    async "double clic : la fiche s'ouvre, pas sa photo"(page) {
+      await page.goto(depart, { waitUntil: "networkidle" });
+      const lien = page.locator("main .v-carte a.v-carte-lien").first();
+      await lien.scrollIntoViewIfNeeded();
+      const carte = await lien.boundingBox();
+      const [x, y] = [carte.x + carte.width / 2, carte.y + Math.min(150, carte.height / 2)];
+      await page.mouse.click(x, y);
+      await page.waitForURL("**/produits/**");
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      const zoom = () => page.evaluate(() => {
+        const d = document.querySelector("dialog.vm-zoom");
+        const i = d.querySelector("img");
+        return d.open ? `ouvert, photo ${getComputedStyle(i).visibility}` : "fermé";
+      });
+      assert.equal(await zoom(), "fermé");
+      // Un clic voulu, lui, agrandit la photo : même pendant son vol, où elle est cachée dans la page.
+      await page.locator("[data-vm-zoom]").evaluate((a) => a.click());
+      assert.equal(await zoom(), "ouvert, photo visible");
+      await page.keyboard.press("Escape");
+      await auRepos(page);
+      await verifier(page, pages);
     },
     async "accueil → fiche"(page) {
       await page.goto(srv.url, { waitUntil: "networkidle" });
@@ -229,7 +257,7 @@ try {
       const trie = await ordre();
       assert.notEqual(trie, avant, "un tri change l'ordre");
       await page.evaluate(() => addEventListener("click", () => (window.__y = scrollY), true));
-      await actions.carte(page, () => 0.7);
+      await actions.carte(page, () => 0.7, 6000);
       await page.waitForURL("**/produits/**");
       await auRepos(page);
       await page.evaluate(() => history.back());

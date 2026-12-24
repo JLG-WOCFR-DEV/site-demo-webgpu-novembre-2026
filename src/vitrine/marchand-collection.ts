@@ -233,8 +233,12 @@ export function armerFiche(el: HTMLElement, p: ProduitVitrine) {
     // Un lien garde ses gestes : nouvel onglet, nouvelle fenêtre, téléchargement.
     if (photo.matches("a") && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) return;
     ev.preventDefault();
+    // Le second temps d'un double clic sur la carte qui a ouvert cette fiche.
+    if (ev.detail > 1) return;
     const originale = photo.querySelectorAll("img")[vue]!.cloneNode() as HTMLImageElement;
     originale.sizes = "100vw";
+    // Cliquée pendant son vol, la photo est cachée : sa copie ne doit pas l'être.
+    originale.removeAttribute("style");
     dlg.querySelector("div")!.replaceChildren(originale);
     dlg.showModal();
     loupe?.abort();
