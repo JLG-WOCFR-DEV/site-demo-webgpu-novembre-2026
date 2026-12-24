@@ -4,6 +4,7 @@ import { clockNow } from "./recorder.ts";
 import { cleTitre, SANS_LETTRES, vouloir, type AtlasTitres, type LettresVoulues } from "./atlas-titres.ts";
 import { placeGlyph, ShelfPacker, largeurPolice, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";
 import { TAILLES } from "./tampons.ts";
+import { parTranches } from "../presse/tranches.ts";
 
 /**
  * Le texte GPU, lu sur le DOM.
@@ -48,6 +49,20 @@ export const KINETIC = ["", "respire", "vitesse", "contour", "vague"];
  */
 export const TEXT_REVEALS = ["", "lignes", "erosion"];
 
+/** Un nœud de texte et le style qui le dessine. */
+type Morceau = { node: Text; size: number; tier: ReturnType<typeof tierFor>; weight: string; style: string; stretch: string; family: string; color: number; upper: boolean; cle: string | null };
+/** Les lettres mesurées d'un élément [data-gl-text] : dix nombres par lettre (place, atlas, rang, échelle), et sa couleur. */
+type Bloc = {
+  empreinte: string;
+  /** Les planches de titres présentes à la mesure. */
+  version: number;
+  f: number[];
+  couleurs: number[];
+  lettres: string[];
+  manque: [cle: string, lettre: string][];
+  titres: number;
+};
+
 export type TextElem = {
   el: HTMLElement;
   fx: number;
@@ -70,6 +85,7 @@ export class TextLayer {
   private entries = new Map<string, AtlasEntry | null>();
   private sdfs = new Map<string, TinySDF>();
   private ascents = new Map<string, number>();
+  private blocs = new WeakMap<HTMLElement, Bloc>();
   private measureCtx = document.createElement("canvas").getContext("2d")!;
   /** L'atlas des titres et ses planches déjà en texture. */
   titres: AtlasTitres | null = null;
@@ -199,6 +215,12 @@ export class TextLayer {
   /** Début du dernier morphing de chaque élément (horloge des animations). */
   morphSince = new Map<HTMLElement, number>();
 
+  /** Mesure la page par tranches, avant la première image : la mise en page la trouve prête. */
+  preparer(dpr: number, continuer: () => boolean): Promise<void> {
+    const range = document.createRange();
+    return parTranches(document.querySelectorAll<HTMLElement>("[data-gl-text]"), (el) => this.mesurer(el, el.getBoundingClientRect(), dpr, range), continuer);
+  }
+
   layout(dpr: number) {
     performance.mark("presse:text-start");
     try {
@@ -206,6 +228,86 @@ export class TextLayer {
     } finally {
       performance.measure("presse:text-layout", "presse:text-start");
     }
+  }
+
+  /**
+   * Les lettres d'un bloc. Demander la place de chaque lettre coûte cher (18 000 sur l'accueil) : la page est relue
+   * plusieurs fois à l'ouverture, et un bloc dont ni le texte, ni le style, ni les lignes n'ont bougé garde ses mesures.
+   */
+  private mesurer(el: HTMLElement, box: DOMRect, dpr: number, range: Range): Bloc {
+    const morceaux: Morceau[] = [];
+    let empreinte = "";
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      const parent = node.parentElement;
+      if (!parent || !node.data.trim() || parent.closest(SANS_LETTRES)) continue;
+      const cs = getComputedStyle(parent);
+      if (cs.visibility === "hidden" || cs.display === "none") continue;
+      const size = Number.parseFloat(cs.fontSize);
+      const m: Morceau = {
+        node,
+        size,
+        tier: tierFor(size, dpr),
+        weight: cs.fontWeight,
+        style: cs.fontStyle === "normal" ? "normal" : "italic",
+        stretch: stretchKeyword(largeurPolice(cs.fontStretch, cs.fontVariationSettings)),
+        family: cs.fontFamily,
+        color: packColor(cs.color),
+        upper: cs.textTransform === "uppercase",
+        cle: cleTitre(cs),
+      };
+      morceaux.push(m);
+      empreinte += `\n${m.size}|${m.tier.fontSize}|${m.weight}|${m.style}|${m.stretch}|${m.family}|${m.color}|${m.upper}|${m.cle}|${node.data}`;
+      range.selectNodeContents(node);
+      for (const l of range.getClientRects()) empreinte += `|${(l.left - box.left).toFixed(2)},${(l.top - box.top).toFixed(2)},${l.width.toFixed(2)},${l.height.toFixed(2)}`;
+    }
+    const version = this.titres?.version ?? -1;
+    const connu = this.blocs.get(el);
+    // Une lettre sans planche se remesure quand une planche arrive.
+    if (connu?.empreinte === empreinte && (!connu.manque.length || connu.version === version)) return connu;
+
+    const bloc: Bloc = { empreinte, version, f: [], couleurs: [], lettres: [], manque: [], titres: 0 };
+    for (const { node, size, tier, weight, style, stretch, family, color, upper, cle } of morceaux) {
+      const text = node.data;
+      const font = `${style}|${weight}|${stretch}|${family}`;
+      const ascent = this.ascent(`${style} ${weight} ${stretch} ${size}px ${family}`);
+      const glyphes = cle ? this.titres?.glyphes(cle) : undefined;
+      const base = (cle && this.titres?.meta?.fonts[cle]?.base) || 0;
+      for (let i = 0; i < text.length; ) {
+        const debut = i;
+        i += text.codePointAt(i)! > 0xffff ? 2 : 1;
+        const raw = text.slice(debut, i);
+        if (!raw.trim()) continue;
+        range.setStart(node, debut);
+        range.setEnd(node, i);
+        const r = range.getClientRects()[0];
+        if (!r || r.width <= 0) continue;
+        const ch = upper ? raw.toLocaleUpperCase("fr") : raw;
+        const rang = bloc.couleurs.length;
+        const m = glyphes?.[ch];
+        if (m) {
+          // MTSDF : quad lu dans l'atlas des titres, placé sur la ligne de
+          // base que donne le DOM. px < 0 signale l'atlas multicanal au shader.
+          const meta = this.titres!.meta!;
+          const k = size / meta.size;
+          const [ax, ay, aw, ah, xo, yo] = m;
+          const qx = r.left + xo * k;
+          const qy = r.top + ascent - base * k + yo * k;
+          bloc.f.push(qx - box.left, qy - box.top, aw * k, ah * k, ax / meta.width, ay / meta.height, (ax + aw) / meta.width, (ay + ah) / meta.height, rang, -k);
+          bloc.titres++;
+        } else {
+          if (cle) bloc.manque.push([cle, ch]);
+          const g = this.glyph(ch, font, tier, family, weight, style, stretch);
+          if (!g) continue;
+          const q = placeGlyph(g, r.left, r.top + ascent, size);
+          bloc.f.push(q.x - box.left, q.y - box.top, q.w, q.h, g.u0, g.v0, g.u1, g.v1, rang, q.k);
+        }
+        bloc.couleurs.push(color);
+        bloc.lettres.push(ch);
+      }
+    }
+    this.blocs.set(el, bloc);
+    return bloc;
   }
 
   private layoutInner(dpr: number) {
@@ -232,81 +334,18 @@ export class TextLayer {
       const box = el.getBoundingClientRect();
       const fx = el.dataset.glFx === "hero" ? 1 : el.dataset.glFx === "specimen" ? 2 : 0;
       const first = total;
-      let idx = 0;
       const morph = el.hasAttribute("data-gl-morph");
-      const cur: MorphGlyph[] = [];
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-        const parent = node.parentElement;
-        if (!parent || parent.closest(SANS_LETTRES)) continue;
-        const text = node.data;
-        if (!text.trim()) continue;
-        const cs = getComputedStyle(parent);
-        if (cs.visibility === "hidden" || cs.display === "none") continue;
-        const size = Number.parseFloat(cs.fontSize);
-        const weight = cs.fontWeight;
-        const style = cs.fontStyle === "normal" ? "normal" : "italic";
-        const largeur = largeurPolice(cs.fontStretch, cs.fontVariationSettings);
-        const stretch = stretchKeyword(largeur);
-        const family = cs.fontFamily;
-        const font = `${style}|${weight}|${stretch}|${family}`;
-        const fontCss = `${style} ${weight} ${stretch} ${size}px ${family}`;
-        const ascent = this.ascent(fontCss);
-        const color = packColor(cs.color);
-        const upper = cs.textTransform === "uppercase";
-        const tier = tierFor(size, dpr);
-        const cle = cleTitre(cs);
-        const glyphes = cle ? this.titres?.glyphes(cle) : undefined;
-        const base = (cle && this.titres?.meta?.fonts[cle]?.base) || 0;
-
-        for (let i = 0; i < text.length; ) {
-          const cp = text.codePointAt(i)!;
-          const len = cp > 0xffff ? 2 : 1;
-          const raw = text.slice(i, i + len);
-          if (raw.trim()) {
-            range.setStart(node, i);
-            range.setEnd(node, i + len);
-            const rects = range.getClientRects();
-            const r = rects[0];
-            if (r && r.width > 0) {
-              const ch = upper ? raw.toLocaleUpperCase("fr") : raw;
-              const m = glyphes?.[ch];
-              if (m) {
-                // MTSDF : quad lu dans l'atlas des titres, placé sur la ligne de
-                // base que donne le DOM. px < 0 signale l'atlas multicanal au shader.
-                const meta = this.titres!.meta!;
-                const k = size / meta.size;
-                const [ax, ay, aw, ah, xo, yo] = m;
-                const qx = r.left + xo * k;
-                const qy = r.top + ascent - base * k + yo * k;
-                out.push(qx - box.left, qy - box.top, aw * k, ah * k, ax / meta.width, ay / meta.height, (ax + aw) / meta.width, (ay + ah) / meta.height);
-                u32.push(color, elemIndex);
-                out.push(idx, -k);
-                extra.push(0, 0, 0, 0);
-                if (morph) cur.push({ ch, f: out.slice(out.length - 10), color });
-                total++;
-                idx++;
-                this.msdfGlyphs++;
-                i += len;
-                continue;
-              }
-              if (cle) vouloir(this.manquantes, cle, ch);
-              const g = this.glyph(ch, font, tier, family, weight, style, stretch);
-              if (g) {
-                const q = placeGlyph(g, r.left, r.top + ascent, size);
-                out.push(q.x - box.left, q.y - box.top, q.w, q.h, g.u0, g.v0, g.u1, g.v1);
-                u32.push(color, elemIndex);
-                out.push(idx, q.k);
-                extra.push(0, 0, 0, 0);
-                if (morph) cur.push({ ch, f: out.slice(out.length - 10), color });
-                total++;
-                idx++;
-              }
-            }
-          }
-          i += len;
-        }
+      const bloc = this.mesurer(el, box, dpr, range);
+      const idx = bloc.couleurs.length;
+      for (const x of bloc.f) out.push(x);
+      for (const color of bloc.couleurs) {
+        u32.push(color, elemIndex);
+        extra.push(0, 0, 0, 0);
       }
+      for (const [cle, ch] of bloc.manque) vouloir(this.manquantes, cle, ch);
+      this.msdfGlyphs += bloc.titres;
+      total += idx;
+      const cur: MorphGlyph[] = morph ? bloc.couleurs.map((color, i) => ({ ch: bloc.lettres[i]!, f: bloc.f.slice(i * 10, i * 10 + 10), color })) : [];
       if (morph) {
         // Morphing : chaque lettre du nouveau texte cherche, dans l'ancien, la
         // première lettre identique encore libre, et part de sa place. Les

@@ -487,6 +487,73 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   const porteeValide = device.popErrorScope().then(erreur => {
     if (erreur) throw new Error(`Validation : ${erreur.message}`);
   });
+  const text = new TextLayer(device);
+  if (text.bakeLog) (window as unknown as { __presseBake: () => unknown }).__presseBake = () => text.bakeLog;
+  const casseData = new Float32Array(4 + 16 * 4);
+  // Atlas MTSDF des titres. S'il manque, les titres restent en SDF simple.
+  let msdfTex = device.createTexture({ size: [1, 1], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING });
+  const poserPlanches = async (neuves: Awaited<typeof planches$>) => {
+    const images = await Promise.all(neuves.map(async (n) => ({ ...n, bmp: await createImageBitmap(n.blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" }) })));
+    const meta = titres.meta;
+    if (!meta || !images.length) return false;
+    if (titres.vide) {
+      msdfTex.destroy();
+      msdfTex = device.createTexture({
+        label: "atlas-mtsdf",
+        size: [meta.width, meta.height],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+    }
+    for (const { bmp, planche, cle } of images) {
+      device.queue.copyExternalImageToTexture({ source: bmp }, { texture: msdfTex, origin: [planche.x, planche.y], premultipliedAlpha: false }, [bmp.width, bmp.height]);
+      bmp.close();
+      titres.poser({ cle, planche });
+    }
+    const chars = titres.glyphes(CLE_CASSE) ?? {};
+    const ramp = (meta.ramp ?? []).slice(0, 16);
+    if (ramp.every((c) => chars[c])) {
+      // Casse de plomb : la rampe de caractères, du plus clair au plus noir, quand toutes ses planches sont là.
+      casseData[0] = ramp.length;
+      casseData.set([meta.width, meta.height, meta.size], 1);
+      ramp.forEach((c, i) => {
+        const [x, y, w, h] = chars[c]!;
+        casseData.set([x, y, w, h], 4 + i * 4);
+      });
+    }
+    return true;
+  };
+  text.titres = titres;
+  // Les atlas, puis la mesure du texte par tranches : pendant que le pilote compile, la page n'attend rien d'autre.
+  const texte$ = (async () => {
+    // Atlas SDF du texte courant, précalculé à la construction (tools/bake.mjs) :
+    // les glyphes qu'il contient ne sont plus dessinés au démarrage.
+    try {
+      if (!atlasTexte$) throw new Error("atlas précalculé désactivé");
+      const [meta, blob] = await atlasTexte$;
+      if (meta && blob) {
+        const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext("2d", { willReadFrequently: true })!;
+        g.drawImage(bmp, 0, 0);
+        const rgba = g.getImageData(0, 0, bmp.width, bmp.height).data;
+        const r8 = new Uint8Array(bmp.width * bmp.height);
+        for (let i = 0; i < r8.length; i++) r8[i] = rgba[i * 4]!;
+        bmp.close();
+        text.useBaked(meta, r8);
+      }
+    } catch {
+      // Pas d'atlas précalculé : tout est dessiné à l'exécution, comme avant.
+    }
+    try {
+      await poserPlanches(await planches$);
+    } catch (err) {
+      console.warn("[pli] atlas MTSDF indisponible", err);
+    }
+    await text.preparer(Math.min(window.devicePixelRatio || 1, 2) * renderScale(false), () => !destroyed);
+  })();
+  texte$.catch(() => undefined);
+
   const [shadowPipe, planePipe, peelFlatPipe, peelCurlPipe, glyphPipe, boxPipe, prePipe, downPipe, upPipe, postPipe, simPipe, inkSimPipe, inkDrawPipe, layersPipe, tracePipe, firePipe, procPipe, sheetPipe] = await Promise.all([shadowPipe$, planePipe$, peelFlatPipe$, peelCurlPipe$, glyphPipe$, boxPipe$, prePipe$, downPipe$, upPipe$, postPipe$, simPipe$, inkSimPipe$, inkDrawPipe$, layersPipe$, tracePipe$, firePipe$, procPipe$, sheetPipe$, modulesValides, porteeValide]);
   // Les pipelines de composition prêtes, par masque, et celles en cours. Le masque demandé ne fait que croître
   // (`compositionVoulue`) : une page qui a montré un filtre puis une matière compile {filtre} puis {filtre, matière}.
@@ -560,67 +627,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  const text = new TextLayer(device);
-  // Atlas SDF du texte courant, précalculé à la construction (tools/bake.mjs) :
-  // les glyphes qu'il contient ne sont plus dessinés au démarrage.
-  try {
-    if (!atlasTexte$) throw new Error("atlas précalculé désactivé");
-    const [meta, blob] = await atlasTexte$;
-    if (meta && blob) {
-      const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-      const c = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = c.getContext("2d", { willReadFrequently: true })!;
-      g.drawImage(bmp, 0, 0);
-      const rgba = g.getImageData(0, 0, bmp.width, bmp.height).data;
-      const r8 = new Uint8Array(bmp.width * bmp.height);
-      for (let i = 0; i < r8.length; i++) r8[i] = rgba[i * 4]!;
-      bmp.close();
-      text.useBaked(meta, r8);
-    }
-  } catch {
-    // Pas d'atlas précalculé : tout est dessiné à l'exécution, comme avant.
-  }
-  if (text.bakeLog) (window as unknown as { __presseBake: () => unknown }).__presseBake = () => text.bakeLog;
-  const casseData = new Float32Array(4 + 16 * 4);
-  // Atlas MTSDF des titres. S'il manque, les titres restent en SDF simple.
-  let msdfTex = device.createTexture({ size: [1, 1], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING });
-  const poserPlanches = async (neuves: Awaited<typeof planches$>) => {
-    const images = await Promise.all(neuves.map(async (n) => ({ ...n, bmp: await createImageBitmap(n.blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" }) })));
-    const meta = titres.meta;
-    if (!meta || !images.length) return false;
-    if (titres.vide) {
-      msdfTex.destroy();
-      msdfTex = device.createTexture({
-        label: "atlas-mtsdf",
-        size: [meta.width, meta.height],
-        format: "rgba8unorm",
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-      });
-    }
-    for (const { bmp, planche, cle } of images) {
-      device.queue.copyExternalImageToTexture({ source: bmp }, { texture: msdfTex, origin: [planche.x, planche.y], premultipliedAlpha: false }, [bmp.width, bmp.height]);
-      bmp.close();
-      titres.poser({ cle, planche });
-    }
-    const chars = titres.glyphes(CLE_CASSE) ?? {};
-    const ramp = (meta.ramp ?? []).slice(0, 16);
-    if (ramp.every((c) => chars[c])) {
-      // Casse de plomb : la rampe de caractères, du plus clair au plus noir, quand toutes ses planches sont là.
-      casseData[0] = ramp.length;
-      casseData.set([meta.width, meta.height, meta.size], 1);
-      ramp.forEach((c, i) => {
-        const [x, y, w, h] = chars[c]!;
-        casseData.set([x, y, w, h], 4 + i * 4);
-      });
-    }
-    return true;
-  };
-  text.titres = titres;
-  try {
-    await poserPlanches(await planches$);
-  } catch (err) {
-    console.warn("[pli] atlas MTSDF indisponible", err);
-  }
+  await texte$;
   const atlasBind = images.bindFor(text.texture);
 
   /* Calcul : lettres de l'ouverture */

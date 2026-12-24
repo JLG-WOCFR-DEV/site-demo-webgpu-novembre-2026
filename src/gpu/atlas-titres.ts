@@ -77,6 +77,8 @@ export type ImagePlanche = { cle: string; planche: PlancheTitres; blob: Blob };
 /** Le chargeur : une lecture de `display.json`, puis une par planche, chacune une seule fois. */
 export class AtlasTitres {
   meta: MsdfMeta | null = null;
+  /** Change à chaque planche posée. */
+  version = 0;
   /** Par clé, les glyphes des planches déjà en texture. */
   private readonly pretes = new Map<string, Record<string, Glyphe>>();
   private readonly lire: Lecture;
@@ -99,6 +101,7 @@ export class AtlasTitres {
     const pretes = this.pretes.get(cle) ?? {};
     for (const c of planche.lettres) pretes[c] = chars[c]!;
     this.pretes.set(cle, pretes);
+    this.version++;
   }
 
   /**
