@@ -21,7 +21,7 @@ import { TEMPLATES } from "../src/createur/templates.ts";
 import { construireSiteCreateur, demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
 /** Ko reçus par l'accueil à 1280 px (en-têtes non comptés, sans compression). Orbital porte un modèle 3D de 363 ko. */
-const PLAFONDS = { abysses: 860, forma: 1010, chromatic: 830, memoire: 980, orbital: 1400 };
+const PLAFONDS = { abysses: 860, forma: 930, chromatic: 830, memoire: 980, orbital: 1230 };
 const i = process.argv.indexOf("--visites");
 const visites = i < 0 ? 0 : Number(process.argv[i + 1]);
 

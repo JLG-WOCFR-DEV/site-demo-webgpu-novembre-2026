@@ -1,7 +1,7 @@
 /// <reference path="../types.d.ts" />
 import TinySDF from "@mapbox/tiny-sdf";
 import { clockNow } from "./recorder.ts";
-import { cleTitre, type AtlasTitres } from "./atlas-titres.ts";
+import { cleTitre, SANS_LETTRES, vouloir, type AtlasTitres, type LettresVoulues } from "./atlas-titres.ts";
 import { placeGlyph, ShelfPacker, largeurPolice, stretchKeyword, tierFor, type SdfMetrics } from "./atlas.ts";
 import { TAILLES } from "./tampons.ts";
 
@@ -64,8 +64,6 @@ export type TextElem = {
   w0: number;
 };
 
-const SKIP = "a, button, label, input, select, textarea, pre, .sr-only, [data-gl-skip]";
-
 export class TextLayer {
   readonly texture: GPUTexture;
   private packer = new ShelfPacker(ATLAS_SIZE, ATLAS_SIZE, 2);
@@ -75,8 +73,8 @@ export class TextLayer {
   private measureCtx = document.createElement("canvas").getContext("2d")!;
   /** L'atlas des titres et ses planches déjà en texture. */
   titres: AtlasTitres | null = null;
-  /** Les planches que la dernière mise en page aurait employées, chargées ou non. */
-  readonly clesVoulues = new Set<string>();
+  /** Les lettres de titre dessinées en SDF simple par la dernière mise en page, faute de planche. */
+  readonly manquantes: LettresVoulues = new Map();
   msdfGlyphs = 0;
   glyphData = new ArrayBuffer(0);
   glyphCount = 0;
@@ -226,7 +224,7 @@ export class TextLayer {
     const revealed = new Map(this.elems.map((e) => [e.el, e.revealStart]));
     this.elems = [];
     this.msdfGlyphs = 0;
-    this.clesVoulues.clear();
+    this.manquantes.clear();
     let total = 0;
     const range = document.createRange();
 
@@ -240,7 +238,7 @@ export class TextLayer {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
         const parent = node.parentElement;
-        if (!parent || parent.closest(SKIP)) continue;
+        if (!parent || parent.closest(SANS_LETTRES)) continue;
         const text = node.data;
         if (!text.trim()) continue;
         const cs = getComputedStyle(parent);
@@ -258,8 +256,8 @@ export class TextLayer {
         const upper = cs.textTransform === "uppercase";
         const tier = tierFor(size, dpr);
         const cle = cleTitre(cs);
-        if (cle) this.clesVoulues.add(cle);
-        const msdfFont = cle && this.titres?.chargees.has(cle) ? this.titres.meta?.fonts[cle] : undefined;
+        const glyphes = cle ? this.titres?.glyphes(cle) : undefined;
+        const base = (cle && this.titres?.meta?.fonts[cle]?.base) || 0;
 
         for (let i = 0; i < text.length; ) {
           const cp = text.codePointAt(i)!;
@@ -272,7 +270,7 @@ export class TextLayer {
             const r = rects[0];
             if (r && r.width > 0) {
               const ch = upper ? raw.toLocaleUpperCase("fr") : raw;
-              const m = msdfFont?.chars[ch];
+              const m = glyphes?.[ch];
               if (m) {
                 // MTSDF : quad lu dans l'atlas des titres, placé sur la ligne de
                 // base que donne le DOM. px < 0 signale l'atlas multicanal au shader.
@@ -280,7 +278,7 @@ export class TextLayer {
                 const k = size / meta.size;
                 const [ax, ay, aw, ah, xo, yo] = m;
                 const qx = r.left + xo * k;
-                const qy = r.top + ascent - msdfFont!.base * k + yo * k;
+                const qy = r.top + ascent - base * k + yo * k;
                 out.push(qx - box.left, qy - box.top, aw * k, ah * k, ax / meta.width, ay / meta.height, (ax + aw) / meta.width, (ay + ah) / meta.height);
                 u32.push(color, elemIndex);
                 out.push(idx, -k);
@@ -292,6 +290,7 @@ export class TextLayer {
                 i += len;
                 continue;
               }
+              if (cle) vouloir(this.manquantes, cle, ch);
               const g = this.glyph(ch, font, tier, family, weight, style, stretch);
               if (g) {
                 const q = placeGlyph(g, r.left, r.top + ascent, size);

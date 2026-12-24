@@ -60,6 +60,8 @@ Le moteur d'Abysses s'allume en 1,42 s au lieu de 2,45 s (médiane de 10 visites
 visites avant et après alternées, RTX 4080). Les cinq accueils à 1280 px sont identiques au pixel près.
 
 - **Titres** (`src/gpu/atlas-titres.ts`) : une planche par graisse d'Archivo, demandée seulement si un titre s'en sert.
+  Depuis, trois par graisse (lettres courantes, chiffres et signes, lettres rares) : 158 ko au lieu de 368 à l'accueil,
+  233 au lieu de 543 sur `presse.html`, à lettres identiques.
   Abysses, Chromatic et Mémoire, qui titrent en Bodoni, n'en reçoivent aucune.
 - **Photos** (`src/createur/images-site.ts`) : les exports proposent l'AVIF à 480, 960 et 1440 px.
 - **Code** : `site.js` passe de 397 à 273 ko (95 ko compressé). Les commentaires des shaders partaient avec les sites ;
