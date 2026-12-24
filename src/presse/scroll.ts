@@ -117,7 +117,8 @@ export function initScroll() {
 
   let raf = 0;
   let lastT = performance.now();
-  let lastY = scrollY;
+  // Lue à la première image : la lire ici forcerait une mise en page de plus au chargement.
+  let lastY: number | undefined;
   let v = 0;
   let wake = 0;
   const tick = (now: number) => {
@@ -126,7 +127,7 @@ export function initScroll() {
     lastT = now;
     let moving = smoothStep(dt);
     const y = scrollY;
-    const dy = y - lastY;
+    const dy = y - (lastY ?? y);
     lastY = y;
     // Un saut (ancre, retour en haut) n'est pas un geste.
     const inst = Math.abs(dy) > innerHeight * 0.9 ? 0 : dy / dt;
@@ -149,8 +150,8 @@ export function initScroll() {
   /* ───── 1. Inertie douce ───── */
 
   const doux = () => root.dataset.presseScroll === "doux" && !reduced();
-  let target = scrollY;
-  let current = scrollY;
+  let target = 0;
+  let current = 0;
   let gliding = false;
   const maxY = () => document.documentElement.scrollHeight - innerHeight;
   function smoothStep(dt: number) {

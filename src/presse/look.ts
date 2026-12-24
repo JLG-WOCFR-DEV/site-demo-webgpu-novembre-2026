@@ -84,26 +84,35 @@ export function filtreLook(name: string, id = "presse-look") {
   }${curves ? `<feComponentTransfer><feFuncR type="table" tableValues="${table(curves[0])}"/><feFuncG type="table" tableValues="${table(curves[1])}"/><feFuncB type="table" tableValues="${table(curves[2])}"/></feComponentTransfer>` : ""}</filter>`;
 }
 
-/** La tuile de grain partagée (une image PNG en data: URL), dessinée une fois par page. */
+/** La tuile de grain partagée (une image BMP en data: URL), dessinée une fois par page. */
 export function tuileGrain() {
   tile ||= noiseTile();
   return tile;
 }
 
-/** Une tuile de bruit (gris centré), dessinée une fois. */
-function noiseTile(size = 160) {
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const g = c.getContext("2d")!;
-  const img = g.createImageData(size, size);
-  for (let i = 0; i < img.data.length; i += 4) {
-    // Somme de trois tirages : un bruit plus doux qu'un tirage uniforme.
-    const v = ((Math.random() + Math.random() + Math.random()) / 3) * 255;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  return c.toDataURL("image/png");
+/**
+ * Une tuile de bruit (gris centré), écrite une fois : un BMP en 256 gris, fait à la main. Un canvas donnait la même
+ * image, mais sa première écriture attendait la carte graphique (50 à 140 ms de page figée au chargement).
+ */
+function noiseTile(cote = 160) {
+  const entete = 14 + 40 + 256 * 4;
+  const o = new Uint8Array(entete + cote * cote);
+  const v = new DataView(o.buffer);
+  // En-tête de fichier (« BM », taille, début des pixels), puis BITMAPINFOHEADER : 8 bits par pixel, sans compression.
+  v.setUint16(0, 0x424d);
+  v.setUint32(2, o.length, true);
+  v.setUint32(10, entete, true);
+  v.setUint32(14, 40, true);
+  v.setInt32(18, cote, true);
+  v.setInt32(22, cote, true);
+  v.setUint16(26, 1, true);
+  v.setUint16(28, 8, true);
+  for (let i = 0; i < 256; i++) o.fill(i, 54 + i * 4, 57 + i * 4);
+  // Somme de trois tirages : un bruit plus doux qu'un tirage uniforme. (Côté multiple de 4 : lignes sans bourrage.)
+  for (let i = entete; i < o.length; i++) o[i] = Math.round(((Math.random() + Math.random() + Math.random()) / 3) * 255);
+  let texte = "";
+  for (let i = 0; i < o.length; i += 4096) texte += String.fromCharCode(...o.subarray(i, i + 4096));
+  return `data:image/bmp;base64,${btoa(texte)}`;
 }
 
 let started = false;

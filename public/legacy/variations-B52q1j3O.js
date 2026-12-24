@@ -1,4 +1,4 @@
-import { t as e } from "./look-BnXlF57J.js";
+import { t as e } from "./look-Cmnl7gxK.js";
 import { n as t, t as n } from "./tokens-Nj0c2PcI.js";
 // src/state.ts
 var r = [
@@ -87,12 +87,12 @@ function d(e) {
 		(n & 255) / 255
 	];
 }
-var f = (e) => u(l(e)), p = ([e, t, n]) => `oklch(${+(e * 100).toFixed(2)}% ${+t.toFixed(4)} ${+n.toFixed(2)})`, m = ([e, t, n]) => .2126 * a(e) + .7152 * a(t) + .0722 * a(n);
-function ee(e, t) {
-	let n = (e) => d(e), [r, i] = [m(n(e)), m(n(t))].sort((e, t) => t - e);
+var f = (e) => u(l(e)), p = ([e, t, n]) => `oklch(${+(e * 100).toFixed(2)}% ${+t.toFixed(4)} ${+n.toFixed(2)})`, ee = ([e, t, n]) => .2126 * a(e) + .7152 * a(t) + .0722 * a(n);
+function te(e, t) {
+	let n = (e) => d(e), [r, i] = [ee(n(e)), ee(n(t))].sort((e, t) => t - e);
 	return (r + .05) / (i + .05);
 }
-function te(t, n) {
+function ne(t, n) {
 	let r = e[n];
 	if (!r) return t;
 	let [i, a, o] = t;
@@ -105,11 +105,11 @@ function te(t, n) {
 		].map((e) => Math.min(1, Math.max(0, e)));
 	}
 	if (r.curves) {
-		let e = r.curves.map(ne);
+		let [e, t, n] = ie(r.curves);
 		[i, a, o] = [
-			h(e[0], i),
-			h(e[1], a),
-			h(e[2], o)
+			h(e, i),
+			h(t, a),
+			h(n, o)
 		];
 	}
 	return [
@@ -118,13 +118,21 @@ function te(t, n) {
 		o
 	];
 }
-var ne = ([e, t, n]) => Array.from({ length: 33 }, (r, i) => +(e + (n - e) * (i / 32) ** t).toFixed(4));
+var m = ([e, t, n]) => Array.from({ length: 33 }, (r, i) => +(e + (n - e) * (i / 32) ** t).toFixed(4)), re = /* @__PURE__ */ new WeakMap();
+function ie(e) {
+	let t = re.get(e);
+	return t || re.set(e, t = [
+		m(e[0]),
+		m(e[1]),
+		m(e[2])
+	]), t;
+}
 function h(e, t) {
 	let n = e.length - 1, r = Math.min(n - 1, Math.floor(t * n));
 	return e[r] + (t * n - r) * (e[r + 1] - e[r]);
 }
-function re(e, t, n) {
-	return ee(u(te(d(e), n)), u(te(d(t), n)));
+function ae(e, t, n) {
+	return te(u(ne(d(e), n)), u(ne(d(t), n)));
 }
 var g = (e, t) => Math.round(e * 10 ** t) / 10 ** t + 0, _ = ([e, t, n]) => [
 	g(Math.min(1, Math.max(0, e)), 4),
@@ -135,7 +143,7 @@ function v(e, t, n = "neutre") {
 	let r = f(e), i = Infinity;
 	for (let e of t) {
 		let t = f(e);
-		i = Math.min(i, ee(r, t), re(r, t, n));
+		i = Math.min(i, te(r, t), ae(r, t, n));
 	}
 	return i;
 }
@@ -190,7 +198,7 @@ function y(e, t, n, r = "neutre") {
 		ajuste: !0
 	};
 }
-function ie(e, t, n) {
+function b(e, t, n) {
 	let r = (e) => [
 		e[0],
 		e[1] * Math.cos(e[2] * Math.PI / 180),
@@ -203,33 +211,33 @@ function ie(e, t, n) {
 	];
 }
 // src/presse/variations.ts
-var ae = [
+var oe = [
 	"palette",
 	"typo",
 	"forme",
 	"mouvement",
 	"look"
-], oe = {
+], se = {
 	palette: "Palette",
 	typo: "Typographie",
 	forme: "Forme",
 	mouvement: "Mouvement",
 	look: "Look"
-}, b = [
+}, x = [
 	"analogue",
 	"complementaire",
 	"scindee",
 	"triade",
 	"tetrade",
 	"monochrome"
-], x = {
+], ce = {
 	analogue: "Analogue",
 	complementaire: "Complémentaire",
 	scindee: "Complémentaire scindée",
 	triade: "Triade",
 	tetrade: "Tétrade",
 	monochrome: "Monochrome"
-}, se = {
+}, le = {
 	analogue: [
 		0,
 		32,
@@ -306,7 +314,7 @@ var ae = [
 	inOut: t.inOut,
 	ressort: "",
 	net: "cubic-bezier(0.2, 0, 0, 1)"
-}, ce = {
+}, ue = {
 	out: "Sortie douce",
 	inOut: "Aller-retour",
 	ressort: "Ressort",
@@ -322,7 +330,7 @@ var ae = [
 	"bloom",
 	"grain",
 	"courbure"
-], j = 4.5, le = 3;
+], j = 4.5, de = 3;
 function M(e) {
 	let t = e >>> 0;
 	return () => {
@@ -341,12 +349,12 @@ var P = (e, t) => M(N(`${e >>> 0}:${t}`)), F = (e, t, n) => t + (n - t) * e(), I
 	for (let [e, n] of t) if ((r -= n) < 0) return e;
 	return t[t.length - 1][0];
 }, R = (e, t = 3) => Math.round(e * 10 ** t) / 10 ** t + 0, z = (e, t, n) => Math.min(n, Math.max(t, e)), B = (e) => (e % 360 + 360) % 360;
-function ue(e, t) {
-	let n = t.sombre ?? e() < .3, r = t.harmonie ?? I(e, b), i = R(B(t.teinte ?? e() * 360), 2), a = t.accents ?? L(e, [
+function fe(e, t) {
+	let n = t.sombre ?? e() < .3, r = t.harmonie ?? I(e, x), i = R(B(t.teinte ?? e() * 360), 2), a = t.accents ?? L(e, [
 		[1, 2],
 		[2, 3],
 		[3, 2]
-	]), o = se[r], s = B(i + (e() < .5 ? 0 : 180) + F(e, -12, 12)), c = n ? [
+	]), o = le[r], s = B(i + (e() < .5 ? 0 : 180) + F(e, -12, 12)), c = n ? [
 		F(e, .14, .23),
 		F(e, .006, .035),
 		s
@@ -431,7 +439,7 @@ function V(e, t = "neutre", n = j) {
 		retouches: o
 	};
 }
-function de(e, t) {
+function pe(e, t) {
 	let n = L(e, (t.titres?.length ? t.titres : C.filter((e) => S[e].titre)).map((e) => [e, e === "plex" ? 1 : 3])), r = (t.textes?.length ? t.textes : C.filter((e) => S[e].texte)).filter((e) => S[e].texte), i = L(e, (r.length ? r : ["archivo"]).map((e) => [e, e === "archivo" ? 3 : e === n ? 2 : 1])), [a, o] = S[n].graisses, s = Math.round(F(e, Math.max(a, n === "archivo" ? 500 : a), o) / 50) * 50, c = i === "cormorant" ? 500 : i === "archivo" ? I(e, [
 		350,
 		400,
@@ -452,7 +460,7 @@ function de(e, t) {
 		capitales: l
 	};
 }
-function fe(e) {
+function me(e) {
 	return {
 		espace: Math.round(F(e, 4, 10.99)),
 		rayon: L(e, [
@@ -477,7 +485,7 @@ function fe(e) {
 		]), 2)
 	};
 }
-function pe(e) {
+function he(e) {
 	return {
 		echelle: R(F(e, .7, 1.5), 2),
 		courbe: L(e, [
@@ -504,7 +512,7 @@ function H(t, n) {
 		effets: a
 	};
 }
-var me = [
+var ge = [
 	"Atlas",
 	"Gazette",
 	"Rotative",
@@ -517,7 +525,7 @@ var me = [
 	"Archive",
 	"Fanzine",
 	"Chronique"
-], he = [
+], _e = [
 	"brûlé",
 	"salé",
 	"nocturne",
@@ -532,9 +540,9 @@ var me = [
 	"cuivré"
 ], U = (e) => {
 	let t = M(N(`nom:${e >>> 0}`));
-	return `${I(t, me)} ${I(t, he)}`;
+	return `${I(t, ge)} ${I(t, _e)}`;
 };
-function ge(e, t = {}, n = {}) {
+function ve(e, t = {}, n = {}) {
 	e >>>= 0;
 	let r = t.contraste ?? 4.5, i = n.look ? W(n.look) : H(P(e, "look"), t), a;
 	if (n.palette) {
@@ -546,24 +554,24 @@ function ge(e, t = {}, n = {}) {
 				nom: "neutre"
 			});
 		}
-	} else a = V(ue(P(e, "palette"), t).brut, i.nom, r).palette;
+	} else a = V(fe(P(e, "palette"), t).brut, i.nom, r).palette;
 	return {
 		v: 1,
 		nom: U(e),
 		graine: e,
 		palette: a,
-		typo: n.typo ? W(n.typo) : de(P(e, "typo"), t),
-		forme: n.forme ? W(n.forme) : fe(P(e, "forme")),
-		mouvement: n.mouvement ? W(n.mouvement) : pe(P(e, "mouvement")),
+		typo: n.typo ? W(n.typo) : pe(P(e, "typo"), t),
+		forme: n.forme ? W(n.forme) : me(P(e, "forme")),
+		mouvement: n.mouvement ? W(n.mouvement) : he(P(e, "mouvement")),
 		look: i
 	};
 }
-var W = (e) => structuredClone(e), _e = (e, t) => Object.fromEntries([...t].map((t) => [t, W(e[t])]));
+var W = (e) => structuredClone(e), ye = (e, t) => Object.fromEntries([...t].map((t) => [t, W(e[t])]));
 function G(e, t, n = j) {
 	let r = [e.papier, ...e.surfaces];
 	return v(e.encre, r, t) >= Math.max(n, 4.5) && e.accents.every((e, i) => v(e, r, t) >= (i === 0 ? Math.max(n, 4.5) : 3));
 }
-function ve(e, t, n = .3, r = []) {
+function be(e, t, n = .3, r = []) {
 	let i = z(n, 0, 1), a = new Set(r), o = W(e);
 	o.graine = N(`${e.graine}:mut:${t >>> 0}:${i}`), o.nom = U(o.graine);
 	let s = (e, t, n, r, a, o = 3) => R(z(t + (e() * 2 - 1) * n * i, r, a), o), c = (e) => e() < i * .6;
@@ -590,7 +598,7 @@ function ve(e, t, n = .3, r = []) {
 				t[1],
 				n.papier[2]
 			];
-		}), n.encre = a(n.encre, .5), n.accents = n.accents.map((e) => a(e)), c(t) && t() < .5 && (n.harmonie = I(t, b)), o.palette = V(n, o.look.nom).palette;
+		}), n.encre = a(n.encre, .5), n.accents = n.accents.map((e) => a(e)), c(t) && t() < .5 && (n.harmonie = I(t, x)), o.palette = V(n, o.look.nom).palette;
 	}
 	if (!a.has("typo")) {
 		let e = P(o.graine, "typo"), t = o.typo;
@@ -610,10 +618,10 @@ function ve(e, t, n = .3, r = []) {
 	}
 	return o;
 }
-function ye(e, t, n, r = []) {
+function xe(e, t, n, r = []) {
 	let i = new Set(r), a = N(`${e.graine}x${t.graine}:${n >>> 0}`), o = M(a), s = W(e);
 	s.graine = a, s.nom = U(a);
-	for (let e of ae) !i.has(e) && o() < .5 && (s[e] = W(t[e]));
+	for (let e of oe) !i.has(e) && o() < .5 && (s[e] = W(t[e]));
 	if (!i.has("forme")) {
 		let n = F(o, .3, .7);
 		s.forme = {
@@ -633,19 +641,19 @@ function ye(e, t, n, r = []) {
 	}
 	return i.has("palette") ? G(s.palette, s.look.nom) || (s.look.nom = e.look.nom) : s.palette = V(s.palette, s.look.nom).palette, s;
 }
-var K = "presse-systeme", be = ge(1), q = (e, t, n = -Infinity, r = Infinity) => typeof e == "number" && Number.isFinite(e) ? z(e, n, r) : t, J = (e, t, n) => typeof e == "string" && t.includes(e) ? e : n, Y = (e, t) => Array.isArray(e) && e.length === 3 && e.every((e) => typeof e == "number" && Number.isFinite(e)) ? _(e) : t;
-function xe(e) {
+var K = "presse-systeme", Se = ve(1), q = (e, t, n = -Infinity, r = Infinity) => typeof e == "number" && Number.isFinite(e) ? z(e, n, r) : t, J = (e, t, n) => typeof e == "string" && t.includes(e) ? e : n, Y = (e, t) => Array.isArray(e) && e.length === 3 && e.every((e) => typeof e == "number" && Number.isFinite(e)) ? _(e) : t;
+function Ce(e) {
 	let t = typeof e == "string" ? JSON.parse(e) : e;
 	if (!t || typeof t != "object") throw Error("Système illisible : un objet JSON est attendu.");
 	if (t.format !== void 0 && t.format !== "presse-systeme") throw Error(`Ce n'est pas un système Presse (format « ${String(t.format)} »).`);
 	if (t.v !== void 0 && t.v !== 1) throw Error(`Version de système inconnue : ${String(t.v)} (attendu : 1).`);
-	let n = be, i = t.palette ?? {}, a = t.typo ?? {}, o = t.forme ?? {}, s = t.mouvement ?? {}, c = t.look ?? {}, l = Array.isArray(i.accents) && i.accents.length ? i.accents.slice(0, 3).map((e, t) => Y(e, n.palette.accents[t] ?? n.palette.accents[0])) : n.palette.accents.map((e) => [...e]), u = Array.isArray(i.surfaces) ? i.surfaces : [], d = J(a.titre, C, n.typo.titre), f = J(a.texte, C.filter((e) => S[e].texte), n.typo.texte), p = q(t.graine, n.graine, 0, 4294967295) >>> 0;
+	let n = Se, i = t.palette ?? {}, a = t.typo ?? {}, o = t.forme ?? {}, s = t.mouvement ?? {}, c = t.look ?? {}, l = Array.isArray(i.accents) && i.accents.length ? i.accents.slice(0, 3).map((e, t) => Y(e, n.palette.accents[t] ?? n.palette.accents[0])) : n.palette.accents.map((e) => [...e]), u = Array.isArray(i.surfaces) ? i.surfaces : [], d = J(a.titre, C, n.typo.titre), f = J(a.texte, C.filter((e) => S[e].texte), n.typo.texte), p = q(t.graine, n.graine, 0, 4294967295) >>> 0;
 	return {
 		v: 1,
 		nom: typeof t.nom == "string" && t.nom.trim() ? t.nom.trim().slice(0, 60) : U(p),
 		graine: p,
 		palette: {
-			harmonie: J(i.harmonie, b, n.palette.harmonie),
+			harmonie: J(i.harmonie, x, n.palette.harmonie),
 			sombre: typeof i.sombre == "boolean" ? i.sombre : n.palette.sombre,
 			teinte: R(B(q(i.teinte, n.palette.teinte)), 2),
 			papier: Y(i.papier, n.palette.papier),
@@ -687,29 +695,29 @@ function xe(e) {
 		}
 	};
 }
-var Se = (e, t = 2) => JSON.stringify({
+var we = (e, t = 2) => JSON.stringify({
 	format: K,
 	...e
 }, null, t);
-function Ce(e) {
+function Te(e) {
 	let t = new TextEncoder().encode(e), n = "";
 	for (let e of t) n += String.fromCharCode(e);
 	return btoa(n).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-function we(e) {
+function Ee(e) {
 	let t = atob(e.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((e.length + 3) % 4));
 	return new TextDecoder().decode(Uint8Array.from(t, (e) => e.charCodeAt(0)));
 }
-var Te = (e) => Ce(JSON.stringify({
+var De = (e) => Te(JSON.stringify({
 	format: K,
 	...e
 }));
-function Ee(e) {
+function Oe(e) {
 	let t = e.trim();
-	return xe(t.startsWith("{") ? t : we(t));
+	return Ce(t.startsWith("{") ? t : Ee(t));
 }
 function X(e) {
-	let t = e.palette, n = [t.papier, ...t.surfaces], r = e.look.nom, i = y(ie(t.encre, t.papier, .28), n, j, r).couleur, a = t.accents.map((e) => y(e, n, j, r).couleur), o = ie(t.encre, t.papier, .82);
+	let t = e.palette, n = [t.papier, ...t.surfaces], r = e.look.nom, i = y(b(t.encre, t.papier, .28), n, j, r).couleur, a = t.accents.map((e) => y(e, n, j, r).couleur), o = b(t.encre, t.papier, .82);
 	return {
 		papier: t.papier,
 		encre: t.encre,
@@ -720,8 +728,8 @@ function X(e) {
 		filet: o
 	};
 }
-var Z = (e) => `${+e.toFixed(2)}px`, De = (e) => e === "ressort" ? t.spring : T[e];
-function Oe(e) {
+var Z = (e) => `${+e.toFixed(2)}px`, ke = (e) => e === "ressort" ? t.spring : T[e];
+function Ae(e) {
 	let t = X(e), r = e.typo, i = {
 		"--presse-papier": f(t.papier),
 		"--presse-encre": f(t.encre),
@@ -750,9 +758,9 @@ function Oe(e) {
 	i["--presse-ombre"] = a.ombre <= 0 ? "none" : `0 ${Z(2 + 10 * a.ombre)} ${Z(6 + 30 * a.ombre)} rgb(0 0 0 / ${e.palette.sombre ? Math.min(.6, o * 2) : o})`;
 	let s = e.mouvement;
 	for (let [e, t] of Object.entries(n)) i[`--dur-${e}`] = `${Math.round(t * s.echelle)}ms`;
-	return i["--presse-courbe"] = De(s.courbe), i;
+	return i["--presse-courbe"] = ke(s.courbe), i;
 }
-var ke = {
+var je = {
 	kit: {
 		"--paper": "--presse-papier",
 		"--ink": "--presse-encre",
@@ -786,8 +794,8 @@ var ke = {
 		"--f-mono": "--presse-f-mono"
 	}
 };
-function Ae(e, t = {}) {
-	let n = t.racine ?? ":root", r = t.commentaires ?? !0, i = Oe(e), a = (e, t = "  ") => Object.entries(e).map(([e, n]) => `${t}${e}: ${n};`).join("\n"), o = [
+function Me(e, t = {}) {
+	let n = t.racine ?? ":root", r = t.commentaires ?? !0, i = Ae(e), a = (e, t = "  ") => Object.entries(e).map(([e, n]) => `${t}${e}: ${n};`).join("\n"), o = [
 		["Couleurs (contraste AA tenu, étalonnage compris)", (e) => /papier|encre|surface|filet$|accent/.test(e)],
 		["Typographie", (e) => /-f-|graisse|largeur|casse|approche|interlignage|-t-/.test(e)],
 		["Forme", (e) => /espace|rayon|filet-epaisseur|ombre/.test(e)],
@@ -801,7 +809,7 @@ function Ae(e, t = {}) {
 	}
 	if (s += "}\n", t.alias !== !1) {
 		let e = {};
-		for (let t of Object.values(ke)) for (let [n, r] of Object.entries(t)) e[n] = `var(${r})`;
+		for (let t of Object.values(je)) for (let [n, r] of Object.entries(t)) e[n] = `var(${r})`;
 		let t = n === ":root" ? ":root, :root *" : `${n}, ${n} *`;
 		s += `${r ? "/* Les noms des pages Presse (kit de sections, boutique), branchés sur le système. */\n" : ""}${t} {\n${a(e)}\n}\n`;
 	}
@@ -822,10 +830,10 @@ function $(e) {
 	};
 	return e.palette.sombre && (t["data-ps-dark"] = ""), t;
 }
-function je(e) {
+function Ne(e) {
 	return `<html lang="fr"\n      ${Object.entries($(e)).map(([e, t]) => t === "" ? e : `${e}="${t}"`).join("\n      ")}>\n\n<!-- Diaporama : sur chaque diapo -->\n<section data-diapo-slide data-transition="${e.mouvement.transitionDiapo}">`;
 }
-function Me(e) {
+function Pe(e) {
 	let t = X(e);
 	return {
 		palette: "libre",
@@ -840,7 +848,7 @@ function Me(e) {
 		radius: Math.round(e.forme.rayon)
 	};
 }
-var Ne = (e) => `${e.nom} — ${x[e.palette.harmonie].toLowerCase()}${e.palette.sombre ? ", sombre" : ""}, ${S[e.typo.titre].nom} et ${S[e.typo.texte].nom}, look ${e.look.nom}`, Pe = (e) => {
+var Fe = (e) => `${e.nom} — ${ce[e.palette.harmonie].toLowerCase()}${e.palette.sombre ? ", sombre" : ""}, ${S[e.typo.titre].nom} et ${S[e.typo.texte].nom}, look ${e.look.nom}`, Ie = (e) => {
 	let t = X(e);
 	return {
 		papier: p(t.papier),
@@ -849,4 +857,4 @@ var Ne = (e) => `${e.nom} — ${x[e.palette.harmonie].toLowerCase()}${e.palette.
 		surfaces: t.surfaces.map(p)
 	};
 };
-export { ke as ALIAS, le as CONTRASTE_GRAND, j as CONTRASTE_TEXTE, T as COURBES, se as DECALAGES, be as DEFAUT, A as EFFETS, ae as FAMILLES, K as FORMAT, b as HARMONIES, E as INTENSITES, k as LOOKS_IDS, ce as NOMS_COURBES, oe as NOMS_FAMILLES, x as NOMS_HARMONIES, S as POLICES, C as POLICES_IDS, w as RAPPORTS, O as TRANSITIONS_DIAPO, D as TRANSITIONS_PAGE, $ as attributs, je as attributsTexte, X as couleurs, De as courbeCss, ye as croiserSystemes, Ae as css, Ee as decoderSysteme, we as depuisBase64url, N as empreinte, Te as encoderSysteme, ge as genererSysteme, xe as lireSysteme, ve as muterSysteme, U as nomDe, Pe as paletteOklch, G as paletteTient, M as prng, V as resoudrePalette, Ne as resume, Se as serialiser, Q as typeKit, Oe as variables, _e as verrousDe, Ce as versBase64url, Me as versCreateur };
+export { je as ALIAS, de as CONTRASTE_GRAND, j as CONTRASTE_TEXTE, T as COURBES, le as DECALAGES, Se as DEFAUT, A as EFFETS, oe as FAMILLES, K as FORMAT, x as HARMONIES, E as INTENSITES, k as LOOKS_IDS, ue as NOMS_COURBES, se as NOMS_FAMILLES, ce as NOMS_HARMONIES, S as POLICES, C as POLICES_IDS, w as RAPPORTS, O as TRANSITIONS_DIAPO, D as TRANSITIONS_PAGE, $ as attributs, Ne as attributsTexte, X as couleurs, ke as courbeCss, xe as croiserSystemes, Me as css, Oe as decoderSysteme, Ee as depuisBase64url, N as empreinte, De as encoderSysteme, ve as genererSysteme, Ce as lireSysteme, be as muterSysteme, U as nomDe, Ie as paletteOklch, G as paletteTient, M as prng, V as resoudrePalette, Fe as resume, we as serialiser, Q as typeKit, Ae as variables, ye as verrousDe, Te as versBase64url, Pe as versCreateur };

@@ -45,6 +45,7 @@
  * Importable par Node (verre.test.ts) : `carte`, `ressort`, `reglagesDe`, `moteurRefracte` sont purs ; la feuille
  * (verre.css) est importée par `initVerre`.
  */
+import { prechauffer } from "../gpu/prechauffe-webgl.ts";
 
 /* ───────────────────────── Données (lues par la fiche et les tests) ───────────────────────── */
 
@@ -368,13 +369,20 @@ export type CtrlVerre = {
 };
 
 let feuille: Promise<unknown> | null = null;
+/** Courbe et durée par amortissement : les verres d'une page ont presque tous le même. */
+const ressorts = new Map<number, [courbe: string, duree: string]>();
+/** Le programme de la fusion est prêt : avant, les verres d'un groupe restent séparés. */
+let fusionChaude: boolean | undefined;
 type ModuleLiquide = typeof import("../vendor/liquid-glass/couche.ts");
 /** La couche Liquid Glass, chargée à la première demande (un morceau à part) ; `null` : pas de WebGL2. */
 let liquide: Promise<ModuleLiquide | null> | null = null;
 let liquideCharge: ModuleLiquide | null | undefined;
 function chargerLiquide(): Promise<ModuleLiquide | null> {
   liquide ??= import("../vendor/liquid-glass/couche.ts")
-    .then((m) => (m.moteurDisponible() ? m : null))
+    .then(async (m) => {
+      await prechauffer("verre-liquide", m.moteurDisponible);
+      return m.moteurDisponible() ? m : null;
+    })
     .catch((e: unknown) => {
       console.warn("[verre] moteur liquide indisponible", e);
       return null;
@@ -520,8 +528,10 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
     el.setAttribute("data-verre-mat", r.materiau);
     el.style.setProperty("--verre-flou", `${r.flou}px`);
     el.style.setProperty("--verre-teinte", r.teinte);
-    el.style.setProperty("--verre-ressort", ressortCss(r.ressort));
-    el.style.setProperty("--verre-duree-ressort", `${ressort(r.ressort).duree}ms`);
+    let retour = ressorts.get(r.ressort);
+    if (!retour) ressorts.set(r.ressort, (retour = [ressortCss(r.ressort), `${ressort(r.ressort).duree}ms`]));
+    el.style.setProperty("--verre-ressort", retour[0]);
+    el.style.setProperty("--verre-duree-ressort", retour[1]);
     if (etat !== "refracte") return retirerFiltre(el);
     const w = Math.round(el.offsetWidth);
     const h = Math.round(el.offsetHeight);
@@ -537,7 +547,8 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
       const toile = doc.createElement("canvas");
       toile.width = cw;
       toile.height = ch;
-      const ctx = toile.getContext("2d");
+      // Une toile relue (`toDataURL`) : au processeur, sinon elle attend la carte graphique.
+      const ctx = toile.getContext("2d", { willReadFrequently: true });
       if (!ctx) return retirerFiltre(el);
       ctx.putImageData(new ImageData(carte(cw, ch, rayon * k, r.biseau * k) as never, cw, ch), 0, 0);
       f.taille = cle;
@@ -624,6 +635,11 @@ export function initVerre(racine: ParentNode = document): CtrlVerre {
         const k = fusionDe(g.getAttribute("data-verre-fusion"));
         const membres = [...surfaces.keys()].filter((el) => el.parentElement?.closest("[data-verre-fusion]") === g);
         if (k <= 0 || membres.length < 2) continue;
+        if (!fusionChaude) {
+          if (fusionChaude === undefined) void m.chaufferFusion().then(() => ((fusionChaude = true), planifier()));
+          fusionChaude = false;
+          continue;
+        }
         vusF.add(g);
         let f = fusions.get(g);
         if (!f) fusions.set(g, (f = m.monterFusion(g)));

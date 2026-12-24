@@ -1,7 +1,7 @@
-import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-B0wQqaoG.js";
+import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-UEEfBWem.js";
 import { n as d, t as f } from "./motion-lint-EfEMk6cY.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
-import { r as g } from "./look-BnXlF57J.js";
+import { r as g } from "./look-Cmnl7gxK.js";
 import { i as _ } from "./timeline-CRrgxaai.js";
 import { t as v } from "./device-DYNslaKn.js";
 import { t as y } from "./decoder-BROE5j8B.js";
@@ -431,11 +431,11 @@ function We() {
 	Ue = !0;
 	let e = document.documentElement, t = Be(), n = document.createElement("style");
 	n.dataset.presseScroll = "", n.textContent = Le, document.head.append(n);
-	let r = 0, i = performance.now(), a = scrollY, o = 0, s = 0, c = (t) => {
+	let r = 0, i = performance.now(), a, o = 0, s = 0, c = (t) => {
 		r = 0;
 		let n = Math.min(.1, Math.max(.001, (t - i) / 1e3));
 		i = t;
-		let l = h(n), u = scrollY, d = u - a;
+		let l = h(n), u = scrollY, d = u - (a ?? u);
 		a = u;
 		let f = Math.abs(d) > innerHeight * .9 ? 0 : d / n;
 		o += (f - o) * (1 - Math.exp(-n * 10)), Math.abs(o) < 2 ? o = 0 : l = !0, e.style.setProperty("--v", Math.max(-1, Math.min(1, o / 3e3)).toFixed(3)), C();
@@ -446,7 +446,7 @@ function We() {
 		(l || t < s) && (r = requestAnimationFrame(c));
 	}, l = (e = 120) => {
 		s = Math.max(s, performance.now() + e), r ||= (i = performance.now(), requestAnimationFrame(c));
-	}, u = () => e.dataset.presseScroll === "doux" && !Fe(), d = scrollY, f = scrollY, p = !1, m = () => document.documentElement.scrollHeight - innerHeight;
+	}, u = () => e.dataset.presseScroll === "doux" && !Fe(), d = 0, f = 0, p = !1, m = () => document.documentElement.scrollHeight - innerHeight;
 	function h(e) {
 		return p ? (f += (d - f) * (1 - Math.exp(-e * Ie)), Math.abs(d - f) < .4 && (f = d, p = !1), scrollTo(0, f), p) : !1;
 	}
@@ -570,8 +570,8 @@ function $e(e, t) {
 		K = {
 			img: n,
 			txt: r,
-			gi: n.getContext("2d"),
-			gt: r.getContext("2d")
+			gi: n.getContext("2d", { willReadFrequently: !0 }),
+			gt: r.getContext("2d", { willReadFrequently: !0 })
 		};
 	}
 	for (let n of [K.img, K.txt]) (n.width !== e || n.height !== t) && (n.width = e, n.height = t);
@@ -699,7 +699,7 @@ async function rt(e, t, n, r, i) {
 			}
 		]
 	}), C = (() => {
-		let e = new OffscreenCanvas(1, 1).getContext("2d");
+		let e = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: !0 });
 		return e.fillStyle = n, e.fillRect(0, 0, 1, 1), [...e.getImageData(0, 0, 1, 1).data].map((e) => e / 255);
 	})(), w = /* @__PURE__ */ new Float32Array(16), T = r ? [
 		r.x * o,
@@ -1086,7 +1086,7 @@ function xt(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var St = null, Ct = () => St ??= import("./palette-L2d30JXX.js"), wt = { base: "./" }, Tt = !1;
+var St = null, Ct = () => St ??= import("./palette-BPAFVGqQ.js"), wt = { base: "./" }, Tt = !1;
 function $(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 	Ct().then((e) => e.basculerPalette(wt, t));
@@ -1169,7 +1169,7 @@ function jt(e = document.documentElement) {
 		"data-presse-motion": n.mouvement
 	};
 	for (let [t, n] of Object.entries(r)) e.hasAttribute(t) || e.setAttribute(t, n);
-	if (!e.hasAttribute("data-systeme") && !new URLSearchParams(location.search).has("systeme") && Promise.all([import("./variations-B3cbkvFV.js"), import("./systeme-byU38T9g.js")]).then(([r, i]) => {
+	if (!e.hasAttribute("data-systeme") && !new URLSearchParams(location.search).has("systeme") && Promise.all([import("./variations-B52q1j3O.js"), import("./systeme-CxE4i9OV.js")]).then(([r, i]) => {
 		if (!e.isConnected || e.getAttribute("data-presse-ambiance") !== t) return;
 		let a = r.genererSysteme(n.graine, {
 			...n.style,
@@ -1208,7 +1208,7 @@ function It(t = "./") {
 			n,
 			a
 		]) t.dataset.gooItem = "", t.dataset.verre = "teinte", t.dataset.verreMoteur = "optique", t.dataset.verreEncre = "auto", e.append(t);
-		document.body.prepend(e), import("./menu-organique-CBd3ZdT8.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
+		document.body.prepend(e), import("./menu-organique-iDLfMy9X.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
 	}
 	let a = document.createElement("nav");
 	a.id = "pages-pop", a.className = "pages-pop", a.setAttribute("popover", ""), a.setAttribute("aria-label", "Pages");

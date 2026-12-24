@@ -5,12 +5,12 @@
       "js": 18.3,
       "differe": 2.6,
       "fichiers": [
-        "assets/oklch-B2B2-y4T.js",
+        "assets/oklch-bu1bGYGm.js",
         "assets/slide-transition-Dh0FS1q0.js",
         "assets/state-CqJ8_sSg.js",
-        "assets/systeme-DuZbyYXK.js",
-        "assets/systeme-veCf34e7.js",
-        "assets/variations-obKdoeqd.js"
+        "assets/systeme-CKdxRvYw.js",
+        "assets/systeme-CL7T-0-u.js",
+        "assets/variations-xNfzw3yl.js"
       ]
     },
     "lightbox": {
@@ -30,9 +30,9 @@
     },
     "menu-organique": {
       "js": 1.4,
-      "differe": 72.5,
+      "differe": 74.6,
       "fichiers": [
-        "assets/menu-organique-DLhIc_9n.js"
+        "assets/menu-organique--vPSSNfV.js"
       ]
     },
     "goo": {
@@ -45,21 +45,21 @@
       ]
     },
     "metal": {
-      "js": 8.8,
+      "js": 8.9,
       "differe": 0,
       "fichiers": [
-        "assets/metal-CziOEeQz.js",
-        "assets/metal-DphDEMI5.js"
+        "assets/metal-DvRk4vpg.js",
+        "assets/metal-rjV7sEfl.js"
       ]
     },
     "texture": {
       "js": 7.9,
       "differe": 0,
       "fichiers": [
-        "assets/lumiere-scene-B97lRyz4.js",
-        "assets/oklch-B2B2-y4T.js",
-        "assets/texture-DlyesJon.js",
-        "assets/texture-gD-VLWqf.js"
+        "assets/lumiere-scene-D679XtVF.js",
+        "assets/oklch-bu1bGYGm.js",
+        "assets/texture-Cf9fURXq.js",
+        "assets/texture-ES86UUM2.js"
       ]
     },
     "voix": {
@@ -132,10 +132,10 @@
     },
     "logo": {
       "js": 12.5,
-      "differe": 68.3,
+      "differe": 69.4,
       "fichiers": [
-        "assets/logo-D4TnZU2I.js",
-        "assets/logo-_9DKjaZz.js"
+        "assets/logo-ChYQdmzl.js",
+        "assets/logo-ChxLD6xe.js"
       ]
     },
     "cinetique": {
@@ -203,11 +203,12 @@
       ]
     },
     "verre": {
-      "js": 4.9,
-      "differe": 57.7,
+      "js": 6.1,
+      "differe": 58.6,
       "fichiers": [
-        "assets/verre-B_c6urfd.js",
-        "assets/verre-C0c5s3ph.js"
+        "assets/prechauffe-webgl-DIQx6d6T.js",
+        "assets/verre-B3sSn5lI.js",
+        "assets/verre-BCt384xj.js"
       ]
     }
   }

@@ -5,9 +5,10 @@
  *   npm run build && npm run essai:pages [-- goo.html,tissu.html] [--dossier dist]
  *
  * Refuse : une erreur de script, une ressource absente, un débordement horizontal, un titre ou un texte recouvert par les
- * boutons flottants (« Pages », « Studio », recherche, débogage), une API HTML-in-Canvas présente mais qui échoue, et deux
+ * boutons flottants (« Pages », « Studio », recherche, débogage), une API HTML-in-Canvas présente mais qui échoue, et quatre
  * façons de figer la page : une photo du site décodée sur le fil principal (`createImageBitmap(img)`, voir
- * src/gpu/decoder.ts), et plus de deux shaders compilés d'affilée sans `Async`.
+ * src/gpu/decoder.ts), plus de deux shaders compilés d'affilée sans `Async`, un gros programme WebGL lié sans avoir été
+ * préparé (src/gpu/prechauffe-webgl.ts), et une vidéo relue sur le fil principal (src/gpu/lire-image.ts).
  */
 import fs from "node:fs";
 import { chromium } from "playwright";
@@ -54,11 +55,36 @@ function relever() {
 
 /** Posée avant tout script : ce qui se fait sur le fil principal et le fige. */
 function sonde() {
-  const vu = (window.__fige = { photos: [], shaders: 0 });
+  const vu = (window.__fige = { photos: [], shaders: 0, programmes: [], videos: 0 });
   const decoder = window.createImageBitmap;
   window.createImageBitmap = function (source, ...reste) {
     if (source instanceof HTMLImageElement && new URL(source.currentSrc || source.src, location.href).origin === location.origin && !/\.svg|^blob:|^data:/.test(source.currentSrc)) vu.photos.push(source.currentSrc.split("/").pop());
     return decoder.call(this, source, ...reste);
+  };
+  // Les sources confiées à un Worker : le même programme, lié ensuite par la page, est déjà prêt.
+  const prets = new Set();
+  const poster = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (m, ...reste) {
+    if (m?.fragments) prets.add(m.fragments);
+    return poster.call(this, m, ...reste);
+  };
+  const GL = WebGL2RenderingContext.prototype;
+  const lier = GL.linkProgram;
+  GL.linkProgram = function (p) {
+    const source = this.getAttachedShaders(p).map((x) => this.getShaderSource(x)).sort((a, b) => b.length - a.length)[0] ?? "";
+    if (source.length > 4000 && !prets.has(source)) vu.programmes.push(source.length);
+    return lier.call(this, p);
+  };
+  const lire = CanvasRenderingContext2D.prototype.getImageData;
+  const dessiner = CanvasRenderingContext2D.prototype.drawImage;
+  const avecVideo = new WeakSet();
+  CanvasRenderingContext2D.prototype.drawImage = function (source, ...reste) {
+    if (source instanceof HTMLVideoElement) avecVideo.add(this);
+    return dessiner.call(this, source, ...reste);
+  };
+  CanvasRenderingContext2D.prototype.getImageData = function (...a) {
+    if (avecVideo.has(this)) vu.videos++;
+    return lire.apply(this, a);
   };
   if (!window.GPUDevice) return;
   for (const nom of ["createRenderPipeline", "createComputePipeline"]) {
@@ -89,6 +115,8 @@ async function visiter(fichier, largeur) {
     const fige = await page.evaluate(() => window.__fige);
     if (fige.photos.length) dire(`${fige.photos.length} photo(s) décodée(s) sur le fil principal : ${[...new Set(fige.photos)].slice(0, 3).join(", ")}`);
     if (fige.shaders > 2) dire(`${fige.shaders} shaders compilés sans Async`);
+    if (fige.programmes.length) dire(`${fige.programmes.length} programme(s) WebGL lié(s) sans préparation : ${fige.programmes.join(", ")} caractères`);
+    if (fige.videos) dire(`vidéo relue ${fige.videos} fois sur le fil principal`);
     if (r.deborde > 1) dire(`déborde de ${r.deborde} px`);
     if (r.recouverts.length && !RECOUVREMENT_VOULU.has(fichier)) dire(`sous les boutons flottants : ${r.recouverts.join(" ; ")}`);
   } catch (e) {

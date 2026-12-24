@@ -617,7 +617,7 @@ function masquer(m: Metal) {
   const net = document.createElement("canvas");
   net.width = W;
   net.height = H;
-  const g = net.getContext("2d")!;
+  const g = net.getContext("2d", { willReadFrequently: true })!;
   g.fillStyle = "#fff";
   g.textBaseline = "alphabetic";
   g.font = `${cs.fontStyle} ${cs.fontWeight} ${taille * k}px ${cs.fontFamily}`;

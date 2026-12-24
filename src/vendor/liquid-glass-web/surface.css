@@ -151,6 +151,11 @@
   mask-repeat: no-repeat;
   -webkit-backdrop-filter: var(--optique-fond, blur(2px) saturate(1.25));
   backdrop-filter: var(--optique-fond, blur(2px) saturate(1.25));
+  /* Le voile de l'encre du groupe suit la forme commune, col compris. */
+  background-color: rgb(var(--optique-voile, 0 0 0) / var(--optique-voile-alpha, 0));
+  transition-property: background-color;
+  transition-duration: 220ms;
+  transition-timing-function: var(--presse-ease-sortie);
 }
 :where([data-verre-union-surface]) {
   position: absolute;
@@ -165,6 +170,9 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
+}
+:where([data-verre-fusion][data-verre-encre-etat] [data-verre-fondu] > [data-verre-lueur], [data-verre-encre-etat] [data-verre-fusion] [data-verre-fondu] > [data-verre-lueur]) {
+  background-color: transparent;
 }
 :where([data-verre-fondu])::before,
 :where([data-verre-fondu])::after {

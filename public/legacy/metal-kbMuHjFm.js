@@ -354,7 +354,7 @@ function K(e) {
 	if (!t || !n) return;
 	let r = n.width, i = n.height, a = e.dpr, o = getComputedStyle(e.el), s = Number.parseFloat(o.fontSize) || 16, c = document.createElement("canvas");
 	c.width = r, c.height = i;
-	let l = c.getContext("2d");
+	let l = c.getContext("2d", { willReadFrequently: !0 });
 	l.fillStyle = "#fff", l.textBaseline = "alphabetic", l.font = `${o.fontStyle} ${o.fontWeight} ${s * a}px ${o.fontFamily}`, "letterSpacing" in l && (l.letterSpacing = "0px");
 	let u = e.el.getBoundingClientRect(), d = u.left - e.marge, f = u.top - e.marge, p = l.measureText("Hg"), m = p.fontBoundingBoxAscent / a, h = p.fontBoundingBoxDescent / a, g = document.createTreeWalker(e.el, NodeFilter.SHOW_TEXT), _ = document.createRange();
 	for (let e = g.nextNode(); e; e = g.nextNode()) {

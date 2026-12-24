@@ -312,8 +312,11 @@ function habiller(cadre: HTMLElement, s: Systeme) {
 }
 function rejouer(cadre: HTMLElement) {
   const compo = cadre.querySelector<HTMLElement>(".vr-compo")!;
-  compo.classList.remove("vr-entre");
-  void compo.offsetWidth;
+  // La mise en page n'est forcée que pour relancer une entrée déjà jouée : au premier affichage, elle ne sert à rien.
+  if (compo.classList.contains("vr-entre")) {
+    compo.classList.remove("vr-entre");
+    void compo.offsetWidth;
+  }
   compo.classList.add("vr-entre");
 }
 

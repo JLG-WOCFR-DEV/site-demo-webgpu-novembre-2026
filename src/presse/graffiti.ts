@@ -471,7 +471,8 @@ export function graffiti(el: HTMLElement): ControleGraffiti {
     c.fillStyle = couleur;
     const q = 4;
     const petite = toile(Math.ceil(W / q), Math.ceil(H / q));
-    const pc = petite.getContext("2d")!;
+    // Relue juste après : au processeur, sinon la page attend la carte graphique.
+    const pc = petite.getContext("2d", { willReadFrequently: true })!;
     {
       const D = (W + taille * 4) / q;
       pc.setTransform(1 / q, 0, 0, 1 / q, -D, 0);
@@ -532,7 +533,7 @@ export function graffiti(el: HTMLElement): ControleGraffiti {
   const trouverCoulures = (asc: number) => {
     const q = 2;
     const net = toile(Math.ceil(W / q), Math.ceil(H / q));
-    const nc = net.getContext("2d")!;
+    const nc = net.getContext("2d", { willReadFrequently: true })!;
     nc.setTransform(1 / q, 0, 0, 1 / q, 0, 0);
     nc.fillStyle = "#000";
     tracerMot(nc, asc);

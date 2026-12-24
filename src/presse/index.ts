@@ -123,7 +123,19 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
     };
     api.relayout = relayout;
     api.replay = () => api.engine?.replayPrint();
-    const resize = new ResizeObserver(relayout);
+    // Un observateur de taille prévient toujours une première fois, même si rien n'a changé : le moteur vient de mesurer
+    // la page à cette taille, une seconde mesure la figerait pour rien.
+    const taille = () => {
+      const r = document.body.getBoundingClientRect();
+      return `${r.width} ${r.height}`;
+    };
+    let mesuree = taille();
+    const resize = new ResizeObserver(() => {
+      const t = taille();
+      if (t === mesuree) return;
+      mesuree = t;
+      relayout();
+    });
     resize.observe(document.body);
     document.fonts.addEventListener("loadingdone", relayout);
     addEventListener("pli:relayout", relayout);

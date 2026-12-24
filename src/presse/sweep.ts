@@ -108,7 +108,8 @@ function boardsFor(cols: number, rows: number) {
   if (!boards) {
     const img = new OffscreenCanvas(cols, rows);
     const txt = new OffscreenCanvas(cols, rows);
-    boards = { img, txt, gi: img.getContext("2d")!, gt: txt.getContext("2d")! };
+    // Au processeur : ces toiles font une case par pixel, la carte graphique mettrait plus de temps à s'éveiller qu'à dessiner.
+    boards = { img, txt, gi: img.getContext("2d", { willReadFrequently: true })!, gt: txt.getContext("2d", { willReadFrequently: true })! };
   }
   for (const c of [boards.img, boards.txt]) {
     // Changer la taille remet la toile à zéro (et son état) ; sinon on l'efface.
@@ -304,7 +305,7 @@ async function play(dir: 1 | -1, ms: number, paper: string, hole: Rect | null, o
     ],
   });
   const pc = (() => {
-    const g = new OffscreenCanvas(1, 1).getContext("2d")!;
+    const g = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
     g.fillStyle = paper;
     g.fillRect(0, 0, 1, 1);
     return [...g.getImageData(0, 0, 1, 1).data].map((v) => v / 255);

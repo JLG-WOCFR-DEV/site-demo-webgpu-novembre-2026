@@ -102,13 +102,21 @@ export function etalonner(x: Rvb, nomLook: string): Rvb {
     [r, g, b] = [R, G, B].map((c) => Math.min(1, Math.max(0, c))) as Rvb;
   }
   if (look.curves) {
-    const t = look.curves.map(table);
-    [r, g, b] = [lireTable(t[0]!, r), lireTable(t[1]!, g), lireTable(t[2]!, b)];
+    const [tr, tv, tb] = tables(look.curves);
+    [r, g, b] = [lireTable(tr, r), lireTable(tv, g), lireTable(tb, b)];
   }
   return [r, g, b];
 }
 /** Les 33 valeurs d'une courbe noir relevé → gamma → blanc (les mêmes, arrondies pareil, que look.ts). */
 export const table = ([lo, gamma, hi]: readonly [number, number, number]) => Array.from({ length: 33 }, (_, i) => +(lo + (hi - lo) * Math.pow(i / 32, gamma)).toFixed(4));
+type Courbes = NonNullable<(typeof LOOKS)[string]["curves"]>;
+/** Les trois tables d'un look, calculées une fois : le solveur de contraste les relit des milliers de fois par tirage. */
+const parLook = new WeakMap<Courbes, [number[], number[], number[]]>();
+function tables(courbes: Courbes) {
+  let t = parLook.get(courbes);
+  if (!t) parLook.set(courbes, (t = [table(courbes[0]), table(courbes[1]), table(courbes[2])]));
+  return t;
+}
 function lireTable(t: number[], c: number) {
   const n = t.length - 1;
   const k = Math.min(n - 1, Math.floor(c * n));

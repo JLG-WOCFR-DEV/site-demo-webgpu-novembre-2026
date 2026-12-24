@@ -14,7 +14,7 @@ le verre CSS de Presse reste.
 | `core/*.ts` (12 fichiers) | `packages/liquid-glass-web/src/core/` : l'optique (Snell, Fresnel, profil du bord, tuiles de déplacement, masques d'éclairage et de teinte), la fusion par minimum lissé, la lisibilité adaptative, les ressorts, les préréglages — du calcul pur, sans React ni DOM | une ligne `// @ts-nocheck` ajoutée en tête, rien d'autre |
 | `engines/unionWebgl.ts`, `engines/webgl.ts` | `packages/liquid-glass-web/src/engines/` : le rendu WebGL2 de la surface fusionnée | idem |
 | `engines/touchGlow.ts` | idem : la lueur sous le doigt | idem (repris pour suivre l'amont ; l'adaptateur fait la lueur en CSS) |
-| `surface.ts`, `surface.css` | — | écrits pour Presse : `monterSurface`, `monterFusion`, `monterEncre` ; la feuille d'après leur `styles.css` |
+| `surface.ts`, `surface.css` | — | écrits pour Presse : `monterSurface`, `monterFusion`, `monterEncre` ; la feuille d'après leur `styles.css` ; le programme de la fusion se compile et les couleurs du fond se lisent hors du fil principal |
 
 Mettre à jour : cloner le dépôt, puis `python3 tools/vendor-liquid-glass-web.py <clone>` (échoue si `core/` a changé de
 forme ou si un fichier repris se met à dépendre de React ou de Motion), puis `npm test`

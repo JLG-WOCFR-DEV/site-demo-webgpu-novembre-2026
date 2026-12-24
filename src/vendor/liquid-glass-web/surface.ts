@@ -45,6 +45,9 @@ import { bakePolySminOptics, buildCapsuleDisplacementMap, buildPolySminDisplacem
 import { solveAdaptiveLegibility, stabilizePolarity, type LegibilityPolarity, type PolarityStabilityState } from "./core/legibility.ts";
 import type { SRGB } from "./core/color.ts";
 import { createUnionWebGLRenderer, type UnionWebGLRenderer } from "./engines/unionWebgl.ts";
+import { bitmapDe } from "../../gpu/decoder.ts";
+import { lireACote } from "../../gpu/lire-image.ts";
+import { prechauffer } from "../../gpu/prechauffe-webgl.ts";
 import "./surface.css";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -298,6 +301,12 @@ export function monterSurface(el: HTMLElement, options: OptionsSurface): Surface
 
 /* ───────────────────────── Fusion d'un groupe ───────────────────────── */
 
+/** À attendre avant la première fusion : son programme WebGL se compile sans figer la page. */
+export const chaufferFusion = (): Promise<void> => prechauffer("verre-fusion", () => createUnionWebGLRenderer(document.createElement("canvas")));
+
+/** Les fusions montées : elles se repeignent quand une encre change (le corps prend la polarité opposée). */
+const fusionsMontees = new Set<() => void>();
+
 export type Fusion = {
   /** Les membres (verres en moteur optique), le rayon de fusion (px) et l'optique commune. */
   regler(membres: readonly HTMLElement[], rayon: number, config: ResolvedGlassConfig, chromium: boolean, reduit: boolean): void;
@@ -361,7 +370,7 @@ export function monterFusion(groupe: HTMLElement): Fusion {
   };
 
   let gl: UnionWebGLRenderer | null | undefined;
-  let dernier: { w: number; h: number; dpr: number; k: number; a: UnionCapsule; b: UnionCapsule } | null = null;
+  let dernier: { w: number; h: number; dpr: number; k: number; encre: string; a: UnionCapsule; b: UnionCapsule } | null = null;
   let mode: "aucun" | "mouvement" | "repos" = "aucun";
   let cache: { cle: string; barre: string; orbe: string; dMax: number } | null = null;
   let minuterie = 0;
@@ -370,6 +379,8 @@ export function monterFusion(groupe: HTMLElement): Fusion {
   const posFond = (avecFiltre: boolean): void => {
     fond.style.setProperty("--optique-fond", fondDe(config, avecFiltre ? idFiltre : null));
   };
+
+  const encreDe = (): string => groupe.closest("[data-verre-encre-etat]")?.getAttribute("data-verre-encre-etat") ?? "";
 
   const specs = (a: UnionCapsule, b: UnionCapsule): { optique: GlassOptics; force: number } => {
     const rayon = Math.min(a.r, a.hw, a.hh, b.r, b.hw, b.hh);
@@ -380,9 +391,8 @@ export function monterFusion(groupe: HTMLElement): Fusion {
     const dpr = window.devicePixelRatio || 1;
     const { optique } = specs(a, b);
     const c = config;
-    const clair = groupe.closest('[data-verre-encre-etat="clair"]') != null;
-    const sombre = groupe.closest('[data-verre-encre-etat="sombre"]') != null;
-    const corps = clair ? { r: 12, g: 16, b: 26 } : sombre ? { r: 250, g: 251, b: 254 } : c.tintColor;
+    const encre = encreDe();
+    const corps = encre === "clair" ? { r: 12, g: 16, b: 26 } : encre === "sombre" ? { r: 250, g: 251, b: 254 } : c.tintColor;
     const p: PolySminOpticsParams = {
       optics: optique,
       lighting: lumiereDe(c),
@@ -525,9 +535,11 @@ export function monterFusion(groupe: HTMLElement): Fusion {
       for (const el of fondus) el.setAttribute("data-verre-fondu", "");
     }
     const dpr = window.devicePixelRatio || 1;
+    const encre = encreDe();
     const p = dernier;
     const bouge =
       !p ||
+      p.encre !== encre ||
       Math.abs(p.dpr - dpr) > 0.01 ||
       Math.abs(p.k - k) > 0.05 ||
       Math.abs(p.w - w) > 0.05 ||
@@ -541,7 +553,7 @@ export function monterFusion(groupe: HTMLElement): Fusion {
       Math.abs(p.a.r - a.c.r) > 0.1 ||
       Math.abs(p.b.r - b.c.r) > 0.1;
     if (!bouge) return;
-    dernier = { w, h, dpr, k, a: a.c, b: b.c };
+    dernier = { w, h, dpr, k, encre, a: a.c, b: b.c };
     masque.setAttribute("width", w.toFixed(2));
     masque.setAttribute("height", h.toFixed(2));
     chemin.setAttribute("d", contour.path);
@@ -581,6 +593,7 @@ export function monterFusion(groupe: HTMLElement): Fusion {
   const ro = new ResizeObserver(() => suivre());
   ro.observe(groupe);
   addEventListener("resize", suivre);
+  fusionsMontees.add(suivre);
 
   return {
     regler(m, rayon, c, chr, red) {
@@ -602,6 +615,7 @@ export function monterFusion(groupe: HTMLElement): Fusion {
     detruire() {
       vider();
       ro.disconnect();
+      fusionsMontees.delete(suivre);
       removeEventListener("resize", suivre);
       groupe.removeEventListener("transitionrun", debut);
       groupe.removeEventListener("transitionend", fin);
@@ -617,10 +631,74 @@ export function monterFusion(groupe: HTMLElement): Fusion {
 
 /* ───────────────────────── Encre adaptative ───────────────────────── */
 
-let sonde: HTMLCanvasElement | null = null;
-let sondeCtx: CanvasRenderingContext2D | null = null;
-/** Un pixel d'une image, d'une vidéo ou d'un canvas sous le point (x, y) de l'écran ; null si illisible. */
-function pixelDe(src: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, x: number, y: number): SRGB | null {
+type Source = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
+/** Les couleurs se lisent sur une copie de 64 px : dix pixels lus un à un sur l'original coûtaient quarante fois plus. */
+const REDUCTION = 64;
+/** Une photo se réduit hors du fil principal, une fois. */
+const photos = new WeakMap<HTMLImageElement, { src: string; image: ImageData | null | undefined }>();
+/** Une vidéo ou un canvas change : relu au plus tard toutes les 250 ms ; en attendant la suivante, la dernière image sert. */
+const vivantes = new WeakMap<Source, { image: ImageData | null | undefined; lue: number; attendue: boolean; neuve: boolean }>();
+const FRAICHEUR = 250;
+/** Les encres à relire quand une photo réduite arrive. */
+const relectures = new Set<() => void>();
+
+let reducteur: CanvasRenderingContext2D | null = null;
+function reduire(src: CanvasImageSource, l: number, h: number): ImageData | null {
+  reducteur ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!reducteur) return null;
+  Object.assign(reducteur.canvas, { width: l, height: h });
+  try {
+    reducteur.drawImage(src, 0, 0, l, h);
+    return reducteur.getImageData(0, 0, l, h);
+  } catch {
+    // Une autre origine sans CORS souille la toile : la suivante repart d'une toile neuve.
+    reducteur = null;
+    return null;
+  }
+}
+/** `undefined` : elle arrive ; `null` : illisible, on passe à la couche du dessous. */
+function reductionDe(src: Source, nw: number, nh: number): ImageData | null | undefined {
+  const e = Math.min(1, REDUCTION / Math.max(nw, nh));
+  const l = Math.max(1, Math.round(nw * e)), h = Math.max(1, Math.round(nh * e));
+  if (!(src instanceof HTMLImageElement)) {
+    let v = vivantes.get(src);
+    if (!v) vivantes.set(src, (v = { image: undefined, lue: -Infinity, attendue: false, neuve: false }));
+    if (v.neuve) {
+      // Sa fraîcheur part de sa première lecture : un appareil lent ne redemande pas sans fin.
+      v.neuve = false;
+      v.lue = performance.now();
+    }
+    if (v.attendue || performance.now() - v.lue < FRAICHEUR) return v.image;
+    const vue = v;
+    const lecture = lireACote(src, l, h);
+    if (!lecture) {
+      v.lue = performance.now();
+      return (v.image = reduire(src, l, h));
+    }
+    v.attendue = true;
+    void lecture.then((image) => {
+      Object.assign(vue, { image, attendue: false, neuve: true });
+      relectures.forEach((relire) => relire());
+    });
+    return v.image;
+  }
+  const adresse = src.currentSrc || src.src;
+  const connue = photos.get(src);
+  if (connue?.src === adresse) return connue.image;
+  const r: { src: string; image: ImageData | null | undefined } = { src: adresse, image: undefined };
+  photos.set(src, r);
+  void bitmapDe(src, { resizeWidth: l, resizeHeight: h })
+    .then((b) => {
+      r.image = reduire(b, l, h);
+      b.close();
+    })
+    .catch(() => (r.image = null))
+    .then(() => relectures.forEach((relire) => relire()));
+  return undefined;
+}
+
+/** La couleur d'une image, d'une vidéo ou d'un canvas sous le point (x, y) de l'écran ; null si illisible, undefined si elle arrive. */
+function pixelDe(src: Source, x: number, y: number): SRGB | null | undefined {
   const r = src.getBoundingClientRect();
   const nw = src instanceof HTMLImageElement ? src.naturalWidth : src instanceof HTMLVideoElement ? src.videoWidth : src.width;
   const nh = src instanceof HTMLImageElement ? src.naturalHeight : src instanceof HTMLVideoElement ? src.videoHeight : src.height;
@@ -640,18 +718,11 @@ function pixelDe(src: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, x
   const u = (x - r.left - dx) * sx;
   const v = (y - r.top - dy) * sy;
   if (u < 0 || v < 0 || u >= nw || v >= nh) return null;
-  sonde ??= document.createElement("canvas");
-  sonde.width = sonde.height = 1;
-  sondeCtx ??= sonde.getContext("2d", { willReadFrequently: true });
-  if (!sondeCtx) return null;
-  try {
-    sondeCtx.clearRect(0, 0, 1, 1);
-    sondeCtx.drawImage(src, u, v, 1, 1, 0, 0, 1, 1);
-    const d = sondeCtx.getImageData(0, 0, 1, 1).data;
-    return d[3]! > 20 ? [d[0]!, d[1]!, d[2]!] : null;
-  } catch {
-    return null; // image d'une autre origine sans CORS : on passe à la couche du dessous
-  }
+  const image = reductionDe(src, nw, nh);
+  if (!image) return image;
+  const i = 4 * (Math.floor((v / nh) * image.height) * image.width + Math.floor((u / nw) * image.width));
+  const d = image.data;
+  return d[i + 3]! > 20 ? [d[i]!, d[i + 1]!, d[i + 2]!] : null;
 }
 
 const RGBA = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)/;
@@ -662,11 +733,12 @@ function fondUni(el: Element): SRGB | null {
   return a >= 0.9 ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 
-/** Dix points sous les verres (deux rangées de cinq), en sautant les verres, leurs groupes décoratifs et le porteur. */
-function echantillonner(cibles: readonly HTMLElement[], porteur: HTMLElement): SRGB[] {
+/** Dix points sous les verres (deux rangées de cinq), en sautant les verres, leurs groupes décoratifs et le porteur. null : une photo arrive. */
+function echantillonner(cibles: readonly HTMLElement[], porteur: HTMLElement): SRGB[] | null {
   const exclu = (el: Element): boolean =>
     cibles.some((c) => c.contains(el)) || el.closest("[data-verre-union], [data-verre-lueur]") != null || (porteur.contains(el) && el !== porteur && el.closest("[data-verre]") != null);
   const points: SRGB[] = [];
+  let attendue = false;
   for (const cible of cibles) {
     const r = cible.getBoundingClientRect();
     if (r.width < 10 || r.height < 10) continue;
@@ -679,14 +751,21 @@ function echantillonner(cibles: readonly HTMLElement[], porteur: HTMLElement): S
         let trouve: SRGB | null = null;
         for (const el of document.elementsFromPoint(x, y)) {
           if (exclu(el)) continue;
-          if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) trouve = pixelDe(el, x, y);
+          if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) {
+            const pixel = pixelDe(el, x, y);
+            if (pixel === undefined) {
+              attendue = true;
+              break;
+            }
+            trouve = pixel;
+          }
           trouve ??= fondUni(el);
           if (trouve) break;
         }
         points.push(trouve ?? fondUni(document.body) ?? fondUni(document.documentElement) ?? [255, 255, 255]);
       }
   }
-  return points;
+  return attendue ? null : points;
 }
 
 export type Encre = {
@@ -717,14 +796,18 @@ export function monterEncre(porteur: HTMLElement): Encre {
     lu = performance.now();
     if (!cibles.length) return;
     const points = echantillonner(cibles, porteur);
-    if (!points.length) return;
+    if (!points?.length) return;
     const precedente: LegibilityPolarity | undefined = etat.committed ?? undefined;
     const res = solveAdaptiveLegibility(points, { baseTintAlpha: base, previousPolarity: precedente });
     const obs = stabilizePolarity(etat, res.polarity, performance.now());
     etat = obs.state;
     const pose = etat.committed;
     if (pose) {
-      porteur.setAttribute("data-verre-encre-etat", pose === "light" ? "clair" : "sombre");
+      const nom = pose === "light" ? "clair" : "sombre";
+      if (porteur.getAttribute("data-verre-encre-etat") !== nom) {
+        porteur.setAttribute("data-verre-encre-etat", nom);
+        fusionsMontees.forEach((suivre) => suivre());
+      }
       // Le voile est celui de la polarité posée : tant qu'une nouvelle n'est pas confirmée, on garde l'ancien.
       if (pose === res.polarity) {
         porteur.style.setProperty("--optique-voile", res.scrimRgb.join(" "));
@@ -754,6 +837,7 @@ export function monterEncre(porteur: HTMLElement): Encre {
   addEventListener("scroll", planifier, { capture: true, passive: true });
   addEventListener("resize", planifier);
   document.addEventListener("load", charge, true);
+  relectures.add(planifier);
 
   return {
     regler(c, opacite, vivant) {
@@ -770,6 +854,7 @@ export function monterEncre(porteur: HTMLElement): Encre {
       removeEventListener("scroll", planifier, { capture: true });
       removeEventListener("resize", planifier);
       document.removeEventListener("load", charge, true);
+      relectures.delete(planifier);
       if (image) cancelAnimationFrame(image);
       if (attente) clearTimeout(attente);
       if (retard) clearTimeout(retard);

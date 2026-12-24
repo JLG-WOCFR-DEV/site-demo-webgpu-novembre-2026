@@ -225,12 +225,12 @@ var D = {
 			js: 18.3,
 			differe: 2.6,
 			fichiers: [
-				"assets/oklch-B2B2-y4T.js",
+				"assets/oklch-bu1bGYGm.js",
 				"assets/slide-transition-Dh0FS1q0.js",
 				"assets/state-CqJ8_sSg.js",
-				"assets/systeme-DuZbyYXK.js",
-				"assets/systeme-veCf34e7.js",
-				"assets/variations-obKdoeqd.js"
+				"assets/systeme-CKdxRvYw.js",
+				"assets/systeme-CL7T-0-u.js",
+				"assets/variations-xNfzw3yl.js"
 			]
 		},
 		lightbox: {
@@ -245,8 +245,8 @@ var D = {
 		},
 		"menu-organique": {
 			js: 1.4,
-			differe: 72.5,
-			fichiers: ["assets/menu-organique-DLhIc_9n.js"]
+			differe: 74.6,
+			fichiers: ["assets/menu-organique--vPSSNfV.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -258,18 +258,18 @@ var D = {
 			]
 		},
 		metal: {
-			js: 8.8,
+			js: 8.9,
 			differe: 0,
-			fichiers: ["assets/metal-CziOEeQz.js", "assets/metal-DphDEMI5.js"]
+			fichiers: ["assets/metal-DvRk4vpg.js", "assets/metal-rjV7sEfl.js"]
 		},
 		texture: {
 			js: 7.9,
 			differe: 0,
 			fichiers: [
-				"assets/lumiere-scene-B97lRyz4.js",
-				"assets/oklch-B2B2-y4T.js",
-				"assets/texture-DlyesJon.js",
-				"assets/texture-gD-VLWqf.js"
+				"assets/lumiere-scene-D679XtVF.js",
+				"assets/oklch-bu1bGYGm.js",
+				"assets/texture-Cf9fURXq.js",
+				"assets/texture-ES86UUM2.js"
 			]
 		},
 		voix: {
@@ -330,8 +330,8 @@ var D = {
 		},
 		logo: {
 			js: 12.5,
-			differe: 68.3,
-			fichiers: ["assets/logo-D4TnZU2I.js", "assets/logo-_9DKjaZz.js"]
+			differe: 69.4,
+			fichiers: ["assets/logo-ChYQdmzl.js", "assets/logo-ChxLD6xe.js"]
 		},
 		cinetique: {
 			js: 17.3,
@@ -378,9 +378,13 @@ var D = {
 			fichiers: ["assets/douceur-W_MUKAA-.js"]
 		},
 		verre: {
-			js: 4.9,
-			differe: 57.7,
-			fichiers: ["assets/verre-B_c6urfd.js", "assets/verre-C0c5s3ph.js"]
+			js: 6.1,
+			differe: 58.6,
+			fichiers: [
+				"assets/prechauffe-webgl-DIQx6d6T.js",
+				"assets/verre-B3sSn5lI.js",
+				"assets/verre-BCt384xj.js"
+			]
 		}
 	}
 }, O = {
@@ -429,7 +433,7 @@ var j = [
 		categorie: "page",
 		selecteur: "[data-systeme]",
 		attributs: ["data-systeme", "data-systeme-actif"],
-		charger: () => import("./systeme-byU38T9g.js"),
+		charger: () => import("./systeme-CxE4i9OV.js"),
 		armer: (e) => e.initSysteme(),
 		parametre: "systeme",
 		tot: !0,
@@ -493,7 +497,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-CBd3ZdT8.js"),
+		charger: () => import("./menu-organique-iDLfMy9X.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -557,7 +561,7 @@ var j = [
 			"data-metal-nom",
 			"data-metal-reflet"
 		],
-		charger: () => import("./metal-DgbkuAvV.js"),
+		charger: () => import("./metal-kbMuHjFm.js"),
 		armer: (e, t) => e.initMetal(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -828,7 +832,7 @@ var j = [
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-eKo8L6vX.js"),
+		charger: () => import("./logo-BygmbONk.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -836,7 +840,7 @@ var j = [
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-6uNUY-3V.js")
+		parametres: () => import("./logo-CUUnE1it.js")
 	}),
 	A({
 		id: "cinetique",
@@ -1070,7 +1074,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
 		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
-		charger: () => import("./verre-DIlkrP-O.js"),
+		charger: () => import("./verre-BbYQ2RtT.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",

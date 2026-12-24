@@ -85,14 +85,13 @@ function r() {
 	return o ||= i(), o;
 }
 function i(e = 160) {
-	let t = document.createElement("canvas");
-	t.width = t.height = e;
-	let n = t.getContext("2d"), r = n.createImageData(e, e);
-	for (let e = 0; e < r.data.length; e += 4) {
-		let t = (Math.random() + Math.random() + Math.random()) / 3 * 255;
-		r.data[e] = r.data[e + 1] = r.data[e + 2] = t, r.data[e + 3] = 255;
-	}
-	return n.putImageData(r, 0, 0), t.toDataURL("image/png");
+	let t = 1078, n = new Uint8Array(t + e * e), r = new DataView(n.buffer);
+	r.setUint16(0, 16973), r.setUint32(2, n.length, !0), r.setUint32(10, t, !0), r.setUint32(14, 40, !0), r.setInt32(18, e, !0), r.setInt32(22, e, !0), r.setUint16(26, 1, !0), r.setUint16(28, 8, !0);
+	for (let e = 0; e < 256; e++) n.fill(e, 54 + e * 4, 57 + e * 4);
+	for (let e = t; e < n.length; e++) n[e] = Math.round((Math.random() + Math.random() + Math.random()) / 3 * 255);
+	let i = "";
+	for (let e = 0; e < n.length; e += 4096) i += String.fromCharCode(...n.subarray(e, e + 4096));
+	return `data:image/bmp;base64,${btoa(i)}`;
 }
 var a = !1, o = "", s = {};
 function c() {

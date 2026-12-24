@@ -14,6 +14,7 @@
  */
 import archivoUrl from "@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url";
 import bodoniUrl from "@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-normal.woff2?url";
+import { prechauffer, webgl2Present } from "../gpu/prechauffe-webgl.ts";
 import { boiteAlpha, couleurDesCoins, couleurRVBA, lirePaires, MATIERES, nettoyerAlpha, pairesElement, rayonHalo, recadrage, retirerFond, tailleRaster, uniformesDe, _enregistrer, type ConfigLogo, type ControleLogo, type Sequence } from "./logo.ts";
 
 type Paper = typeof import("@paper-design/shaders");
@@ -309,6 +310,13 @@ function filtrer(frag: string, u: Record<string, unknown>) {
 }
 const fragDe = (m: Mount) => (m as unknown as { fragmentShader: string }).fragmentShader;
 
+/** Le programme de la matière se compile sans figer la page. */
+async function chauffer(c: ConfigLogo): Promise<void> {
+  const P = await paper();
+  const { shader } = MATIERES[c.matiere];
+  await prechauffer(shader, () => new P.ShaderMount(document.createElement("div"), (P as unknown as Record<string, string>)[shader]!, {}));
+}
+
 async function monter(parent: HTMLElement, c: ConfigLogo, img: HTMLImageElement, t: number, opts: { minPixelRatio?: number; maxPixelCount?: number; conserver?: boolean } = {}): Promise<Mount> {
   const P = await paper();
   const d = MATIERES[c.matiere];
@@ -365,7 +373,7 @@ async function creerHorsEcran(config: ConfigLogo, source: SourcePreparee, l: num
   div.setAttribute("aria-hidden", "true");
   div.style.cssText = `position:fixed;left:-${Math.ceil(l) + 400}px;top:0;width:${l}px;height:${h}px;pointer-events:none;contain:strict;`;
   document.body.append(div);
-  const img = await imageMatiere(config, source);
+  const [img] = await Promise.all([imageMatiere(config, source), chauffer(config)]);
   const dpr = Math.max(1, devicePixelRatio || 1);
   const r = Math.max(dpr, k);
   // Le plafond est la taille voulue : dans Safari, Paper grossit le canvas selon le zoom qu'il devine (une barre latérale suffit).
@@ -530,6 +538,8 @@ export function monterLogo(el: HTMLElement): ControleLogo {
     config = nouveau;
     majFond();
     if (!config.src && !config.texte) config.texte = "Presse";
+    webgl2 ??= await webgl2Present();
+    if (j !== jeton || detruit) return;
     if (!aWebgl2()) {
       etat = "repli";
       try {
@@ -549,7 +559,7 @@ export function monterLogo(el: HTMLElement): ControleLogo {
       source = s;
       if (!el.getBoundingClientRect().height) el.style.aspectRatio = `${s.canvas.width} / ${s.canvas.height}`;
       poserRepli();
-      const img = await imageMatiere(config, s);
+      const [img] = await Promise.all([imageMatiere(config, s), chauffer(config)]);
       const mq = await masqueDe(config, s);
       if (j !== jeton || detruit) return;
       masque = mq;
