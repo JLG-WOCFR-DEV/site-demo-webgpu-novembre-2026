@@ -962,6 +962,8 @@ générés depuis le validateur et le tableau « Attributs » ci-dessus — de q
   pour l'écrire sur place (Entrée valide, Échap annule ; le paragraphe, la ligne ou l'élément retrouve son champ).
   Mode « Essayer » (`E`) : la page se comporte comme publiée. Calques glissables, blocs déposés depuis la bibliothèque,
   annuler / rétablir (les frappes d'un même champ font une étape), enregistrement dans le navigateur.
+  Au clavier, dans les calques : flèches pour choisir, Alt + flèches (ou Espace) pour déplacer, `M` pour masquer,
+  Ctrl + D pour dupliquer, Suppr pour supprimer. Le focus survit à chaque redessin (`npm run essai:createur`).
   Couleurs libres (site et teintes) : une encre ou un ton direct sous 4,5:1 sur le papier est signalé pendant le choix et
   à l'export, avec la couleur lisible la plus proche à poser d'un clic. L'export n'est jamais bloqué. Le texte secondaire
   (`--ink-soft`) prend plus d'encre quand les 66 % du kit ne suffisent pas.

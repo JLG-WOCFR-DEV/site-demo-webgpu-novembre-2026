@@ -340,8 +340,13 @@ textarea {
 .cr-layer[aria-selected="true"] .cr-glyph {
   border-color: var(--accent);
 }
-.cr-layer[data-hidden] {
+/* Masqué : estompé, mais son nom reste lisible. */
+.cr-layer[data-hidden] .cr-glyph {
   opacity: 0.45;
+}
+.cr-layer[data-hidden] .cr-layer-txt b {
+  color: var(--dim);
+  font-weight: 400;
 }
 /* Réordonner (src/presse/comportements/reordonner.ts) : glissé au pointeur, pris au clavier. */
 .cr-layer[data-reordonner="glisse"] {
@@ -404,6 +409,10 @@ textarea {
 .cr-mini:disabled {
   opacity: 0.3;
   cursor: default;
+}
+.cr-mini .cr-ico {
+  width: 16px;
+  height: 16px;
 }
 .cr-layer .cr-mini[data-eye] {
   opacity: 0;

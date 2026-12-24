@@ -341,10 +341,11 @@ function act(id: string, op: "up" | "down" | "dup" | "del") {
   if (i < 0) return;
   if (op === "del") {
     const label = BLOCKS[doc().blocks[i]!.type]?.label ?? "Bloc";
-    change((s) => void doc().blocks.splice(i, 1));
-    selected = doc().blocks[Math.min(i, doc().blocks.length - 1)]?.id ?? "";
-    renderLayers();
-    renderInspector();
+    // Le voisin est choisi avant le redessin : le focus, s'il était dans les calques, y va.
+    change(() => {
+      doc().blocks.splice(i, 1);
+      selected = doc().blocks[Math.min(i, doc().blocks.length - 1)]?.id ?? "";
+    });
     sendPreview({ type: "select", id: selected });
     toast(`${label} supprimé — ⌘Z pour le rendre`);
   } else if (op === "dup") {
@@ -363,42 +364,60 @@ function act(id: string, op: "up" | "down" | "dup" | "del") {
     sendPreview({ type: "select", id, reveal: true });
   }
 }
+/** Masquer un bloc, ou le montrer de nouveau. */
+function basculerMasque(id: string) {
+  const b = blockById(id);
+  if (!b) return;
+  change(() => {
+    if (b.hidden) delete b.hidden;
+    else b.hidden = true;
+  });
+}
 function addBlock(type: string, at?: number) {
+  // Ajouté depuis la bibliothèque, qui se referme : le focus suit le bloc dans les calques.
+  const suivre = $("[data-cr-lib]").contains(document.activeElement);
   const b = makeBlock(type);
   const i = at ?? (selected ? doc().blocks.findIndex((x) => x.id === selected) + 1 : doc().blocks.length - (doc().blocks.at(-1)?.type === "pied" ? 1 : 0));
   change((s) => void doc().blocks.splice(Math.max(0, i), 0, b));
   setTab("layers");
   select(b.id);
+  if (suivre) $(`[data-layer="${b.id}"]`)?.focus();
 }
 
 /* ───────────────────────── Calques ───────────────────────── */
 
 const layersEl = $("[data-cr-layers]");
 const summary = (b: Block) => String(b.props.title || b.props.brand || b.props.word || b.props.quote || b.props.text || b.props.lines || b.props.words || b.props.caption || b.props.kicker || (b.props.src ? String(b.props.src).split("/").pop() : "") || "").split("\n")[0]!.slice(0, 48);
+/** L'œil : ouvert, le bloc se voit ; barré, il est masqué. */
+const oeil = (masque?: boolean) => ico(`<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>${masque ? '<path d="M4 20L20 4"/>' : ""}`);
+/**
+ * Les calques. L'œil est une aide au pointeur : une option de liste ne peut pas contenir de bouton (un lecteur d'écran
+ * ne le verrait pas). Au clavier : M ; dans l'inspecteur : le bouton Masquer. L'option dit « masqué ».
+ * Le focus survit au redessin : il va au bloc choisi, sinon au même calque, sinon au premier.
+ */
 function renderLayers() {
+  const avant = layersEl.contains(document.activeElement) ? (document.activeElement!.closest<HTMLElement>("[data-layer]")?.dataset.layer ?? "") : null;
   layersEl.innerHTML = doc().blocks
     .map((b) => {
       const d = BLOCKS[b.type]!;
       return `<li class="cr-layer" role="option" tabindex="${b.id === selected || (!selected && b === doc().blocks[0]) ? 0 : -1}" aria-selected="${b.id === selected}" data-layer="${b.id}"${b.hidden ? " data-hidden" : ""}>
   <span class="cr-glyph" aria-hidden="true">${d.glyph}</span>
-  <span class="cr-layer-txt"><b>${esc(d.label)}</b><span>${esc(summary(b)) || "&nbsp;"}</span></span>
-  <button type="button" class="cr-mini" data-eye title="${b.hidden ? "Afficher" : "Masquer"}" aria-label="${b.hidden ? "Afficher" : "Masquer"} ${esc(d.label)}">${b.hidden ? "◌" : "●"}</button>
+  <span class="cr-layer-txt"><b>${esc(d.label)}${b.hidden ? '<span class="sr-only">, masqué</span>' : ""}</b><span>${esc(summary(b)) || "&nbsp;"}</span></span>
+  <span class="cr-mini" data-eye aria-hidden="true" title="${b.hidden ? "Afficher" : "Masquer"} (M)">${oeil(b.hidden)}</span>
 </li>`;
     })
     .join("");
+  // Page vide : une simple liste d'une phrase (une liste de choix sans choix serait muette).
+  layersEl.setAttribute("role", doc().blocks.length ? "listbox" : "list");
   if (!doc().blocks.length) layersEl.innerHTML = `<li class="cr-empty">La page est vide. Ajoutez un bloc.</li>`;
+  if (avant === null) return;
+  const calque = (id: string) => (id ? layersEl.querySelector<HTMLElement>(`[data-layer="${id}"]`) : null);
+  (calque(selected) ?? calque(avant) ?? layersEl.querySelector<HTMLElement>("[data-layer]") ?? $("[data-cr-tab-go]")).focus({ preventScroll: true });
 }
 layersEl.addEventListener("click", (e) => {
   const li = (e.target as HTMLElement).closest<HTMLElement>("[data-layer]");
   if (!li) return;
-  if ((e.target as HTMLElement).closest("[data-eye]")) {
-    const b = blockById(li.dataset.layer!)!;
-    change(() => {
-      b.hidden = !b.hidden;
-      if (!b.hidden) delete b.hidden;
-    });
-    return;
-  }
+  if ((e.target as HTMLElement).closest("[data-eye]")) return basculerMasque(li.dataset.layer!);
   select(li.dataset.layer!);
 });
 // ↑ ↓ Début Fin : le calque suivant, choisi (la sélection suit le focus) ; un seul arrêt de Tab pour la liste.
@@ -408,6 +427,8 @@ creerReordonner(layersEl, {
   elements: "[data-layer]",
   cle: (el) => el.dataset.layer!,
   nom: (el) => el.querySelector(".cr-layer-txt b")?.textContent ?? "Bloc",
+  ignorer: "[data-eye]",
+  consigne: "Alt et flèches : déplacer le bloc, ou Espace pour le prendre, flèches, puis Espace pour le poser. M : masquer ou afficher. Contrôle D : dupliquer. Suppr : supprimer.",
   surOrdre: (de, vers) => moveBlock(de, vers),
 });
 layersEl.addEventListener("keydown", (e) => {
@@ -416,6 +437,9 @@ layersEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.isComposing) {
     e.preventDefault();
     select(li.dataset.layer!);
+  } else if (e.key.toLowerCase() === "m" && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    basculerMasque(li.dataset.layer!);
   }
 });
 /** Un calque change de rang (glissé ou au clavier) : il devient le bloc choisi, l'aperçu le montre. */
@@ -464,12 +488,14 @@ layersEl.addEventListener("drop", (e) => {
 
 const pagesEl = $("[data-cr-pages]");
 function renderPages() {
+  const focus = pagesEl.contains(document.activeElement);
   pagesEl.innerHTML = site.pages
     .map(
       (p) =>
         `<li><button type="button" class="cr-page" data-page="${p.id}" aria-current="${p.id === doc().id ? "page" : "false"}"><span class="cr-page-ico" aria-hidden="true">${p.slug === "index" ? "⌂" : "▭"}</span><span class="cr-page-txt"><b>${esc(p.title)}</b><code>${esc(fileOf(p))}</code></span></button></li>`,
     )
     .join("");
+  if (focus) pagesEl.querySelector<HTMLElement>("[aria-current=page]")?.focus({ preventScroll: true });
 }
 /** Changer de page : calques, inspecteur et aperçu suivent. `send` : faux quand c'est l'aperçu qui a navigué. */
 function setPage(id: string, send = true) {
@@ -554,7 +580,10 @@ function setTab(t: "layers" | "add") {
 for (const b of $$<HTMLButtonElement>("[data-cr-tab]")) b.addEventListener("click", () => setTab(b.dataset.crTab as "layers" | "add"));
 // Onglets : ← → (en boucle), Début, Fin ; arriver sur un onglet l'ouvre ; seul l'onglet ouvert est un arrêt de Tab.
 for (const t of $$(".cr-tabs[role=tablist]")) creerFocusItinerant(t, { elements: "[role=tab]", orientation: "horizontal", activation: "auto", cle: (el) => el.dataset.crTab ?? el.dataset.crRtab ?? "" });
-$("[data-cr-tab-go]").addEventListener("click", () => setTab("add"));
+$("[data-cr-tab-go]").addEventListener("click", () => {
+  setTab("add");
+  $("[data-new]").focus();
+});
 
 /* ───────────────────────── Inspecteur ───────────────────────── */
 
@@ -693,14 +722,25 @@ function pageFields(p: Page): string {
   return html;
 }
 
+/** Le sélecteur qui retrouve, après un redessin, l'élément de l'inspecteur qui avait le focus. */
+function repere(el: HTMLElement): string {
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const item = el.closest<HTMLElement>("[data-ik]");
+  const dans = item ? `[data-ik="${item.dataset.ik}"]` : "";
+  if (el === item) return dans;
+  const porteur = el.matches("summary") ? el.parentElement! : el;
+  const a = [...porteur.attributes].find((x) => x.name.startsWith("data-"));
+  return a ? `${dans} [${a.name}="${CSS.escape(a.value)}"]${porteur === el ? "" : " > summary"}` : dans;
+}
 function renderInspector() {
   renderLinks();
   for (const b of $$<HTMLButtonElement>("[data-cr-rtab]")) b.setAttribute("aria-selected", String(b.dataset.crRtab === rtab));
+  insp.setAttribute("aria-labelledby", `cr-rtab-${rtab}`);
   const scroll = insp.scrollTop;
   const closed = new Set($$<HTMLDetailsElement>("details.cr-group:not([open])", insp).map((d) => d.dataset.group!));
-  // Le champ qui a le focus le retrouve après le redessin (un segment qu'on parcourt aux flèches, un menu).
+  // Le champ ou le bouton qui a le focus le retrouve après le redessin ; s'il n'existe plus, l'onglet ouvert le prend.
   const act = document.activeElement instanceof HTMLElement && insp.contains(document.activeElement) ? document.activeElement : null;
-  const focusSel = act?.id ? `#${CSS.escape(act.id)}` : act?.dataset.ik ? `[data-ik="${act.dataset.ik}"]` : "";
+  const focusSel = act ? repere(act) : "";
   if (rtab === "page") {
     const FONT: Record<string, string> = { grotesque: "'Archivo Variable'", didone: "'Bodoni Moda Variable', serif", garalde: "'Cormorant Garamond', serif", technique: "'Archivo Variable'" };
     const presets = STYLE_PRESETS.map((sp) => {
@@ -722,12 +762,14 @@ function renderInspector() {
 <div class="cr-insp-empty"><p>Cliquez un bloc dans l'aperçu ou dans les calques. Double-cliquez un texte de l'aperçu pour l'écrire sur place.</p><p><button type="button" class="cr-btn" data-goto-page>Réglages du site</button></p></div>`;
     } else {
       const d = BLOCKS[b.type]!;
-      insp.innerHTML = `<header class="cr-insp-head"><span class="cr-glyph" aria-hidden="true">${d.glyph}</span><div><h2>${esc(d.label)}</h2><p>${esc(d.desc)}</p></div><span class="cr-insp-tools"><button type="button" class="cr-mini" data-bop="dup" title="Dupliquer (⌘D)" aria-label="Dupliquer">⧉</button><button type="button" class="cr-mini" data-bop="del" title="Supprimer" aria-label="Supprimer">✕</button></span></header>${grouped(d.fields, b.props)}${d.items ? itemsHtml(b) : ""}`;
+      insp.innerHTML = `<header class="cr-insp-head"><span class="cr-glyph" aria-hidden="true">${d.glyph}</span><div><h2>${esc(d.label)}</h2><p>${esc(d.desc)}</p></div><span class="cr-insp-tools"><button type="button" class="cr-mini" data-bop="oeil" title="${b.hidden ? "Afficher" : "Masquer"}" aria-label="${b.hidden ? "Afficher" : "Masquer"}">${oeil(b.hidden)}</button><button type="button" class="cr-mini" data-bop="dup" title="Dupliquer (⌘D)" aria-label="Dupliquer">⧉</button><button type="button" class="cr-mini" data-bop="del" title="Supprimer" aria-label="Supprimer">✕</button></span></header>${grouped(d.fields, b.props)}${d.items ? itemsHtml(b) : ""}`;
     }
   }
   for (const g of closed) $$<HTMLDetailsElement>(`details.cr-group[data-group="${CSS.escape(g)}"]`, insp).forEach((d) => (d.open = false));
   insp.scrollTop = scroll;
+  if (!act) return;
   if (focusSel) insp.querySelector<HTMLElement>(focusSel)?.focus({ preventScroll: true });
+  if (!insp.contains(document.activeElement)) $(`[data-cr-rtab="${rtab}"]`).focus({ preventScroll: true });
 }
 for (const b of $$<HTMLButtonElement>("[data-cr-rtab]"))
   b.addEventListener("click", () => {
@@ -856,7 +898,7 @@ insp.addEventListener("click", (e) => {
     return renderInspector();
   }
   const bop = t.closest<HTMLElement>("[data-bop]")?.dataset.bop;
-  if (bop && selected) return act(selected, bop as "dup" | "del");
+  if (bop && selected) return bop === "oeil" ? basculerMasque(selected) : act(selected, bop as "dup" | "del");
   const img = t.closest<HTMLButtonElement>("[data-img]");
   if (img) return pickImage(img);
   const b = blockById(selected);
@@ -865,15 +907,14 @@ insp.addEventListener("click", (e) => {
   if (iop) {
     e.preventDefault();
     const i = Number(t.closest<HTMLElement>("[data-item]")!.dataset.item);
-    change(() => {
-      const items = b.items!;
-      if (iop === "del") items.splice(i, 1);
-      else {
-        const j = iop === "up" ? i - 1 : i + 1;
-        if (j < 0 || j >= items.length) return;
-        [items[i], items[j]] = [items[j]!, items[i]!];
-      }
-    });
+    const items = b.items!;
+    if (iop === "del") {
+      change(() => void items.splice(i, 1));
+      insp.querySelector<HTMLElement>(items.length ? `[data-item="${Math.min(i, items.length - 1)}"]` : "[data-iadd]")?.focus({ preventScroll: true });
+      return;
+    }
+    const j = iop === "up" ? i - 1 : i + 1;
+    if (j >= 0 && j < items.length) change(() => void ([items[i], items[j]] = [items[j]!, items[i]!]));
     return;
   }
   if (t.closest("[data-iadd]")) {
@@ -882,6 +923,7 @@ insp.addEventListener("click", (e) => {
     const it = spec.make(n);
     openItems.add(itemKey(it));
     change(() => void b.items!.push(it));
+    insp.querySelector<HTMLElement>(`[data-ik="${itemKey(it)}"]`)?.focus();
   }
 });
 // Réordonner les éléments d'une liste (photos, cartes, liens) : glisser leur titre, Alt + ↑ ↓, ou Espace pour prendre,
@@ -900,6 +942,22 @@ creerReordonner(insp, {
       b.items!.splice(vers, 0, it!);
     });
   },
+});
+// Dans un élément de liste (son titre, ses boutons), Alt + ↑ ↓ et Suppr agissent sur lui, pas sur tout le bloc.
+insp.addEventListener("keydown", (e) => {
+  const t = e.target as HTMLElement;
+  const li = t.closest<HTMLElement>(".cr-item");
+  if (!li || e.ctrlKey || e.metaKey || t.closest("input, textarea, select")) return;
+  if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && t !== li) {
+    e.preventDefault();
+    e.stopPropagation();
+    li.focus();
+    li.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, altKey: true, bubbles: true, cancelable: true }));
+  } else if ((e.key === "Delete" || e.key === "Backspace") && !e.altKey) {
+    e.preventDefault();
+    e.stopPropagation();
+    li.querySelector<HTMLButtonElement>("[data-iop=del]")!.click();
+  }
 });
 insp.addEventListener(
   "toggle",
@@ -944,6 +1002,8 @@ function setPicked(src: string) {
     });
   } else onField(btn, true);
   pickerPop.fermer();
+  // Le bouton a été redessiné : le focus revient au nouveau.
+  insp.querySelector<HTMLElement>(`#${CSS.escape(btn.id)}`)?.focus({ preventScroll: true });
 }
 picker.addEventListener("click", (e) => {
   const p = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");
