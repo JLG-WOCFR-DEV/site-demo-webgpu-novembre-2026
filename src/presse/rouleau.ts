@@ -47,6 +47,7 @@
  * La boucle ne tourne que si le composant est visible, l'onglet affiché et que quelque chose bouge (ou respire).
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { bitmapDe } from "../gpu/decoder.ts";
 import { Ressort, REGLAGES, Vitesse, DECELERATION, projette, oscille, net } from "./gesture.ts";
 
 /* ───────────────────────── Fonctions pures (testées sous Node) ───────────────────────── */
@@ -898,7 +899,7 @@ class Rouleau {
       if (!im.complete || !im.naturalWidth) await im.decode();
       if (this.gpu !== g) return;
       if (im.naturalWidth && im.naturalHeight) this.aspects[i] = im.naturalWidth / im.naturalHeight;
-      const bmp = await createImageBitmap(im, { resizeWidth: g.Tw, resizeHeight: g.Th, resizeQuality: "high" });
+      const bmp = await bitmapDe(im, { resizeWidth: g.Tw, resizeHeight: g.Th, resizeQuality: "high" });
       if (this.gpu !== g) return bmp.close();
       g.s.device.queue.copyExternalImageToTexture({ source: bmp }, { texture: g.tex, origin: [0, 0, i] }, [g.Tw, g.Th]);
       bmp.close();

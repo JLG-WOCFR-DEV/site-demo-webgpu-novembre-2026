@@ -24,6 +24,7 @@
  * liens.
  */
 import { getDevice } from "../components/device.ts";
+import { bitmapDe } from "../gpu/decoder.ts";
 import { sansBalayage } from "./vol-natif.ts";
 
 const KEY = "presse:sweep";
@@ -81,7 +82,7 @@ function warm() {
     if (r.width > 0 && (r.bottom < -innerHeight || r.top > innerHeight * 2)) continue;
     warming.add(im);
     const w = 96;
-    createImageBitmap(im, { resizeWidth: w, resizeHeight: Math.max(1, Math.round((w * im.naturalHeight) / im.naturalWidth)), resizeQuality: "medium" })
+    bitmapDe(im, { resizeWidth: w, resizeHeight: Math.max(1, Math.round((w * im.naturalHeight) / im.naturalWidth)), resizeQuality: "medium" })
       .then((b) => thumbs.set(im, b))
       .catch(() => undefined)
       .finally(() => warming.delete(im));

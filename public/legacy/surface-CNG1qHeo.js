@@ -2487,8 +2487,8 @@ function bn(e) {
 		committed: null,
 		candidate: null,
 		candidateSince: null
-	}, i = 0, a = 0, o = 0, s = () => {
-		if (a = 0, !t.length) return;
+	}, i = 0, a = 0, o = 0, s = 0, c = -Infinity, l = () => {
+		if (a = 0, c = performance.now(), !t.length) return;
 		let o = yn(t, e);
 		if (!o.length) return;
 		let s = r.committed ?? void 0, l = Ut(o, {
@@ -2496,24 +2496,28 @@ function bn(e) {
 			previousPolarity: s
 		});
 		r = Ht(r, l.polarity, performance.now()).state;
-		let u = r.committed;
-		u && (e.setAttribute("data-verre-encre-etat", u === "light" ? "clair" : "sombre"), u === l.polarity && (e.style.setProperty("--optique-voile", l.scrimRgb.join(" ")), e.style.setProperty("--optique-voile-alpha", String(l.scrimAlpha)))), r.candidate && !i && (i = window.setTimeout(() => {
-			i = 0, c();
+		let d = r.committed;
+		d && (e.setAttribute("data-verre-encre-etat", d === "light" ? "clair" : "sombre"), d === l.polarity && (e.style.setProperty("--optique-voile", l.scrimRgb.join(" ")), e.style.setProperty("--optique-voile-alpha", String(l.scrimAlpha)))), r.candidate && !i && (i = window.setTimeout(() => {
+			i = 0, u();
 		}, 230));
-	}, c = () => {
-		a ||= requestAnimationFrame(s);
-	}, l = (e) => {
-		(e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && c();
+	}, u = () => {
+		if (a || s) return;
+		let e = 100 - (performance.now() - c);
+		e <= 0 ? a = requestAnimationFrame(l) : s = window.setTimeout(() => {
+			s = 0, a = requestAnimationFrame(l);
+		}, e);
+	}, d = (e) => {
+		(e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) && u();
 	};
-	return addEventListener("scroll", c, {
+	return addEventListener("scroll", u, {
 		capture: !0,
 		passive: !0
-	}), addEventListener("resize", c), document.addEventListener("load", l, !0), {
+	}), addEventListener("resize", u), document.addEventListener("load", d, !0), {
 		regler(e, r, i) {
-			t = e, n = r, i && !o && (o = window.setInterval(c, 300)), !i && o && (clearInterval(o), o = 0), c();
+			t = e, n = r, i && !o && (o = window.setInterval(u, 300)), !i && o && (clearInterval(o), o = 0), u();
 		},
 		detruire() {
-			removeEventListener("scroll", c, { capture: !0 }), removeEventListener("resize", c), document.removeEventListener("load", l, !0), a && cancelAnimationFrame(a), i && clearTimeout(i), o && clearInterval(o), e.removeAttribute("data-verre-encre-etat"), e.style.removeProperty("--optique-voile"), e.style.removeProperty("--optique-voile-alpha");
+			removeEventListener("scroll", u, { capture: !0 }), removeEventListener("resize", u), document.removeEventListener("load", d, !0), a && cancelAnimationFrame(a), i && clearTimeout(i), s && clearTimeout(s), o && clearInterval(o), e.removeAttribute("data-verre-encre-etat"), e.style.removeProperty("--optique-voile"), e.style.removeProperty("--optique-voile-alpha");
 		}
 	};
 }

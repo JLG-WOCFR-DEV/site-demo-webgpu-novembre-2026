@@ -32,7 +32,7 @@
       "js": 1.4,
       "differe": 72.5,
       "fichiers": [
-        "assets/menu-organique-BttOlMMB.js"
+        "assets/menu-organique-DLhIc_9n.js"
       ]
     },
     "goo": {
@@ -71,12 +71,12 @@
       ]
     },
     "ruban": {
-      "js": 15.1,
+      "js": 15.2,
       "differe": 0,
       "fichiers": [
         "assets/gesture-DarPHbJj.js",
-        "assets/ruban-BUXskzQy.js",
-        "assets/ruban-zcnr_PlJ.js"
+        "assets/ruban-C_W8y7cz.js",
+        "assets/ruban-ClaS9-Fx.js"
       ]
     },
     "typo": {
@@ -92,8 +92,8 @@
       "differe": 0,
       "fichiers": [
         "assets/gesture-DarPHbJj.js",
-        "assets/rouleau-CO4E7YMk.js",
-        "assets/rouleau-Co6P-2QQ.js"
+        "assets/rouleau-BEoZZzv-.js",
+        "assets/rouleau-Hm1p3GCY.js"
       ]
     },
     "couloir": {
@@ -114,11 +114,11 @@
       ]
     },
     "espace": {
-      "js": 4,
-      "differe": 10.2,
+      "js": 4.1,
+      "differe": 10.3,
       "fichiers": [
-        "assets/espace-C5SyCoPU.js",
-        "assets/espace-DbaFKUo_.js"
+        "assets/espace-3ikLNXrB.js",
+        "assets/espace-Db5sFRxK.js"
       ]
     },
     "cimaise": {
@@ -204,10 +204,10 @@
     },
     "verre": {
       "js": 4.9,
-      "differe": 57.6,
+      "differe": 57.7,
       "fichiers": [
-        "assets/verre-Dkp3SJXt.js",
-        "assets/verre-IBd3Y562.js"
+        "assets/verre-B_c6urfd.js",
+        "assets/verre-C0c5s3ph.js"
       ]
     }
   }

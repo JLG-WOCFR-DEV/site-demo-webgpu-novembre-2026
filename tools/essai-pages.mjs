@@ -2,25 +2,26 @@
 /**
  * Presse — toutes les pages de dist/, ouvertes dans Chrome avec WebGPU, à 1280 et à 360 px.
  *
- *   npm run build && npm run essai:pages [-- goo.html,tissu.html]
+ *   npm run build && npm run essai:pages [-- goo.html,tissu.html] [--dossier dist]
  *
- * Refuse : une erreur de script, une ressource absente (hors `ABSENTS`), un débordement horizontal, un titre ou un texte
- * recouvert par les boutons flottants (« Pages », « Studio », recherche, débogage), une API HTML-in-Canvas présente mais
- * qui échoue.
+ * Refuse : une erreur de script, une ressource absente, un débordement horizontal, un titre ou un texte recouvert par les
+ * boutons flottants (« Pages », « Studio », recherche, débogage), une API HTML-in-Canvas présente mais qui échoue, et deux
+ * façons de figer la page : une photo du site décodée sur le fil principal (`createImageBitmap(img)`, voir
+ * src/gpu/decoder.ts), et plus de deux shaders compilés d'affilée sans `Async`.
  */
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
-/** Visuels de la conférence, absents du dépôt : la page cherche chaque extension, puis se lit sans eux. */
-const ABSENTS = /\/conference\/[\w-]+\.(webp|jpg|png|mp4)$/;
 /** L'affiche plein écran passe exprès sous les boutons. */
 const RECOUVREMENT_VOULU = new Set(["rouleau.html"]);
 
-const choix = process.argv[2]?.split(",");
-const pages = fs.readdirSync("dist").filter((f) => f.endsWith(".html") && (!choix || choix.includes(f)));
+const d = process.argv.indexOf("--dossier");
+const dossier = d < 0 ? "dist" : process.argv[d + 1];
+const choix = process.argv.slice(2, d < 0 ? undefined : d)[0]?.split(",");
+const pages = fs.readdirSync(dossier).filter((f) => f.endsWith(".html") && (!choix || choix.includes(f)));
 if (!pages.length) throw new Error("Aucune page dans dist/ : npm run build d'abord.");
-const srv = await demarrerServeurStatique("dist", "/");
+const srv = await demarrerServeurStatique(dossier, "/");
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"] });
 const constats = [];
 
@@ -51,21 +52,43 @@ function relever() {
   return { boutons: boutons.length, deborde: document.documentElement.scrollWidth - document.documentElement.clientWidth, recouverts: [...recouverts] };
 }
 
+/** Posée avant tout script : ce qui se fait sur le fil principal et le fige. */
+function sonde() {
+  const vu = (window.__fige = { photos: [], shaders: 0 });
+  const decoder = window.createImageBitmap;
+  window.createImageBitmap = function (source, ...reste) {
+    if (source instanceof HTMLImageElement && new URL(source.currentSrc || source.src, location.href).origin === location.origin && !/\.svg|^blob:|^data:/.test(source.currentSrc)) vu.photos.push(source.currentSrc.split("/").pop());
+    return decoder.call(this, source, ...reste);
+  };
+  if (!window.GPUDevice) return;
+  for (const nom of ["createRenderPipeline", "createComputePipeline"]) {
+    const creer = GPUDevice.prototype[nom];
+    GPUDevice.prototype[nom] = function (desc) {
+      vu.shaders++;
+      return creer.call(this, desc);
+    };
+  }
+}
+
 let boutonsVus = 0;
 async function visiter(fichier, largeur) {
   const page = await browser.newPage({ viewport: { width: largeur, height: 740 } });
   const dire = (m) => constats.push(`${fichier} @${largeur} : ${m}`);
   page.on("pageerror", (e) => dire(`erreur ${e.message}`));
-  page.on("response", (r) => r.status() >= 400 && !ABSENTS.test(r.url()) && dire(`${r.status()} ${r.url().replace(srv.url, "")}`));
+  page.on("response", (r) => r.status() >= 400 && dire(`${r.status()} ${r.url().replace(srv.url, "")}`));
   page.on("console", (m) => {
     if (/HTML-in-Canvas indisponible|html-in-canvas\]/.test(m.text())) dire(m.text().slice(0, 160));
     else if (m.type() === "error" && !/Failed to load resource/.test(m.text())) dire(`console ${m.text().slice(0, 160)}`);
   });
+  await page.addInitScript(sonde);
   try {
     await page.goto(srv.url + fichier, { waitUntil: "load" });
     await page.waitForTimeout(1500);
     const r = await page.evaluate(relever);
     boutonsVus += r.boutons;
+    const fige = await page.evaluate(() => window.__fige);
+    if (fige.photos.length) dire(`${fige.photos.length} photo(s) décodée(s) sur le fil principal : ${[...new Set(fige.photos)].slice(0, 3).join(", ")}`);
+    if (fige.shaders > 2) dire(`${fige.shaders} shaders compilés sans Async`);
     if (r.deborde > 1) dire(`déborde de ${r.deborde} px`);
     if (r.recouverts.length && !RECOUVREMENT_VOULU.has(fichier)) dire(`sous les boutons flottants : ${r.recouverts.join(" ; ")}`);
   } catch (e) {

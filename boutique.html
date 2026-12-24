@@ -7,6 +7,13 @@
     <meta name="description" content="Boutique de vêtements d'essai, construite avec les modules Presse : déchirure de papier, forme-masque au défilement, autocollant qui suit le pointeur, rail glissant, panier en localStorage." />
     <meta name="theme-color" content="#b9b3b3" />
     <link rel="preload" as="image" type="image/webp" href="boutique/echarpe-couleur-d-750.webp" imagesrcset="boutique/echarpe-couleur-d-750.webp 750w, boutique/echarpe-couleur-d.webp 1500w" imagesizes="(max-width: 900px) 100vw, 72vh" />
+    <!-- Le rideau de l'intro est là dès la première image, sinon la page se montre avant lui. Mêmes conditions que main.ts. -->
+    <script>
+      try {
+        const q = new URLSearchParams(location.search);
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !q.has("sans-intro") && (q.has("intro") || sessionStorage.getItem("eclaircie:intro") !== "1")) document.documentElement.classList.add("intro-attend");
+      } catch {}
+    </script>
     <script type="module" src="/src/boutique/main.ts"></script>
   </head>
   <body>

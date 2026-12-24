@@ -127,7 +127,7 @@
 .dc-fic { color: var(--dim); padding-top: 6px; }
 .dc-field input[type="text"], .dc-field select, .dc-field textarea { width: 100%; min-width: 0; }
 .dc-els button { grid-template-columns: 74px minmax(0, 1fr) auto; }
-.dc-hint { font-size: 11px; opacity: 0.8; }
+.dc-hint { font-size: 11px; }
 .dc-sec h2 { letter-spacing: 0.08em; }
 
 /* ───── Vignettes en bande, sous l'aperçu ───── */

@@ -325,13 +325,18 @@ fn map(p: vec3f) -> vec2f {
   return r;
 }
 
+// Le compilateur recopie map(), tout le domaine, à chaque appel écrit et à chaque tour d'une boucle qu'il sait dérouler :
+// seize copies demandaient quatre secondes à la première visite. Zéro, mais il ne peut pas le savoir (l'heure est positive).
+fn debut() -> i32 { return i32(min(u.res.z, 0.0)); }
+
 fn normal_at(p: vec3f) -> vec3f {
-  let e = vec2f(0.004, 0.0);
-  return normalize(vec3f(
-    map(p + e.xyy).x - map(p - e.xyy).x,
-    map(p + e.yxy).x - map(p - e.yxy).x,
-    map(p + e.yyx).x - map(p - e.yyx).x,
-  ));
+  var n = vec3f(0.0);
+  for (var i = debut(); i < 6; i++) {
+    var e = vec3f(0.0);
+    e[i / 2] = select(-1.0, 1.0, (i & 1) == 0);
+    n += e * map(p + e * 0.004).x;
+  }
+  return normalize(n);
 }
 
 struct Hit {
@@ -365,7 +370,7 @@ fn soft_shadow(ro: vec3f, rd: vec3f) -> f32 {
 fn occlusion(p: vec3f, n: vec3f) -> f32 {
   var occ = 0.0;
   var w = 1.0;
-  for (var i = 1; i <= 5; i++) {
+  for (var i = 1 + debut(); i <= 5; i++) {
     let h = 0.06 * f32(i);
     occ += (h - map(p + n * h).x) * w;
     w *= 0.7;
@@ -398,19 +403,30 @@ fn fs(in: VsOut) -> GOut {
   let ro = u.cam.xyz;
   let rd = camera_ray(in.uv);
   var out: GOut;
-  let h = march(ro, rd, 90.0);
-  if (h.t < 0.0) {
-    out.nd = vec4f(rd, 1e4);
-    out.ms = vec4f(0.0, 1.0, 1.0, 0.0);
-    out.pos = vec4f(ro + rd * 90.0, 0.0);
-    return out;
-  }
-  var p = ro + rd * h.t;
-  var n = normal_at(p);
-  var mat = h.mat;
-  var refl = 0.0;
   let L = normalize(u.sun.xyz);
-  if (mat > 7.5 && mat < 8.5) {
+  var p = ro + rd * 90.0;
+  var n = rd;
+  var mat = 0.0;
+  var refl = 0.0;
+  var loin = 1e4;
+  // Le rayon de l'œil, puis, sur l'eau, son reflet.
+  var o = ro;
+  var d = rd;
+  var tmax = 90.0;
+  for (var rebond = debut(); rebond < 2; rebond++) {
+    let h = march(o, d, tmax);
+    if (h.t < 0.0) {
+      out.nd = vec4f(d, loin);
+      out.ms = vec4f(0.0, 1.0, 1.0, 0.0);
+      out.pos = vec4f(p, refl);
+      return out;
+    }
+    p = o + d * h.t;
+    n = normal_at(p);
+    mat = h.mat;
+    if (rebond > 0) { break; }
+    loin = h.t;
+    if (mat <= 7.5 || mat >= 8.5) { break; }
     // Eau : on suit le rayon réfléchi, ridé d'un souffle, et l'on rend ce
     // qu'il touche ; la passe de lumière teinte le tout.
     let t = u.res.z;
@@ -418,20 +434,13 @@ fn fs(in: VsOut) -> GOut {
     let wn = normalize(vec3f(0.0, 1.0, 0.0) + ripple);
     let rr = reflect(rd, wn);
     refl = 0.25 + 0.75 * pow(1.0 - max(dot(-rd, wn), 0.0), 3.0);
-    let h2 = march(p + wn * 0.03, rr, 60.0);
-    if (h2.t < 0.0) {
-      out.nd = vec4f(rr, h.t);
-      out.ms = vec4f(0.0, 1.0, 1.0, 0.0);
-      out.pos = vec4f(p, refl);
-      return out;
-    }
-    p = p + wn * 0.03 + rr * h2.t;
-    n = normal_at(p);
-    mat = h2.mat;
+    o = p + wn * 0.03;
+    d = rr;
+    tmax = 60.0;
   }
   let sh = soft_shadow(p + n * 0.02, L);
   let ao = occlusion(p, n);
-  out.nd = vec4f(n, h.t);
+  out.nd = vec4f(n, loin);
   out.ms = vec4f(mat, sh, ao, 0.0);
   out.pos = vec4f(p, refl);
   return out;

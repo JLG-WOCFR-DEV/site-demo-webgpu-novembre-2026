@@ -43,6 +43,7 @@
  * quelque chose bouge (la torsade au repos respire : elle tourne tant qu'elle est visible, sauf en mouvement réduit).
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { bitmapDe } from "../gpu/decoder.ts";
 import { Ressort, REGLAGES, Vitesse, DECELERATION, projette } from "./gesture.ts";
 
 /* ───────────────────────── Fonctions pures (testées sous Node) ───────────────────────── */
@@ -1335,6 +1336,7 @@ class Ruban {
       ctx?.configure({ device, format, alphaMode: "premultiplied" });
       const g: Gpu = { s, ctx, format, ubuf, tex, bind, data: new Float32Array(UFLOATS), Tw, Th, levels, charge: this.imgs.map(() => false), pret: Promise.resolve() };
       this.gpu = g;
+      this.teinter(g);
       g.pret = Promise.all(this.imgs.map((im, i) => this.charger(g, im, i))).then(() => undefined);
       this.el.scrollLeft = 0;
       this.el.scrollTop = 0;
@@ -1349,19 +1351,27 @@ class Ruban {
       if (navigator.gpu) console.warn("[presse:ruban] WebGPU indisponible, repli CSS", e);
     }
   }
+  /** Avant sa photo, chaque case garde la couleur que lui donne la page (le fond de l'`img`), au lieu d'un gris. */
+  teinter(g: Gpu) {
+    const enc = g.s.device.createCommandEncoder();
+    this.imgs.forEach((im, i) => {
+      const fond = getComputedStyle(im).backgroundColor;
+      if (!fond || fond === "transparent" || /,\s*0\)$/.test(fond)) return;
+      const [r, v, b] = rgb(fond, [0.5, 0.5, 0.5]);
+      for (let l = 0; l < g.levels; l++) {
+        const view = g.tex.createView({ dimension: "2d", baseArrayLayer: i, arrayLayerCount: 1, baseMipLevel: l, mipLevelCount: 1 });
+        enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store", clearValue: [r, v, b, 1] }] }).end();
+      }
+      g.charge[i] = true;
+    });
+    g.s.device.queue.submit([enc.finish()]);
+  }
   async charger(g: Gpu, im: HTMLImageElement, i: number) {
     try {
       if (!im.complete || !im.naturalWidth) await im.decode();
       if (this.gpu !== g) return;
       this.surCharge(im);
-      let bmp: ImageBitmap;
-      try {
-        bmp = await createImageBitmap(im, { resizeWidth: g.Tw, resizeHeight: g.Th, resizeQuality: "high" });
-      } catch {
-        // Repli : fetch + décodage hors du fil principal.
-        const blob = await fetch(im.currentSrc || im.src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))));
-        bmp = await createImageBitmap(blob, { resizeWidth: g.Tw, resizeHeight: g.Th, resizeQuality: "high" });
-      }
+      const bmp = await bitmapDe(im, { resizeWidth: g.Tw, resizeHeight: g.Th, resizeQuality: "high" });
       if (this.gpu !== g) return bmp.close();
       const dev = g.s.device;
       dev.queue.copyExternalImageToTexture({ source: bmp }, { texture: g.tex, origin: [0, 0, i] }, [g.Tw, g.Th]);

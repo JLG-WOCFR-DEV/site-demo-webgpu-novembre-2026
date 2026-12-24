@@ -70,7 +70,7 @@ void (async () => {
  */
 function captures() {
 const found: Promise<void>[] = [];
-const exists = (url: string) => fetch(url, { method: "HEAD" }).then((r) => r.ok && !(r.headers.get("content-type") ?? "").includes("text/html")).catch(() => false);
+const exists = (url: string) => typeof __CAPTURES__ !== "undefined" && __CAPTURES__ ? Promise.resolve(__CAPTURES__.includes(url.split("/").pop()!)) : fetch(url, { method: "HEAD" }).then((r) => r.ok && !(r.headers.get("content-type") ?? "").includes("text/html")).catch(() => false);
 for (const fig of document.querySelectorAll<HTMLElement>("figure[data-capture]")) {
   const name = fig.dataset.capture!;
   found.push((async () => {

@@ -709,9 +709,12 @@ export function monterEncre(porteur: HTMLElement): Encre {
   let attente = 0;
   let image = 0;
   let vivantId = 0;
+  let retard = 0;
+  let lu = -Infinity;
 
   const lire = (): void => {
     image = 0;
+    lu = performance.now();
     if (!cibles.length) return;
     const points = echantillonner(cibles, porteur);
     if (!points.length) return;
@@ -734,8 +737,16 @@ export function monterEncre(porteur: HTMLElement): Encre {
         planifier();
       }, 230);
   };
+  /** Relire coûte cher (pixels des photos et des vidéos dessous) : dix fois par seconde au plus, dont une à la fin. */
   const planifier = (): void => {
-    if (!image) image = requestAnimationFrame(lire);
+    if (image || retard) return;
+    const reste = 100 - (performance.now() - lu);
+    if (reste <= 0) image = requestAnimationFrame(lire);
+    else
+      retard = window.setTimeout(() => {
+        retard = 0;
+        image = requestAnimationFrame(lire);
+      }, reste);
   };
   const charge = (e: Event): void => {
     if (e.target instanceof HTMLImageElement || e.target instanceof HTMLVideoElement) planifier();
@@ -761,6 +772,7 @@ export function monterEncre(porteur: HTMLElement): Encre {
       document.removeEventListener("load", charge, true);
       if (image) cancelAnimationFrame(image);
       if (attente) clearTimeout(attente);
+      if (retard) clearTimeout(retard);
       if (vivantId) clearInterval(vivantId);
       porteur.removeAttribute("data-verre-encre-etat");
       porteur.style.removeProperty("--optique-voile");

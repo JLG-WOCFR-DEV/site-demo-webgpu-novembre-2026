@@ -1,3 +1,4 @@
+import { bitmapDe, fichierDe } from "./decoder.ts";
 import { creerPlanches, type Outils } from "./planche.ts";
 
 /**
@@ -36,14 +37,18 @@ async function parImage(device: GPUDevice, vers: Vers, img: HTMLImageElement, wi
   // Une image paresseuse cachée ne se charge jamais d'elle-même.
   if (img.loading === "lazy") img.loading = "eager";
   await img.decode().catch(() => undefined);
+  const fichier = fichierDe(img);
+  const niveaux = Array.from({ length: mips }, (_, m) => bitmapDe(img, { resizeWidth: width >> m, resizeHeight: height >> m, resizeQuality: "high" }, fichier));
+  // Une photo qui n'est plus attendue : les niveaux déjà décodés sont rendus.
+  const lacher = () => niveaux.forEach((n) => void n.then((b) => b.close(), () => undefined));
   for (let m = 0; m < mips; m++) {
     const w = width >> m;
     const h = height >> m;
-    const bmp = await createImageBitmap(img, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
+    const bmp = await niveaux[m]!;
     const v = vers();
     if (v) device.queue.copyExternalImageToTexture({ source: bmp }, { texture: v.tableau, mipLevel: m, origin: [0, 0, v.couche] }, [w, h]);
     bmp.close();
-    if (!v) return;
+    if (!v) return lacher();
   }
 }
 

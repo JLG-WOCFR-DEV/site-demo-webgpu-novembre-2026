@@ -1,19 +1,20 @@
 import { n as e, t } from "./device-DYNslaKn.js";
-import { c as n, i as r, n as i, r as a, t as o } from "./gesture-CMJZ6oxw.js";
+import { t as n } from "./decoder-BROE5j8B.js";
+import { c as r, i, n as a, r as o, t as s } from "./gesture-CMJZ6oxw.js";
 // src/presse/ruban.ts
-var s = [
+var c = [
 	"torsade",
 	"accordeon",
 	"barillet",
 	"lentille",
 	"roue"
-], c = (e) => s.includes(e) ? e : "torsade", l = (e) => e === "barillet" || e === "roue", u = 30;
-function d(e, t) {
+], l = (e) => c.includes(e) ? e : "torsade", u = (e) => e === "barillet" || e === "roue", d = 30;
+function f(e, t) {
 	if (!(t > 0)) return 0;
 	let n = e % t;
 	return n < 0 ? n + t : n === t ? 0 : n;
 }
-function f(e, t) {
+function p(e, t) {
 	let n = [], r = 0;
 	for (let i of e) n.push(r), r += i + t;
 	return {
@@ -23,9 +24,9 @@ function f(e, t) {
 		total: r
 	};
 }
-function p(e, t) {
+function m(e, t) {
 	if (!t.longueurs.length || !(t.total > 0)) return null;
-	let n = d(e, t.total);
+	let n = f(e, t.total);
 	for (let e = t.longueurs.length - 1; e >= 0; e--) if (n >= t.debuts[e]) {
 		let r = n - t.debuts[e];
 		return r < t.longueurs[e] ? {
@@ -35,49 +36,49 @@ function p(e, t) {
 	}
 	return null;
 }
-function m(e, t) {
+function h(e, t) {
 	let n = t.longueurs.length;
 	if (!n) return -1;
-	let r = d(e, t.total), i = 0, a = Infinity;
+	let r = f(e, t.total), i = 0, a = Infinity;
 	for (let e = 0; e < n; e++) {
-		let n = t.debuts[e] + t.longueurs[e] / 2, o = Math.abs(d(r - n + t.total / 2, t.total) - t.total / 2);
+		let n = t.debuts[e] + t.longueurs[e] / 2, o = Math.abs(f(r - n + t.total / 2, t.total) - t.total / 2);
 		o < a && (a = o, i = e);
 	}
 	return i;
 }
-function h(e, t, n) {
+function g(e, t, n) {
 	let r = n.debuts[t] + n.longueurs[t] / 2;
 	return r + Math.round((e - r) / n.total) * n.total;
 }
-function g(e, t, n, r) {
+function _(e, t, n, r) {
 	return t * Math.sin(n * e - r);
 }
-function _(e, t = 1.6) {
+function v(e, t = 1.6) {
 	return 1 - Math.exp(-Math.abs(e) / t);
 }
-var v = 2.7;
-function y(e, t, n, r = !1) {
+var y = 2.7;
+function b(e, t, n, r = !1) {
 	if (r) return {
 		amp: 0,
 		kappa: .9
 	};
 	let i = t * (.78 + .22 * Math.sin(n * .9));
 	return {
-		amp: i + (v - i) * e,
+		amp: i + (y - i) * e,
 		kappa: .95 + .4 * e
 	};
 }
-function b(e, t, n, r = 0, i = .5, a = !1) {
-	let o = y(_(t), i, n, a);
-	return g(e, o.amp, o.kappa, r);
+function ee(e, t, n, r = 0, i = .5, a = !1) {
+	let o = b(v(t), i, n, a);
+	return _(e, o.amp, o.kappa, r);
 }
 function x(e, t, n, r) {
 	return e + r * (.32 + .45 * n * t);
 }
-function S(e, t, n, r = o.normale) {
+function S(e, t, n, r = s.normale) {
 	if (t === 0 || n <= 0) return [e, t];
-	let i = r ** +(n * 1e3), a = e + t * (i - 1) / (1e3 * Math.log(r)), s = t * i;
-	return [a, Math.abs(s) < .01 ? 0 : s];
+	let i = r ** +(n * 1e3), a = e + t * (i - 1) / (1e3 * Math.log(r)), o = t * i;
+	return [a, Math.abs(o) < .01 ? 0 : o];
 }
 function C(e, t, n, r = .07) {
 	return n <= 0 ? e : e + (t - e) * (1 - Math.exp(-n / r));
@@ -88,7 +89,7 @@ function w(e, t, n, r = 9, i = 2.4) {
 }
 var T = 3.6;
 function E(e, t, n, r, i) {
-	let a = y(e === "torsade" ? t : 0, e === "torsade" ? r : 0, n, i || e !== "torsade"), o = 1 - .68 * t;
+	let a = b(e === "torsade" ? t : 0, e === "torsade" ? r : 0, n, i || e !== "torsade"), o = 1 - .68 * t;
 	return {
 		amp: a.amp,
 		kappa: a.kappa,
@@ -98,11 +99,11 @@ function E(e, t, n, r, i) {
 		beta: e === "barillet" ? .17 * t : 0
 	};
 }
-function ee(e, t, n) {
+function te(e, t, n) {
 	let r = n.W / 2, i = n.H / 2;
 	switch (n.fig) {
 		case "torsade": {
-			let a = g(e, n.amp, n.kappa, n.phi), o = n.persp * n.h, s = o / (o - t * Math.sin(a) * n.h);
+			let a = _(e, n.amp, n.kappa, n.phi), o = n.persp * n.h, s = o / (o - t * Math.sin(a) * n.h);
 			return [r + e * n.h * s, i + t * Math.cos(a) * n.h * s];
 		}
 		case "accordeon": {
@@ -121,7 +122,7 @@ function D(e, t, n) {
 	switch (n.fig) {
 		case "torsade": {
 			let s = n.persp * n.h, c = t - i, l = (e) => {
-				let t = g(e, n.amp, n.kappa, n.phi), r = Math.cos(t), i = Math.sin(t), a = n.h * (r * s + c * i);
+				let t = _(e, n.amp, n.kappa, n.phi), r = Math.cos(t), i = Math.sin(t), a = n.h * (r * s + c * i);
 				if (Math.abs(a) < 1e-9) return null;
 				let o = c * s / a, l = s / (s - o * i * n.h);
 				return l > 0 ? {
@@ -132,7 +133,7 @@ function D(e, t, n) {
 			}, u = (t) => {
 				let i = l(t);
 				return i ? r + t * n.h * i.k - e : NaN;
-			}, d = (e - r) / n.h, f = s / (s + n.h / 2), p = s / (s - n.h / 2), m = Math.min(d / f, d / p) - .05, h = Math.max(d / f, d / p) + .05, _ = null, v = m, y = u(v);
+			}, d = (e - r) / n.h, f = s / (s + n.h / 2), p = s / (s - n.h / 2), m = Math.min(d / f, d / p) - .05, h = Math.max(d / f, d / p) + .05, g = null, v = m, y = u(v);
 			for (let e = 1; e <= 64; e++) {
 				let t = m + (h - m) * e / 64, n = u(t);
 				if (Number.isFinite(y) && Number.isFinite(n) && (y === 0 || y * n < 0)) {
@@ -143,7 +144,7 @@ function D(e, t, n) {
 						r * i <= 0 ? n = t : (e = t, r = i);
 					}
 					let i = (e + n) / 2, a = l(i);
-					a && Math.abs(a.y) <= .5 && (!_ || a.z > _.z) && (_ = {
+					a && Math.abs(a.y) <= .5 && (!g || a.z > g.z) && (g = {
 						X: i,
 						y: a.y,
 						z: a.z
@@ -151,8 +152,8 @@ function D(e, t, n) {
 				}
 				v = t, y = n;
 			}
-			if (!_) return null;
-			a = _.X, o = _.y;
+			if (!g) return null;
+			a = g.X, o = g.y;
 			break;
 		}
 		case "accordeon": {
@@ -176,7 +177,7 @@ function D(e, t, n) {
 }
 function O(e, t, n, r) {
 	let i = D(e, t, n);
-	return i ? p(i.b, r)?.index ?? -1 : -1;
+	return i ? m(i.b, r)?.index ?? -1 : -1;
 }
 function k(e, t) {
 	let n = Math.max(22, Math.min(56, t * .06)), r = t * .95, i = Math.max(n * 2.2, Math.min(e * .14, 150)), a = Math.max(i + n * 2.4, e * .3);
@@ -236,18 +237,18 @@ function N(e, t, n, r, i, a, o) {
 	}
 	return p;
 }
-var te = "\n[data-ruban] { position: relative; display: block; box-sizing: border-box; height: var(--ruban-boite, 480px); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }\n[data-ruban] img { -webkit-user-drag: none; }\n[data-ruban] img:focus { outline: none; }\n.ruban-canvas { position: absolute !important; inset: 0; width: 100%; height: 100%; display: block; margin: 0; padding: 0; border: 0; pointer-events: none; }\n.ruban-gpu { overflow: hidden; cursor: grab; touch-action: pan-y; }\n.ruban-gpu.ruban-vertical { touch-action: pan-x; }\n.ruban-gpu.ruban-tenu { cursor: grabbing; }\n.ruban-gpu > img, .ruban-gpu > picture, .ruban-gpu > picture > img { position: absolute !important; left: 0; top: 0; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }\n.ruban-repli { display: flex; align-items: center; gap: var(--ruban-joint, 6px); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; padding-inline: 16px; overscroll-behavior-x: contain; scrollbar-width: thin; }\n.ruban-repli > picture { display: contents; }\n.ruban-repli > img, .ruban-repli > picture > img { flex: none; display: block; height: var(--ruban-h, 300px); width: auto; max-width: none; object-fit: cover; scroll-snap-align: center; border-radius: var(--ruban-rayon, 0px); background: rgba(127,127,127,.18); }\n.ruban-repli.ruban-vertical { flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; padding: 0; scroll-padding-block: 16px; overscroll-behavior-y: contain; }\n.ruban-repli.ruban-vertical > img, .ruban-repli.ruban-vertical > picture > img { width: 100%; height: auto; }\n.ruban-repli img:focus-visible { outline: 3px solid var(--ruban-accent, #d9472b); outline-offset: -3px; }\n", P = !1;
+var P = "\n[data-ruban] { position: relative; display: block; box-sizing: border-box; height: var(--ruban-boite, 480px); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }\n[data-ruban] img { -webkit-user-drag: none; }\n[data-ruban] img:focus { outline: none; }\n.ruban-canvas { position: absolute !important; inset: 0; width: 100%; height: 100%; display: block; margin: 0; padding: 0; border: 0; pointer-events: none; }\n.ruban-gpu { overflow: hidden; cursor: grab; touch-action: pan-y; }\n.ruban-gpu.ruban-vertical { touch-action: pan-x; }\n.ruban-gpu.ruban-tenu { cursor: grabbing; }\n.ruban-gpu > img, .ruban-gpu > picture, .ruban-gpu > picture > img { position: absolute !important; left: 0; top: 0; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }\n.ruban-repli { display: flex; align-items: center; gap: var(--ruban-joint, 6px); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; padding-inline: 16px; overscroll-behavior-x: contain; scrollbar-width: thin; }\n.ruban-repli > picture { display: contents; }\n.ruban-repli > img, .ruban-repli > picture > img { flex: none; display: block; height: var(--ruban-h, 300px); width: auto; max-width: none; object-fit: cover; scroll-snap-align: center; border-radius: var(--ruban-rayon, 0px); background: rgba(127,127,127,.18); }\n.ruban-repli.ruban-vertical { flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; padding: 0; scroll-padding-block: 16px; overscroll-behavior-y: contain; }\n.ruban-repli.ruban-vertical > img, .ruban-repli.ruban-vertical > picture > img { width: 100%; height: auto; }\n.ruban-repli img:focus-visible { outline: 3px solid var(--ruban-accent, #d9472b); outline-offset: -3px; }\n", F = !1;
 function ne() {
-	if (P) return;
-	P = !0;
+	if (F) return;
+	F = !0;
 	let e = document.createElement("style");
-	e.dataset.presseRuban = "", e.textContent = te, document.head.append(e);
+	e.dataset.presseRuban = "", e.textContent = P, document.head.append(e);
 }
-var F = "\nstruct U {\n  res: vec4f,     // largeur, hauteur (px appareil), figure (0 torsade, 1 accordéon, 2 barillet, 3 lentille, 4 roue), nombre d'images\n  bande: vec4f,   // épaisseur h (px appareil), étendue du maillage (unités), défilement s, longueur totale L\n  geo: vec4f,     // torsade : amp, κ, φ, perspective | accordéon : sW, sH, bombé | barillet : β\n  lens: vec4f,    // lentille : centre x, y (px appareil), rayon, force\n  style: vec4f,   // joint (unités), rayon des coins (unités), image focalisée (−1 : aucune), éclat du verso\n  accent: vec4f,  // couleur du filet de focus, dpr\n  grille: vec4f,  // NX, NY, marge du maillage en travers (unités), bande verticale (0 / 1)\n  roue: vec4f,    // position, image courante, précédente, fondu (0–1)\n  roue2: vec4f,   // hauteur d'une vignette, rayon de l'arc, pas angulaire, abscisse du sommet de l'arc (px appareil)\n  roue3: vec4f,   // boîte de la grande image : x0, y0, x1, y1 (px appareil)\n  im: array<vec4f, 30>, // début, longueur (unités), rapport largeur/hauteur, chargée (0 / 1)\n};\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var samp: sampler;\n@group(0) @binding(2) var tex: texture_2d_array<f32>;\n\nstruct VO {\n  @builtin(position) pos: vec4f,\n  @location(0) b: f32,     // abscisse le long de la bande (unités), ou abscisse locale (roue)\n  @location(1) v: f32,     // en travers, 0–1\n  @location(2) lum: f32,   // cos θ : la bande de face (1) ou de chant (0)\n  @location(3) @interpolate(flat) info: vec4f, // mode (0 bande, 1 image donnée), calque, opacité, longueur\n};\n\nfn versClip(p: vec2f, w: f32) -> vec4f {\n  let n = vec2f(p.x / u.res.x * 2.0 - 1.0, 1.0 - p.y / u.res.y * 2.0);\n  return vec4f(n * w, 0.0, w);\n}\nfn tourne(p: vec2f, a: f32) -> vec2f {\n  let c = cos(a);\n  let s = sin(a);\n  return vec2f(p.x * c - p.y * s, p.x * s + p.y * c);\n}\n\nfn sommetRoue(ii: u32, c: vec2f) -> VO {\n  var o: VO;\n  let n = u32(u.res.w);\n  let H = u.res.y;\n  let dpr = u.accent.w;\n  // Le quad déborde d'1,5 px : l'antialiasing des bords se fait dans le fragment.\n  if (ii < n) {\n    let a = u.im[ii].z;\n    let fn_ = f32(n);\n    var d = f32(ii) - u.roue.x;\n    d = d - round(d / fn_) * fn_;\n    let phi = d * u.roue2.z;\n    let h = u.roue2.x * (1.0 + 0.38 * exp(-d * d * 2.5));\n    let w = h * a;\n    let e = vec2f(1.5 * dpr / w, 1.5 * dpr / h);\n    let cc = -e + c * (1.0 + 2.0 * e);\n    let centre = vec2f(u.roue2.w - u.roue2.y + u.roue2.y * cos(phi), H * 0.5 + u.roue2.y * sin(phi));\n    let p = centre + tourne((cc - vec2f(0.5)) * vec2f(w, h), phi * 0.55);\n    o.pos = versClip(p, 1.0);\n    o.b = cc.x * a;\n    o.v = cc.y;\n    o.lum = 1.0;\n    o.info = vec4f(1.0, f32(ii), clamp((1.25 - abs(phi)) / 0.22, 0.0, 1.0) * clamp(fn_ * 0.5 - abs(d) - 0.5, 0.0, 1.0), a);\n    return o;\n  }\n  // Les deux grandes images : la précédente pleine, la courante par-dessus avec le fondu.\n  let k = ii - n;\n  let idx = select(u32(u.roue.y), u32(u.roue.z), k == 0u);\n  let alpha = select(u.roue.w, 1.0, k == 0u);\n  let a = u.im[idx].z;\n  let bx = u.roue3;\n  let bw = bx.z - bx.x;\n  let bh = bx.w - bx.y;\n  var w = bw;\n  var h = bw / a;\n  if (h > bh) { h = bh; w = bh * a; }\n  let e = vec2f(1.5 * dpr / w, 1.5 * dpr / h);\n  let cc = -e + c * (1.0 + 2.0 * e);\n  let p = vec2f(bx.x + bw * 0.5, bx.y + bh * 0.5) + (cc - vec2f(0.5)) * vec2f(w, h);\n  o.pos = versClip(p, 1.0);\n  o.b = cc.x * a;\n  o.v = cc.y;\n  o.lum = 1.0;\n  o.info = vec4f(1.0, f32(idx), alpha, a);\n  return o;\n}\n\n@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {\n  var cxs = array<f32, 6>(0.0, 1.0, 0.0, 0.0, 1.0, 1.0);\n  var cys = array<f32, 6>(0.0, 0.0, 1.0, 1.0, 0.0, 1.0);\n  let q = vi / 6u;\n  let k = vi % 6u;\n  let c = vec2f(cxs[k], cys[k]);\n  let fig = u32(u.res.z);\n  if (fig == 4u) { return sommetRoue(ii, c); }\n  let W = u.res.x;\n  let H = u.res.y;\n  let nx = u32(u.grille.x);\n  let ny = u32(u.grille.y);\n  let col = f32(q % nx) + c.x;\n  let row = f32(q / nx) + c.y;\n  let m = u.grille.z;\n  let X = (col / f32(nx) - 0.5) * u.bande.y;\n  let y = mix(-0.5 - m, 0.5 + m, row / f32(ny));\n  let h = u.bande.x;\n  var p = vec2f(W * 0.5 + X * h, H * 0.5 + y * h);\n  var w = 1.0;\n  var lum = 1.0;\n  if (fig == 0u) {\n    // Le ruban : l'ordonnée locale tourne de θ(X) autour de l'axe de la bande ; perspective par w.\n    let th = u.geo.x * sin(u.geo.y * X - u.geo.z);\n    let D = u.geo.w * h;\n    let kk = D / (D - y * sin(th) * h);\n    p = vec2f(W * 0.5 + X * h * kk, H * 0.5 + y * cos(th) * h * kk);\n    w = 1.0 / kk;\n    lum = cos(th);\n  } else if (fig == 1u) {\n    let xs = W * 0.5 + X * h * u.geo.x;\n    let xn = clamp((xs - W * 0.5) / (W * 0.5), -1.0, 1.0);\n    p = vec2f(xs, H * 0.5 + y * h * u.geo.y * (1.0 + u.geo.z * (1.0 - xn * xn)));\n  } else if (fig == 2u) {\n    let ys = H * 0.5 + X * h;\n    let yn = clamp((ys - H * 0.5) / (H * 0.5), -1.0, 1.0);\n    p = vec2f(W * 0.5 + y * h * (1.0 + u.geo.x * (1.0 - yn * yn)), ys);\n  }\n  var o: VO;\n  o.pos = versClip(p, w);\n  o.b = u.bande.z + X;\n  o.v = y + 0.5;\n  o.lum = lum;\n  o.info = vec4f(0.0, 0.0, 1.0, 0.0);\n  return o;\n}\n\nfn sdrb(p: vec2f, b: vec2f, r: f32) -> f32 {\n  let q = abs(p) - b + vec2f(r);\n  return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;\n}\n// La normale de la distance au rectangle arrondi (pour sa pente à l'écran, sans dérivée d'une valeur discontinue).\nfn ndrb(p: vec2f, b: vec2f, r: f32) -> vec2f {\n  let q = abs(p) - b + vec2f(r);\n  let sg = select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));\n  if (max(q.x, q.y) > 0.0) { return normalize(max(q, vec2f(1e-6))) * sg; }\n  if (q.x > q.y) { return vec2f(sg.x, 0.0); }\n  return vec2f(0.0, sg.y);\n}\n\n@fragment fn fs(i: VO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {\n  let fig = u32(u.res.z);\n  let h = u.bande.x;\n  var b = i.b;\n  var v = i.v;\n  var dch = vec2f(0.0); // décalage chromatique de la lentille (unités de bande, pour le rouge ; opposé pour le bleu)\n  var lensRim = 0.0;\n  if (fig == 3u) {\n    // La lentille : une bosse convexe ; chaque pixel lit plus près du centre (grossissement), le rouge et le bleu\n    // un peu plus et un peu moins (frange colorée vers le bord).\n    let p = i.pos.xy;\n    let c = u.lens.xy;\n    let R = u.lens.z;\n    let dq = (p - c) / vec2f(R * 0.78, R);\n    // Bords « en accolade » : la lentille s'effile en pointe à mi-hauteur.\n    let ay = abs(dq.y);\n    let r = length(vec2f(dq.x * (0.82 + 0.3 * ay), dq.y));\n    let t = max(0.0, 1.0 - r * r);\n    let f = u.lens.w * t * t;\n    let pp = c + (p - c) * (1.0 - f);\n    let pr = c + (p - c) * (1.0 - f * 1.09);\n    b = u.bande.z + (pp.x - u.res.x * 0.5) / h;\n    v = (pp.y - u.res.y * 0.5) / h + 0.5;\n    dch = (pr - pp) / h;\n    lensRim = smoothstep(0.55, 0.95, r) * (1.0 - smoothstep(0.95, 1.02, r)) * step(0.001, u.lens.w);\n  }\n  let gbx = dpdx(b);\n  let gby = dpdy(b);\n  let gvx = dpdx(v);\n  let gvy = dpdy(v);\n\n  var idx = -1;\n  var la = 0.0;\n  var len = 1.0;\n  var alpha = 1.0;\n  if (i.info.x > 0.5) {\n    idx = i32(i.info.y);\n    len = i.info.w;\n    la = b;\n    alpha = i.info.z;\n  } else {\n    let L = u.bande.w;\n    let j = u.style.x;\n    let bb = b - floor(b / L) * L;\n    let n = i32(u.res.w);\n    for (var k = 0; k < n; k++) {\n      let d = u.im[k];\n      if (bb >= d.x && bb < d.x + d.y + j) { idx = k; la = bb - d.x; len = d.y; }\n    }\n  }\n  if (idx < 0) { return vec4f(0.0); }\n\n  // Couverture : distance signée au rectangle (arrondi) de l'image, divisée par sa pente à l'écran.\n  let half = vec2f(len * 0.5, 0.5);\n  let pl = vec2f(la - half.x, v - 0.5);\n  let rr = min(u.style.y, min(half.x, half.y));\n  let dist = sdrb(pl, half, rr);\n  let nn = ndrb(pl, half, rr);\n  let g = vec2f(nn.x * gbx + nn.y * gvx, nn.x * gby + nn.y * gvy);\n  let gl = max(length(g), 1e-6);\n  let dpx = dist / gl; // en px appareil, négatif dedans\n  let cov = clamp(0.5 - dpx, 0.0, 1.0);\n  if (cov <= 0.0) { return vec4f(0.0); }\n\n  let vert = u.grille.w > 0.5;\n  let lu = clamp(la / len, 0.0, 1.0);\n  let lv = clamp(v, 0.0, 1.0);\n  let uv = select(vec2f(lu, lv), vec2f(lv, lu), vert);\n  let ddx = select(vec2f(gbx / len, gvx), vec2f(gvx, gbx / len), vert);\n  let ddy = select(vec2f(gby / len, gvy), vec2f(gvy, gby / len), vert);\n  var col = textureSampleGrad(tex, samp, uv, idx, ddx, ddy).rgb;\n  if (fig == 3u) {\n    let du = vec2f(dch.x / len, dch.y);\n    let cr = textureSampleGrad(tex, samp, clamp(uv + du, vec2f(0.0), vec2f(1.0)), idx, ddx, ddy).r;\n    let cb = textureSampleGrad(tex, samp, clamp(uv - du, vec2f(0.0), vec2f(1.0)), idx, ddx, ddy).b;\n    col = vec3f(cr, col.g, cb);\n    col = col + vec3f(0.05) * lensRim;\n  }\n  if (u.im[idx].w < 0.5) {\n    // Pas encore chargée : un aplat neutre.\n    col = vec3f(0.42, 0.41, 0.39);\n  }\n\n  if (fig == 0u) {\n    // La lumière vient de face : la bande s'assombrit de chant, un reflet glisse quand elle tourne.\n    let face = abs(i.lum);\n    var lit = 0.16 + 0.84 * pow(face, 0.75);\n    if (!ff) { lit = lit * u.style.w; }\n    let sheen = smoothstep(0.86, 0.97, face) * (1.0 - smoothstep(0.97, 1.0, face)) * 0.10;\n    col = col * lit + vec3f(sheen);\n  }\n\n  // Le filet de focus (clavier) sur l'image focalisée.\n  if (f32(idx) == u.style.z) {\n    let dpr = u.accent.w;\n    let ring = clamp(dpx + 4.5 * dpr, 0.0, 1.0) * clamp(-dpx - 1.0 * dpr, 0.0, 1.0);\n    col = mix(col, u.accent.rgb, ring);\n  }\n  let a = cov * alpha;\n  return vec4f(col * a, a);\n}\n", I = "\n@group(0) @binding(0) var samp: sampler;\n@group(0) @binding(1) var src: texture_2d<f32>;\nstruct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f };\n@vertex fn vs(@builtin(vertex_index) i: u32) -> VO {\n  let x = f32((i << 1u) & 2u);\n  let y = f32(i & 2u);\n  var o: VO;\n  o.pos = vec4f(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);\n  o.uv = vec2f(x, y);\n  return o;\n}\n@fragment fn fs(i: VO) -> @location(0) vec4f { return textureSampleLevel(src, samp, i.uv, 0.0); }\n", L = null;
+var I = "\nstruct U {\n  res: vec4f,     // largeur, hauteur (px appareil), figure (0 torsade, 1 accordéon, 2 barillet, 3 lentille, 4 roue), nombre d'images\n  bande: vec4f,   // épaisseur h (px appareil), étendue du maillage (unités), défilement s, longueur totale L\n  geo: vec4f,     // torsade : amp, κ, φ, perspective | accordéon : sW, sH, bombé | barillet : β\n  lens: vec4f,    // lentille : centre x, y (px appareil), rayon, force\n  style: vec4f,   // joint (unités), rayon des coins (unités), image focalisée (−1 : aucune), éclat du verso\n  accent: vec4f,  // couleur du filet de focus, dpr\n  grille: vec4f,  // NX, NY, marge du maillage en travers (unités), bande verticale (0 / 1)\n  roue: vec4f,    // position, image courante, précédente, fondu (0–1)\n  roue2: vec4f,   // hauteur d'une vignette, rayon de l'arc, pas angulaire, abscisse du sommet de l'arc (px appareil)\n  roue3: vec4f,   // boîte de la grande image : x0, y0, x1, y1 (px appareil)\n  im: array<vec4f, 30>, // début, longueur (unités), rapport largeur/hauteur, chargée (0 / 1)\n};\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var samp: sampler;\n@group(0) @binding(2) var tex: texture_2d_array<f32>;\n\nstruct VO {\n  @builtin(position) pos: vec4f,\n  @location(0) b: f32,     // abscisse le long de la bande (unités), ou abscisse locale (roue)\n  @location(1) v: f32,     // en travers, 0–1\n  @location(2) lum: f32,   // cos θ : la bande de face (1) ou de chant (0)\n  @location(3) @interpolate(flat) info: vec4f, // mode (0 bande, 1 image donnée), calque, opacité, longueur\n};\n\nfn versClip(p: vec2f, w: f32) -> vec4f {\n  let n = vec2f(p.x / u.res.x * 2.0 - 1.0, 1.0 - p.y / u.res.y * 2.0);\n  return vec4f(n * w, 0.0, w);\n}\nfn tourne(p: vec2f, a: f32) -> vec2f {\n  let c = cos(a);\n  let s = sin(a);\n  return vec2f(p.x * c - p.y * s, p.x * s + p.y * c);\n}\n\nfn sommetRoue(ii: u32, c: vec2f) -> VO {\n  var o: VO;\n  let n = u32(u.res.w);\n  let H = u.res.y;\n  let dpr = u.accent.w;\n  // Le quad déborde d'1,5 px : l'antialiasing des bords se fait dans le fragment.\n  if (ii < n) {\n    let a = u.im[ii].z;\n    let fn_ = f32(n);\n    var d = f32(ii) - u.roue.x;\n    d = d - round(d / fn_) * fn_;\n    let phi = d * u.roue2.z;\n    let h = u.roue2.x * (1.0 + 0.38 * exp(-d * d * 2.5));\n    let w = h * a;\n    let e = vec2f(1.5 * dpr / w, 1.5 * dpr / h);\n    let cc = -e + c * (1.0 + 2.0 * e);\n    let centre = vec2f(u.roue2.w - u.roue2.y + u.roue2.y * cos(phi), H * 0.5 + u.roue2.y * sin(phi));\n    let p = centre + tourne((cc - vec2f(0.5)) * vec2f(w, h), phi * 0.55);\n    o.pos = versClip(p, 1.0);\n    o.b = cc.x * a;\n    o.v = cc.y;\n    o.lum = 1.0;\n    o.info = vec4f(1.0, f32(ii), clamp((1.25 - abs(phi)) / 0.22, 0.0, 1.0) * clamp(fn_ * 0.5 - abs(d) - 0.5, 0.0, 1.0), a);\n    return o;\n  }\n  // Les deux grandes images : la précédente pleine, la courante par-dessus avec le fondu.\n  let k = ii - n;\n  let idx = select(u32(u.roue.y), u32(u.roue.z), k == 0u);\n  let alpha = select(u.roue.w, 1.0, k == 0u);\n  let a = u.im[idx].z;\n  let bx = u.roue3;\n  let bw = bx.z - bx.x;\n  let bh = bx.w - bx.y;\n  var w = bw;\n  var h = bw / a;\n  if (h > bh) { h = bh; w = bh * a; }\n  let e = vec2f(1.5 * dpr / w, 1.5 * dpr / h);\n  let cc = -e + c * (1.0 + 2.0 * e);\n  let p = vec2f(bx.x + bw * 0.5, bx.y + bh * 0.5) + (cc - vec2f(0.5)) * vec2f(w, h);\n  o.pos = versClip(p, 1.0);\n  o.b = cc.x * a;\n  o.v = cc.y;\n  o.lum = 1.0;\n  o.info = vec4f(1.0, f32(idx), alpha, a);\n  return o;\n}\n\n@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {\n  var cxs = array<f32, 6>(0.0, 1.0, 0.0, 0.0, 1.0, 1.0);\n  var cys = array<f32, 6>(0.0, 0.0, 1.0, 1.0, 0.0, 1.0);\n  let q = vi / 6u;\n  let k = vi % 6u;\n  let c = vec2f(cxs[k], cys[k]);\n  let fig = u32(u.res.z);\n  if (fig == 4u) { return sommetRoue(ii, c); }\n  let W = u.res.x;\n  let H = u.res.y;\n  let nx = u32(u.grille.x);\n  let ny = u32(u.grille.y);\n  let col = f32(q % nx) + c.x;\n  let row = f32(q / nx) + c.y;\n  let m = u.grille.z;\n  let X = (col / f32(nx) - 0.5) * u.bande.y;\n  let y = mix(-0.5 - m, 0.5 + m, row / f32(ny));\n  let h = u.bande.x;\n  var p = vec2f(W * 0.5 + X * h, H * 0.5 + y * h);\n  var w = 1.0;\n  var lum = 1.0;\n  if (fig == 0u) {\n    // Le ruban : l'ordonnée locale tourne de θ(X) autour de l'axe de la bande ; perspective par w.\n    let th = u.geo.x * sin(u.geo.y * X - u.geo.z);\n    let D = u.geo.w * h;\n    let kk = D / (D - y * sin(th) * h);\n    p = vec2f(W * 0.5 + X * h * kk, H * 0.5 + y * cos(th) * h * kk);\n    w = 1.0 / kk;\n    lum = cos(th);\n  } else if (fig == 1u) {\n    let xs = W * 0.5 + X * h * u.geo.x;\n    let xn = clamp((xs - W * 0.5) / (W * 0.5), -1.0, 1.0);\n    p = vec2f(xs, H * 0.5 + y * h * u.geo.y * (1.0 + u.geo.z * (1.0 - xn * xn)));\n  } else if (fig == 2u) {\n    let ys = H * 0.5 + X * h;\n    let yn = clamp((ys - H * 0.5) / (H * 0.5), -1.0, 1.0);\n    p = vec2f(W * 0.5 + y * h * (1.0 + u.geo.x * (1.0 - yn * yn)), ys);\n  }\n  var o: VO;\n  o.pos = versClip(p, w);\n  o.b = u.bande.z + X;\n  o.v = y + 0.5;\n  o.lum = lum;\n  o.info = vec4f(0.0, 0.0, 1.0, 0.0);\n  return o;\n}\n\nfn sdrb(p: vec2f, b: vec2f, r: f32) -> f32 {\n  let q = abs(p) - b + vec2f(r);\n  return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;\n}\n// La normale de la distance au rectangle arrondi (pour sa pente à l'écran, sans dérivée d'une valeur discontinue).\nfn ndrb(p: vec2f, b: vec2f, r: f32) -> vec2f {\n  let q = abs(p) - b + vec2f(r);\n  let sg = select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));\n  if (max(q.x, q.y) > 0.0) { return normalize(max(q, vec2f(1e-6))) * sg; }\n  if (q.x > q.y) { return vec2f(sg.x, 0.0); }\n  return vec2f(0.0, sg.y);\n}\n\n@fragment fn fs(i: VO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {\n  let fig = u32(u.res.z);\n  let h = u.bande.x;\n  var b = i.b;\n  var v = i.v;\n  var dch = vec2f(0.0); // décalage chromatique de la lentille (unités de bande, pour le rouge ; opposé pour le bleu)\n  var lensRim = 0.0;\n  if (fig == 3u) {\n    // La lentille : une bosse convexe ; chaque pixel lit plus près du centre (grossissement), le rouge et le bleu\n    // un peu plus et un peu moins (frange colorée vers le bord).\n    let p = i.pos.xy;\n    let c = u.lens.xy;\n    let R = u.lens.z;\n    let dq = (p - c) / vec2f(R * 0.78, R);\n    // Bords « en accolade » : la lentille s'effile en pointe à mi-hauteur.\n    let ay = abs(dq.y);\n    let r = length(vec2f(dq.x * (0.82 + 0.3 * ay), dq.y));\n    let t = max(0.0, 1.0 - r * r);\n    let f = u.lens.w * t * t;\n    let pp = c + (p - c) * (1.0 - f);\n    let pr = c + (p - c) * (1.0 - f * 1.09);\n    b = u.bande.z + (pp.x - u.res.x * 0.5) / h;\n    v = (pp.y - u.res.y * 0.5) / h + 0.5;\n    dch = (pr - pp) / h;\n    lensRim = smoothstep(0.55, 0.95, r) * (1.0 - smoothstep(0.95, 1.02, r)) * step(0.001, u.lens.w);\n  }\n  let gbx = dpdx(b);\n  let gby = dpdy(b);\n  let gvx = dpdx(v);\n  let gvy = dpdy(v);\n\n  var idx = -1;\n  var la = 0.0;\n  var len = 1.0;\n  var alpha = 1.0;\n  if (i.info.x > 0.5) {\n    idx = i32(i.info.y);\n    len = i.info.w;\n    la = b;\n    alpha = i.info.z;\n  } else {\n    let L = u.bande.w;\n    let j = u.style.x;\n    let bb = b - floor(b / L) * L;\n    let n = i32(u.res.w);\n    for (var k = 0; k < n; k++) {\n      let d = u.im[k];\n      if (bb >= d.x && bb < d.x + d.y + j) { idx = k; la = bb - d.x; len = d.y; }\n    }\n  }\n  if (idx < 0) { return vec4f(0.0); }\n\n  // Couverture : distance signée au rectangle (arrondi) de l'image, divisée par sa pente à l'écran.\n  let half = vec2f(len * 0.5, 0.5);\n  let pl = vec2f(la - half.x, v - 0.5);\n  let rr = min(u.style.y, min(half.x, half.y));\n  let dist = sdrb(pl, half, rr);\n  let nn = ndrb(pl, half, rr);\n  let g = vec2f(nn.x * gbx + nn.y * gvx, nn.x * gby + nn.y * gvy);\n  let gl = max(length(g), 1e-6);\n  let dpx = dist / gl; // en px appareil, négatif dedans\n  let cov = clamp(0.5 - dpx, 0.0, 1.0);\n  if (cov <= 0.0) { return vec4f(0.0); }\n\n  let vert = u.grille.w > 0.5;\n  let lu = clamp(la / len, 0.0, 1.0);\n  let lv = clamp(v, 0.0, 1.0);\n  let uv = select(vec2f(lu, lv), vec2f(lv, lu), vert);\n  let ddx = select(vec2f(gbx / len, gvx), vec2f(gvx, gbx / len), vert);\n  let ddy = select(vec2f(gby / len, gvy), vec2f(gvy, gby / len), vert);\n  var col = textureSampleGrad(tex, samp, uv, idx, ddx, ddy).rgb;\n  if (fig == 3u) {\n    let du = vec2f(dch.x / len, dch.y);\n    let cr = textureSampleGrad(tex, samp, clamp(uv + du, vec2f(0.0), vec2f(1.0)), idx, ddx, ddy).r;\n    let cb = textureSampleGrad(tex, samp, clamp(uv - du, vec2f(0.0), vec2f(1.0)), idx, ddx, ddy).b;\n    col = vec3f(cr, col.g, cb);\n    col = col + vec3f(0.05) * lensRim;\n  }\n  if (u.im[idx].w < 0.5) {\n    // Pas encore chargée : un aplat neutre.\n    col = vec3f(0.42, 0.41, 0.39);\n  }\n\n  if (fig == 0u) {\n    // La lumière vient de face : la bande s'assombrit de chant, un reflet glisse quand elle tourne.\n    let face = abs(i.lum);\n    var lit = 0.16 + 0.84 * pow(face, 0.75);\n    if (!ff) { lit = lit * u.style.w; }\n    let sheen = smoothstep(0.86, 0.97, face) * (1.0 - smoothstep(0.97, 1.0, face)) * 0.10;\n    col = col * lit + vec3f(sheen);\n  }\n\n  // Le filet de focus (clavier) sur l'image focalisée.\n  if (f32(idx) == u.style.z) {\n    let dpr = u.accent.w;\n    let ring = clamp(dpx + 4.5 * dpr, 0.0, 1.0) * clamp(-dpx - 1.0 * dpr, 0.0, 1.0);\n    col = mix(col, u.accent.rgb, ring);\n  }\n  let a = cov * alpha;\n  return vec4f(col * a, a);\n}\n", L = "\n@group(0) @binding(0) var samp: sampler;\n@group(0) @binding(1) var src: texture_2d<f32>;\nstruct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f };\n@vertex fn vs(@builtin(vertex_index) i: u32) -> VO {\n  let x = f32((i << 1u) & 2u);\n  let y = f32(i & 2u);\n  var o: VO;\n  o.pos = vec4f(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);\n  o.uv = vec2f(x, y);\n  return o;\n}\n@fragment fn fs(i: VO) -> @location(0) vec4f { return textureSampleLevel(src, samp, i.uv, 0.0); }\n", R = null;
 function re(e) {
-	if (L && L.device === e) return L;
+	if (R && R.device === e) return R;
 	let t = e.createShaderModule({
-		code: F,
+		code: I,
 		label: "presse-ruban"
 	}), n = e.createBindGroupLayout({ entries: [
 		{
@@ -273,7 +274,7 @@ function re(e) {
 		addressModeU: "clamp-to-edge",
 		addressModeV: "clamp-to-edge"
 	}), i = e.createShaderModule({
-		code: I,
+		code: L,
 		label: "presse-ruban-mip"
 	}), a = e.createRenderPipeline({
 		label: "presse-ruban-mip",
@@ -289,14 +290,14 @@ function re(e) {
 		},
 		primitive: { topology: "triangle-list" }
 	});
-	return L = {
+	return R = {
 		device: e,
 		layout: n,
 		mod: t,
 		pipes: /* @__PURE__ */ new Map(),
 		samp: r,
 		mipPipe: a
-	}, L;
+	}, R;
 }
 function ie(e, t) {
 	let n = e.pipes.get(t);
@@ -331,20 +332,20 @@ function ie(e, t) {
 		}
 	}), e.pipes.set(t, n)), n;
 }
-var R = () => typeof globalThis < "u" && (!!globalThis.__presseBanc || typeof location < "u" && /[?&]presse-banc\b/.test(location.search)), z = 160, B = {
+var z = () => typeof globalThis < "u" && (!!globalThis.__presseBanc || typeof location < "u" && /[?&]presse-banc\b/.test(location.search)), ae = 160, oe = {
 	torsade: 0,
 	accordeon: 1,
 	barillet: 2,
 	lentille: 3,
 	roue: 4
-}, V = {
+}, B = {
 	torsade: [240, 2],
 	accordeon: [96, 8],
 	barillet: [120, 2],
 	lentille: [8, 2],
 	roue: [1, 1]
 };
-async function H(e, t, n, r, i) {
+async function V(e, t, n, r, i) {
 	let a = Math.ceil(n * 4 / 256) * 256, o = e.createBuffer({
 		size: a * r,
 		usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
@@ -366,15 +367,15 @@ async function H(e, t, n, r, i) {
 	let f = d.getContext("2d");
 	return f.fillStyle = i, f.fillRect(0, 0, n, r), f.drawImage(u, 0, 0), d.toDataURL("image/png");
 }
-var U = null;
-function ae(e, t) {
+var H = null;
+function U(e, t) {
 	try {
-		if (U ??= Object.assign(document.createElement("canvas"), {
+		if (H ??= Object.assign(document.createElement("canvas"), {
 			width: 1,
 			height: 1
-		}).getContext("2d", { willReadFrequently: !0 }), !U || !e) return t;
-		U.clearRect(0, 0, 1, 1), U.fillStyle = "#000", U.fillStyle = e, U.fillRect(0, 0, 1, 1);
-		let n = U.getImageData(0, 0, 1, 1).data;
+		}).getContext("2d", { willReadFrequently: !0 }), !H || !e) return t;
+		H.clearRect(0, 0, 1, 1), H.fillStyle = "#000", H.fillStyle = e, H.fillRect(0, 0, 1, 1);
+		let n = H.getImageData(0, 0, 1, 1).data;
 		return [
 			n[0] / 255,
 			n[1] / 255,
@@ -384,15 +385,15 @@ function ae(e, t) {
 		return t;
 	}
 }
-var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, W = (e, t) => {
+var se = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, W = (e, t) => {
 	let n = Number.parseFloat(e ?? "");
 	return Number.isFinite(n) ? n : t;
-}, G = /* @__PURE__ */ new Map(), K = !1, q = 0, J = null, se = class {
+}, G = /* @__PURE__ */ new Map(), K = !1, q = 0, J = null, ce = class {
 	el;
 	fig = "torsade";
 	imgs = [];
 	aspects = [];
-	disp = f([], 0);
+	disp = p([], 0);
 	hauteur = 300;
 	joint = 6;
 	rayon = 0;
@@ -415,20 +416,20 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	phi = 0;
 	temps = 0;
 	mode = "libre";
-	ressort = new a(0, i.doux);
-	vit = new r();
+	ressort = new o(0, a.doux);
+	vit = new i();
 	drag = null;
 	survol = !1;
 	focus = !1;
 	focusIdx = -1;
-	reduit = oe();
+	reduit = se();
 	lensX = 0;
 	lensSuit = !1;
-	lensRessort = new a(0, i.place);
-	pos = new a(0, i.lacher);
+	lensRessort = new o(0, a.place);
+	pos = new o(0, a.lacher);
 	courant = 0;
 	precedent = 0;
-	fondu = new a(1, i.doux, "effet");
+	fondu = new o(1, a.doux, "effet");
 	molette = 0;
 	gpu = null;
 	canvas = null;
@@ -468,13 +469,13 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	}
 	lireReglages() {
 		let e = this.el.dataset;
-		this.fig = c(e.ruban);
-		let t = l(this.fig);
+		this.fig = l(e.ruban);
+		let t = u(this.fig);
 		this.hauteur = Math.max(80, W(e.rubanHauteur, this.fig === "barillet" ? 520 : this.fig === "roue" ? 460 : 300)), this.joint = Math.max(0, W(e.rubanJoint, this.fig === "lentille" ? 14 : 6)), this.rayon = Math.max(0, W(e.rubanRayon, this.fig === "lentille" ? 18 : 0)), this.repos = Math.max(0, Math.min(1.5, W(e.rubanRepos, .5))), this.auto = this.fig === "roue" ? 0 : W(e.rubanAuto, 0);
 		let n = t ? this.hauteur : this.hauteur * (this.fig === "torsade" ? 1.75 : this.fig === "accordeon" ? 1.3 : 1.28), r = this.el.style;
 		r.setProperty("--ruban-boite", `${Math.round(n)}px`), r.setProperty("--ruban-h", `${this.hauteur}px`), r.setProperty("--ruban-joint", `${this.joint}px`), r.setProperty("--ruban-rayon", `${this.rayon}px`), this.el.classList.toggle("ruban-vertical", this.fig === "barillet");
 		let i = getComputedStyle(this.el).getPropertyValue("--ruban-accent").trim();
-		this.accent = ae(i || "#d9472b", [
+		this.accent = U(i || "#d9472b", [
 			.85,
 			.28,
 			.17
@@ -502,15 +503,15 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	redisposer() {
 		let e = this.disp, t = this.aspects.length, n = null;
 		if (e.total > 0 && e.longueurs.length === t) {
-			let t = m(this.s, e), r = h(this.s, t, e);
+			let t = h(this.s, e), r = g(this.s, t, e);
 			n = {
 				index: t,
 				f: (this.s - r) / e.longueurs[t]
 			};
 		}
-		let r = l(this.fig), i = this.aspects.map((e) => r ? 1 / e : e), a = this.joint / Math.max(1, this.epaisseur());
-		if (this.disp = f(i, a), n && t) {
-			let e = h(0, n.index, this.disp) + n.f * this.disp.longueurs[n.index];
+		let r = u(this.fig), i = this.aspects.map((e) => r ? 1 / e : e), a = this.joint / Math.max(1, this.epaisseur());
+		if (this.disp = p(i, a), n && t) {
+			let e = g(0, n.index, this.disp) + n.f * this.disp.longueurs[n.index];
 			this.decaler(e - this.s);
 		} else if (t && e.total === 0) {
 			let e = this.disp.debuts[0] + this.disp.longueurs[0] / 2;
@@ -534,7 +535,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		this.sale = !0;
 	}
 	courantIndex() {
-		return this.fig === "roue" ? this.courant : m(this.s, this.disp);
+		return this.fig === "roue" ? this.courant : h(this.s, this.disp);
 	}
 	aller(e, t = !1) {
 		let n = this.imgs.length;
@@ -544,7 +545,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			let e = this.pos.cible + A(r, this.pos.cible, n);
 			this.reduit || !this.gpu ? this.pos.pose(e) : this.pos.vers(e), this.majCourant();
 		} else {
-			let e = h(this.s, r, this.disp);
+			let e = g(this.s, r, this.disp);
 			this.reduit ? this.decalerVers(e) : (this.ressort.x = this.s, this.ressort.v = this.vs, this.ressort.vers(e), this.mode = "ressort", this.v = 0);
 		}
 		this.poserTab(r, t), this.gpu || this.imgs[r]?.scrollIntoView({
@@ -564,7 +565,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	majCourant() {
 		let e = this.imgs.length;
 		if (!e) return;
-		let t = d(Math.round(this.pos.x), e);
+		let t = f(Math.round(this.pos.x), e);
 		t !== this.courant && (this.precedent = this.courant, this.courant = t, this.reduit ? this.fondu.pose(1) : (this.fondu.pose(0), this.fondu.vers(1)), this.sale = !0);
 	}
 	autoActif() {
@@ -604,7 +605,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		return this.fig === "roue" ? N(r, i, this.pos.x, this.courant, this.aspects, this.W, this.H) : O(r, i, this.vue(), this.disp);
 	}
 	axe(e) {
-		return l(this.fig) ? e.clientY : e.clientX;
+		return u(this.fig) ? e.clientY : e.clientX;
 	}
 	unite() {
 		return this.fig === "roue" ? k(this.W || 1, this.H || 1).th * 1.32 : this.h;
@@ -628,7 +629,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		let n = e.getCoalescedEvents?.() ?? [];
 		if (n.length) for (let e of n) this.vit.add(e.timeStamp, this.axe(e));
 		else this.vit.add(e.timeStamp, this.axe(e));
-		let r = this.axe(e) - (l(this.fig) ? t.y0 : t.x0);
+		let r = this.axe(e) - (u(this.fig) ? t.y0 : t.x0);
 		if (!t.bouge && Math.hypot(e.clientX - t.x0, e.clientY - t.y0) > 6) {
 			t.bouge = !0;
 			try {
@@ -650,11 +651,11 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			}
 			return;
 		}
-		let r = this.reduit ? 0 : -this.vit.get(e.timeStamp) / this.unite();
+		let n = this.reduit ? 0 : -this.vit.get(e.timeStamp) / this.unite();
 		if (this.fig === "roue") {
-			let e = Math.round(this.reduit ? this.pos.x : n(this.pos.x, r, o.rapide));
-			this.reduit ? this.pos.pose(e) : this.pos.lacher(r, e), this.majCourant();
-		} else this.mode = "libre", this.v = r;
+			let e = Math.round(this.reduit ? this.pos.x : r(this.pos.x, n, s.rapide));
+			this.reduit ? this.pos.pose(e) : this.pos.lacher(n, e), this.majCourant();
+		} else this.mode = "libre", this.v = n;
 		this.reveiller();
 	};
 	onEnter = () => (this.survol = !0, this.reveiller());
@@ -664,7 +665,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	onWheel = (e) => {
 		if (!this.gpu) return;
 		let t = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.unite() * 4 : 1, n = 0;
-		if (n = l(this.fig) ? (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * t : (e.deltaX === 0 ? e.shiftKey ? e.deltaY : 0 : e.deltaX) * t, n) {
+		if (n = u(this.fig) ? (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * t : (e.deltaX === 0 ? e.shiftKey ? e.deltaY : 0 : e.deltaX) * t, n) {
 			if (e.preventDefault(), this.fig === "roue") for (this.molette += n; Math.abs(this.molette) >= 60;) {
 				let e = Math.sign(this.molette);
 				this.molette -= e * 60, this.aller(this.courantCible() + e);
@@ -674,12 +675,12 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	};
 	courantCible() {
 		let e = this.imgs.length;
-		return e ? d(Math.round(this.pos.cible), e) : 0;
+		return e ? f(Math.round(this.pos.cible), e) : 0;
 	}
 	onKey = (e) => {
 		let t = this.imgs.length;
 		if (!t) return;
-		let n = l(this.fig), r = e.target, i = r instanceof HTMLImageElement ? this.imgs.indexOf(r) : -1, a = this.fig === "roue" ? this.courantCible() : i >= 0 ? i : this.courantIndex(), o = 0;
+		let n = u(this.fig), r = e.target, i = r instanceof HTMLImageElement ? this.imgs.indexOf(r) : -1, a = this.fig === "roue" ? this.courantCible() : i >= 0 ? i : this.courantIndex(), o = 0;
 		if (e.key === "ArrowRight" || n && e.key === "ArrowDown") o = 1;
 		else if (e.key === "ArrowLeft" || n && e.key === "ArrowUp") o = -1;
 		else if (e.key === "Home") return e.preventDefault(), this.aller(0, !0);
@@ -765,7 +766,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				]
 			}), _ = this.canvas ?? document.createElement("canvas");
 			_.className = "ruban-canvas", _.setAttribute("aria-hidden", "true"), _.isConnected || this.el.append(_), this.canvas = _;
-			let v = navigator.gpu.getPreferredCanvasFormat(), y = R() ? null : _.getContext("webgpu");
+			let v = navigator.gpu.getPreferredCanvasFormat(), y = z() ? null : _.getContext("webgpu");
 			y?.configure({
 				device: e,
 				format: v,
@@ -778,48 +779,71 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 				ubuf: h,
 				tex: m,
 				bind: g,
-				data: new Float32Array(z),
+				data: new Float32Array(ae),
 				Tw: u,
 				Th: d,
 				levels: p,
 				charge: this.imgs.map(() => !1),
 				pret: Promise.resolve()
 			};
-			this.gpu = b, b.pret = Promise.all(this.imgs.map((e, t) => this.charger(b, e, t))).then(() => void 0), this.el.scrollLeft = 0, this.el.scrollTop = 0, this.el.classList.remove("ruban-repli"), this.el.classList.add("ruban-gpu");
+			this.gpu = b, this.teinter(b), b.pret = Promise.all(this.imgs.map((e, t) => this.charger(b, e, t))).then(() => void 0), this.el.scrollLeft = 0, this.el.scrollTop = 0, this.el.classList.remove("ruban-repli"), this.el.classList.add("ruban-gpu");
 			for (let e of this.imgs) e.loading === "lazy" && (e.loading = "eager");
 			this.aMesurer = !0, this.sale = !0, this.reveiller();
 		} catch (e) {
 			navigator.gpu && console.warn("[presse:ruban] WebGPU indisponible, repli CSS", e);
 		}
 	}
-	async charger(e, t, n) {
+	teinter(e) {
+		let t = e.s.device.createCommandEncoder();
+		this.imgs.forEach((n, r) => {
+			let i = getComputedStyle(n).backgroundColor;
+			if (!i || i === "transparent" || /,\s*0\)$/.test(i)) return;
+			let [a, o, s] = U(i, [
+				.5,
+				.5,
+				.5
+			]);
+			for (let n = 0; n < e.levels; n++) {
+				let i = e.tex.createView({
+					dimension: "2d",
+					baseArrayLayer: r,
+					arrayLayerCount: 1,
+					baseMipLevel: n,
+					mipLevelCount: 1
+				});
+				t.beginRenderPass({ colorAttachments: [{
+					view: i,
+					loadOp: "clear",
+					storeOp: "store",
+					clearValue: [
+						a,
+						o,
+						s,
+						1
+					]
+				}] }).end();
+			}
+			e.charge[r] = !0;
+		}), e.s.device.queue.submit([t.finish()]);
+	}
+	async charger(e, t, r) {
 		try {
 			if (t.complete && t.naturalWidth || await t.decode(), this.gpu !== e) return;
 			this.surCharge(t);
-			let r;
-			try {
-				r = await createImageBitmap(t, {
-					resizeWidth: e.Tw,
-					resizeHeight: e.Th,
-					resizeQuality: "high"
-				});
-			} catch {
-				let n = await fetch(t.currentSrc || t.src).then((e) => e.ok ? e.blob() : Promise.reject(Error(String(e.status))));
-				r = await createImageBitmap(n, {
-					resizeWidth: e.Tw,
-					resizeHeight: e.Th,
-					resizeQuality: "high"
-				});
-			}
-			if (this.gpu !== e) return r.close();
-			e.s.device.queue.copyExternalImageToTexture({ source: r }, {
+			let i = await n(t, {
+				resizeWidth: e.Tw,
+				resizeHeight: e.Th,
+				resizeQuality: "high"
+			});
+			if (this.gpu !== e) return i.close();
+			e.s.device.queue.copyExternalImageToTexture({ source: i }, {
 				texture: e.tex,
 				origin: [
 					0,
 					0,
-					n
+					r
 				]
-			}, [e.Tw, e.Th]), r.close(), this.mips(e, n), e.charge[n] = !0, this.sale = !0, this.reveiller();
+			}, [e.Tw, e.Th]), i.close(), this.mips(e, r), e.charge[r] = !0, this.sale = !0, this.reveiller();
 		} catch (e) {
 			console.warn("[presse:ruban] image illisible", t.currentSrc || t.src, e);
 		}
@@ -895,7 +919,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			this.s = this.ressort.x, t || (this.mode = "libre", this.v = 0);
 		} else this.mode === "libre" && ([this.s, this.v] = S(this.s, this.v, e), this.autoActif() && (this.s += this.auto * (this.W / Math.max(1, this.h)) * e));
 		e > 0 && (this.vs = C(this.vs, (this.s - this.sPrev) / e, e), Math.abs(this.vs) < .001 && this.s === this.sPrev && (this.vs = 0)), this.sPrev = this.s;
-		let t = this.reduit ? 0 : _(this.vs);
+		let t = this.reduit ? 0 : v(this.vs);
 		this.e = w(this.e, t, e), this.e < .001 && t === 0 && (this.e = 0), this.fig === "torsade" && !this.reduit && (this.phi = x(this.phi, this.vs, E("torsade", this.e, this.temps, this.repos, !1).kappa, e));
 		let n = this.disp.total;
 		n > 0 && (this.s < 0 || this.s >= n) && this.decaler(-Math.floor(this.s / n) * n);
@@ -903,7 +927,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		if (this.fig === "lentille") {
 			if (this.lensSuit) r = this.lensRessort.pas(e), this.lensX = this.lensRessort.x;
 			else {
-				let e = this.h * .62, t = Math.max(1, this.W / this.h * .8), n = d(this.s / t + .5, 1);
+				let e = this.h * .62, t = Math.max(1, this.W / this.h * .8), n = f(this.s / t + .5, 1);
 				this.lensX = -e + n * (this.W + 2 * e);
 			}
 		}
@@ -930,7 +954,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 	}
 	remplir() {
 		let e = this.gpu, t = e.data, n = this.dpr, r = this.fig, i = Math.min(this.imgs.length, 30), a = E(r, this.e, this.temps, this.repos, this.reduit), o = Math.max(1, this.h);
-		t.fill(0), t[0] = Math.max(1, Math.round(this.W * n)), t[1] = Math.max(1, Math.round(this.H * n)), t[2] = B[r], t[3] = i, t[4] = o * n;
+		t.fill(0), t[0] = Math.max(1, Math.round(this.W * n)), t[1] = Math.max(1, Math.round(this.H * n)), t[2] = oe[r], t[3] = i, t[4] = o * n;
 		let s = this.W / o + .5;
 		r === "torsade" ? s = this.W / o / .78 + .6 : r === "accordeon" ? s = this.W / (o * a.sW) + .5 : r === "barillet" && (s = this.H / o + .5), t[5] = s, t[6] = this.s, t[7] = Math.max(.001, this.disp.total), r === "torsade" ? t.set([
 			a.amp,
@@ -965,7 +989,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			this.accent[2],
 			n
 		], 20);
-		let [l, u] = V[r];
+		let [l, u] = B[r];
 		if (t.set([
 			l,
 			u,
@@ -1009,7 +1033,7 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		if (o) {
 			if (this.fig === "roue") a.draw(6, o + 2);
 			else {
-				let [e, t] = V[this.fig];
+				let [e, t] = B[this.fig];
 				a.draw(6 * e * t, 1);
 			}
 		}
@@ -1028,32 +1052,32 @@ var oe = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 		};
 	}
 };
-function ce(e) {
+function le(e) {
 	if (K = e, !e) for (let e of G.values()) e.reveiller();
 }
-function le(e) {
+function ue(e) {
 	for (let t of G.values()) {
 		t.aMesurer && t.mesurer();
 		for (let n = 0; n < e - 1e-6; n += 1e3 / 60) t.pas(Math.min(1e3 / 60, e - n) / 1e3);
 		t.sale = !0, t.rendre();
 	}
 }
-function ue(e, t) {
+function de(e, t) {
 	let n = G.get(e);
 	n && (n.fig === "roue" ? n.pos.lacher(t, Math.round(n.pos.x + t * .5)) : (n.mode = "libre", n.v = t), n.reveiller());
 }
-function de(e, t) {
+function fe(e, t) {
 	let n = G.get(e);
-	n && (t.s !== void 0 && (n.decalerVers(t.s), n.vs = 0), t.temps !== void 0 && (n.temps = t.temps), t.vitesse !== void 0 && (n.vs = t.vitesse, n.e = n.reduit ? 0 : _(t.vitesse)), t.lentille !== void 0 && (n.lensSuit = t.lentille !== null, t.lentille !== null && (n.lensRessort.pose(t.lentille), n.lensX = t.lentille)), n.sale = !0, n.reveiller());
+	n && (t.s !== void 0 && (n.decalerVers(t.s), n.vs = 0), t.temps !== void 0 && (n.temps = t.temps), t.vitesse !== void 0 && (n.vs = t.vitesse, n.e = n.reduit ? 0 : v(t.vitesse)), t.lentille !== void 0 && (n.lensSuit = t.lentille !== null, t.lentille !== null && (n.lensRessort.pose(t.lentille), n.lensX = t.lentille)), n.sale = !0, n.reveiller());
 }
-async function fe(e) {
+async function pe(e) {
 	for (let t = 0; t < 200; t++) {
 		let t = G.get(e);
 		if (t?.gpu) return t.gpu.pret;
 		await new Promise((e) => setTimeout(e, 25));
 	}
 }
-async function pe(e, t) {
+async function Y(e, t) {
 	let n = G.get(e), r = n?.gpu;
 	if (!n || !r) return null;
 	n.aMesurer && n.mesurer(), n.remplir();
@@ -1063,18 +1087,18 @@ async function pe(e, t) {
 		usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
 	});
 	n.dessinerDans(s.createView(), "rgba8unorm");
-	let c = await H(o, s, i, a, t);
-	if (R() && n.canvas) {
+	let c = await V(o, s, i, a, t);
+	if (z() && n.canvas) {
 		let e = new Image();
-		e.src = t ? await H(o, s, i, a) : c, await e.decode();
+		e.src = t ? await V(o, s, i, a) : c, await e.decode();
 		let r = n.canvas.getContext("2d");
 		r?.clearRect(0, 0, i, a), r?.drawImage(e, 0, 0);
 	}
 	return s.destroy(), c;
 }
-async function Y() {
+async function me() {
 	let e = await t(), n = [];
-	for (let t of [F, I]) {
+	for (let t of [I, L]) {
 		let r = await e.createShaderModule({ code: t }).getCompilationInfo();
 		for (let e of r.messages) n.push(`${e.type} ${e.lineNum}:${e.linePos} ${e.message}`);
 	}
@@ -1082,7 +1106,7 @@ async function Y() {
 }
 function X(e) {
 	let t = G.get(e);
-	return t || (Q(), t = new se(e), G.set(e, t)), t.api();
+	return t || (Q(), t = new ce(e), G.set(e, t)), t.api();
 }
 var Z = !1;
 function Q() {
@@ -1109,7 +1133,7 @@ function Q() {
 	}
 }
 var $ = !1;
-function me(e = document) {
+function he(e = document) {
 	if (typeof document > "u") return;
 	Q();
 	let t = (e) => void X(e);
@@ -1123,4 +1147,4 @@ function me(e = document) {
 		subtree: !0
 	}));
 }
-export { v as AMP_MAX, s as FIGURES, u as MAX_IMAGES, T as PERSP, w as approcher, x as avancerPhase, le as avancerRuban, d as boucler, pe as capturerRuban, h as cibleProche, Y as compilerRuban, f as disposer, A as ecartRoue, D as ecranVersBande, l as estVerticale, ce as figerRuban, c as figureDe, M as grandeRoue, p as indexEnB, m as indexProche, O as indexSous, N as indexSousRoue, S as inertie, me as initRuban, _ as intensite, ue as lancerRuban, C as lisserVitesse, R as modeBanc, E as parametres, de as poserRuban, ee as projeter, k as roueGeo, X as ruban, fe as rubanPret, b as theta, y as torsadeDe, g as torsion, j as vignetteRoue };
+export { y as AMP_MAX, c as FIGURES, d as MAX_IMAGES, T as PERSP, w as approcher, x as avancerPhase, ue as avancerRuban, f as boucler, Y as capturerRuban, g as cibleProche, me as compilerRuban, p as disposer, A as ecartRoue, D as ecranVersBande, u as estVerticale, le as figerRuban, l as figureDe, M as grandeRoue, m as indexEnB, h as indexProche, O as indexSous, N as indexSousRoue, S as inertie, he as initRuban, v as intensite, de as lancerRuban, C as lisserVitesse, z as modeBanc, E as parametres, fe as poserRuban, te as projeter, k as roueGeo, X as ruban, pe as rubanPret, ee as theta, b as torsadeDe, _ as torsion, j as vignetteRoue };

@@ -642,19 +642,27 @@ export async function createLava(device: GPUDevice, canvas: HTMLCanvasElement) {
   ctx.configure({ device, format, alphaMode: "premultiplied" });
 
   const simMod = device.createShaderModule({ code: SIM, label: "lave:feu" });
-  const pipe = (entryPoint: string) => device.createComputePipeline({ layout: "auto", compute: { module: simMod, entryPoint }, label: `lave:${entryPoint}` });
-  const P = { curl: pipe("curl"), forces: pipe("forces"), div: pipe("divergence"), jacobi: pipe("jacobi"), project: pipe("project"), advect: pipe("advect") };
+  const pipe = (entryPoint: string) => device.createComputePipelineAsync({ layout: "auto", compute: { module: simMod, entryPoint }, label: `lave:${entryPoint}` });
   const linear = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
 
   const renderMod = device.createShaderModule({ code: RENDER, label: "lave:sol" });
   const blend: GPUBlendState = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
   const fsPipe = (entryPoint: string) =>
-    device.createRenderPipeline({ layout: "auto", vertex: { module: renderMod, entryPoint: "vs" }, fragment: { module: renderMod, entryPoint, targets: [{ format, blend }] }, label: `lave:${entryPoint}` });
-  // Les deux moitiés ont le même schéma de liaisons : une disposition commune, un groupe pour les deux.
-  const skyPipe = fsPipe("fs_sky");
-  const lavaPipe = fsPipe("fs_lava");
+    device.createRenderPipelineAsync({ layout: "auto", vertex: { module: renderMod, entryPoint: "vs" }, fragment: { module: renderMod, entryPoint, targets: [{ format, blend }] }, label: `lave:${entryPoint}` });
   const cardMod = device.createShaderModule({ code: CARD, label: "lave:carte" });
-  const cardPipe = device.createRenderPipeline({ layout: "auto", vertex: { module: cardMod, entryPoint: "vs" }, fragment: { module: cardMod, entryPoint: "fs", targets: [{ format, blend }] }, label: "lave:carte" });
+  // Compilés tous ensemble, à côté : la page ne se fige pas.
+  const [skyPipe, lavaPipe, cardPipe, curl, forces, div, jacobi, project, advect] = await Promise.all([
+    fsPipe("fs_sky"),
+    fsPipe("fs_lava"),
+    device.createRenderPipelineAsync({ layout: "auto", vertex: { module: cardMod, entryPoint: "vs" }, fragment: { module: cardMod, entryPoint: "fs", targets: [{ format, blend }] }, label: "lave:carte" }),
+    pipe("curl"),
+    pipe("forces"),
+    pipe("divergence"),
+    pipe("jacobi"),
+    pipe("project"),
+    pipe("advect"),
+  ]);
+  const P = { curl, forces, div, jacobi, project, advect };
 
   const uni = device.createBuffer({ size: (5 + 8 + MAX_RECTS) * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const simUni = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

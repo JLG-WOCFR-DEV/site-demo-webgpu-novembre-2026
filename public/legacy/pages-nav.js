@@ -1,25 +1,26 @@
-import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-DNUfUEXL.js";
+import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-DBlBBk2w.js";
 import { n as d, t as f } from "./motion-lint-EfEMk6cY.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
 import { r as g } from "./look-BnXlF57J.js";
 import { i as _ } from "./timeline-CRrgxaai.js";
 import { t as v } from "./device-DYNslaKn.js";
-import { n as y } from "./clock-CBWYOqiC.js";
+import { t as y } from "./decoder-BROE5j8B.js";
+import { n as b } from "./clock-CBWYOqiC.js";
 // src/presse/vol-natif.ts
-var b = "data-presse-vol-natif", x = "presse-vol", S = () => matchMedia("(prefers-reduced-motion: reduce)").matches, C = () => typeof window < "u" && "CSSViewTransitionRule" in window && "onpagereveal" in window, w = (e) => !!e.closest("[data-flight-natif]"), T = !1;
+var x = "data-presse-vol-natif", S = "presse-vol", C = () => matchMedia("(prefers-reduced-motion: reduce)").matches, w = () => typeof window < "u" && "CSSViewTransitionRule" in window && "onpagereveal" in window, T = (e) => !!e.closest("[data-flight-natif]"), E = !1;
 typeof document < "u" && (document.addEventListener("keydown", (e) => {
 	[
 		"Shift",
 		"Control",
 		"Alt",
 		"Meta"
-	].includes(e.key) || (T = !0);
-}, !0), document.addEventListener("pointerdown", () => T = !1, !0));
-var E = () => T, D = (e) => w(e) && (E() || C() && !S()), ee = (e) => w(e) && !E() && C() && !S(), O = null, te = (e, t) => {
+	].includes(e.key) || (E = !0);
+}, !0), document.addEventListener("pointerdown", () => E = !1, !0));
+var D = () => E, ee = (e) => T(e) && (D() || w() && !C()), te = (e) => T(e) && !D() && w() && !C(), O = null, ne = (e, t) => {
 	let n = new URL(e, location.href), r = new URL(t, location.href);
 	return n.origin === r.origin && n.pathname === r.pathname && n.search === r.search;
 };
-function ne(e) {
+function re(e) {
 	if (!e.to) return;
 	let t = new Image();
 	if (t.src = e.src, t.alt = "", t.decoding = "sync", t.setAttribute("aria-hidden", "true"), t.className = "presse-flight presse-vol-natif", t.decode().catch(() => void 0), O = {
@@ -32,23 +33,23 @@ function ne(e) {
 			h: e.h
 		},
 		r: e.r
-	}, !document.querySelector(`style[${b}]`)) {
+	}, !document.querySelector(`style[${x}]`)) {
 		let e = document.createElement("style");
-		e.setAttribute(b, ""), e.textContent = "@view-transition{navigation:auto}", document.head.append(e);
+		e.setAttribute(x, ""), e.textContent = "@view-transition{navigation:auto}", document.head.append(e);
 	}
 	getComputedStyle(document.documentElement).color;
 }
-function re(e, t) {
+function ie(e, t) {
 	let n = O, r = t?.entry?.url;
-	if (!(n && r && t.navigationType !== "traverse" && t.navigationType !== "reload" && te(r, n.to) && n.img.complete && n.img.naturalWidth > 0)) return e.skipTransition(), !1;
+	if (!(n && r && t.navigationType !== "traverse" && t.navigationType !== "reload" && ne(r, n.to) && n.img.complete && n.img.naturalWidth > 0)) return e.skipTransition(), !1;
 	let { img: i, rect: a } = n;
-	return i.style.cssText = `position:fixed;z-index:2147483000;left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;object-fit:cover;border-radius:${n.r}px;pointer-events:none;margin:0;max-width:none;view-transition-name:${x}`, document.documentElement.append(i), !0;
+	return i.style.cssText = `position:fixed;z-index:2147483000;left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;object-fit:cover;border-radius:${n.r}px;pointer-events:none;margin:0;max-width:none;view-transition-name:${S}`, document.documentElement.append(i), !0;
 }
-function ie() {
-	O?.img.remove(), O = null, document.querySelector(`style[${b}]`)?.remove();
+function ae() {
+	O?.img.remove(), O = null, document.querySelector(`style[${x}]`)?.remove();
 }
 // src/presse/flight.ts
-var k = "presse:flight", ae = 15e3, A = () => matchMedia("(prefers-reduced-motion: reduce)").matches, j = () => {
+var k = "presse:flight", oe = 15e3, A = () => matchMedia("(prefers-reduced-motion: reduce)").matches, j = () => {
 	try {
 		return JSON.parse(sessionStorage.getItem(k) ?? "null");
 	} catch {
@@ -58,13 +59,13 @@ var k = "presse:flight", ae = 15e3, A = () => matchMedia("(prefers-reduced-motio
 	try {
 		e ? sessionStorage.setItem(k, JSON.stringify(e)) : sessionStorage.removeItem(k);
 	} catch {}
-}, oe = (e) => {
-	if (Date.now() - e.t > ae) return !1;
+}, se = (e) => {
+	if (Date.now() - e.t > oe) return !1;
 	if (e.to === null) return !0;
 	let t = new URL(e.to, location.href);
 	return t.pathname === location.pathname && t.search === location.search;
 };
-function se(e) {
+function ce(e) {
 	let t = e instanceof HTMLImageElement ? e : e.querySelector("img"), n = t ?? e;
 	return {
 		img: t,
@@ -84,10 +85,10 @@ function N(e, t, n) {
 		r: e.radius,
 		t: Date.now(),
 		to: n,
-		tt: le(t) ?? void 0
+		tt: ue(t) ?? void 0
 	}), !0);
 }
-function ce(e) {
+function le(e) {
 	for (let t of document.querySelectorAll(`[data-flight-title="${CSS.escape(e)}"]`)) {
 		let e = P(t);
 		if (e.width > 4 && e.bottom > 0 && e.top < innerHeight && getComputedStyle(t).visibility !== "hidden") return t;
@@ -100,8 +101,8 @@ function P(e) {
 	let n = t.getBoundingClientRect();
 	return n.width ? n : e.getBoundingClientRect();
 }
-function le(e) {
-	let t = ce(e);
+function ue(e) {
+	let t = le(e);
 	if (!t) return null;
 	let n = getComputedStyle(t), r = P(t);
 	return {
@@ -118,8 +119,8 @@ function le(e) {
 		fvs: n.fontVariationSettings
 	};
 }
-function ue(e, t, n) {
-	let { img: r, el: i, rect: a } = se(e), o = e.dataset.flightSrc || r?.currentSrc || r?.src || "", s = parseFloat(getComputedStyle(i).borderTopLeftRadius) || parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
+function de(e, t, n) {
+	let { img: r, el: i, rect: a } = ce(e), o = e.dataset.flightSrc || r?.currentSrc || r?.src || "", s = parseFloat(getComputedStyle(i).borderTopLeftRadius) || parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
 	return N({
 		rect: {
 			x: a.left,
@@ -131,23 +132,23 @@ function ue(e, t, n) {
 		radius: s
 	}, t, n);
 }
-var de = /* @__PURE__ */ new Map(), fe = (e, t) => {
+var fe = /* @__PURE__ */ new Map(), pe = (e, t) => {
 	let n = `[data-flight-id="${CSS.escape(e)}"]`;
 	return (t?.closest(n) ?? t?.closest("[data-presse-component]")?.querySelector(n) ?? document.querySelector(n)) || null;
-}, pe = /* @__PURE__ */ new Set(), F = 0, me = /* @__PURE__ */ new Set(), I = null;
-function he(e) {
+}, me = /* @__PURE__ */ new Set(), F = 0, he = /* @__PURE__ */ new Set(), I = null;
+function ge(e) {
 	let t = new Image();
 	return t.src = e.src, t.alt = "", t.decoding = "sync", t.setAttribute("aria-hidden", "true"), t.className = "presse-flight", t.style.cssText = `position:fixed;z-index:2147483000;left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;object-fit:cover;border-radius:${e.r}px;pointer-events:none;margin:0;max-width:none`, document.documentElement.append(t), t;
 }
-function ge(e) {
+function _e(e) {
 	let t = document.createElement("div");
 	return t.className = "presse-flight-title", t.setAttribute("aria-hidden", "true"), t.textContent = e.text, t.style.cssText = `position:fixed;z-index:2147483001;left:${e.x}px;top:${e.y}px;margin:0;white-space:pre;pointer-events:none;transform-origin:0 0;font:${e.font};color:${e.color};letter-spacing:${e.ls};text-transform:${e.tt};font-variation-settings:${e.fvs}`, document.documentElement.append(t), t;
 }
-async function _e(e) {
+async function ve(e) {
 	let t = e.tt, n = e.d.tt;
 	if (!t || !n) return;
 	e.tt = null;
-	let r = ce(e.d.id);
+	let r = le(e.d.id);
 	if (!r || A()) {
 		L(t, 260);
 		return;
@@ -159,17 +160,17 @@ async function _e(e) {
 		fill: "forwards"
 	}).finished.catch(() => void 0), r.style.transition = "opacity 0.32s", r.style.opacity = o || "1", window.setTimeout(() => r.style.transition = "", 400), L(t, 320);
 }
-var ve = 0;
-function ye(e, t) {
+var ye = 0;
+function be(e, t) {
 	if (!f()) return;
-	let n = `passage-${++ve}`, r = -1, i = (t) => {
+	let n = `passage-${++ye}`, r = -1, i = (t) => {
 		if (!e.isConnected) return;
 		let a = document.timeline?.currentTime, o = typeof a == "number" ? a : t, s = e.getBoundingClientRect();
 		d(n, "x", s.left, o), d(n, "y", s.top, o), d(n, "width", s.width, o), d(n, "opacity", Number(getComputedStyle(e).opacity), o), r > 0 && r--, r !== 0 && requestAnimationFrame(i);
 	};
 	t.then(() => r = 6), requestAnimationFrame(i);
 }
-async function be(e, t, n) {
+async function xe(e, t, n) {
 	await Promise.race([e.decode().catch(() => void 0), new Promise((e) => setTimeout(e, 250))]);
 	let r = e.getBoundingClientRect(), i = A() ? 0 : Math.min(950, 560 + Math.hypot(t.x - r.left, t.y - r.top) * .35), a = {
 		left: `${t.x}px`,
@@ -200,7 +201,7 @@ async function be(e, t, n) {
 			duration: i,
 			easing: "cubic-bezier(0.65, 0, 0.15, 1)"
 		});
-		ye(e, t.finished.catch(() => void 0)), await t.finished.catch(() => void 0);
+		be(e, t.finished.catch(() => void 0)), await t.finished.catch(() => void 0);
 	}
 	Object.assign(e.style, a);
 }
@@ -210,14 +211,14 @@ function L(e, t = 220) {
 		fill: "forwards"
 	}).finished.catch(() => void 0).then(() => e.remove());
 }
-async function xe(e) {
+async function Se(e) {
 	if (e.claimed) return;
-	e.claimed = !0, I === e && (I = null), _e(e);
-	let t = fe(e.d.id);
+	e.claimed = !0, I === e && (I = null), ve(e);
+	let t = pe(e.d.id);
 	if (t) {
-		let { el: n, rect: r } = se(t);
+		let { el: n, rect: r } = ce(t);
 		if (r.width > 8 && r.bottom > 0 && r.top < innerHeight) {
-			await be(e.el, {
+			await xe(e.el, {
 				x: r.left,
 				y: r.top,
 				w: r.width,
@@ -227,7 +228,7 @@ async function xe(e) {
 		}
 	}
 	if ((document.documentElement.dataset.flightFill ?? "").split(/\s+/).includes(e.d.id)) {
-		await be(e.el, {
+		await xe(e.el, {
 			x: 0,
 			y: 0,
 			w: innerWidth,
@@ -238,49 +239,49 @@ async function xe(e) {
 		L(e.el, 520);
 	} else L(e.el, 300);
 }
-var Se = new Promise((e) => e);
+var Ce = new Promise((e) => e);
 function R(e, t, n = null) {
-	if (M(null), !e || !oe(e)) {
+	if (M(null), !e || !se(e)) {
 		t?.remove(), n?.remove();
 		return;
 	}
 	let r = {
 		d: e,
-		el: t ?? he(e),
-		tt: n ?? (e.tt ? ge(e.tt) : null),
+		el: t ?? ge(e),
+		tt: n ?? (e.tt ? _e(e.tt) : null),
 		claimed: !1
 	};
 	I = r;
-	for (let t of me) r.claimed || t(e.id);
-	Promise.race([Se.then(() => new Promise((e) => requestAnimationFrame(() => requestAnimationFrame(e)))), new Promise((e) => setTimeout(e, 1500))]).then(() => xe(r));
+	for (let t of he) r.claimed || t(e.id);
+	Promise.race([Ce.then(() => new Promise((e) => requestAnimationFrame(() => requestAnimationFrame(e)))), new Promise((e) => setTimeout(e, 1500))]).then(() => Se(r));
 }
-var Ce = !1;
-function we() {
-	if (Ce || typeof window > "u") return;
-	Ce = !0, document.addEventListener("click", (e) => {
+var we = !1;
+function Te() {
+	if (we || typeof window > "u") return;
+	we = !0, document.addEventListener("click", (e) => {
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		let t = e.target?.closest?.("a[data-flight]");
-		if (!t || t.target && t.target !== "_self" || t.origin !== location.origin || w(t) && E()) return;
-		let n = t.dataset.flight, r = de.get(t.closest("[data-presse-component]"))?.(n), i = r ? null : fe(n, t);
-		if (r && N(r, n, t.href) || i && ue(i, n, t.href)) {
+		if (!t || t.target && t.target !== "_self" || t.origin !== location.origin || T(t) && D()) return;
+		let n = t.dataset.flight, r = fe.get(t.closest("[data-presse-component]"))?.(n), i = r ? null : pe(n, t);
+		if (r && N(r, n, t.href) || i && de(i, n, t.href)) {
 			F = Date.now();
 			let e = j();
-			e && ee(t) && (M({
+			e && te(t) && (M({
 				...e,
 				n: 1
-			}), ne(e));
+			}), re(e));
 		}
 	});
 	let e = (e) => {
-		if (!(Date.now() - F < 3e3)) for (let t of pe) {
+		if (!(Date.now() - F < 3e3)) for (let t of me) {
 			let n = t();
-			if (n && ("box" in n ? ue(n.box, n.id, e) : N(n.source, n.id, e))) return;
+			if (n && ("box" in n ? de(n.box, n.id, e) : N(n.source, n.id, e))) return;
 		}
 	};
 	addEventListener("pageswap", ((t) => {
-		t.viewTransition && re(t.viewTransition, t.activation ?? null), t.activation?.navigationType === "traverse" && e(t.activation.entry.url);
+		t.viewTransition && ie(t.viewTransition, t.activation ?? null), t.activation?.navigationType === "traverse" && e(t.activation.entry.url);
 	})), addEventListener("pageshow", (e) => {
-		F = 0, e.persisted && ie(), e.persisted && R(j(), null);
+		F = 0, e.persisted && ae(), e.persisted && R(j(), null);
 	});
 	let t = window, n = () => {
 		t.__presseFlight ? (R(t.__presseFlight.f, t.__presseFlight.el, t.__presseFlight.tt ?? null), delete t.__presseFlight) : R(j(), null);
@@ -288,7 +289,7 @@ function we() {
 	t.__presseVolNatif?.attente ? addEventListener("presse:vol-natif", n, { once: !0 }) : n();
 }
 // src/presse/cursor.ts
-var Te = `
+var Ee = `
 html.presse-cursor-on, html.presse-cursor-on * { cursor: none !important; }
 html.presse-cursor-on :is(input, textarea, select, [contenteditable=""], [contenteditable="true"]) { cursor: text !important; }
 .presse-cursor { position: fixed; inset: 0 auto auto 0; z-index: 2147482990; pointer-events: none; mix-blend-mode: difference; opacity: 0; transition: opacity 0.25s; }
@@ -305,14 +306,14 @@ html.presse-cursor-on :is(input, textarea, select, [contenteditable=""], [conten
 .presse-cursor.is-stuck .pc-dot { scale: 0; }
 .presse-cursor.is-stuck .pc-ring { background: transparent; }
 [data-magnet] { transition: translate 0.5s ${m.out}; }
-`, Ee = "a[href], button, [role=button], label[for], summary, input[type=checkbox], input[type=radio], input[type=range]", De = ".gr-gl, .gx-gl, .or-gl, .ob-gl, .lq-card, [data-cursor=glisser]", Oe = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select, [contenteditable=\"\"], [contenteditable=\"true\"]", ke = !1;
-function Ae() {
-	if (ke || typeof window > "u") return;
+`, De = "a[href], button, [role=button], label[for], summary, input[type=checkbox], input[type=radio], input[type=range]", Oe = ".gr-gl, .gx-gl, .or-gl, .ob-gl, .lq-card, [data-cursor=glisser]", ke = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select, [contenteditable=\"\"], [contenteditable=\"true\"]", Ae = !1;
+function je() {
+	if (Ae || typeof window > "u") return;
 	let e = document.documentElement;
 	if (e.dataset.presseCursor === void 0 || !matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-	ke = !0;
+	Ae = !0;
 	let t = document.createElement("style");
-	t.dataset.presseCursor = "", t.textContent = Te, document.head.append(t);
+	t.dataset.presseCursor = "", t.textContent = Ee, document.head.append(t);
 	let n = document.createElement("div");
 	n.className = "presse-cursor", n.setAttribute("aria-hidden", "true"), n.innerHTML = "<span class=\"pc-ring\"><span class=\"pc-label\"></span></span><span class=\"pc-dot\"></span>", e.append(n), e.classList.add("presse-cursor-on");
 	let r = n.querySelector(".pc-dot"), i = n.querySelector(".pc-ring"), a = n.querySelector(".pc-label"), o = {
@@ -325,7 +326,7 @@ function Ae() {
 		h: 34
 	}, c = null, l = null, u = 0, d = performance.now(), f = (e) => {
 		c = e;
-		let t = e?.closest("[data-cursor]"), r = !!e?.closest(Oe), i = !!e?.closest(Ee), o = !i && !!e?.closest(De), s = t && t.dataset.cursor !== "glisser" ? t.dataset.cursor : o || t?.dataset.cursor === "glisser" ? "↔" : "";
+		let t = e?.closest("[data-cursor]"), r = !!e?.closest(ke), i = !!e?.closest(De), o = !i && !!e?.closest(Oe), s = t && t.dataset.cursor !== "glisser" ? t.dataset.cursor : o || t?.dataset.cursor === "glisser" ? "↔" : "";
 		a.textContent = s, n.classList.toggle("is-text", r), n.classList.toggle("is-link", i || !!s), n.classList.toggle("is-label", !!s);
 		let u = e?.closest("[data-magnet]") ?? null;
 		u !== l && (l && (l.style.translate = ""), l = u);
@@ -355,23 +356,23 @@ function Ae() {
 	}), addEventListener("scroll", () => (f(document.elementFromPoint(o.x, o.y)), m()), { passive: !0 });
 }
 // src/presse/intro.ts
-var je = `
+var Me = `
 html.presse-intro-pending [data-intro] { opacity: 0; translate: 0 26px; filter: blur(6px); }
 html.presse-intro-done [data-intro] { transition: opacity ${h[3]}ms ${m.out}, translate ${h[3]}ms ${m.out}, filter ${h[3]}ms ${m.out}; transition-delay: calc(var(--intro-i, 0) * 70ms + 120ms); }
 .presse-intro .pi-num { font-variant-numeric: tabular-nums; }
-`, Me = [
+`, Ne = [
 	"liquide",
 	"grille",
 	"galerie",
 	"objet",
 	"orbite"
 ];
-function Ne() {
+function Pe() {
 	let e = window, t = e.__presseIntro, n = document.documentElement, r = () => document.querySelectorAll("[data-intro]").forEach((e, t) => e.style.setProperty("--intro-i", e.dataset.intro || String(t)));
 	if (!t) return;
 	delete e.__presseIntro;
 	let i = document.createElement("style");
-	i.textContent = je, document.head.append(i);
+	i.textContent = Me, document.head.append(i);
 	let a = 0, o = 0, s = 0, c = 0, l = (e) => {
 		c++, e.catch(() => void 0).then(() => {
 			s++, a = s / c;
@@ -383,7 +384,7 @@ function Ne() {
 			t.width > 0 && t.top < innerHeight && t.bottom > 0 && l(Promise.race([e.decode(), u(3500)]));
 		}
 		for (let e of document.querySelectorAll("[data-presse-component]")) {
-			if (!Me.includes(e.dataset.presseComponent ?? "")) continue;
+			if (!Ne.includes(e.dataset.presseComponent ?? "")) continue;
 			let t = e.getBoundingClientRect();
 			t.bottom < 0 || t.top > innerHeight || l(Promise.race([e.dataset.painted === void 0 ? new Promise((t) => e.addEventListener("presse:painted", t, { once: !0 })) : Promise.resolve(), u(3800)]));
 		}
@@ -417,19 +418,19 @@ function Ne() {
 	};
 }
 // src/presse/scroll.ts
-var Pe = () => matchMedia("(prefers-reduced-motion: reduce)").matches, Fe = 9, Ie = "\nhtml.presse-scroll-doux { scroll-behavior: auto !important; }\n[data-scroll=\"pin\"] { position: relative; }\n[data-scroll=\"pin\"] > :first-child { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }\n@property --presse-vue-p { syntax: \"<number>\"; inherits: false; initial-value: 0; }\n@property --presse-vue-in { syntax: \"<number>\"; inherits: false; initial-value: 0; }\n@keyframes presse-vue-p { from { --presse-vue-p: 0; } to { --presse-vue-p: 1; } }\n@keyframes presse-vue-in { from { --presse-vue-in: 0; } to { --presse-vue-in: 1; } }\n@supports (animation-timeline: view()) and (animation-range: cover 0% cover 66vh) {\n  :where([data-scroll]:not([data-scroll-repli])) {\n    --p: var(--presse-vue-p);\n    --in: var(--presse-vue-in);\n    animation: presse-vue-p linear both, presse-vue-in linear both;\n    animation-duration: 1ms, 1ms;\n    animation-duration: auto, auto;\n    animation-timeline: view(), view();\n    animation-range: cover 0% cover 100%, cover 0% cover 66vh;\n  }\n  :where([data-scroll=\"pin\"]:not([data-scroll-repli])) {\n    animation-range: contain 0% contain 100%, cover 0% cover 66vh;\n  }\n}\n", Le = (e) => Math.max(0, Math.min(1, e));
-function Re(e, t, n, r) {
+var Fe = () => matchMedia("(prefers-reduced-motion: reduce)").matches, Ie = 9, Le = "\nhtml.presse-scroll-doux { scroll-behavior: auto !important; }\n[data-scroll=\"pin\"] { position: relative; }\n[data-scroll=\"pin\"] > :first-child { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }\n@property --presse-vue-p { syntax: \"<number>\"; inherits: false; initial-value: 0; }\n@property --presse-vue-in { syntax: \"<number>\"; inherits: false; initial-value: 0; }\n@keyframes presse-vue-p { from { --presse-vue-p: 0; } to { --presse-vue-p: 1; } }\n@keyframes presse-vue-in { from { --presse-vue-in: 0; } to { --presse-vue-in: 1; } }\n@supports (animation-timeline: view()) and (animation-range: cover 0% cover 66vh) {\n  :where([data-scroll]:not([data-scroll-repli])) {\n    --p: var(--presse-vue-p);\n    --in: var(--presse-vue-in);\n    animation: presse-vue-p linear both, presse-vue-in linear both;\n    animation-duration: 1ms, 1ms;\n    animation-duration: auto, auto;\n    animation-timeline: view(), view();\n    animation-range: cover 0% cover 100%, cover 0% cover 66vh;\n  }\n  :where([data-scroll=\"pin\"]:not([data-scroll-repli])) {\n    animation-range: contain 0% contain 100%, cover 0% cover 66vh;\n  }\n}\n", Re = (e) => Math.max(0, Math.min(1, e));
+function ze(e, t, n, r) {
 	return {
-		p: Le(e === "pin" ? -t / Math.max(1, n - r) : (r - t) / Math.max(1, r + n)),
-		in: Le((r - t) / (r * .66))
+		p: Re(e === "pin" ? -t / Math.max(1, n - r) : (r - t) / Math.max(1, r + n)),
+		in: Re((r - t) / (r * .66))
 	};
 }
-var ze = () => typeof globalThis.CSS?.supports == "function" && globalThis.CSS.supports("(animation-timeline: view()) and (animation-range: cover 0% cover 66vh)"), Be = (e, t) => !/^(visible|clip)$/.test(e) || !/^(visible|clip)$/.test(t), Ve = /* @__PURE__ */ new Set(), He = !1;
-function Ue() {
-	if (He || typeof window > "u") return;
-	He = !0;
-	let e = document.documentElement, t = ze(), n = document.createElement("style");
-	n.dataset.presseScroll = "", n.textContent = Ie, document.head.append(n);
+var Be = () => typeof globalThis.CSS?.supports == "function" && globalThis.CSS.supports("(animation-timeline: view()) and (animation-range: cover 0% cover 66vh)"), Ve = (e, t) => !/^(visible|clip)$/.test(e) || !/^(visible|clip)$/.test(t), He = /* @__PURE__ */ new Set(), Ue = !1;
+function We() {
+	if (Ue || typeof window > "u") return;
+	Ue = !0;
+	let e = document.documentElement, t = Be(), n = document.createElement("style");
+	n.dataset.presseScroll = "", n.textContent = Le, document.head.append(n);
 	let r = 0, i = performance.now(), a = scrollY, o = 0, s = 0, c = (t) => {
 		r = 0;
 		let n = Math.min(.1, Math.max(.001, (t - i) / 1e3));
@@ -438,16 +439,16 @@ function Ue() {
 		a = u;
 		let f = Math.abs(d) > innerHeight * .9 ? 0 : d / n;
 		o += (f - o) * (1 - Math.exp(-n * 10)), Math.abs(o) < 2 ? o = 0 : l = !0, e.style.setProperty("--v", Math.max(-1, Math.min(1, o / 3e3)).toFixed(3)), C();
-		for (let e of Ve) e({
+		for (let e of He) e({
 			y: u,
 			v: o
 		});
 		(l || t < s) && (r = requestAnimationFrame(c));
 	}, l = (e = 120) => {
 		s = Math.max(s, performance.now() + e), r ||= (i = performance.now(), requestAnimationFrame(c));
-	}, u = () => e.dataset.presseScroll === "doux" && !Pe(), d = scrollY, f = scrollY, p = !1, m = () => document.documentElement.scrollHeight - innerHeight;
+	}, u = () => e.dataset.presseScroll === "doux" && !Fe(), d = scrollY, f = scrollY, p = !1, m = () => document.documentElement.scrollHeight - innerHeight;
 	function h(e) {
-		return p ? (f += (d - f) * (1 - Math.exp(-e * Fe)), Math.abs(d - f) < .4 && (f = d, p = !1), scrollTo(0, f), p) : !1;
+		return p ? (f += (d - f) * (1 - Math.exp(-e * Ie)), Math.abs(d - f) < .4 && (f = d, p = !1), scrollTo(0, f), p) : !1;
 	}
 	let g = (t, n, r) => {
 		for (let i = t; i && i !== document.body && i !== e; i = i.parentElement) {
@@ -495,11 +496,11 @@ function Ue() {
 	};
 	function S(n) {
 		if (!t) return !1;
-		let r = /\bpresse-vue-p\b/.test(getComputedStyle(n).animationName) ? "" : "animation", i = document.body, a = getComputedStyle(e), o = !Be(a.overflowX, a.overflowY);
+		let r = /\bpresse-vue-p\b/.test(getComputedStyle(n).animationName) ? "" : "animation", i = document.body, a = getComputedStyle(e), o = !Ve(a.overflowX, a.overflowY);
 		for (let t = n.parentElement; !r && t && t !== e; t = t.parentElement) {
 			if (t === i && o) continue;
 			let e = getComputedStyle(t);
-			Be(e.overflowX, e.overflowY) && (r = "conteneur");
+			Ve(e.overflowX, e.overflowY) && (r = "conteneur");
 		}
 		return r && n.setAttribute("data-scroll-repli", r), !r;
 	}
@@ -512,7 +513,7 @@ function Ue() {
 				t.el.getBoundingClientRect().top < e * .85 && (t.el.classList.add("is-in"), v.unobserve(t.el), t.on = !1);
 				continue;
 			}
-			let n = t.el.getBoundingClientRect(), { p: r, in: i } = Re(t.kind, n.top, n.height, e), a = `${r.toFixed(4)}|${i.toFixed(4)}`;
+			let n = t.el.getBoundingClientRect(), { p: r, in: i } = ze(t.kind, n.top, n.height, e), a = `${r.toFixed(4)}|${i.toFixed(4)}`;
 			a !== t.last && (t.last = a, t.el.style.setProperty("--p", r.toFixed(4)), t.el.style.setProperty("--in", i.toFixed(4)), t.kind === "reveal" && n.top < e * .85 && t.el.classList.add("is-in"));
 		}
 	}
@@ -532,8 +533,8 @@ function Ue() {
 	});
 }
 // src/presse/sweep.ts
-var We = "presse:sweep", z = 9, B = 16, Ge = 520, Ke = 720, qe = " .,:;-=+*%#@aeinorstuldcmphbgfvqjykxwz", Je = () => matchMedia("(prefers-reduced-motion: reduce)").matches, V = () => document.querySelector("meta[name=\"presse-transition\"]")?.getAttribute("content") === "ascii" && !!navigator.gpu && !Je(), Ye = /* @__PURE__ */ new Set();
-function Xe(e, t, n, r, i, a) {
+var Ge = "presse:sweep", z = 9, B = 16, Ke = 520, qe = 720, Je = " .,:;-=+*%#@aeinorstuldcmphbgfvqjykxwz", Ye = () => matchMedia("(prefers-reduced-motion: reduce)").matches, V = () => document.querySelector("meta[name=\"presse-transition\"]")?.getAttribute("content") === "ascii" && !!navigator.gpu && !Ye(), Xe = /* @__PURE__ */ new Set();
+function Ze(e, t, n, r, i, a) {
 	let o = H.get(t);
 	if (o) {
 		let t = o.width / o.height, [s, c] = [o.width, o.height];
@@ -545,25 +546,25 @@ function Xe(e, t, n, r, i, a) {
 }
 var H = /* @__PURE__ */ new WeakMap(), U = /* @__PURE__ */ new WeakSet();
 function W() {
-	Qe(Math.ceil(innerWidth / z), Math.ceil(innerHeight / B));
+	$e(Math.ceil(innerWidth / z), Math.ceil(innerHeight / B));
 	for (let e of document.images) {
 		if (H.has(e) || U.has(e) || !e.complete || !e.naturalWidth || e.classList.contains("presse-flight")) continue;
 		let t = e.getBoundingClientRect();
-		t.width > 0 && (t.bottom < -innerHeight || t.top > innerHeight * 2) || (U.add(e), createImageBitmap(e, {
+		t.width > 0 && (t.bottom < -innerHeight || t.top > innerHeight * 2) || (U.add(e), y(e, {
 			resizeWidth: 96,
 			resizeHeight: Math.max(1, Math.round(96 * e.naturalHeight / e.naturalWidth)),
 			resizeQuality: "medium"
 		}).then((t) => H.set(e, t)).catch(() => void 0).finally(() => U.delete(e)));
 	}
 }
-var G = (e) => "requestIdleCallback" in window ? requestIdleCallback(e, { timeout: 1500 }) : setTimeout(e, 300), Ze = () => {
+var G = (e) => "requestIdleCallback" in window ? requestIdleCallback(e, { timeout: 1500 }) : setTimeout(e, 300), Qe = () => {
 	for (let e of [document.body, document.documentElement]) {
 		let t = getComputedStyle(e).backgroundColor;
 		if (t && t !== "transparent" && !/rgba\(.*,\s*0\)$/.test(t)) return t;
 	}
 	return "#efeee8";
 }, K = null;
-function Qe(e, t) {
+function $e(e, t) {
 	if (!K) {
 		let n = new OffscreenCanvas(e, t), r = new OffscreenCanvas(e, t);
 		K = {
@@ -577,8 +578,8 @@ function Qe(e, t) {
 	for (let n of [K.gi, K.gt]) n.setTransform(1, 0, 0, 1, 0, 0), n.clearRect(0, 0, e, t);
 	return K;
 }
-function $e(e, t) {
-	let { img: n, txt: r, gi: i, gt: a } = Qe(e, t), o = e / innerWidth, s = t / innerHeight;
+function et(e, t) {
+	let { img: n, txt: r, gi: i, gt: a } = $e(e, t), o = e / innerWidth, s = t / innerHeight;
 	i.imageSmoothingQuality = "high", i.setTransform(o, 0, 0, s, 0, 0);
 	for (let e of document.images) {
 		if (e.classList.contains("presse-flight")) continue;
@@ -586,10 +587,10 @@ function $e(e, t) {
 		if (t.width < 12 || t.height < 12 || t.bottom < 0 || t.top > innerHeight || t.right < 0 || t.left > innerWidth) continue;
 		let n = getComputedStyle(e);
 		if (n.visibility !== "hidden" && n.display !== "none") try {
-			Xe(i, e, t.left, t.top, t.width, t.height);
+			Ze(i, e, t.left, t.top, t.width, t.height);
 		} catch {}
 	}
-	for (let e of Ye) try {
+	for (let e of Xe) try {
 		i.save(), e(i), i.restore();
 	} catch {}
 	a.setTransform(o, 0, 0, s, 0, 0);
@@ -614,13 +615,13 @@ function $e(e, t) {
 		txt: r
 	};
 }
-var et = "\nstruct U { size: vec2f, cell: vec2f, p: f32, dir: f32, t: f32, n: f32, hole: vec4f, paper: vec4f };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var imgT: texture_2d<f32>;\n@group(0) @binding(2) var txtT: texture_2d<f32>;\n@group(0) @binding(3) var atlas: texture_2d<f32>;\n@group(0) @binding(4) var samp: sampler;\n\n@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {\n  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));\n  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);\n}\nfn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }\n\n@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {\n  let px = fc.xy;\n  // La photo en passage n'est pas balayée.\n  if (px.x >= u.hole.x && px.y >= u.hole.y && px.x < u.hole.x + u.hole.z && px.y < u.hole.y + u.hole.w) { return vec4f(0.0); }\n  let cell = floor(px / u.cell);\n  let local = fract(px / u.cell);\n  let dims = vec2f(textureDimensions(imgT));\n  let ci = vec2i(clamp(cell, vec2f(0.0), dims - 1.0));\n  let im = textureLoad(imgT, ci, 0);\n  let tx = textureLoad(txtT, ci, 0);\n  // Le front : une diagonale, un peu déchiquetée cellule par cellule.\n  let q = (cell + 0.5) * u.cell / u.size;\n  let f = (q.x * 0.78 + q.y * 0.22) * 0.86 + hash(cell) * 0.14;\n  let band = 0.22;\n  let s = (u.p * (1.0 + band * 2.0) - band) - f;   // > 0 : le front est passé\n  // Sortie : page → caractères → papier. Entrée (dir < 0) : papier → caractères → page.\n  var k = clamp(s / band, 0.0, 1.0);\n  if (u.dir < 0.0) { k = 1.0 - k; }\n  // k : 0 = la page telle quelle, 1 = papier ; entre les deux, les caractères.\n  if (k <= 0.0) { return vec4f(0.0); }\n  let ground = smoothstep(0.0, 0.35, k);\n  let paper = u.paper.rgb;\n  // Le caractère : image (densité de la rampe), sinon texte (une lettre), sinon rien.\n  let lum = dot(im.rgb, vec3f(0.299, 0.587, 0.114));\n  let flick = floor(u.t * 18.0 + hash(cell + 3.1) * 7.0);\n  let busy = 1.0 - abs(k * 2.0 - 1.0);\n  var g = -1.0;\n  var col = vec3f(0.0);\n  if (tx.a > 0.25) {\n    g = 12.0 + floor(hash(cell + vec2f(flick * busy, 0.0)) * 26.0);\n    col = tx.rgb / max(tx.a, 0.001);\n  } else if (im.a > 0.25) {\n    // Sur papier clair, l'ombre de la photo est la plus dense ; les caractères gardent sa couleur.\n    let d = clamp(1.0 - lum + (hash(cell + flick) - 0.5) * 0.25 * busy, 0.0, 1.0);\n    g = floor(d * 11.0 + 0.5);\n    col = im.rgb / max(im.a, 0.001);\n  }\n  // Après le front, les caractères s'éteignent dans le papier.\n  let glyphA = select(0.0, 1.0, g > 0.0) * (1.0 - smoothstep(0.55, 1.0, k));\n  var a = 0.0;\n  if (g > 0.0) {\n    let uv = vec2f((g + mix(0.08, 0.92, local.x)) / u.n, mix(0.04, 0.96, local.y));\n    a = textureSampleLevel(atlas, samp, uv, 0.0).r;\n  }\n  let rgb = mix(paper, col, a * glyphA);\n  // La page apparaît entre les caractères pendant que le fond se pose.\n  let alpha = max(ground, a * glyphA);\n  return vec4f(rgb * alpha, alpha);\n}\n";
-function tt() {
+var tt = "\nstruct U { size: vec2f, cell: vec2f, p: f32, dir: f32, t: f32, n: f32, hole: vec4f, paper: vec4f };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var imgT: texture_2d<f32>;\n@group(0) @binding(2) var txtT: texture_2d<f32>;\n@group(0) @binding(3) var atlas: texture_2d<f32>;\n@group(0) @binding(4) var samp: sampler;\n\n@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {\n  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));\n  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);\n}\nfn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }\n\n@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {\n  let px = fc.xy;\n  // La photo en passage n'est pas balayée.\n  if (px.x >= u.hole.x && px.y >= u.hole.y && px.x < u.hole.x + u.hole.z && px.y < u.hole.y + u.hole.w) { return vec4f(0.0); }\n  let cell = floor(px / u.cell);\n  let local = fract(px / u.cell);\n  let dims = vec2f(textureDimensions(imgT));\n  let ci = vec2i(clamp(cell, vec2f(0.0), dims - 1.0));\n  let im = textureLoad(imgT, ci, 0);\n  let tx = textureLoad(txtT, ci, 0);\n  // Le front : une diagonale, un peu déchiquetée cellule par cellule.\n  let q = (cell + 0.5) * u.cell / u.size;\n  let f = (q.x * 0.78 + q.y * 0.22) * 0.86 + hash(cell) * 0.14;\n  let band = 0.22;\n  let s = (u.p * (1.0 + band * 2.0) - band) - f;   // > 0 : le front est passé\n  // Sortie : page → caractères → papier. Entrée (dir < 0) : papier → caractères → page.\n  var k = clamp(s / band, 0.0, 1.0);\n  if (u.dir < 0.0) { k = 1.0 - k; }\n  // k : 0 = la page telle quelle, 1 = papier ; entre les deux, les caractères.\n  if (k <= 0.0) { return vec4f(0.0); }\n  let ground = smoothstep(0.0, 0.35, k);\n  let paper = u.paper.rgb;\n  // Le caractère : image (densité de la rampe), sinon texte (une lettre), sinon rien.\n  let lum = dot(im.rgb, vec3f(0.299, 0.587, 0.114));\n  let flick = floor(u.t * 18.0 + hash(cell + 3.1) * 7.0);\n  let busy = 1.0 - abs(k * 2.0 - 1.0);\n  var g = -1.0;\n  var col = vec3f(0.0);\n  if (tx.a > 0.25) {\n    g = 12.0 + floor(hash(cell + vec2f(flick * busy, 0.0)) * 26.0);\n    col = tx.rgb / max(tx.a, 0.001);\n  } else if (im.a > 0.25) {\n    // Sur papier clair, l'ombre de la photo est la plus dense ; les caractères gardent sa couleur.\n    let d = clamp(1.0 - lum + (hash(cell + flick) - 0.5) * 0.25 * busy, 0.0, 1.0);\n    g = floor(d * 11.0 + 0.5);\n    col = im.rgb / max(im.a, 0.001);\n  }\n  // Après le front, les caractères s'éteignent dans le papier.\n  let glyphA = select(0.0, 1.0, g > 0.0) * (1.0 - smoothstep(0.55, 1.0, k));\n  var a = 0.0;\n  if (g > 0.0) {\n    let uv = vec2f((g + mix(0.08, 0.92, local.x)) / u.n, mix(0.04, 0.96, local.y));\n    a = textureSampleLevel(atlas, samp, uv, 0.0).r;\n  }\n  let rgb = mix(paper, col, a * glyphA);\n  // La page apparaît entre les caractères pendant que le fond se pose.\n  let alpha = max(ground, a * glyphA);\n  return vec4f(rgb * alpha, alpha);\n}\n";
+function nt() {
 	let e = new OffscreenCanvas(1216, 56), t = e.getContext("2d");
-	return t.fillStyle = "#fff", t.textAlign = "center", t.textBaseline = "middle", t.font = "500 40px \"IBM Plex Mono\", ui-monospace, monospace", [...qe].forEach((e, n) => t.fillText(e, n * 32 + 16, 56 * .54)), e;
+	return t.fillStyle = "#fff", t.textAlign = "center", t.textBaseline = "middle", t.font = "500 40px \"IBM Plex Mono\", ui-monospace, monospace", [...Je].forEach((e, n) => t.fillText(e, n * 32 + 16, 56 * .54)), e;
 }
-async function nt(e, t, n, r, i) {
-	let a = await v(), o = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(innerWidth / z), c = Math.ceil(innerHeight / B), l = performance.now(), u = $e(s, c);
+async function rt(e, t, n, r, i) {
+	let a = await v(), o = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(innerWidth / z), c = Math.ceil(innerHeight / B), l = performance.now(), u = et(s, c);
 	performance.measure("presse:capture", {
 		start: l,
 		end: performance.now()
@@ -643,7 +644,7 @@ async function nt(e, t, n, r, i) {
 			texture: t,
 			premultipliedAlpha: !0
 		}, [e.width, e.height]), t;
-	}, h = m(u.img), g = m(u.txt), _ = m(tt()), y = a.createShaderModule({ code: et }), b = await a.createRenderPipelineAsync({
+	}, h = m(u.img), g = m(u.txt), _ = m(nt()), y = a.createShaderModule({ code: tt }), b = await a.createRenderPipelineAsync({
 		layout: "auto",
 		vertex: {
 			module: y,
@@ -759,9 +760,9 @@ async function nt(e, t, n, r, i) {
 }
 var q = (e) => {
 	try {
-		e ? sessionStorage.setItem(We, JSON.stringify(e)) : sessionStorage.removeItem(We);
+		e ? sessionStorage.setItem(Ge, JSON.stringify(e)) : sessionStorage.removeItem(Ge);
 	} catch {}
-}, rt = () => {
+}, it = () => {
 	try {
 		let e = JSON.parse(sessionStorage.getItem("presse:flight") ?? "null");
 		return e && Date.now() - e.t < 2e3 ? {
@@ -773,32 +774,32 @@ var q = (e) => {
 	} catch {
 		return null;
 	}
-}, it = !1, J = !1, at = [
+}, at = !1, J = !1, ot = [
 	"liquide",
 	"grille",
 	"galerie",
 	"objet",
 	"orbite"
 ];
-async function ot() {
+async function st() {
 	document.readyState === "loading" && await new Promise((e) => document.addEventListener("DOMContentLoaded", e, { once: !0 }));
 	let e = [...document.querySelectorAll("[data-presse-component]")].filter((e) => {
-		if (!at.includes(e.dataset.presseComponent ?? "")) return !1;
+		if (!ot.includes(e.dataset.presseComponent ?? "")) return !1;
 		let t = e.getBoundingClientRect();
 		return t.bottom > 0 && t.top < innerHeight && t.width > 0;
 	}), t = Promise.all(e.map((e) => e.dataset.painted === void 0 ? new Promise((t) => e.addEventListener("presse:painted", t, { once: !0 })) : null));
 	await Promise.race([t, new Promise((e) => setTimeout(e, 1400))]);
 }
-function st() {
-	if (it || typeof window > "u") return;
-	it = !0;
+function ct() {
+	if (at || typeof window > "u") return;
+	at = !0;
 	let e = window;
 	if (e.__presseSweep) {
 		let { d: t, cover: n } = e.__presseSweep;
 		delete e.__presseSweep, q(null);
 		let r = () => n.remove();
 		V() ? (async () => {
-			await ot(), await new Promise((e) => requestAnimationFrame(() => requestAnimationFrame(e))), (await nt(-1, Ke, t.paper, null, r).catch(() => (r(), null)))?.();
+			await st(), await new Promise((e) => requestAnimationFrame(() => requestAnimationFrame(e))), (await rt(-1, qe, t.paper, null, r).catch(() => (r(), null)))?.();
 		})() : r();
 	} else q(null);
 	if (V()) {
@@ -809,14 +810,14 @@ function st() {
 	document.addEventListener("click", (e) => {
 		if (J || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !V()) return;
 		let t = e.target?.closest?.("a[href]");
-		if (!t || t.target && t.target !== "_self" || t.hasAttribute("download") || t.origin !== location.origin || t.dataset.transition === "none" || t.closest("[data-transition=none]") || D(t)) return;
+		if (!t || t.target && t.target !== "_self" || t.hasAttribute("download") || t.origin !== location.origin || t.dataset.transition === "none" || t.closest("[data-transition=none]") || ee(t)) return;
 		let n = new URL(t.href);
 		if (n.pathname === location.pathname || !/(\/|\.html)$/.test(n.pathname)) return;
 		e.preventDefault(), J = !0;
 		for (let e of document.querySelectorAll(":popover-open")) e.hidePopover();
 		let r = document.createElement("link");
 		r.rel = "prefetch", r.href = n.href, document.head.append(r);
-		let i = Ze(), a = () => {
+		let i = Qe(), a = () => {
 			q({
 				t: Date.now(),
 				to: n.href,
@@ -831,7 +832,7 @@ function st() {
 			} catch {}
 			location.href = n.href;
 		};
-		nt(1, Ge, i, rt()).then(() => a()).catch(() => a());
+		rt(1, Ke, i, it()).then(() => a()).catch(() => a());
 	}), addEventListener("pageshow", (e) => {
 		if (e.persisted) {
 			J = !1;
@@ -840,8 +841,8 @@ function st() {
 	});
 }
 // src/presse/script.ts
-var ct = "[data-presse-component], [data-gl-text], [data-gl-img], [data-gl-filter], [data-anim], [data-presse-match], a[href], button, input, select, textarea, h1, h2, h3, [role]";
-function lt(e) {
+var lt = "[data-presse-component], [data-gl-text], [data-gl-img], [data-gl-filter], [data-anim], [data-presse-match], a[href], button, input, select, textarea, h1, h2, h3, [role]";
+function ut(e) {
 	if (e.id) return `#${e.id}`;
 	let t = e.getAttribute("data-presse-match") ?? e.getAttribute("data-id") ?? e.getAttribute("name"), n = [], r = e;
 	for (; r && r !== document.body;) {
@@ -854,7 +855,7 @@ function lt(e) {
 	}
 	return t ? `${n.join(">")}[${t}]` : n.join(">");
 }
-var ut = (e) => e.getAttribute("role") ?? {
+var dt = (e) => e.getAttribute("role") ?? {
 	A: "lien",
 	BUTTON: "bouton",
 	INPUT: "champ",
@@ -864,30 +865,30 @@ var ut = (e) => e.getAttribute("role") ?? {
 	H2: "titre",
 	H3: "titre",
 	IMG: "image"
-}[e.tagName] ?? (e.hasAttribute("data-presse-component") ? `composant:${e.getAttribute("data-presse-component")}` : "bloc"), dt = (e) => (e.getAttribute("aria-label") ?? e.getAttribute("alt") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-function ft(e) {
+}[e.tagName] ?? (e.hasAttribute("data-presse-component") ? `composant:${e.getAttribute("data-presse-component")}` : "bloc"), ft = (e) => (e.getAttribute("aria-label") ?? e.getAttribute("alt") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+function pt(e) {
 	let t = 1;
 	for (let n = e; n; n = n.parentElement) t *= Number(getComputedStyle(n).opacity) || 0;
 	return +t.toFixed(3);
 }
-function pt() {
-	return [...document.querySelectorAll(ct)].filter((e) => !e.closest("[hidden], .pk")).map((e) => {
+function mt() {
+	return [...document.querySelectorAll(lt)].filter((e) => !e.closest("[hidden], .pk")).map((e) => {
 		let t = e.getBoundingClientRect();
 		return {
-			id: lt(e),
-			role: ut(e),
-			name: dt(e),
+			id: ut(e),
+			role: dt(e),
+			name: ft(e),
 			rect: [
 				Math.round(t.x),
 				Math.round(t.y + scrollY),
 				Math.round(t.width),
 				Math.round(t.height)
 			],
-			opacity: ft(e)
+			opacity: pt(e)
 		};
 	}).filter((e) => e.rect[2] > 0 && e.rect[3] > 0);
 }
-var mt = (e) => {
+var ht = (e) => {
 	if (e.target) {
 		let t = document.querySelector(e.target);
 		if (!t) throw Error(`[presse:script] introuvable : ${e.target}`);
@@ -915,13 +916,13 @@ var mt = (e) => {
 	isPrimary: !0,
 	button: 0,
 	buttons: i
-})), ht = () => new Promise((e) => requestAnimationFrame(e));
-async function gt(e, t) {
-	for (; y() - e < t * 1e3;) await ht();
+})), gt = () => new Promise((e) => requestAnimationFrame(e));
+async function _t(e, t) {
+	for (; b() - e < t * 1e3;) await gt();
 }
-async function _t(e) {
-	let t = y(), n = [];
-	for (let r of [...e].sort((e, t) => e.at - t.at)) if (await gt(t, r.at), r.type !== "wait") {
+async function vt(e) {
+	let t = b(), n = [];
+	for (let r of [...e].sort((e, t) => e.at - t.at)) if (await _t(t, r.at), r.type !== "wait") {
 		if (r.type === "scroll") scrollBy({
 			top: r.dy,
 			behavior: "instant"
@@ -937,11 +938,11 @@ async function _t(e) {
 			let e = (r.target ? document.querySelector(r.target) : document.activeElement) ?? null;
 			e && "value" in e && (e.value += r.text, e.dispatchEvent(new Event("input", { bubbles: !0 })));
 		} else {
-			let e = mt(r);
+			let e = ht(r);
 			if (Y(e.el, "pointerover", e.x, e.y, 0), Y(e.el, "pointerdown", e.x, e.y, 1), r.type === "drag") {
-				let t = (r.dur ?? .4) * 1e3, n = y(), i = 0;
+				let t = (r.dur ?? .4) * 1e3, n = b(), i = 0;
 				for (; i < 1;) {
-					await ht(), i = Math.min(1, (y() - n) / t);
+					await gt(), i = Math.min(1, (b() - n) / t);
 					let a = i * i * (3 - 2 * i);
 					Y(e.el, "pointermove", e.x + r.dx * a, e.y + r.dy * a, 1);
 				}
@@ -952,17 +953,17 @@ async function _t(e) {
 	}
 	return n;
 }
-function vt() {
+function yt() {
 	let e = window;
 	e.__presse = Object.assign(e.__presse ?? {}, {
-		tree: pt,
-		play: _t
+		tree: mt,
+		play: vt
 	});
 	let t = new URLSearchParams(location.search).get("presse-script");
 	t && (async () => {
 		let e = t.trim().startsWith("[") ? JSON.parse(t) : await (await fetch(t)).json();
 		await new Promise((e) => setTimeout(e, 300));
-		let n = await _t(e);
+		let n = await vt(e);
 		document.documentElement.dataset.presseScript = "fini", console.info(`[presse:script] ${n.length} gestes rejoués`);
 	})();
 }
@@ -971,8 +972,8 @@ var X = (e, t = 18) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill
 	chercher: "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l4.5 4.5\"/>",
 	fermer: "<path d=\"M6 6l12 12M18 6L6 18\"/>",
 	studio: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1\"/>"
-}, yt = "\n.pages-pop {\n  --pn-fond: #f6f1e4; --pn-encre: #16110d; --pn-doux: #5a5047; --pn-filet: rgba(22, 17, 13, 0.16);\n  --pn-survol: rgba(127, 127, 127, 0.14); --pn-choisi: rgba(200, 50, 28, 0.1); --pn-accent: #c8321c; --pn-focus: #a12614;\n  --pn-ombre: 6px 6px 0 rgba(0, 0, 0, 0.18);\n  inset: auto; margin: 0; padding: 0;\n  width: min(920px, calc(100vw - 16px));\n  border: 1px solid currentColor; border-radius: 8px;\n  /* Ses propres couleurs, pas celles de la page : sur une page sombre (Lave), --ink est clair. */\n  background: var(--pn-fond); color: var(--pn-encre); box-shadow: var(--pn-ombre);\n  font: 15px/1.35 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif;\n  overflow: hidden; overscroll-behavior: contain;\n}\n.pages-pop:popover-open { display: flex; flex-direction: column; }\n@media (prefers-color-scheme: dark) {\n  :root:not([data-presse-theme=\"clair\"]) .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n}\n:root[data-presse-theme=\"sombre\"] .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n@media (prefers-reduced-motion: no-preference) {\n  .pages-pop:popover-open { animation: pn-entre 0.16s cubic-bezier(0.2, 0, 0, 1); }\n  @keyframes pn-entre { from { opacity: 0; translate: 0 -6px; } }\n}\nhtml.presse-anim-reduite .pages-pop:popover-open { animation: none; }\n.pages-pop :focus-visible { outline: 2px solid var(--pn-focus); outline-offset: 2px; }\n.pages-pop ul { list-style: none; margin: 0; padding: 0; }\n.pn-tete { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--pn-filet); }\n.pn-titre { margin: 0 auto 0 0; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }\n.pn-chercher, .pn-fermer {\n  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--pn-filet);\n  border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer;\n}\n.pn-chercher { min-width: min(260px, 52vw); justify-content: flex-start; color: var(--pn-doux); }\n.pn-chercher kbd { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; padding: 4px 6px; border: 1px solid var(--pn-filet); border-radius: 4px; color: var(--pn-encre); }\n.pn-fermer { width: 40px; padding: 0; justify-content: center; }\n.pn-chercher:hover, .pn-fermer:hover { background: var(--pn-survol); }\n.pn-corps { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }\n.pn-groupes { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-right: 1px solid var(--pn-filet); overflow: auto; }\n.pn-groupe {\n  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 6px;\n  background: transparent; color: inherit; font: 600 15px/1.2 inherit; text-align: left; cursor: pointer;\n}\n.pn-groupe:hover { background: var(--pn-survol); }\n.pn-groupe[aria-selected=\"true\"] { background: var(--pn-choisi); box-shadow: inset 3px 0 0 var(--pn-accent); }\n.pn-groupe-n { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; color: var(--pn-doux); }\n.pn-panneau { padding: 12px 16px 16px; overflow: auto; overscroll-behavior: contain; min-height: 0; }\n.pn-panneau[hidden] { display: none; }\n.pn-resume { margin: 0 0 10px; color: var(--pn-doux); font-size: 13px; }\n.pn-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; align-items: start; }\n/* Un groupe d'une seule section (Studio, Outils…) : ses entrées en colonnes. */\n.pn-sections-seul { grid-template-columns: minmax(0, 1fr); }\n.pn-sections-seul ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 20px; }\n.pn-section h3 { margin: 4px 0 4px 10px; font: 700 11px/1.2 \"IBM Plex Mono\", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pn-doux); }\n.pn-entree { display: flex; align-items: stretch; gap: 2px; }\n.pages-pop a.pn-lien { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; padding: 7px 10px; border-radius: 6px; color: inherit; text-decoration: none; }\n.pages-pop a.pn-lien:hover { background: var(--pn-survol); }\n.pages-pop a.pn-lien[aria-current=\"page\"] { box-shadow: inset 3px 0 0 var(--pn-accent); background: var(--pn-choisi); }\n.pages-pop .pages-name { font-weight: 700; font-size: 15px; }\n.pages-pop .pages-text { font-size: 13px; color: var(--pn-doux); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.pages-pop a.pn-studio { display: inline-grid; place-items: center; flex: 0 0 36px; border-radius: 6px; color: var(--pn-doux); }\n.pages-pop a.pn-studio:hover { background: var(--pn-survol); color: var(--pn-encre); }\n.pn-pied { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px 8px; padding: 6px 8px; border-top: 1px solid var(--pn-filet); }\n.pages-pop .pages-debug {\n  display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit;\n  font: inherit; text-align: left; cursor: pointer; flex: 0 1 220px; min-height: 44px;\n}\n.pages-pop .pages-debug:hover { background: var(--pn-survol); }\n.pages-pop .pn-pied .pages-settings { margin: 0; padding: 0; border: 0; flex: 1 1 360px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }\n.pages-pop .pages-switch .pages-text { -webkit-line-clamp: 2; }\n@media (max-width: 719px) {\n  .pages-pop { width: calc(100vw - 16px); }\n  .pn-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }\n  .pn-groupes { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--pn-filet); scrollbar-width: thin; }\n  .pn-groupe { flex: 0 0 auto; white-space: nowrap; }\n  .pn-groupe[aria-selected=\"true\"] { box-shadow: inset 0 -3px 0 var(--pn-accent); }\n  .pn-groupe-n { display: none; }\n  .pn-chercher { min-width: 0; flex: 1 1 auto; }\n  .pn-titre { display: none; }\n  .pn-sections, .pn-sections-seul ul { grid-template-columns: minmax(0, 1fr); }\n  /* Sur téléphone, tout le panneau défile (en-tête et groupes collés en haut) : la liste garde la hauteur. */\n  .pages-pop:popover-open { display: block; overflow: auto; }\n  .pn-tete { position: sticky; top: 0; z-index: 2; background: var(--pn-fond); }\n  .pn-corps { display: block; }\n  .pn-groupes { position: sticky; top: 57px; z-index: 1; background: var(--pn-fond); }\n  .pn-panneau { overflow: visible; }\n}\n", Q = (e) => e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-function bt(e) {
+}, bt = "\n.pages-pop {\n  --pn-fond: #f6f1e4; --pn-encre: #16110d; --pn-doux: #5a5047; --pn-filet: rgba(22, 17, 13, 0.16);\n  --pn-survol: rgba(127, 127, 127, 0.14); --pn-choisi: rgba(200, 50, 28, 0.1); --pn-accent: #c8321c; --pn-focus: #a12614;\n  --pn-ombre: 6px 6px 0 rgba(0, 0, 0, 0.18);\n  inset: auto; margin: 0; padding: 0;\n  width: min(920px, calc(100vw - 16px));\n  border: 1px solid currentColor; border-radius: 8px;\n  /* Ses propres couleurs, pas celles de la page : sur une page sombre (Lave), --ink est clair. */\n  background: var(--pn-fond); color: var(--pn-encre); box-shadow: var(--pn-ombre);\n  font: 15px/1.35 \"Archivo Variable\", \"Archivo\", system-ui, sans-serif;\n  overflow: hidden; overscroll-behavior: contain;\n}\n.pages-pop:popover-open { display: flex; flex-direction: column; }\n@media (prefers-color-scheme: dark) {\n  :root:not([data-presse-theme=\"clair\"]) .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n}\n:root[data-presse-theme=\"sombre\"] .pages-pop { --pn-fond: #1d1915; --pn-encre: #efe6d2; --pn-doux: #b9ae9c; --pn-filet: rgba(239, 230, 210, 0.18); --pn-choisi: rgba(255, 122, 92, 0.14); --pn-accent: #ff7a5c; --pn-focus: #ff9a85; --pn-ombre: 0 18px 48px rgba(0, 0, 0, 0.5); color-scheme: dark; }\n@media (prefers-reduced-motion: no-preference) {\n  .pages-pop:popover-open { animation: pn-entre 0.16s cubic-bezier(0.2, 0, 0, 1); }\n  @keyframes pn-entre { from { opacity: 0; translate: 0 -6px; } }\n}\nhtml.presse-anim-reduite .pages-pop:popover-open { animation: none; }\n.pages-pop :focus-visible { outline: 2px solid var(--pn-focus); outline-offset: 2px; }\n.pages-pop ul { list-style: none; margin: 0; padding: 0; }\n.pn-tete { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--pn-filet); }\n.pn-titre { margin: 0 auto 0 0; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }\n.pn-chercher, .pn-fermer {\n  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--pn-filet);\n  border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer;\n}\n.pn-chercher { min-width: min(260px, 52vw); justify-content: flex-start; color: var(--pn-doux); }\n.pn-chercher kbd { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; padding: 4px 6px; border: 1px solid var(--pn-filet); border-radius: 4px; color: var(--pn-encre); }\n.pn-fermer { width: 40px; padding: 0; justify-content: center; }\n.pn-chercher:hover, .pn-fermer:hover { background: var(--pn-survol); }\n.pn-corps { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }\n.pn-groupes { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-right: 1px solid var(--pn-filet); overflow: auto; }\n.pn-groupe {\n  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 6px;\n  background: transparent; color: inherit; font: 600 15px/1.2 inherit; text-align: left; cursor: pointer;\n}\n.pn-groupe:hover { background: var(--pn-survol); }\n.pn-groupe[aria-selected=\"true\"] { background: var(--pn-choisi); box-shadow: inset 3px 0 0 var(--pn-accent); }\n.pn-groupe-n { margin-left: auto; font: 500 11px/1 \"IBM Plex Mono\", ui-monospace, monospace; color: var(--pn-doux); }\n.pn-panneau { padding: 12px 16px 16px; overflow: auto; overscroll-behavior: contain; min-height: 0; }\n.pn-panneau[hidden] { display: none; }\n.pn-resume { margin: 0 0 10px; color: var(--pn-doux); font-size: 13px; }\n.pn-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; align-items: start; }\n/* Un groupe d'une seule section (Studio, Outils…) : ses entrées en colonnes. */\n.pn-sections-seul { grid-template-columns: minmax(0, 1fr); }\n.pn-sections-seul ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 20px; }\n.pn-section h3 { margin: 4px 0 4px 10px; font: 700 11px/1.2 \"IBM Plex Mono\", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pn-doux); }\n.pn-entree { display: flex; align-items: stretch; gap: 2px; }\n.pages-pop a.pn-lien { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; padding: 7px 10px; border-radius: 6px; color: inherit; text-decoration: none; }\n.pages-pop a.pn-lien:hover { background: var(--pn-survol); }\n.pages-pop a.pn-lien[aria-current=\"page\"] { box-shadow: inset 3px 0 0 var(--pn-accent); background: var(--pn-choisi); }\n.pages-pop .pages-name { font-weight: 700; font-size: 15px; }\n.pages-pop .pages-text { font-size: 13px; color: var(--pn-doux); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.pages-pop a.pn-studio { display: inline-grid; place-items: center; flex: 0 0 36px; border-radius: 6px; color: var(--pn-doux); }\n.pages-pop a.pn-studio:hover { background: var(--pn-survol); color: var(--pn-encre); }\n.pn-pied { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px 8px; padding: 6px 8px; border-top: 1px solid var(--pn-filet); }\n.pages-pop .pages-debug {\n  display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit;\n  font: inherit; text-align: left; cursor: pointer; flex: 0 1 220px; min-height: 44px;\n}\n.pages-pop .pages-debug:hover { background: var(--pn-survol); }\n.pages-pop .pn-pied .pages-settings { margin: 0; padding: 0; border: 0; flex: 1 1 360px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }\n.pages-pop .pages-switch .pages-text { -webkit-line-clamp: 2; }\n@media (max-width: 719px) {\n  .pages-pop { width: calc(100vw - 16px); }\n  .pn-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }\n  .pn-groupes { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--pn-filet); scrollbar-width: thin; }\n  .pn-groupe { flex: 0 0 auto; white-space: nowrap; }\n  .pn-groupe[aria-selected=\"true\"] { box-shadow: inset 0 -3px 0 var(--pn-accent); }\n  .pn-groupe-n { display: none; }\n  .pn-chercher { min-width: 0; flex: 1 1 auto; }\n  .pn-titre { display: none; }\n  .pn-sections, .pn-sections-seul ul { grid-template-columns: minmax(0, 1fr); }\n  /* Sur téléphone, tout le panneau défile (en-tête et groupes collés en haut) : la liste garde la hauteur. */\n  .pages-pop:popover-open { display: block; overflow: auto; }\n  .pn-tete { position: sticky; top: 0; z-index: 2; background: var(--pn-fond); }\n  .pn-corps { display: block; }\n  .pn-groupes { position: sticky; top: 57px; z-index: 1; background: var(--pn-fond); }\n  .pn-panneau { overflow: visible; }\n}\n", Q = (e) => e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function xt(e) {
 	let { pop: t, trigger: n, base: r } = e;
 	t.innerHTML = `<div class="pn-tete">
   <p class="pn-titre" id="pn-titre">Pages</p>
@@ -1085,18 +1086,18 @@ function bt(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var xt = null, St = () => xt ??= import("./palette-C0Ddw8r2.js"), Ct = { base: "./" }, wt = !1;
+var St = null, Ct = () => St ??= import("./palette-BfvNCUp_.js"), wt = { base: "./" }, Tt = !1;
 function $(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-	St().then((e) => e.basculerPalette(Ct, t));
+	Ct().then((e) => e.basculerPalette(wt, t));
 }
-var Tt = () => void St(), Et = (e = Dt()) => a("Mod+K", e).join(" ");
-function Dt() {
+var Et = () => void Ct(), Dt = (e = Ot()) => a("Mod+K", e).join(" ");
+function Ot() {
 	return typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
-function Ot(e) {
-	if (Ct = e, wt) return;
-	wt = !0;
+function kt(e) {
+	if (wt = e, Tt) return;
+	Tt = !0;
 	let t = o({ proprietaire: i });
 	t.ajouter({
 		id: "palette",
@@ -1108,7 +1109,7 @@ function Ot(e) {
 	}), t.ecouter(document);
 }
 // src/presse/ambiance.ts
-var kt = {
+var At = {
 	"luxe-verre": {
 		graine: 714,
 		style: {
@@ -1158,8 +1159,8 @@ var kt = {
 		mouvement: "normal"
 	}
 };
-function At(e = document.documentElement) {
-	let t = e.getAttribute("data-presse-ambiance"), n = t && Object.hasOwn(kt, t) ? kt[t] : void 0;
+function jt(e = document.documentElement) {
+	let t = e.getAttribute("data-presse-ambiance"), n = t && Object.hasOwn(At, t) ? At[t] : void 0;
 	if (!t || !n) return;
 	let r = {
 		"data-presse-look": n.look,
@@ -1182,16 +1183,16 @@ function At(e = document.documentElement) {
 	}).catch(() => void 0), t === "luxe-verre" || t === "organique") for (let t of e.querySelectorAll("[data-verre-groupe], [data-verre]:not([data-verre-groupe] [data-verre])")) t.hasAttribute("data-verre-moteur") || t.setAttribute("data-verre-moteur", "optique"), t.hasAttribute("data-verre-encre") || t.setAttribute("data-verre-encre", "auto");
 }
 // src/pages-nav.ts
-var jt = r, Mt = "\n/* Base commune (presse check : mise en page à 320 px, texte agrandi, mots longs) — en couche basse : les feuilles\n   des pages gardent la main. Un titre peut couper un mot trop long ; le code en ligne aussi ; un bloc de code ne\n   déborde pas de sa colonne ; un curseur offre une cible de 24 px de haut (WCAG 2.2). */\n@layer presse-base {\n  h1, h2, h3, h4 { overflow-wrap: break-word; }\n  code, kbd, samp, .code-inline { overflow-wrap: break-word; }\n  pre { max-width: 100%; min-width: 0; }\n  input[type=\"range\"] { min-height: 24px; }\n  table { max-width: 100%; }\n}\n.pages-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  left: max(10px, env(safe-area-inset-left));\n  min-height: 36px;\n  padding: 0 14px;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: rgba(22, 17, 13, 0.9);\n  color: #efe6d2;\n  font: 500 15px/1 inherit;\n  backdrop-filter: blur(6px);\n  cursor: pointer;\n}\n/* « Ouvrir dans le Studio » (src/studio/) : un lien dans l'en-tête d'une page d'effet. Sur une page plein écran\n   (.presse-studio-flottant), c'est le bouton « Studio » du menu qui mène à l'effet : voir mountPagesNav. */\n.presse-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }\n.presse-studio::before { content: \"\"; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; }\n.presse-studio:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n", Nt = "[data-pages-trigger]";
-function Pt(e, t) {
+var Mt = r, Nt = "\n/* Base commune (presse check : mise en page à 320 px, texte agrandi, mots longs) — en couche basse : les feuilles\n   des pages gardent la main. Un titre peut couper un mot trop long ; le code en ligne aussi ; un bloc de code ne\n   déborde pas de sa colonne ; un curseur offre une cible de 24 px de haut (WCAG 2.2). */\n@layer presse-base {\n  h1, h2, h3, h4 { overflow-wrap: break-word; }\n  code, kbd, samp, .code-inline { overflow-wrap: break-word; }\n  pre { max-width: 100%; min-width: 0; }\n  input[type=\"range\"] { min-height: 24px; }\n  table { max-width: 100%; }\n}\n.pages-pill {\n  position: fixed;\n  z-index: 50;\n  top: max(10px, env(safe-area-inset-top));\n  left: max(10px, env(safe-area-inset-left));\n  min-height: 36px;\n  padding: 0 14px;\n  border: 1px solid currentColor;\n  border-radius: 999px;\n  background: rgba(22, 17, 13, 0.9);\n  color: #efe6d2;\n  font: 500 15px/1 inherit;\n  backdrop-filter: blur(6px);\n  cursor: pointer;\n}\n/* « Ouvrir dans le Studio » (src/studio/) : un lien dans l'en-tête d'une page d'effet. Sur une page plein écran\n   (.presse-studio-flottant), c'est le bouton « Studio » du menu qui mène à l'effet : voir mountPagesNav. */\n.presse-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }\n.presse-studio::before { content: \"\"; width: 16px; height: 16px; flex: 0 0 auto; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1'/%3E%3C/svg%3E\") center / contain no-repeat; }\n.presse-studio:focus-visible { outline: 2px solid #d9472b; outline-offset: 3px; }\n", Pt = "[data-pages-trigger]";
+function Ft(e, t) {
 	let n = e.documentElement.hasAttribute("data-presse-manuel");
 	for (let r of u) !!r.tot !== t || r.manuel && n || (r.parametre && RegExp(`[?&]${r.parametre}=`).test(location.search) || e.querySelector(r.selecteur)) && r.charger().then((t) => r.armer(t, e));
 }
-function Ft(t = "./") {
-	vt(), At(), p(), g(), Pt(document, !0), s(), Ne(), we(), st(), Ue(), _(), Ae(), Pt(document, !1);
+function It(t = "./") {
+	yt(), jt(), p(), g(), Ft(document, !0), s(), Pe(), Te(), ct(), We(), _(), je(), Ft(document, !1);
 	let r = document.createElement("style");
-	r.textContent = Mt + yt + e, document.head.append(r);
-	let i = document.querySelector(Nt);
+	r.textContent = Nt + bt + e, document.head.append(r);
+	let i = document.querySelector(Pt);
 	if (!i) {
 		i = document.createElement("button"), i.type = "button", i.className = "pages-pill", i.innerHTML = "Pages <span aria-hidden=\"true\">▾</span>";
 		let e = document.createElement("div");
@@ -1201,30 +1202,30 @@ function Ft(t = "./") {
 		let r = document.querySelector(".presse-studio-flottant");
 		r && (n.href = r.href, n.title = r.textContent, r.remove()), n.dataset.gooX = "12";
 		let a = document.createElement("button");
-		a.type = "button", a.dataset.gooX = "24", a.textContent = "⌕", a.setAttribute("aria-label", `Rechercher (${Et()})`), a.addEventListener("click", () => void $(a));
+		a.type = "button", a.dataset.gooX = "24", a.textContent = "⌕", a.setAttribute("aria-label", `Rechercher (${Dt()})`), a.addEventListener("click", () => void $(a));
 		for (let t of [
 			i,
 			n,
 			a
 		]) t.dataset.gooItem = "", t.dataset.verre = "teinte", t.dataset.verreMoteur = "optique", t.dataset.verreEncre = "auto", e.append(t);
-		document.body.prepend(e), import("./menu-organique-BVzA86Z1.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
+		document.body.prepend(e), import("./menu-organique-CBd3ZdT8.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
 	}
 	let a = document.createElement("nav");
 	a.id = "pages-pop", a.className = "pages-pop", a.setAttribute("popover", ""), a.setAttribute("aria-label", "Pages");
-	let { pied: o } = bt({
+	let { pied: o } = xt({
 		pop: a,
 		trigger: i,
 		base: t,
-		raccourci: Et(),
+		raccourci: Dt(),
 		ouvrirPalette: (e) => $(e)
 	});
-	a.querySelector(".pn-chercher").addEventListener("pointerenter", Tt, { once: !0 });
+	a.querySelector(".pn-chercher").addEventListener("pointerenter", Et, { once: !0 });
 	let c = document.createElement("button");
 	c.type = "button", c.className = "pages-debug", c.innerHTML = "<span class=\"pages-name\">Débogage</span><span class=\"pages-text\">Fil de fer, grille, capture vidéo</span>", c.addEventListener("click", () => {
 		a.hidePopover(), n(i);
-	}), o.append(c), l(o, jt, t), a.addEventListener("toggle", () => o.dispatchEvent(new Event("toggle"))), document.body.append(a), i.setAttribute("popovertarget", "pages-pop"), i.setAttribute("aria-haspopup", "true"), i.setAttribute("aria-controls", "pages-pop"), i.setAttribute("aria-expanded", "false"), Ot({
+	}), o.append(c), l(o, Mt, t), a.addEventListener("toggle", () => o.dispatchEvent(new Event("toggle"))), document.body.append(a), i.setAttribute("popovertarget", "pages-pop"), i.setAttribute("aria-haspopup", "true"), i.setAttribute("aria-controls", "pages-pop"), i.setAttribute("aria-expanded", "false"), kt({
 		base: t,
 		ouvrirMenu: () => a.showPopover()
 	});
 }
-Ft("../"), t();
+It("../"), t();

@@ -172,6 +172,7 @@ body.bas {
   border-bottom: 1px solid var(--bas-filet);
   background: var(--bas-surface);
 }
+.bas-langages { display: contents; }
 .bas-onglets button {
   min-height: 30px;
   padding: 0 12px;

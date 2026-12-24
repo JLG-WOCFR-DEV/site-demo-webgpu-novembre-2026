@@ -324,15 +324,20 @@ async function start() {
   });
   const G: GPUTextureFormat = "rgba16float";
   const pipe = (mod: GPUShaderModule, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]) =>
-    device.createRenderPipeline({
+    device.createRenderPipelineAsync({
       layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
       vertex: { module: mod, entryPoint: "vs" },
       fragment: { module: mod, entryPoint: "fs", targets },
       primitive: { topology: "triangle-list" },
     });
-  const scenePipe = pipe(sceneMod, [uLayout], [{ format: G }, { format: G }, { format: G }]);
-  const lightPipe = pipe(lightMod, [uLayout, gLayout], [{ format: G }]);
-  const stylePipe = pipe(styleMod, [uLayout, sLayout], [{ format }]);
+  // Compilées à côté, sans figer la page.
+  const statut = document.querySelector("[data-k-status]");
+  if (statut) statut.textContent = "La scène se prépare…";
+  const [scenePipe, lightPipe, stylePipe] = await Promise.all([
+    pipe(sceneMod, [uLayout], [{ format: G }, { format: G }, { format: G }]),
+    pipe(lightMod, [uLayout, gLayout], [{ format: G }]),
+    pipe(styleMod, [uLayout, sLayout], [{ format }]),
+  ]);
 
   const uBuf = device.createBuffer({ size: 12 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const uBind = device.createBindGroup({ layout: uLayout, entries: [{ binding: 0, resource: { buffer: uBuf } }] });
@@ -370,6 +375,7 @@ async function start() {
     return dpr;
   };
 
+  if (statut) statut.textContent = "";
   document.documentElement.classList.add("k-gpu");
   const t0 = clockNow();
   let last = t0;

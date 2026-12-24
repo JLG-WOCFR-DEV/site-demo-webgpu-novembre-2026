@@ -1,3 +1,6 @@
+/** Posé par vite.config.ts : les fichiers de public/conference, ou null en développement. */
+declare const __CAPTURES__: string[] | null;
+
 declare module "@mapbox/tiny-sdf" {
   export type TinySDFGlyph = {
     data: Uint8ClampedArray;

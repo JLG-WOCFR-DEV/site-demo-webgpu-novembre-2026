@@ -770,6 +770,7 @@ if (jouerIntro) {
   });
   intro.hidden = false;
   intro.classList.add("joue");
+  document.documentElement.classList.remove("intro-attend");
   document.documentElement.style.overflow = "hidden";
   let fini = false;
   const finir = (saute: boolean) => {

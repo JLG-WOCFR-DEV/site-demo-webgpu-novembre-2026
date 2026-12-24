@@ -246,7 +246,7 @@ var D = {
 		"menu-organique": {
 			js: 1.4,
 			differe: 72.5,
-			fichiers: ["assets/menu-organique-BttOlMMB.js"]
+			fichiers: ["assets/menu-organique-DLhIc_9n.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -278,12 +278,12 @@ var D = {
 			fichiers: ["assets/voix-858kwZt4.js", "assets/voix-DPgrKr0p.js"]
 		},
 		ruban: {
-			js: 15.1,
+			js: 15.2,
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/ruban-BUXskzQy.js",
-				"assets/ruban-zcnr_PlJ.js"
+				"assets/ruban-C_W8y7cz.js",
+				"assets/ruban-ClaS9-Fx.js"
 			]
 		},
 		typo: {
@@ -296,8 +296,8 @@ var D = {
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/rouleau-CO4E7YMk.js",
-				"assets/rouleau-Co6P-2QQ.js"
+				"assets/rouleau-BEoZZzv-.js",
+				"assets/rouleau-Hm1p3GCY.js"
 			]
 		},
 		couloir: {
@@ -315,9 +315,9 @@ var D = {
 			fichiers: ["assets/recit-BSMl2jx0.js", "assets/recit-sjfIIoEn.js"]
 		},
 		espace: {
-			js: 4,
-			differe: 10.2,
-			fichiers: ["assets/espace-BJRXLmmu.js", "assets/espace-MFp2YA9R.js"]
+			js: 4.1,
+			differe: 10.3,
+			fichiers: ["assets/espace-3ikLNXrB.js", "assets/espace-Db5sFRxK.js"]
 		},
 		cimaise: {
 			js: 6.5,
@@ -379,8 +379,8 @@ var D = {
 		},
 		verre: {
 			js: 4.9,
-			differe: 57.6,
-			fichiers: ["assets/verre-Dkp3SJXt.js", "assets/verre-IBd3Y562.js"]
+			differe: 57.7,
+			fichiers: ["assets/verre-B_c6urfd.js", "assets/verre-C0c5s3ph.js"]
 		}
 	}
 }, O = {
@@ -493,7 +493,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-BVzA86Z1.js"),
+		charger: () => import("./menu-organique-CBd3ZdT8.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -640,7 +640,7 @@ var j = [
 			"data-ruban-repos",
 			"data-ruban-auto"
 		],
-		charger: () => import("./ruban-Ci4B_5HG.js"),
+		charger: () => import("./ruban-BYrwkxkQ.js"),
 		armer: (e, t) => e.initRuban(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -693,7 +693,7 @@ var j = [
 			"data-rouleau-respire",
 			"data-rouleau-invite"
 		],
-		charger: () => import("./rouleau-BCWU925I.js"),
+		charger: () => import("./rouleau-yIz0v0c4.js"),
 		armer: (e, t) => e.initRouleau(t),
 		rendu: "WebGPU",
 		gpu: "moyen",
@@ -779,7 +779,7 @@ var j = [
 			"data-espace-annee",
 			"data-espace-grand"
 		],
-		charger: () => import("./espace-CAFhXVgC.js"),
+		charger: () => import("./espace-CwLzznrx.js"),
 		armer: (e, t) => e.initEspace(t),
 		rendu: "WebGPU",
 		repliWebGPU: "La liste reste une liste d'images avec leurs légendes.",
@@ -1070,7 +1070,7 @@ var j = [
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
 		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
-		charger: () => import("./verre-BOF0YrNU.js"),
+		charger: () => import("./verre-DIlkrP-O.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",

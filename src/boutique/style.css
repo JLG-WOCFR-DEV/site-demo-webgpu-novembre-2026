@@ -103,6 +103,9 @@ main:focus { outline: none; }
 /* ---------- intro (une fois par visite) ---------- */
 .intro { position: fixed; inset: 0; z-index: 100; }
 .intro[hidden] { display: none; }
+/* Avant le JavaScript : le rideau nu. S'il n'arrive pas, la page se découvre après quatre secondes. */
+.intro-attend .intro[hidden] { display: block; animation: fondu-sortie 0.2s linear 4s forwards; }
+.intro-attend .intro[hidden] > :not(.intro-volet), .intro-attend .intro[hidden] .intro-volet > * { visibility: hidden; }
 .intro-volet {
   position: absolute; inset: 0; background: var(--encre); color: var(--blanc);
   display: grid; place-content: center; justify-items: center; gap: 14px;

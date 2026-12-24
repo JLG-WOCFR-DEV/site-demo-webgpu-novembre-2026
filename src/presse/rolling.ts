@@ -4,13 +4,14 @@ import { REGLAGES, Ressort } from "./gesture.ts";
  * Des chiffres qui roulent (d'après `RollingText` de rune-kit) : `roll(el, "12")`. Seuls les chiffres qui changent
  * roulent — vers le haut quand le nombre monte, vers le bas quand il descend ; un chiffre de plus entre par la gauche,
  * chaque chiffre gardant sa colonne (alignement à droite) ; la largeur suit sur un ressort sans rebond. Les lecteurs
- * d'écran lisent le texte entier (aria-label), les colonnes sont décoratives. Mouvement réduit : le texte change.
+ * d'écran lisent le texte entier (un texte caché), les colonnes sont décoratives. Mouvement réduit : le texte change.
  *
  * Déclaratif : `<span data-presse-roll>5</span>` puis `roll(el, …)` ; le CSS minimal est injecté une fois.
  */
 
 const CSS = `
-.presse-roll { display: inline-flex; justify-content: flex-end; overflow: hidden; vertical-align: bottom; font-variant-numeric: tabular-nums; white-space: pre; }
+.presse-roll { position: relative; display: inline-flex; justify-content: flex-end; overflow: hidden; vertical-align: bottom; font-variant-numeric: tabular-nums; white-space: pre; }
+.presse-roll-lu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .presse-roll-col { position: relative; display: inline-block; height: 1lh; }
 .presse-roll-stack { display: flex; flex-direction: column; }
 .presse-roll-stack > span { height: 1lh; display: block; text-align: center; }
@@ -36,7 +37,6 @@ export function roll(el: HTMLElement, text: string) {
   }
   let s = states.get(el);
   const prev = s?.text ?? el.textContent ?? "";
-  el.setAttribute("aria-label", text);
   el.classList.add("presse-roll");
   if (!s) {
     s = { text, width: new Ressort(0, REGLAGES.place), raf: 0 };
@@ -75,7 +75,11 @@ function render(el: HTMLElement, prev: string, next: string, dir: number) {
   const n = Math.max(prev.length, next.length);
   const a = prev.padStart(n, " ");
   const b = next.padStart(n, " ");
-  el.replaceChildren();
+  // Pas d'aria-label : il est interdit sur un élément sans rôle, et des lecteurs d'écran l'ignorent.
+  const lu = document.createElement("span");
+  lu.className = "presse-roll-lu";
+  lu.textContent = next;
+  el.replaceChildren(lu);
   for (let i = 0; i < n; i++) {
     const was = a[i]!;
     const now = b[i]!;

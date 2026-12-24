@@ -6,6 +6,8 @@
     <title>Espace · des tableaux dans un volume sans fin · Presse</title>
     <meta name="description" content="Un champ de tableaux sans fin qu'on traverse : flâner, regarder une œuvre de près avec sa description, ou remonter les années à la molette, de 1800 à 1927." />
     <meta name="theme-color" content="#e3e6e1" />
+    <!-- Avec WebGPU, la scène remplace la liste : on ne montre pas la liste une demi-seconde. Elle revient si rien n'arrive. -->
+    <script>navigator.gpu && document.documentElement.classList.add("espace-attend")</script>
     <script type="module" src="/src/espace/main.ts"></script>
   </head>
   <body>

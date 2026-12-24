@@ -23,6 +23,10 @@ h1 { margin: 0; font: 600 clamp(26px, 2.6vw, 36px)/1 var(--f-titre); }
 /* Les vues et leur consigne n'ont de sens qu'avec la scène. */
 :where(html:not(:has(.espace-pret))) :is(.vues, .consigne), html:has(.espace-pret) .nombre { display: none; }
 
+/* La scène arrive : la page l'attend, trois secondes au plus. */
+html.espace-attend:not(:has(.espace-pret, .espace-sans)) main { animation: espace-revient 0s 3s both; }
+@keyframes espace-revient { from { visibility: hidden; } to { visibility: visible; } }
+
 /* La liste, telle quelle : sans carte graphique, ou sans JavaScript. */
 .champ > ul { columns: 260px; column-gap: clamp(20px, 3vw, 44px); margin: 0; padding: 40px var(--bord); list-style: none; }
 .champ li { break-inside: avoid; margin-bottom: 44px; }

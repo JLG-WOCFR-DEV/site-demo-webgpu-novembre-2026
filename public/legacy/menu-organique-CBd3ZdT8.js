@@ -14,7 +14,7 @@ function n(n = document) {
 		}
 		n.addEventListener("pointerenter", l, { once: !0 }), n.addEventListener("pointerdown", l, { once: !0 });
 		function l() {
-			i.has(n) || (i.add(n), n.querySelector("[data-verre]") && import("./verre-BOF0YrNU.js").then((e) => {
+			i.has(n) || (i.add(n), n.querySelector("[data-verre]") && import("./verre-DIlkrP-O.js").then((e) => {
 				n.isConnected && e.assurerVerre();
 			}), n.matches("[data-goo]") && !c.matches && import("./goo-C4LwVou3.js").then((e) => {
 				n.isConnected && e.initGoo();

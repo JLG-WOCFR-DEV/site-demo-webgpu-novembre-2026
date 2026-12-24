@@ -365,7 +365,7 @@ function applyPreset(name: string, first = false) {
   api.set({ ...BASE, ...p.config, arrange: p.arrange, options: { ...defaults(p.arrange), ...(p.options ?? {}) }, axis: p.config.axis ?? (p.arrange === "helix" ? "y" : "x") });
   document.querySelector("[data-gp-title]")!.textContent = p.title;
   document.querySelector("[data-gp-lede]")!.textContent = p.lede;
-  for (const b of document.querySelectorAll("[data-preset]")) b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.preset === name));
+  for (const b of document.querySelectorAll("button[data-preset]")) b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.preset === name));
   if (p.dress) undress = p.dress(api, dress);
   dress.hidden = !p.dress;
   syncPanel();
@@ -376,7 +376,7 @@ function applyPreset(name: string, first = false) {
   history.replaceState(null, "", url);
 }
 
-for (const b of document.querySelectorAll<HTMLButtonElement>("[data-preset]")) b.addEventListener("click", () => applyPreset(b.dataset.preset!));
+for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-preset]")) b.addEventListener("click", () => applyPreset(b.dataset.preset!));
 
 await mountComponents();
 api = galerieOf(root);
