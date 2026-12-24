@@ -29,7 +29,7 @@ export const SCHEMAS: Record<string, Spec> = {
       full: "any", label: "any", param: "any", affiche: "any", ...pagesAttrs,
     },
   },
-  objet: { attrs: { style: ["ascii", "tramage", "encre", "verre", "particules", "liquide"], model: "any", cell: "num", amount: "num", frost: "num", spin: "num", full: "any", label: "any", caption: "any", affiche: "any" } },
+  objet: { attrs: { style: ["ascii", "tramage", "encre", "verre", "particules", "liquide"], model: "any", cell: "num", amount: "num", frost: "num", spin: "num", decor: "any", full: "any", label: "any", caption: "any", affiche: "any" } },
   orbite: { attrs: { ...orbiteAttrs, aperture: "num", kicker: "any", open: "any", hint: "any", full: "any", label: "any" } },
   tambour: { attrs: { label: "any", speed: "num", scroll: "num", height: "any", numerals: ["oui", "non"] } },
   matiere: { attrs: { kind: ["eau", "eclair", "feu", "paillettes", "phase"], word: "any", image: "any", metal: ["argent", "or", "noir"], ratio: "any", class: "any", label: "any", caption: "any" } },

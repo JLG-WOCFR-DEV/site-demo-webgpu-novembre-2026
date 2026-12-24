@@ -559,6 +559,10 @@ html[data-ps-type="technique"] body.ps {
   border-radius: var(--ps-radius);
   overflow: hidden;
 }
+.ps-objet .x-objet {
+  --decor-police: var(--ps-f-display);
+  --decor-graisse: var(--ps-display-wght);
+}
 .ps-objet .x-objet:not(.no-gl),
 .ps-objet .x-objet:has(.ob-affiche) {
   /* La hauteur par défaut du composant, avec ce rapport, le ferait plus large que son téléphone. */

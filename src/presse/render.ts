@@ -329,9 +329,9 @@ ${items.map((it) => `    <li class="or-item" data-id="${esc(it.id)}" data-title=
 /**
  * <x-objet style="verre" model="texte:UBS" label="Les lettres UBS en verre">
  * Styles : ascii, tramage, encre, verre, particules, liquide. Modèle : texte:…,
- * noeud, galet, vase, ou l'URL d'un GLB, d'un SVG, d'une image. affiche : l'image fixe montrée avant la scène et sans WebGPU.
+ * noeud, galet, vase, ou l'URL d'un GLB, d'un SVG, d'une image. decor : les lignes derrière le verre (« Maison|Printemps »). affiche : l'image fixe montrée avant la scène et sans WebGPU.
  */
-const OB_ATTRS = ["style", "model", "cell", "amount", "frost", "spin"];
+const OB_ATTRS = ["style", "model", "cell", "amount", "frost", "spin", "decor"];
 /** L'image fixe d'une scène (tools/affiches.mjs), posée sur la toile jusqu'à son premier dessin (src/gpu/affiche.ts). */
 const affiche = (a: Record<string, string>, classe: string) =>
   a.affiche ? `\n  <img class="${classe}" src="${esc(a.affiche)}" alt="" aria-hidden="true"${a.full !== undefined ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" draggable="false">` : "";

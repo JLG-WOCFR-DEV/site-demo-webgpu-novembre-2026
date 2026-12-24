@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
-import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug, illisibles, corrigerIllisibles, rootCss } from "./model.ts";
+import { BLOCK_LIST, BLOCKS, compileSite, compterLiensEntrants, contrast, copierPage, decorVerre, href, lireProjet, makeBlock, makePage, normalize, PALETTES, renderBlock, renommerAdressePage, uniqueSlug, illisibles, corrigerIllisibles, rootCss } from "./model.ts";
 import { TEMPLATES } from "./templates.ts";
 import { COMPONENTS } from "../presse/render.ts";
 import { validate } from "../../presse/build/validate.ts";
@@ -337,4 +337,11 @@ test("bloc Logo : la matière et ses trois réglages deviennent des attributs da
   assert.equal(b.props["chaleur.contour"], 0.7, "valeur du préréglage braise");
   const t = makeBlock("logo", { source: "texte", texte: "Atelier", matiere: "verre-cannele" });
   assert.match(renderBlock(t, site, doc), /data-logo="verre-cannele" data-logo-texte="Atelier"/);
+});
+
+test("le décor derrière un verre porte les mots du site, jamais plus de quatre lignes", () => {
+  assert.equal(decorVerre({ title: "Le vase, sous tous ses angles" }, "Orbital"), "Orbital|Le vase, sous|tous ses|angles");
+  assert.equal(decorVerre({ title: "Un titre bien plus long que tout ce que quatre lignes peuvent porter" }, "Folio").split("|").length, 4);
+  assert.equal(decorVerre({ title: "Caché", layout: "seul" }, "Folio"), "Folio");
+  assert.equal(decorVerre({ title: "Titre", decor: "Eau | sel\n\nLumière" }, "Folio"), "Eau sel|Lumière");
 });

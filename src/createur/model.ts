@@ -675,6 +675,27 @@ def({
   },
 });
 
+/**
+ * Les lignes écrites derrière un objet en verre : celles du champ, sinon le nom du site et le titre du bloc, coupé en
+ * trois lignes au plus. Un objet seul n'a pas de titre à l'écran : le nom suffit.
+ */
+export function decorVerre(p: Props, nom: string): string {
+  const mots = (s: string) => s.replaceAll("|", " ").split(/\s+/).filter(Boolean);
+  const voulu = str(p.decor).split("\n").map((l) => mots(l).join(" ")).filter(Boolean);
+  if (voulu.length) return voulu.slice(0, 4).join("|");
+  const titre = p.layout === "seul" ? [] : mots(str(p.title));
+  const couper = (max: number) =>
+    titre.reduce<string[]>((l, m) => {
+      const fin = l.at(-1);
+      if (fin !== undefined && fin.length + 1 + m.length <= max) l[l.length - 1] = `${fin} ${m}`;
+      else l.push(m);
+      return l;
+    }, []);
+  let max = 14;
+  while (couper(max).length > 3) max += 2;
+  return [mots(nom).join(" "), ...couper(max)].filter(Boolean).join("|");
+}
+
 def({
   type: "objet",
   label: "Objet 3D",
@@ -686,6 +707,7 @@ def({
     { key: "model", label: "Modèle", type: "select", choices: OBJET_MODELS, group: "Objet" },
     { key: "letters", label: "Lettres", type: "text", when: (p) => p.model === "texte", group: "Objet" },
     { key: "spin", label: "Rotation", type: "range", min: 0, max: 2, step: 0.05, group: "Objet" },
+    { key: "decor", label: "Décor derrière le verre", type: "area", hint: "Quatre lignes au plus. Vide : le nom du site et le titre", when: (p) => p.style === "verre", group: "Objet" },
     { key: "layout", label: "Disposition", type: "select", choices: c(["texte", "Avec un texte"], ["seul", "Seul"]), group: "Mise en page" },
     { key: "side", label: "Côté", type: "select", choices: SIDES, when: (p) => p.layout !== "seul", group: "Mise en page" },
     { key: "kicker", label: "Surtitre", type: "text", when: (p) => p.layout !== "seul", group: "Contenu" },
@@ -697,6 +719,7 @@ def({
     model: "texte",
     letters: "UBS",
     spin: 0.4,
+    decor: "",
     layout: "texte",
     side: "gauche",
     kicker: "Atelier 3D",
@@ -708,7 +731,7 @@ def({
     const solo = p.layout === "seul";
     const model = p.model === "texte" ? `texte:${str(p.letters) || "UBS"}` : str(p.model);
     // L'image fixe est celle d'un export (affiches-site.ts, tools/affiches.mjs) : dans l'éditeur, l'objet change sans cesse.
-    const tag = `<x-objet style="${esc(p.style)}" model="${esc(model)}"${attr("spin", p.spin)}${ctx.preview ? "" : attr("affiche", p.affiche)} label="${esc(str(p.title) || "Objet 3D")} : glisser pour le tourner"></x-objet>`;
+    const tag = `<x-objet style="${esc(p.style)}" model="${esc(model)}"${attr("spin", p.spin)}${p.style === "verre" ? attr("decor", decorVerre(p, ctx.site.name)) : ""}${ctx.preview ? "" : attr("affiche", p.affiche)} label="${esc(str(p.title) || "Objet 3D")} : glisser pour le tourner"></x-objet>`;
     return `${open(b, ctx, "ps-split ps-objet", attr("data-layout", solo ? "seul" : "") + attr("data-side", p.side))}
   <div class="ps-in">
     ${solo ? "" : `<div>${kicker(b, ctx)}${h2(b, ctx)}<div class="ps-body">${paras(p.body, ctx, "body")}</div></div>`}

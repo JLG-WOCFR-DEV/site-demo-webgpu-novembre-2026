@@ -34,6 +34,7 @@ const writeCode = () => {
     c.amount !== 1 ? ` amount="${c.amount}"` : "",
     c.style === "verre" && c.frost !== 0.25 ? ` frost="${c.frost}"` : "",
     c.spin !== 1 ? ` spin="${c.spin}"` : "",
+    c.style === "verre" ? ` decor="${c.decor}"` : "",
   ].join("");
   code.textContent = `<x-objet style="${c.style}" model="${c.model}"${extra}></x-objet>`;
 };

@@ -31,7 +31,7 @@ if (import.meta.hot) import.meta.hot.accept((m) => hot(m, "objet"));
 
 export const STYLES = ["ascii", "tramage", "encre", "verre", "particules", "liquide"] as const;
 export type ObjetStyle = (typeof STYLES)[number];
-export type ObjetConfig = { style: ObjetStyle; model: string; cell: number; amount: number; frost: number; spin: number };
+export type ObjetConfig = { style: ObjetStyle; model: string; cell: number; amount: number; frost: number; spin: number; /** Verre : les lignes du décor derrière l'objet, séparées par « | ». */ decor: string };
 export type ObjetApi = { readonly config: ObjetConfig; set: (p: Partial<ObjetConfig>) => void; load: (src: string | File) => Promise<void>; on: (fn: (s: { status: string }) => void) => () => void };
 
 const apis = new WeakMap<HTMLElement, ObjetApi>();
@@ -166,6 +166,7 @@ export function mount(root: HTMLElement) {
     amount: d.amount ? Number(d.amount) : 1,
     frost: d.frost ? Number(d.frost) : 0.25,
     spin: d.spin ? Number(d.spin) : 1,
+    decor: d.decor ?? "",
   };
   const listeners = new Set<(s: { status: string }) => void>();
   const say = (s: string) => {
@@ -364,41 +365,59 @@ export function mount(root: HTMLElement) {
     const glyphTex = device.createTexture({ size: [gc.width, gc.height], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
     device.queue.copyExternalImageToTexture({ source: gc }, { texture: glyphTex }, [gc.width, gc.height]);
 
-    // Fond du verre : une composition typographique, refaite à chaque taille.
+    // Fond du verre : une composition typographique aux mots de « decor », aux couleurs et à la police de la page.
+    // Refaite quand l'un d'eux change ; les autres rendus ne la lisent pas.
     let backTex: GPUTexture | null = null;
-    const makeBack = (W: number, H: number) => {
-      const c = new OffscreenCanvas(Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2)));
-      const g = c.getContext("2d")!;
-      const [pr, pg, pb] = css(root, "--paper", "#efeee8");
-      const [ir, ig, ib] = css(root, "--ink", "#121212");
-      const [sr, sg, sb] = css(root, "--spot", "#c8321c");
-      const rgb = (r: number, gg: number, b: number) => `rgb(${r * 255},${gg * 255},${b * 255})`;
-      g.fillStyle = rgb(pr!, pg!, pb!);
-      g.fillRect(0, 0, c.width, c.height);
-      g.fillStyle = rgb(sr!, sg!, sb!);
-      g.fillRect(0, c.height * 0.58, c.width, c.height * 0.07);
-      g.fillStyle = rgb(ir!, ig!, ib!);
-      const lines = ["WebGPU", "demo-UBS", "Presse", "verre"];
-      lines.forEach((l, i) => {
-        g.font = `900 ${Math.round(c.height * (0.2 - i * 0.03))}px "Archivo Variable", Archivo, sans-serif`;
-        g.fillText(l, c.width * (0.06 + 0.08 * (i % 2)), c.height * (0.2 + i * 0.22));
-      });
-      g.globalAlpha = 0.25;
-      for (let x = 0; x < c.width; x += 24) g.fillRect(x, 0, 1, c.height);
+    let backSigne = "";
+    let backVersion = 0;
+    const police = () => {
+      const s = getComputedStyle(root);
+      return `${s.getPropertyValue("--decor-graisse").trim() || "900"} 40px ${s.getPropertyValue("--decor-police").trim() || '"Archivo Variable", Archivo, sans-serif'}`;
+    };
+    const chargerPolice = () => document.fonts.load(police(), cfg.decor).catch(() => []);
+    const poserBack = (W: number, H: number) => {
+      const [w, h] = [Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2))];
       backTex?.destroy();
       // Avec sa chaîne de mipmaps : le givre et l'épaisseur du verre lisent un niveau plus flou.
-      const levels = Math.floor(Math.log2(Math.max(c.width, c.height))) + 1;
-      backTex = device.createTexture({ size: [c.width, c.height], mipLevelCount: levels, format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-      device.queue.copyExternalImageToTexture({ source: c }, { texture: backTex }, [c.width, c.height]);
+      backTex = device.createTexture({ size: [w, h], mipLevelCount: Math.floor(Math.log2(Math.max(w, h))) + 1, format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+      backSigne = "";
+    };
+    const dessinerBack = (tex: GPUTexture, couleurs: number[][], font: string) => {
+      const signe = [cfg.decor, font, document.fonts.check(font, cfg.decor), ...couleurs.flat()].join();
+      if (signe === backSigne) return;
+      backSigne = signe;
+      backVersion++;
+      const c = new OffscreenCanvas(tex.width, tex.height);
+      const g = c.getContext("2d")!;
+      const [paper, ink, spot] = couleurs.map(([r, v, b]) => `rgb(${r! * 255},${v! * 255},${b! * 255})`);
+      g.fillStyle = paper!;
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = spot!;
+      g.fillRect(0, c.height * 0.58, c.width, c.height * 0.07);
+      g.fillStyle = ink!;
+      // Quatre lignes, reprises du début s'il y en a moins ; une ligne trop longue rétrécit.
+      const lines = cfg.decor.split(/[|\n]/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
+      for (let k = 0; lines.length && k < 4; k++) {
+        const l = lines[k % lines.length]!;
+        const x = c.width * (0.06 + 0.08 * (k % 2));
+        const corps = c.height * (0.2 - k * 0.03);
+        g.font = font.replace("40px", `${Math.round(corps)}px`);
+        const trop = g.measureText(l).width / (c.width * 0.96 - x);
+        if (trop > 1) g.font = font.replace("40px", `${Math.floor(corps / trop)}px`);
+        g.fillText(l, x, c.height * (0.2 + k * 0.22));
+      }
+      g.globalAlpha = 0.25;
+      for (let x = 0; x < c.width; x += 24) g.fillRect(x, 0, 1, c.height);
+      device.queue.copyExternalImageToTexture({ source: c }, { texture: tex }, [c.width, c.height]);
       let src: OffscreenCanvas = c;
-      for (let m = 1; m < levels; m++) {
+      for (let m = 1; m < tex.mipLevelCount; m++) {
         const w = Math.max(1, c.width >> m);
         const h = Math.max(1, c.height >> m);
         const d = new OffscreenCanvas(w, h);
         const dg = d.getContext("2d")!;
         dg.imageSmoothingQuality = "high";
         dg.drawImage(src, 0, 0, w, h);
-        device.queue.copyExternalImageToTexture({ source: d }, { texture: backTex, mipLevel: m }, [w, h]);
+        device.queue.copyExternalImageToTexture({ source: d }, { texture: tex, mipLevel: m }, [w, h]);
         src = d;
       }
     };
@@ -418,7 +437,7 @@ export function mount(root: HTMLElement) {
       DZ = device.createTexture({ size: [W, H], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
       GB = device.createTexture({ size: [W, H], format: "rgba16float", usage });
       DZB = device.createTexture({ size: [W, H], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
-      makeBack(W, H);
+      poserBack(W, H);
       sBind = device.createBindGroup({
         layout: sPipe.getBindGroupLayout(0),
         entries: [
@@ -481,6 +500,8 @@ export function mount(root: HTMLElement) {
     };
 
     await load(cfg.model);
+    // Le décor du verre s'écrit dans la police de la page : elle est là dès la première image.
+    if (cfg.style === "verre") await chargerPolice();
     root.classList.add("is-gl");
     let last = clockNow();
     const t0 = last;
@@ -489,6 +510,7 @@ export function mount(root: HTMLElement) {
     let ink = [0.07, 0.07, 0.07];
     let paper = [0.94, 0.93, 0.91];
     let accent = [0.78, 0.2, 0.11];
+    let fonte = police();
 
     const frame = () => {
       if (stopped) return;
@@ -560,8 +582,11 @@ export function mount(root: HTMLElement) {
         ink = css(root, "--ink", "#121212");
         paper = css(root, "--paper", "#efeee8");
         accent = css(root, "--spot", "#c8321c");
+        fonte = police();
+        if (cfg.style === "verre" && !document.fonts.check(fonte, cfg.decor)) void chargerPolice().then(() => sleep?.wake());
       }
       const si = STYLES.indexOf(cfg.style);
+      if (si === 3) dessinerBack(backTex!, [paper, ink, accent], fonte);
       sData.set([W, H, dpr, t], 0);
       sData.set([ptr.x * dpr, ptr.y * dpr, ptr.inside ? 1 : 0, 0], 4);
       sData.set([si, cfg.cell, cfg.amount, cfg.frost], 8);
@@ -581,7 +606,7 @@ export function mount(root: HTMLElement) {
       // Empreinte de l'image, sans l'heure (aucun shader de style ne la lit ; gData[35], sData[3]) ; les particules
       // simulent sur le GPU et une capture compte ses images : la boucle reste éveillée.
       if (rec.busy || si === 4) sleep?.wake();
-      else if (sleep?.idem(sData.subarray(4), [...gData.subarray(0, 32), W, H, dpr, si, icount, meshVersion])) return;
+      else if (sleep?.idem(sData.subarray(4), [...gData.subarray(0, 32), W, H, dpr, si, icount, meshVersion, backVersion])) return;
       else sleep?.tenir("fluide");
       device.queue.writeBuffer(gU, 0, gData);
       device.queue.writeBuffer(sU, 0, sData);
