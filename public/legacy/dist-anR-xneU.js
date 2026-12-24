@@ -38,7 +38,7 @@ var e = 8294400, t = class {
 			...a
 		});
 		if (!f) throw Error("Paper Shaders: WebGL is not supported in this browser");
-		this.gl = f, this.initProgram(), this.setupPositionAttribute(), this.setupUniforms(), this.setUniformValues(this.providedUniforms), this.setupResizeObserver(), visualViewport?.addEventListener("resize", this.handleVisualViewportChange), this.setupIntersectionObserver(), this.setSpeed(o), this.parentElement.setAttribute("data-paper-shader", ""), this.parentElement.paperShaderMount = this, this.ownerDocument.addEventListener("visibilitychange", this.handleDocumentVisibilityChange);
+		this.gl = f, this.gl.pixelStorei(this.gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !0), this.initProgram(), this.setupPositionAttribute(), this.setupUniforms(), this.setUniformValues(this.providedUniforms), this.setupResizeObserver(), visualViewport?.addEventListener("resize", this.handleVisualViewportChange), this.setupIntersectionObserver(), this.setSpeed(o), this.parentElement.setAttribute("data-paper-shader", ""), this.parentElement.paperShaderMount = this, this.ownerDocument.addEventListener("visibilitychange", this.handleDocumentVisibilityChange);
 	}
 	initProgram = () => {
 		let e = r(this.gl, "#version 300 es\nprecision mediump float;\n\nlayout(location = 0) in vec4 a_position;\n\nuniform vec2 u_resolution;\nuniform float u_pixelRatio;\nuniform float u_imageAspectRatio;\nuniform float u_originX;\nuniform float u_originY;\nuniform float u_worldWidth;\nuniform float u_worldHeight;\nuniform float u_fit;\nuniform float u_scale;\nuniform float u_rotation;\nuniform float u_offsetX;\nuniform float u_offsetY;\n\nout vec2 v_objectUV;\nout vec2 v_objectBoxSize;\nout vec2 v_responsiveUV;\nout vec2 v_responsiveBoxGivenSize;\nout vec2 v_patternUV;\nout vec2 v_patternBoxSize;\nout vec2 v_imageUV;\n\nvec3 getBoxSize(float boxRatio, vec2 givenBoxSize) {\n  vec2 box = vec2(0.);\n  // fit = none\n  box.x = boxRatio * min(givenBoxSize.x / boxRatio, givenBoxSize.y);\n  float noFitBoxWidth = box.x;\n  if (u_fit == 1.) { // fit = contain\n    box.x = boxRatio * min(u_resolution.x / boxRatio, u_resolution.y);\n  } else if (u_fit == 2.) { // fit = cover\n    box.x = boxRatio * max(u_resolution.x / boxRatio, u_resolution.y);\n  }\n  box.y = box.x / boxRatio;\n  return vec3(box, noFitBoxWidth);\n}\n\nvoid main() {\n  gl_Position = a_position;\n\n  vec2 uv = gl_Position.xy * .5;\n  vec2 boxOrigin = vec2(.5 - u_originX, u_originY - .5);\n  vec2 givenBoxSize = vec2(u_worldWidth, u_worldHeight);\n  givenBoxSize = max(givenBoxSize, vec2(1.)) * u_pixelRatio;\n  float r = u_rotation * 3.14159265358979323846 / 180.;\n  mat2 graphicRotation = mat2(cos(r), sin(r), -sin(r), cos(r));\n  vec2 graphicOffset = vec2(-u_offsetX, u_offsetY);\n\n\n  // ===================================================\n\n  float fixedRatio = 1.;\n  vec2 fixedRatioBoxGivenSize = vec2(\n  (u_worldWidth == 0.) ? u_resolution.x : givenBoxSize.x,\n  (u_worldHeight == 0.) ? u_resolution.y : givenBoxSize.y\n  );\n\n  v_objectBoxSize = getBoxSize(fixedRatio, fixedRatioBoxGivenSize).xy;\n  vec2 objectWorldScale = u_resolution.xy / v_objectBoxSize;\n\n  v_objectUV = uv;\n  v_objectUV *= objectWorldScale;\n  v_objectUV += boxOrigin * (objectWorldScale - 1.);\n  v_objectUV += graphicOffset;\n  v_objectUV /= u_scale;\n  v_objectUV = graphicRotation * v_objectUV;\n\n  // ===================================================\n\n  v_responsiveBoxGivenSize = vec2(\n  (u_worldWidth == 0.) ? u_resolution.x : givenBoxSize.x,\n  (u_worldHeight == 0.) ? u_resolution.y : givenBoxSize.y\n  );\n  float responsiveRatio = v_responsiveBoxGivenSize.x / v_responsiveBoxGivenSize.y;\n  vec2 responsiveBoxSize = getBoxSize(responsiveRatio, v_responsiveBoxGivenSize).xy;\n  vec2 responsiveBoxScale = u_resolution.xy / responsiveBoxSize;\n\n  #ifdef ADD_HELPERS\n  v_responsiveHelperBox = uv;\n  v_responsiveHelperBox *= responsiveBoxScale;\n  v_responsiveHelperBox += boxOrigin * (responsiveBoxScale - 1.);\n  #endif\n\n  v_responsiveUV = uv;\n  v_responsiveUV *= responsiveBoxScale;\n  v_responsiveUV += boxOrigin * (responsiveBoxScale - 1.);\n  v_responsiveUV += graphicOffset;\n  v_responsiveUV /= u_scale;\n  v_responsiveUV.x *= responsiveRatio;\n  v_responsiveUV = graphicRotation * v_responsiveUV;\n  v_responsiveUV.x /= responsiveRatio;\n\n  // ===================================================\n\n  float patternBoxRatio = givenBoxSize.x / givenBoxSize.y;\n  vec2 patternBoxGivenSize = vec2(\n  (u_worldWidth == 0.) ? u_resolution.x : givenBoxSize.x,\n  (u_worldHeight == 0.) ? u_resolution.y : givenBoxSize.y\n  );\n  patternBoxRatio = patternBoxGivenSize.x / patternBoxGivenSize.y;\n\n  vec3 boxSizeData = getBoxSize(patternBoxRatio, patternBoxGivenSize);\n  v_patternBoxSize = boxSizeData.xy;\n  float patternBoxNoFitBoxWidth = boxSizeData.z;\n  vec2 patternBoxScale = u_resolution.xy / v_patternBoxSize;\n\n  v_patternUV = uv;\n  v_patternUV += graphicOffset / patternBoxScale;\n  v_patternUV += boxOrigin;\n  v_patternUV -= boxOrigin / patternBoxScale;\n  v_patternUV *= u_resolution.xy;\n  v_patternUV /= u_pixelRatio;\n  if (u_fit > 0.) {\n    v_patternUV *= (patternBoxNoFitBoxWidth / v_patternBoxSize.x);\n  }\n  v_patternUV /= u_scale;\n  v_patternUV = graphicRotation * v_patternUV;\n  v_patternUV += boxOrigin / patternBoxScale;\n  v_patternUV -= boxOrigin;\n  // x100 is a default multiplier between vertex and fragmant shaders\n  // we use it to avoid UV presision issues\n  v_patternUV *= .01;\n\n  // ===================================================\n\n  vec2 imageBoxSize;\n  if (u_fit == 1.) { // contain\n    imageBoxSize.x = min(u_resolution.x / u_imageAspectRatio, u_resolution.y) * u_imageAspectRatio;\n  } else if (u_fit == 2.) { // cover\n    imageBoxSize.x = max(u_resolution.x / u_imageAspectRatio, u_resolution.y) * u_imageAspectRatio;\n  } else {\n    imageBoxSize.x = min(10.0, 10.0 / u_imageAspectRatio * u_imageAspectRatio);\n  }\n  imageBoxSize.y = imageBoxSize.x / u_imageAspectRatio;\n  vec2 imageBoxScale = u_resolution.xy / imageBoxSize;\n\n  v_imageUV = uv;\n  v_imageUV *= imageBoxScale;\n  v_imageUV += boxOrigin * (imageBoxScale - 1.);\n  v_imageUV += graphicOffset;\n  v_imageUV /= u_scale;\n  v_imageUV.x *= u_imageAspectRatio;\n  v_imageUV = graphicRotation * v_imageUV;\n  v_imageUV.x /= u_imageAspectRatio;\n\n  v_imageUV += .5;\n  v_imageUV.y = 1. - v_imageUV.y;\n}", this.fragmentShader);
@@ -90,7 +90,7 @@ var e = 8294400, t = class {
 				t !== void 0 && (this.devicePixelsSupported = !0, this.parentDevicePixelWidth = t.inlineSize, this.parentDevicePixelHeight = t.blockSize), this.parentWidth = e.borderBoxSize[0].inlineSize, this.parentHeight = e.borderBoxSize[0].blockSize;
 			}
 			this.handleResize();
-		}), this.resizeObserver.observe(this.parentElement);
+		}), this.resizeObserver.observe(this.canvasElement);
 	};
 	setupIntersectionObserver = () => {
 		let e = this.ownerDocument.defaultView;
@@ -131,27 +131,34 @@ var e = 8294400, t = class {
 	};
 	setTextureUniform = (e, t) => {
 		if (!t.complete || t.naturalWidth === 0) throw Error(`Paper Shaders: image for uniform ${e} must be fully loaded`);
-		let n = this.textures.get(e);
-		n && this.gl.deleteTexture(n), this.textureUnitMap.has(e) || this.textureUnitMap.set(e, this.textureUnitMap.size);
-		let r = this.textureUnitMap.get(e);
-		this.gl.activeTexture(this.gl.TEXTURE0 + r);
-		let i = this.gl.createTexture();
-		this.gl.bindTexture(this.gl.TEXTURE_2D, i), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.CLAMP_TO_EDGE), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.CLAMP_TO_EDGE), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.LINEAR), this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, this.gl.RGBA, this.gl.UNSIGNED_BYTE, t), this.mipmaps.includes(e) && (this.gl.generateMipmap(this.gl.TEXTURE_2D), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR_MIPMAP_LINEAR));
-		let a = this.gl.getError();
-		if (a !== this.gl.NO_ERROR || i === null) {
-			console.error("Paper Shaders: WebGL error when uploading texture:", a);
+		let { texture: n, textureUnit: r } = this.createTexture(e);
+		this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, this.gl.RGBA, this.gl.UNSIGNED_BYTE, t), this.mipmaps.includes(e) && (this.gl.generateMipmap(this.gl.TEXTURE_2D), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR_MIPMAP_LINEAR));
+		let i = this.gl.getError();
+		if (i !== this.gl.NO_ERROR || n === null) {
+			console.error("Paper Shaders: WebGL error when uploading texture:", i);
 			return;
 		}
-		this.textures.set(e, i);
-		let o = this.uniformLocations[e];
-		if (o) {
-			this.gl.uniform1i(o, r);
+		this.textures.set(e, n);
+		let a = this.uniformLocations[e];
+		if (a) {
+			this.gl.uniform1i(a, r);
 			let n = `${e}AspectRatio`, i = this.uniformLocations[n];
 			if (i) {
 				let e = t.naturalWidth / t.naturalHeight;
 				this.gl.uniform1f(i, e);
 			}
 		}
+	};
+	createTexture = (e) => {
+		let t = this.textures.get(e);
+		t && this.gl.deleteTexture(t), this.textureUnitMap.has(e) || this.textureUnitMap.set(e, this.textureUnitMap.size);
+		let n = this.textureUnitMap.get(e);
+		this.gl.activeTexture(this.gl.TEXTURE0 + n);
+		let r = this.gl.createTexture();
+		return this.gl.bindTexture(this.gl.TEXTURE_2D, r), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.CLAMP_TO_EDGE), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.CLAMP_TO_EDGE), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR), this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.LINEAR), {
+			texture: r,
+			textureUnit: n
+		};
 	};
 	areUniformValuesEqual = (e, t) => e === t ? !0 : Array.isArray(e) && Array.isArray(t) && e.length === t.length ? e.every((e, n) => this.areUniformValuesEqual(e, t[n])) : !1;
 	setUniformValues = (e) => {
@@ -242,7 +249,7 @@ function r(e, t, r) {
 	let c = e.createProgram();
 	return c ? (e.attachShader(c, o), e.attachShader(c, s), e.linkProgram(c), e.getProgramParameter(c, e.LINK_STATUS) ? (e.detachShader(c, o), e.detachShader(c, s), e.deleteShader(o), e.deleteShader(s), c) : (console.error("Unable to initialize the shader program: " + e.getProgramInfoLog(c)), e.deleteProgram(c), e.deleteShader(o), e.deleteShader(s), null)) : null;
 }
-var i = "@layer paper-shaders {\n  :where([data-paper-shader]) {\n    isolation: isolate;\n    position: relative;\n\n    & canvas {\n      contain: strict;\n      display: block;\n      position: absolute;\n      inset: 0;\n      z-index: -1;\n      width: 100%;\n      height: 100%;\n      border-radius: inherit;\n      corner-shape: inherit;\n    }\n  }\n}";
+var i = "@layer paper-shaders {\n  :where([data-paper-shader]) {\n    isolation: isolate;\n    position: relative;\n\n    & > canvas {\n      contain: strict;\n      display: block;\n      position: absolute;\n      inset: 0;\n      z-index: -1;\n      width: 100%;\n      height: 100%;\n      border-radius: inherit;\n      corner-shape: inherit;\n    }\n  }\n}";
 function a(e) {
 	return "paperShaderMount" in e;
 }
@@ -383,9 +390,9 @@ void main() {
 
     float grainOverlayV = grainOverlay * 2. - 1.;
     vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
-    float grainOverlayStrength = u_grainOverlay * abs(grainOverlayV);
+    float grainOverlayStrength = (u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainOverlayV);
     grainOverlayStrength = pow(grainOverlayStrength, .8);
-    color = mix(color, grainOverlayColor, .35 * grainOverlayStrength);
+    color = mix(color, grainOverlayColor, min(1., .35 * grainOverlayStrength));
 
     opacity += .5 * grainOverlayStrength;
   }
@@ -606,7 +613,7 @@ vec3 voronoiShape(vec2 uv, float time) {
   vec2 i_uv = floor(uv);
   vec2 f_uv = fract(uv);
 
-  float spreading = .25 * clamp(u_spreading, 0., 1.);
+  float spreading = .25 * u_spreading;
 
   float minDist = 1.;
   vec2 randomizer = vec2(0.);
@@ -640,15 +647,14 @@ void main() {
 
   vec3 voronoi = voronoiShape(shape_uv, t) + 1e-4;
 
-  float radius = .25 * clamp(u_size, 0., 1.) - .5 * clamp(u_sizeRange, 0., 1.) * voronoi[2];
+  float radius = .25 * u_size - .5 * u_sizeRange * voronoi[2];
   float dist = voronoi[0];
   float edgeWidth = fwidth(dist);
   float dots = 1. - smoothstep(radius - edgeWidth, radius + edgeWidth, dist);
 
   float shape = voronoi[1];
 
-  float mixer = shape * (u_colorsCount - 1.);
-  mixer = (shape - .5 / u_colorsCount) * u_colorsCount;
+  float mixer = (shape - .5 / u_colorsCount) * u_colorsCount;
   float steps = max(1., u_stepsPerColor);
 
   vec4 gradient = u_colors[0];
@@ -756,7 +762,7 @@ void main() {
   float shapeInner = 1. - smoothstep(baseSize - edgeWidth, baseSize + edgeWidth, dist);
   float stroke = shapeOuter - shapeInner;
 
-  float dotOpacity = max(0., 1. - opacity_randomizer * u_opacityRange);
+  float dotOpacity = clamp(1. - opacity_randomizer * u_opacityRange, 0., 1.);
   stroke *= dotOpacity;
   shapeInner *= dotOpacity;
 
@@ -807,7 +813,9 @@ float steppedSmooth(float m, float steps, float softness) {
   float stepT = floor(m * steps) / steps;
   float f = m * steps - floor(m * steps);
   float fw = steps * fwidth(m);
-  float smoothed = smoothstep(.5 - softness, min(1., .5 + softness + fw), f);
+  float s = clamp(softness, 0., .5);
+  float smoothed = smoothstep(.5 - s, min(1., .5 + s + fw), f);
+  smoothed = mix(smoothed, f, clamp(2. * softness - 1., 0., 1.));
   return stepT + smoothed / steps;
 }
 
@@ -829,7 +837,7 @@ void main() {
     if (i >= int(u_colorsCount)) break;
 
     float localM = clamp(mixer - float(i - 1), 0., 1.);
-    localM = steppedSmooth(localM, steps, .5 * u_softness);
+    localM = steppedSmooth(localM, steps, u_softness);
 
     vec4 c = u_colors[i];
     c.rgb *= c.a;
@@ -841,7 +849,7 @@ void main() {
     if (mixer > (u_colorsCount - 1.)) {
       localM = mixer - (u_colorsCount - 1.);
     }
-    localM = steppedSmooth(localM, steps, .5 * u_softness);
+    localM = steppedSmooth(localM, steps, u_softness);
     vec4 cFst = u_colors[0];
     cFst.rgb *= cFst.a;
     vec4 cLast = u_colors[int(u_colorsCount - 1.)];
@@ -1085,7 +1093,7 @@ void main() {
 
   float max_amp = get_max_amp(u_persistence, octCount);
   float noise_normalized = clamp((noise + max_amp) / max(1e-4, (2. * max_amp)) + (u_proportion - .5), 0.0, 1.0);
-  float sharpness = clamp(u_softness, 0., 1.);
+  float sharpness = max(u_softness, 0.);
   float smooth_w = 0.5 * max(fwidth(noise_normalized), 0.001);
   float res = smoothstep(
   .5 - .5 * sharpness - smooth_w,
@@ -1185,8 +1193,7 @@ void main() {
   vec4 voronoiRes = voronoi(shape_uv, t);
 
   float shape = clamp(voronoiRes.w, 0., 1.);
-  float mixer = shape * (u_colorsCount - 1.);
-  mixer = (shape - .5 / u_colorsCount) * u_colorsCount;
+  float mixer = (shape - .5 / u_colorsCount) * u_colorsCount;
   float steps = max(1., u_stepsPerColor);
 
   vec4 gradient = u_colors[0];
@@ -1347,7 +1354,7 @@ void main() {
     uv.y += swirl / iFloat * cos(t + iFloat * 1. * uv.x);
   }
 
-  float proportion = clamp(u_proportion, 0., 1.);
+  float proportion = u_proportion;
 
   float shape = 0.;
   if (u_shape < .5) {
@@ -1438,7 +1445,7 @@ float valueNoise(vec2 st) {
 
 ${p}
 
-float raysShape(vec2 uv, float r, float freq, float intensity, float radius) {
+float raysShape(vec2 uv, float r, float freq, float intensity) {
   float a = atan(uv.y, uv.x);
   vec2 left = vec2(a * freq, r);
   vec2 right = vec2(fract(a / TWO_PI) * TWO_PI * freq, r);
@@ -1456,9 +1463,7 @@ void main() {
   float radius = length(shape_uv);
   float spots = 6.5 * abs(u_spotty);
 
-  float intensity = 4. - 3. * clamp(u_intensity, 0., 1.);
-
-  float delta = 1. - smoothstep(0., 1., radius);
+  float intensity = u_intensity <= 1. ? 4. - 3. * u_intensity : 1. / u_intensity;
 
   float midSize = 10. * abs(u_midSize);
   float ms_lo = 0.02 * midSize;
@@ -1479,8 +1484,8 @@ void main() {
     float density = 6. * u_density + step(.5, u_density) * pow(4.5 * (u_density - .5), 4.);
     float f = mix(1.0, 3.0 + 0.5 * float(i), hash11(float(i) * 15.)) * density;
 
-    float ray = raysShape(rotatedUV, r1, 5.0 * f, intensity, radius);
-    ray *= raysShape(rotatedUV, r2, 4.0 * f, intensity, radius);
+    float ray = raysShape(rotatedUV, r1, 5.0 * f, intensity);
+    ray *= raysShape(rotatedUV, r2, 4.0 * f, intensity);
     ray += (1. + 4. * ray) * middleShape;
     ray = clamp(ray, 0.0, 1.0);
 
@@ -1541,9 +1546,9 @@ void main() {
   vec2 uv = 2. * v_patternUV;
 
   float t = u_time;
-  float l = length(uv);
+  float r = max(length(uv), 1e-6);
   float density = clamp(u_density, 0., 1.);
-  l = pow(max(l, 1e-6), density);
+  float l = pow(r, density);
   float angle = atan(uv.y, uv.x) - t;
   float angleNormalised = angle / TWO_PI;
 
@@ -1556,19 +1561,63 @@ void main() {
   float stripe = fract(offset);
 
   float shape = 2. * abs(stripe - .5);
-  float width = 1. - clamp(u_strokeWidth, .005 * u_strokeTaper, 1.);
 
+  vec2 uvDx = dFdx(uv);
+  vec2 uvDy = dFdy(uv);
+  float rGrad = max(r, 1e-3);
+  vec2 angleGrad = vec2(uv.x * uvDx.y - uv.y * uvDx.x, uv.x * uvDy.y - uv.y * uvDy.x) / rGrad / rGrad / TWO_PI;
+  float smoothOffset = offset - angle / TWO_PI;
+  vec2 offsetGrad = vec2(dFdx(smoothOffset), dFdy(smoothOffset)) + angleGrad;
+  float fw = length(offsetGrad);
+  float pixelSize = fw;
+  float softness = u_softness;
 
-  float wCap = mix(width, (1. - stripe) * (1. - step(.5, stripe)), (1. - clamp(l, 0., 1.)));
-  width = mix(width, wCap, u_strokeCap);
-  width *= (1. - clamp(u_strokeTaper, 0., 1.) * l);
+  float cap = sqrt(sqrt(density)) * clamp(u_strokeCap, 0., 1.);
+  if (cap > 0.) {
+    float capDensity = max(density, 1e-3);
+    float radialGrad = capDensity * l / r;
+    float widthFix = radialGrad / length(vec2(radialGrad, 1. / (TWO_PI * r)));
+    widthFix = mix(1., widthFix, sqrt(cap));
+    float strokeDist = .5 * (1. - shape) * widthFix;
+    float halfWidth = .5 * clamp(u_strokeWidth, 0., 1.);
+    float capU = (1. - cap) * halfWidth;
+    float capAngle = t - TWO_PI * (capU - u_distortion * sin(4. * capU - .5 * t) * cos(PI + capU + .5 * t));
+    vec2 capCenter = pow(capU, 1. / capDensity) * vec2(cos(capAngle), sin(capAngle));
+    float capDist = length(uv - capCenter) * max(capDensity * pow(.5, capDensity - 1.), 1.);
+    float blend = max(cap * halfWidth, 1e-4);
+    capDist += (1. - cap) * halfWidth;
+    float h = clamp(.5 + .5 * (capDist - strokeDist) / blend, 0., 1.);
+    float dist = mix(capDist, strokeDist, h) - blend * h * (1. - h);
+    float capShape = 1. - 2. * dist;
+    float distPixel = length(vec2(dFdx(dist), dFdy(dist)));
+    float grow = step(shape, capShape);
+    pixelSize = mix(pixelSize, mix(distPixel, fw * widthFix, step(1., h)), grow);
+    vec2 capGrad = vec2(dFdx(capDist), dFdy(capDist));
+    vec2 strokeGrad = widthFix * offsetGrad;
+    float side = clamp(4. * sin(TWO_PI * stripe), -1., 1.);
+    float blended = length(mix(capGrad, sign(side) * strokeGrad, h));
+    float crossing = length(vec2((1. - h) * length(capGrad), h * length(strokeGrad)));
+    softness *= mix(crossing, blended, abs(side) * (1. - smoothstep(.1, .5, u_softness))) / max(fw, 1e-5);
+    shape = max(shape, capShape);
+  }
 
-  float fw = fwidth(offset);
-  float fwMult = 4. - 3. * (smoothstep(.05, .4, 2. * u_strokeWidth) * smoothstep(.05, .4, 2. * (1. - u_strokeWidth)));
-  float pixelSize = mix(fwMult * fw, fwidth(shape), clamp(fw, 0., 1.));
-  pixelSize = mix(pixelSize, .002, u_strokeCap * (1. - clamp(l, 0., 1.)));
+  float minWidth = min(pixelSize, .5);
+  float baseWidth = clamp(u_strokeWidth, minWidth, 1. - minWidth);
+  float taper = clamp(u_strokeTaper, -1., 1.);
+  float taperFactor = 1. - max(taper, 0.) * l - max(-taper, 0.) * (1. - l);
+  float taperCut = .5 * minWidth / max(baseWidth, 1e-5);
+  float taperPixel = max(fwidth(taperFactor), 1e-5);
+  float taperSoftness = abs(taper) * u_softness;
+  float taperEnd = clamp((taperFactor - taperCut + .5 * taperPixel) / (taperPixel + taperSoftness), 0., 1.);
+  taperEnd = mix(taperEnd, taperEnd * taperEnd * (3. - 2. * taperEnd), taperSoftness / (taperSoftness + taperPixel));
+  float strokeWidth = min(max(baseWidth * taperFactor, minWidth), 1.);
+  float width = 1. - strokeWidth;
 
-  float res = smoothstep(width - pixelSize - u_softness, width + pixelSize + u_softness, shape);
+  float edge = clamp((shape - width + pixelSize + softness) / (2. * (pixelSize + softness)), 0., 1.);
+  float res = mix(edge, edge * edge * (3. - 2. * edge), softness / (softness + pixelSize));
+  res *= taperEnd;
+  res = mix(res, 1., clamp(1. - width / max(pixelSize, 1e-4), 0., 1.));
+  res = mix(res, clamp(u_strokeWidth, 0., 1.) * clamp(taperFactor, 0., 1.), smoothstep(.3, .7, fw));
 
   vec3 fgColor = u_colorFront.rgb * u_colorFront.a;
   float fgOpacity = u_colorFront.a;
@@ -1578,8 +1627,13 @@ void main() {
   vec3 color = fgColor * res;
   float opacity = fgOpacity * res;
 
+  vec3 colorLinear = pow(u_colorFront.rgb, vec3(2.2)) * opacity + pow(u_colorBack.rgb, vec3(2.2)) * bgOpacity * (1. - opacity);
+
   color += bgColor * (1. - opacity);
   opacity += bgOpacity * (1. - opacity);
+
+  colorLinear = pow(colorLinear / max(opacity, 1e-4), vec3(1. / 2.2)) * opacity;
+  color = mix(color, colorLinear, pixelSize / (pixelSize + softness));
 
   ${_}
 
@@ -1620,8 +1674,10 @@ void main() {
   float angle = ceil(u_bandCount) * atan(shape_uv.y, shape_uv.x) + t;
   float angle_norm = angle / TWO_PI;
 
-  float twist = 3. * clamp(u_twist, 0., 1.);
-  float offset = pow(l, -twist) + angle_norm;
+  float twist = 3. * max(u_twist, 0.);
+  float twistPow = min(pow(l, -twist), 1e4);
+  float offset = twistPow + angle_norm;
+  float offsetAA = fwidth(twistPow) + min(fwidth(angle_norm), fwidth(fract(angle_norm + .5)));
 
   float shape = fract(offset);
   shape = 1. - abs(2. * shape - 1.);
@@ -1629,13 +1685,19 @@ void main() {
     shape += u_noise * snoise(15. * pow(u_noiseFrequency, 2.) * shape_uv);
   }
 
-  float mid = smoothstep(.2, .2 + .8 * u_center, pow(l, twist));
+  float midPow = pow(l, twist);
+  float mid = smoothstep(.2, .2 + max(.8 * u_center, fwidth(midPow)), midPow);
   shape = mix(0., shape, mid);
+  shape = max(shape, 0.);
+  float shapeAA = max(2. * offsetAA * mid, fwidth(shape));
 
   float proportion = clamp(u_proportion, 0., 1.);
   float exponent = mix(.25, 1., proportion * 2.);
   exponent = mix(exponent, 10., max(0., proportion * 2. - 1.));
-  shape = pow(shape, exponent);
+  float lift = clamp(-u_proportion, 0., 1.);
+  float shapeScale = (1. - lift) * clamp(2. - u_proportion, 0., 1.);
+  float aa = clamp(u_colorsCount * exponent * pow(max(shape, 1e-3), exponent - 1.) * shapeAA * shapeScale, 1e-4, 1.);
+  shape = lift + shapeScale * pow(shape, exponent);
 
   float mixer = shape * u_colorsCount;
   vec4 gradient = u_colors[0];
@@ -1646,7 +1708,6 @@ void main() {
     if (i > int(u_colorsCount)) break;
 
     float m = clamp(mixer - float(i - 1), 0., 1.);
-    float aa = fwidth(m);
     m = smoothstep(.5 - .5 * u_softness - aa, .5 + .5 * u_softness + aa, m);
 
     if (i == 1) {
@@ -1658,8 +1719,8 @@ void main() {
     gradient = mix(gradient, c, m);
   }
 
-  float midAA = .1 * fwidth(pow(l, -twist));
-  float outerMid = smoothstep(.2, .2 + midAA, pow(l, twist));
+  float midAA = .1 * fwidth(twistPow);
+  float outerMid = smoothstep(.2, .2 + midAA, midPow);
   outerShape = mix(0., outerShape, outerMid);
 
   vec3 color = gradient.rgb * outerShape;
@@ -2367,6 +2428,10 @@ void main() {
 
   float angle = atan(borderUV.y, borderUV.x) / TWO_PI;
 
+  float spotShrink = clamp(1. + u_spotSize, 0., 1.);
+  float spotGrow = max(u_spotSize, 0.);
+  spotGrow = .6 * spotGrow * spotGrow;
+
   for (int colorIdx = 0; colorIdx < ${W.maxColorCount}; colorIdx++) {
     if (colorIdx >= int(u_colorsCount)) break;
     float colorIdxF = float(colorIdx);
@@ -2393,9 +2458,10 @@ void main() {
       mask = mix(mask, pulse, p);
 
       float atg1 = fract(angle + time);
-      float spotSize = .05 + .6 * pow(u_spotSize, 2.) + .05 * randVal.x;
-      spotSize = mix(spotSize, .1, p);
+      float spotSize = (.05 + .05 * randVal.x) * spotShrink + spotGrow;
+      spotSize = max(mix(spotSize, .1, p), 1e-3);
       float sector = sst(.5 - spotSize, .5, atg1) * (1. - sst(.5, .5 + spotSize, atg1));
+      sector *= spotShrink;
 
       sector *= mask;
       sector *= border;
@@ -2453,16 +2519,16 @@ ${d}
 
 const float zLimit = .5;
 
-vec2 getPanel(float angle, vec2 uv, float invLength, float aa) {
+vec3 getPanel(float angle, vec2 uv, vec2 uvPx, float invLength, float aa) {
   float sinA = sin(angle);
   float cosA = cos(angle);
 
   float denom = sinA - uv.y * cosA;
-  if (abs(denom) < .01) return vec2(0.);
+  if (abs(denom) < 1e-4) return vec3(0.);
 
   float z = uv.y / denom;
 
-  if (z <= 0. || z > zLimit) return vec2(0.);
+  if (z <= 0. || z > zLimit) return vec3(0.);
 
   float zRatio = z / zLimit;
   float panelMap = 1. - zRatio;
@@ -2471,28 +2537,37 @@ vec2 getPanel(float angle, vec2 uv, float invLength, float aa) {
   float zOffset = zRatio - .5;
   float left = -.5 + zOffset * u_angle1;
   float right = .5 - zOffset * u_angle2;
-  float blurX = aa + 2. * panelMap * u_blur;
+  float invDenom = 1. / denom;
+  float dzRatio = sinA * invDenom * invDenom / zLimit;
+  float dxdx = (cosA * z + 1.) * invLength;
+  float dxdy = uv.x * cosA * dzRatio * zLimit * invLength;
+  float aaLeft = max(aa, dot(abs(vec2(dxdx, dxdy - u_angle1 * dzRatio)), uvPx));
+  float aaRight = max(aa, dot(abs(vec2(dxdx, dxdy + u_angle2 * dzRatio)), uvPx));
+  float blur = 2. * panelMap * u_blur;
+  float blurLeft = aaLeft + blur;
+  float blurRight = aaRight + blur;
 
-  float leftEdge1 = left - blurX;
-  float leftEdge2 = left + .25 * blurX;
-  float rightEdge1 = right - .25 * blurX;
-  float rightEdge2 = right + blurX;
+  float leftEdge1 = left - blurLeft;
+  float leftEdge2 = left + .25 * blurLeft;
+  float rightEdge1 = right - .25 * blurRight;
+  float rightEdge2 = right + blurRight;
 
   float panel = smoothstep(leftEdge1, leftEdge2, x) * (1.0 - smoothstep(rightEdge1, rightEdge2, x));
-  panel *= mix(0., panel, smoothstep(0., .01 / u_scale, panelMap));
+  float mapPx = abs(dzRatio) * uvPx.y;
+  panel *= mix(0., panel, smoothstep(0., max(.01 / u_scale, mapPx), panelMap));
 
   float midScreen = abs(sinA);
   if (u_edges == true) {
-    panelMap = mix(.99, panelMap, panel * clamp(panelMap / (.15 * (1. - pow(midScreen, .1))), 0.0, 1.0));
+    panelMap = mix(.99, panelMap, panel * clamp(panelMap / max(.15 * (1. - pow(midScreen, .1)), 1e-4), 0.0, 1.0));
   } else if (midScreen < .07) {
-    panel *= (midScreen * 15.);
+    panel *= midScreen / .07;
   }
 
-  return vec2(panel, panelMap);
+  return vec3(panel, panelMap, mapPx);
 }
 
-vec4 blendColor(vec4 colorA, float panelMask, float panelMap) {
-  float fade = 1. - smoothstep(.97 - .97 * u_fadeIn, 1., panelMap);
+vec4 blendColor(vec4 colorA, float panelMask, float panelMap, float mapPx) {
+  float fade = 1. - smoothstep(min(.97 - .97 * u_fadeIn, 1. - mapPx), 1., panelMap);
 
   fade *= smoothstep(-.2 * (1. - u_fadeOut), u_fadeOut, panelMap);
 
@@ -2514,6 +2589,7 @@ void main() {
   float opacity = 0.;
 
   float aa = .005 / u_scale;
+  vec2 uvPx = fwidth(uv);
   int colorsCount = int(u_colorsCount);
 
   vec4 premultipliedColors[${G.maxColorCount}];
@@ -2568,10 +2644,7 @@ void main() {
       float smoothAngle = clamp((.3 - angleNorm) / .05, 0., 1.);
       if (smoothDensity * smoothAngle < .001) continue;
 
-      if (angleNorm > .5) {
-        angleNorm = 0.5;
-      }
-      vec2 panel = getPanel(angleNorm * TWO_PI + PI, uv, invLength, aa);
+      vec3 panel = getPanel(angleNorm * TWO_PI + PI, uv, uvPx, invLength, aa);
       if (panel[0] <= .001) continue;
       float panelMask = panel[0] * smoothDensity * smoothAngle;
       float panelMap = panel[1];
@@ -2583,7 +2656,7 @@ void main() {
       vec4 colorB = premultipliedColors[nextColorIdx];
 
       colorA = mix(colorA, colorB, max(0., smoothstep(.0, .45, panelMap) - panelGrad));
-      vec4 blended = blendColor(colorA, panelMask, panelMap);
+      vec4 blended = blendColor(colorA, panelMask, panelMap, panel[2]);
       color = blended.rgb + color * (1. - blended.a);
       opacity = blended.a + opacity * (1. - blended.a);
     }
@@ -2607,7 +2680,7 @@ void main() {
       float smoothAngle = clamp((angleNorm + .3) / .05, 0., 1.);
       if (smoothDensity * smoothAngle < .001) continue;
 
-      vec2 panel = getPanel(angleNorm * TWO_PI + PI, uv, invLength, aa);
+      vec3 panel = getPanel(angleNorm * TWO_PI + PI, uv, uvPx, invLength, aa);
       float panelMask = panel[0] * smoothDensity * smoothAngle;
       if (panelMask <= .001) continue;
       float panelMap = panel[1];
@@ -2620,7 +2693,7 @@ void main() {
       vec4 colorB = premultipliedColors[nextColorIdx];
 
       colorA = mix(colorA, colorB, max(0., smoothstep(.0, .45, panelMap) - panelGrad));
-      vec4 blended = blendColor(colorA, panelMask, panelMap);
+      vec4 blended = blendColor(colorA, panelMask, panelMap, panel[2]);
       color = blended.rgb + color * (1. - blended.a);
       opacity = blended.a + opacity * (1. - blended.a);
     }
@@ -2706,25 +2779,40 @@ void main() {
   float totalWeight = 0.;
   float positionSeed = 25. + .33 * u_positions;
 
+  float m = clamp(u_mixing, 0., 1.);
+  float mixingValue = m < .2 ? -2. * pow(1. - m / .2, 2.)
+    : m < .75 ? pow((m - .2) / .55, .6)
+    : 1. + 2. * pow((m - .75) / .25, 1.5);
+  float mixing = pow(clamp(mixingValue, 0., 1.), .7);
+  float power = mix(2., 1., mixing);
+  float flatten = 1. / pow(max(mixingValue, 1.), 2.);
+  float sharpen = exp2(3. * max(-mixingValue, 0.));
+
+  float weights[${K.maxColorCount}];
+  float maxWeight = 1e-20;
   for (int i = 0; i < ${K.maxColorCount}; i++) {
     if (i >= int(u_colorsCount)) break;
 
     vec2 pos = getPosition(i, positionSeed) + mixerGrain;
-    float dist = length(uv - pos);
-
-    vec3 colorFraction = u_colors[i].rgb * u_colors[i].a;
-    float opacityFraction = u_colors[i].a;
-
-    float mixing = pow(u_mixing, .7);
-    float power = mix(2., 1., mixing);
-    dist = pow(dist, power);
+    float dist = pow(length(uv - pos), power);
 
     float w = 1. / (dist + 1e-3);
     float baseSharpness = mix(.0, 8., clamp(w, 0., 1.));
     float sharpness = mix(baseSharpness, 1., mixing);
-    w = pow(w, sharpness);
-    color += colorFraction * w;
-    opacity += opacityFraction * w;
+    w = pow(w, sharpness * flatten);
+    weights[i] = w;
+    maxWeight = max(maxWeight, w);
+  }
+
+  for (int i = 0; i < ${K.maxColorCount}; i++) {
+    if (i >= int(u_colorsCount)) break;
+
+    float w = weights[i];
+    if (sharpen > 1.) {
+      w = pow(w / maxWeight, sharpen);
+    }
+    color += u_colors[i].rgb * u_colors[i].a * w;
+    opacity += u_colors[i].a * w;
     totalWeight += w;
   }
 
@@ -2738,9 +2826,9 @@ void main() {
 
     float grainOverlayV = grainOverlay * 2. - 1.;
     vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
-    float grainOverlayStrength = u_grainOverlay * abs(grainOverlayV);
+    float grainOverlayStrength = (u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainOverlayV);
     grainOverlayStrength = pow(grainOverlayStrength, .8);
-    color = mix(color, grainOverlayColor, .35 * grainOverlayStrength);
+    color = mix(color, grainOverlayColor, min(1., .35 * grainOverlayStrength));
 
     opacity += .5 * grainOverlayStrength;
   }
@@ -2799,6 +2887,15 @@ vec2 getPosition(int i, float t) {
   float y = cos(t * c + a * 1.5);
 
   return .5 + .5 * vec2(x, y);
+}
+
+float blendCurve(float mLinear, float width, float aa, float quadBlend) {
+  float t = clamp((mLinear - (0.5 - width - aa)) / (2. * width + 2. * aa), 0., 1.);
+  float p = 2. - quadBlend;
+  float m = t < 0.5
+    ? 0.5 * pow(2. * t, p)
+    : 1. - 0.5 * pow(2. * (1. - t), p);
+  return mix(m, m * m, 0.5 * quadBlend);
 }
 
 void main() {
@@ -2871,23 +2968,18 @@ void main() {
   gradient.rgb *= gradient.a;
 
   float outerShape = 0.;
+  float quadBlend = clamp((u_mixing - 0.5) * 2., 0., 1.);
+  float edgeWidth = clamp(u_mixing, 0., .5);
+  float colorWidth = edgeWidth + max(u_mixing - 1., 0.);
   for (int i = 1; i < ${q.maxColorCount + 1}; i++) {
     if (i > int(u_colorsCount)) break;
     float mLinear = clamp(mixer - float(i - 1), 0.0, 1.0);
 
     float aa = fwidth(mLinear);
-    float width = min(u_mixing, 0.5);
-    float t = clamp((mLinear - (0.5 - width - aa)) / (2. * width + 2. * aa), 0., 1.);
-    float p = mix(2., 1., clamp((u_mixing - 0.5) * 2., 0., 1.));
-    float m = t < 0.5
-      ? 0.5 * pow(2. * t, p)
-      : 1. - 0.5 * pow(2. * (1. - t), p);
+    float m = blendCurve(mLinear, colorWidth, aa, quadBlend);
 
-    float quadBlend = clamp((u_mixing - 0.5) * 2., 0., 1.);
-    m = mix(m, m * m, 0.5 * quadBlend);
-    
     if (i == 1) {
-      outerShape = m;
+      outerShape = blendCurve(mLinear, edgeWidth, aa, quadBlend);
     }
 
     vec4 c = u_colors[i - 1];
@@ -2909,9 +3001,9 @@ void main() {
 
     float grainOverlayV = grainOverlay * 2. - 1.;
     vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
-    float grainOverlayStrength = u_grainOverlay * abs(grainOverlayV);
+    float grainOverlayStrength = (u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainOverlayV);
     grainOverlayStrength = pow(grainOverlayStrength, .8);
-    color = mix(color, grainOverlayColor, .35 * grainOverlayStrength);
+    color = mix(color, grainOverlayColor, min(1., .35 * grainOverlayStrength));
 
     opacity += .5 * grainOverlayStrength;
   }
@@ -2978,12 +3070,16 @@ ${m}
   }
 
 
+float sizeScale(float size, float smallScale, float bigScale) {
+  return size <= 1. ? mix(smallScale, bigScale, size) : bigScale / size;
+}
+
 float getRoughness(vec2 p, vec2 lightDir, vec2 seedShift, float basePixel) {
   vec2 u = p / vec2(2, 4);
   float w = 100. * basePixel;
   float eps = 4. * w;
 
-  float size = mix(3.2, .8, u_roughnessSize);
+  float size = sizeScale(u_roughnessSize, 3.2, .8);
   float logLac = log2(2.1);
   float level = -log2(w + 1e-8) / logLac;
   float baseLevel = floor(level) - 2.;
@@ -3031,7 +3127,7 @@ float getRoughness(vec2 p, vec2 lightDir, vec2 seedShift, float basePixel) {
 }
 
 float getFiber(vec2 p, vec2 seedShift, float basePixel) {
-  float size = mix(4., 1., u_fiberSize);
+  float size = sizeScale(u_fiberSize, 4., 1.);
   float w = 50. * basePixel;
   float level = -log2(w + 1e-8);
   float baseLevel = floor(level) - 3.;
@@ -3308,7 +3404,7 @@ void main() {
   }
 
   if (u_wrinkles > 0.) {
-    float detailFreq = mix(10., 1., u_wrinkleSize);
+    float detailFreq = sizeScale(u_wrinkleSize, 10., 1.);
     float detailAmp = .2;
     vec2 detailGrad = vec2(0.);
     float detailDepth = 0., depthSum = 0.;
@@ -3331,7 +3427,7 @@ void main() {
 
   if (u_folds > 0.) {
     vec2 foldOffset = vec2(1. - 2. * u_foldOffsetX, 1. - 2. * u_foldOffsetY);
-    vec2 foldCount = vec2(mix(3., .5, u_foldSizeX), mix(3., .5, u_foldSizeY));
+    vec2 foldCount = vec2(sizeScale(u_foldSizeX, 3., .5), sizeScale(u_foldSizeY, 3., .5));
     vec2 foldNoise = .005 * warpNoise * foldCount;
     vec2 uv = patternUV + .03 * crumpleFlow;
 
@@ -3405,6 +3501,7 @@ void main() {
   if (u_isImage) {
     float frame = getUvFrame(imageUV);
     vec4 image = texture(u_image, imageUV);
+    image.rgb /= max(image.a, .0001);
     frame *= image.a;
 
     float maxC = max(max(image.r, image.g), image.b);
@@ -3529,10 +3626,8 @@ void main() {
   vec4 backColor = u_colorBack;
   backColor.rgb *= backColor.a;
 
-  vec3 color = mix(backColor.rgb, image.rgb, image.a * frame);
+  vec3 color = backColor.rgb * (1. - image.a * frame) + image.rgb * frame;
   float opacity = backColor.a + image.a * frame;
-
-  causticNoise = max(-.2, causticNoise);
 
   float hightlight = .025 * u_highlights * causticNoise;
   hightlight *= u_colorHighlight.a;
@@ -3609,11 +3704,6 @@ float getUvFrame(vec2 uv, float softness) {
 }
 
 const int MAX_RADIUS = 50;
-vec4 samplePremultiplied(sampler2D tex, vec2 uv) {
-  vec4 c = texture(tex, uv);
-  c.rgb *= c.a;
-  return c;
-}
 vec4 getBlur(sampler2D tex, vec2 uv, vec2 texelSize, vec2 dir, float sigma) {
   if (sigma <= .5) return texture(tex, uv);
   int radius = int(min(float(MAX_RADIUS), ceil(3.0 * sigma)));
@@ -3621,7 +3711,7 @@ vec4 getBlur(sampler2D tex, vec2 uv, vec2 texelSize, vec2 dir, float sigma) {
   float twoSigma2 = 2.0 * sigma * sigma;
   float gaussianNorm = 1.0 / sqrt(TWO_PI * sigma * sigma);
 
-  vec4 sum = samplePremultiplied(tex, uv) * gaussianNorm;
+  vec4 sum = texture(tex, uv) * gaussianNorm;
   float weightSum = gaussianNorm;
 
   for (int i = 1; i <= MAX_RADIUS; i++) {
@@ -3631,19 +3721,14 @@ vec4 getBlur(sampler2D tex, vec2 uv, vec2 texelSize, vec2 dir, float sigma) {
     float w = exp(-(x * x) / twoSigma2) * gaussianNorm;
 
     vec2 offset = dir * texelSize * x;
-    vec4 s1 = samplePremultiplied(tex, uv + offset);
-    vec4 s2 = samplePremultiplied(tex, uv - offset);
+    vec4 s1 = texture(tex, uv + offset);
+    vec4 s2 = texture(tex, uv - offset);
 
     sum += (s1 + s2) * w;
     weightSum += 2.0 * w;
   }
 
-  vec4 result = sum / weightSum;
-  if (result.a > 0.) {
-    result.rgb /= result.a;
-  }
-
-  return result;
+  return sum / weightSum;
 }
 
 vec2 rotateAspect(vec2 p, float a, float aspect) {
@@ -3663,32 +3748,32 @@ float smoothFract(float x) {
   return mix(f, 1.0 - f, band);
 }
 
+float marginMask(float t, float marginStart, float marginEnd, float edgeFrom, float edgeTo, float shift) {
+  float fromStart = smoothstep(marginStart + edgeFrom, marginStart + edgeTo, t + shift);
+  float fromEnd = smoothstep(marginEnd + edgeFrom, marginEnd + edgeTo, 1. - t + shift);
+  return marginStart + marginEnd > 1. ? fromStart + fromEnd - fromStart * fromEnd : fromStart * fromEnd;
+}
+
 void main() {
 
   float patternRotation = -u_angle * PI / 180.;
-  float patternSize = mix(200., 5., u_size);
+  float patternSize = u_size <= 1. ? mix(200., 5., u_size) : 5. / u_size;
+  float aaSize = min(u_size, 1.);
 
   vec2 uv = v_imageUV;
 
   vec2 uvMask = gl_FragCoord.xy / u_resolution.xy;
-  vec2 sw = vec2(.005);
-  vec4 margins = vec4(u_marginLeft, u_marginTop, u_marginRight, u_marginBottom);
+  float sw = .005;
   float mask =
-  smoothstep(margins[0], margins[0] + sw.x, uvMask.x + sw.x) *
-  smoothstep(margins[2], margins[2] + sw.x, 1.0 - uvMask.x + sw.x) *
-  smoothstep(margins[1], margins[1] + sw.y, uvMask.y + sw.y) *
-  smoothstep(margins[3], margins[3] + sw.y, 1.0 - uvMask.y + sw.y);
+  marginMask(uvMask.x, u_marginLeft, u_marginRight, 0., sw, sw) *
+  marginMask(uvMask.y, u_marginBottom, u_marginTop, 0., sw, sw);
   float maskOuter =
-  smoothstep(margins[0] - sw.x, margins[0], uvMask.x + sw.x) *
-  smoothstep(margins[2] - sw.x, margins[2], 1.0 - uvMask.x + sw.x) *
-  smoothstep(margins[1] - sw.y, margins[1], uvMask.y + sw.y) *
-  smoothstep(margins[3] - sw.y, margins[3], 1.0 - uvMask.y + sw.y);
+  marginMask(uvMask.x, u_marginLeft, u_marginRight, -sw, 0., sw) *
+  marginMask(uvMask.y, u_marginBottom, u_marginTop, -sw, 0., sw);
   float maskStroke = maskOuter - mask;
   float maskInner =
-  smoothstep(margins[0] - 2. * sw.x, margins[0], uvMask.x) *
-  smoothstep(margins[2] - 2. * sw.x, margins[2], 1.0 - uvMask.x) *
-  smoothstep(margins[1] - 2. * sw.y, margins[1], uvMask.y) *
-  smoothstep(margins[3] - 2. * sw.y, margins[3], 1.0 - uvMask.y);
+  marginMask(uvMask.x, u_marginLeft, u_marginRight, -2. * sw, 0., 0.) *
+  marginMask(uvMask.y, u_marginBottom, u_marginTop, -2. * sw, 0., 0.);
   float maskStrokeInner = maskInner - mask;
 
   uv -= .5;
@@ -3745,7 +3830,7 @@ void main() {
 
     frameFade = pow(1.5 * x, 3.);
     aa = max(.2, aa);
-    aa += mix(.2, 0., u_size);
+    aa += mix(.2, 0., aaSize);
     fadeX = smoothstep(0., aa, xNonSmooth) * smoothstep(1., 1. - aa, xNonSmooth);
     distortion = mix(.5, distortion, fadeX);
   } else if (u_distortionShape == 2.) {
@@ -3754,7 +3839,7 @@ void main() {
 
     frameFade = pow(abs(x - .5), 4.);
     aa = max(.2, aa);
-    aa += mix(.2, 0., u_size);
+    aa += mix(.2, 0., aaSize);
     fadeX = smoothstep(0., aa, xNonSmooth) * smoothstep(1., 1. - aa, xNonSmooth);
     distortion = mix(.5, distortion, fadeX);
     frameFade = mix(1., frameFade, .5 * fadeX);
@@ -3765,7 +3850,7 @@ void main() {
 
     frameFade = 1. - 2. * pow(abs(x - .4), 2.);
     aa = .15;
-    aa += mix(.1, 0., u_size);
+    aa += mix(.1, 0., aaSize);
     fadeX = smoothstep(0., aa, xNonSmooth) * smoothstep(1., 1. - aa, xNonSmooth);
     frameFade = mix(1., frameFade, fadeX);
 
@@ -3786,7 +3871,7 @@ void main() {
     shadows = pow(x, 2.5);
 
     aa = max(.1, aa);
-    aa += mix(.1, 0., u_size);
+    aa += mix(.1, 0., aaSize);
     fadeX = smoothstep(0., aa, xNonSmooth) * smoothstep(1., 1. - aa, xNonSmooth);
     distortion *= fadeX;
   }
@@ -3838,7 +3923,6 @@ void main() {
   uv.y = mix(uv.y, .5, u_stretch * stretch);
 
   vec4 image = getBlur(u_image, uv, 1. / u_resolution / u_pixelRatio, vec2(0., 1.), blur);
-  image.rgb *= image.a;
   vec4 backColor = u_colorBack;
   backColor.rgb *= backColor.a;
   vec4 highlightColor = u_colorHighlight;
@@ -3868,10 +3952,10 @@ void main() {
 
     float grainOverlayV = grainOverlay * 2. - 1.;
     vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
-    float grainOverlayStrength = u_grainOverlay * abs(grainOverlayV);
+    float grainOverlayStrength = (u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainOverlayV);
     grainOverlayStrength = pow(grainOverlayStrength, .8);
     grainOverlayStrength *= mask;
-    color = mix(color, grainOverlayColor, .35 * grainOverlayStrength);
+    color = mix(color, grainOverlayColor, min(1., .35 * grainOverlayStrength));
 
     opacity += .5 * grainOverlayStrength;
   }
@@ -3919,6 +4003,12 @@ uniform bool u_inverted;
 uniform float u_colorSteps;
 
 out vec4 fragColor;
+
+vec4 sampleImage(vec2 uv) {
+  vec4 image = texture(u_image, uv);
+  image.rgb /= max(image.a, .0001);
+  return image;
+}
 
 
 ${m}
@@ -4011,7 +4101,7 @@ void main() {
 
   vec2 imageUV = getImageUV(normalizedUV);
   vec2 ditheringNoiseUV = canvasPixelizedUV;
-  vec4 image = texture(u_image, imageUV);
+  vec4 image = sampleImage(imageUV);
   float frame = getUvFrame(imageUV, pxSize / u_resolution);
 
   int type = int(floor(u_type));
@@ -4125,9 +4215,9 @@ float getUvFrame(vec2 uv) {
 
 vec4 sampleOverWhite(vec2 uv) {
   vec4 img = texture(u_image, uv);
-  float cover = img.a * getUvFrame(uv);
-  vec3 colorOverWhite = mix(vec3(1.), img.rgb, cover);
-  return vec4(colorOverWhite, cover);
+  float frame = getUvFrame(uv);
+  float cover = img.a * frame;
+  return vec4(1. - cover + img.rgb * frame, cover);
 }
 
 vec3 hueColor(float hue) {
@@ -4145,7 +4235,8 @@ float boxOutradius() {
 }
 
 float spreadReach() {
-  return .7 * pow(u_spread, 1.3 + 2.7 * u_spread);
+  float spread = abs(u_spread);
+  return .7 * pow(spread, 1.3 + 2.7 * spread);
 }
 
 float innerCircleMask(float radius, float inradius) {
@@ -4252,6 +4343,7 @@ void main() {
 
   float spreadStrength;
   vec2 spreadAxis = getSpread(fromCenter, radius, baseUV, edgeAA, inradius, outradius, reach, spreadStrength);
+  if (u_spread < 0.) spreadAxis = -spreadAxis;
 
   vec2 grainUV = vec2(0.);
   if (u_grainMixer > 0. || u_grainOverlay > 0.) {
@@ -4277,7 +4369,8 @@ void main() {
 
   float centerAmount = clamp(1. - u_dispersionShift, 0., 1.);
   float edgesAmount = clamp(1. + u_dispersionShift, 0., 1.);
-  float dispersion = u_dispersion * mix(edgesAmount, centerAmount, innerCircleMask(radius, inradius));
+  float shiftCircle = exp2(u_dispersionShift - clamp(u_dispersionShift, -1., 1.));
+  float dispersion = u_dispersion * mix(edgesAmount, centerAmount, innerCircleMask(radius, inradius * shiftCircle));
   float dispersionPower = pow(dispersion, .8);
 
   float warpedRadius = length(warpedFromCenter);
@@ -4327,8 +4420,8 @@ void main() {
     grain = mix(grain, valueNoise(rotate(grainUV, 2.) + vec2(-1.)), .5);
     grain = pow(grain, 1.3);
     float grainV = grain * 2. - 1.;
-    float grainStrength = pow(u_grainOverlay * abs(grainV), .8) * fragColor.a;
-    fragColor.rgb = mix(fragColor.rgb, vec3(step(0., grainV)) * fragColor.a, .35 * grainStrength);
+    float grainStrength = pow((u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainV), .8) * fragColor.a;
+    fragColor.rgb = mix(fragColor.rgb, vec3(step(0., grainV)) * fragColor.a, min(1., .35 * grainStrength));
   }
 }
 `, Y = { maxColorCount: 10 }, st = `#version 300 es
@@ -4892,7 +4985,6 @@ void main() {
   edge += (1. - edge) * u_distortion * noise;
 
   direction += diagBLtoTR;
-  float contour = 0.;
   direction -= 2. * noise * diagBLtoTR * (smoothstep(0., 1., edge) * (1.0 - smoothstep(0., 1., edge)));
   // u_contour range 2
   direction *= mix(1., 1. - edge, smoothstep(.5, 1., u_contour));
@@ -4937,7 +5029,7 @@ void main() {
     rExtraBlur = softness * (0.05 + .1 * (u_shiftRed / 20.) * bump);
     gExtraBlur = softness * 0.05 / max(0.001, abs(1. - diagBLtoTR));
   } else {
-    blur = u_softness / 15. + .3 * contour;
+    blur = u_softness / 15.;
   }
 
   vec3 w = vec3(thin_strip_1_width, thin_strip_2_width, wide_strip_ratio);
@@ -5112,6 +5204,12 @@ in vec2 v_imageUV;
 
 out vec4 fragColor;
 
+vec4 sampleImage(vec2 uv) {
+  vec4 image = texture(u_image, uv);
+  image.rgb /= max(image.a, .0001);
+  return image;
+}
+
 ${d}
 ${f}
 ${m}
@@ -5205,7 +5303,7 @@ float sigmoid(float x, float k) {
 }
 
 float getLumAtPx(vec2 uv, float contrast) {
-  vec4 tex = texture(u_image, uv);
+  vec4 tex = sampleImage(uv);
   vec3 color = vec3(
   sigmoid(tex.r, contrast),
   sigmoid(tex.g, contrast),
@@ -5226,7 +5324,6 @@ float getLumBall(vec2 p, vec2 pad, vec2 inCellOffset, float contrast, float base
 
   float lum = getLumAtPx(samplingUV, contrast);
   ballColor = texture(u_image, samplingUV);
-  ballColor.rgb *= ballColor.a;
   ballColor *= outOfFrame;
 
   float ball = 0.;
@@ -5260,6 +5357,9 @@ void main() {
   }
 
   float cellsPerSide = mix(300., 7., pow(u_size, .7));
+  if (u_size > 1.) {
+    cellsPerSide = 7. / u_size;
+  }
   cellsPerSide /= stepMultiplier;
   float cellSizeY = 1. / cellsPerSide;
   vec2 pad = cellSizeY * vec2(1. / u_imageAspectRatio, 1.);
@@ -5335,14 +5435,17 @@ void main() {
     finalShape = totalShape;
   }
 
-  vec2 grainSize = mix(2000., 200., u_grainSize) * vec2(1., 1. / u_imageAspectRatio);
+  float grainDensity = u_grainSize <= 1. ? mix(2000., 200., u_grainSize) : 200. / (u_grainSize * u_grainSize);
+  vec2 grainSize = grainDensity * vec2(1., 1. / u_imageAspectRatio);
   vec2 grainUV = v_imageUV - .5;
   grainUV *= grainSize;
   grainUV += .5;
   if (u_grainMixer > 0.) {
+    float grainMixer = min(u_grainMixer, 1.);
+    float grainReach = .3 * max(u_grainMixer - 1., 0.);
     float grain = valueNoise(grainUV);
-    grain = smoothstep(.55, .7 + .2 * u_grainMixer, grain);
-    grain *= u_grainMixer;
+    grain = smoothstep(.55 - grainReach, .7 + .2 * grainMixer - grainReach, grain);
+    grain *= grainMixer;
     finalShape = mix(finalShape, 0., grain);
   }
 
@@ -5375,9 +5478,9 @@ void main() {
 
     float grainOverlayV = grainOverlay * 2. - 1.;
     vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
-    float grainOverlayStrength = u_grainOverlay * abs(grainOverlayV);
+    float grainOverlayStrength = (u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainOverlayV);
     grainOverlayStrength = pow(grainOverlayStrength, .8);
-    color = mix(color, grainOverlayColor, .5 * grainOverlayStrength);
+    color = mix(color, grainOverlayColor, min(1., .5 * grainOverlayStrength));
 
     opacity += .5 * grainOverlayStrength;
   }
@@ -5424,6 +5527,12 @@ uniform sampler2D u_noiseTexture;
 
 in vec2 v_imageUV;
 out vec4 fragColor;
+
+vec4 sampleImage(vec2 uv) {
+  vec4 image = texture(u_image, uv);
+  image.rgb /= max(image.a, .0001);
+  return image;
+}
 
 const float shiftC = -.5;
 const float shiftM = -.25;
@@ -5529,6 +5638,7 @@ void colorMask(vec2 pos, vec2 cellCenter, float rad, float transparency, float g
   radius = mix(0., radius, transparency);
   radius += channelAddon;
   radius *= (1. - grain);
+  radius = max(radius, 1e-4);
 
   float mask = 1. - sst(0., radius, dist);
   if (isJoined) {
@@ -5552,6 +5662,9 @@ void main() {
   vec2 uv = v_imageUV;
 
   float cellsPerSide = mix(400.0, 7.0, pow(u_size, 0.7));
+  if (u_size > 1.) {
+    cellsPerSide = 7. / u_size;
+  }
   float cellSizeY = 1.0 / cellsPerSide;
   vec2 pad = cellSizeY * vec2(1.0 / u_imageAspectRatio, 1.0);
   vec2 uvGrid = (uv - .5) / pad;
@@ -5564,7 +5677,8 @@ void main() {
   vec2 uvY = mat2(cosY, sinY, -sinY, cosY) * uvGrid + shiftY;
   vec2 uvK = mat2(cosK, sinK, -sinK, cosK) * uvGrid + shiftK;
 
-  vec2 grainSize = mix(2000., 200., u_grainSize) * vec2(1., 1. / u_imageAspectRatio);
+  float grainDensity = u_grainSize <= 1. ? mix(2000., 200., u_grainSize) : 200. / (u_grainSize * u_grainSize);
+  vec2 grainSize = grainDensity * vec2(1., 1. / u_imageAspectRatio);
   vec2 grainUV = (v_imageUV - .5) * grainSize + .5;
   // shared by the grain mixer and the grain overlay, skip it when neither is on
   vec3 noiseValues = vec3(0.);
@@ -5584,25 +5698,25 @@ void main() {
         vec2 cellOffset = vec2(float(dx), float(dy));
 
         vec2 cellCenterC = cellCenterPos(uvC, cellOffset, 0.);
-        vec4 texC = texture(u_image, gridToImageUV(cellCenterC, cosC, sinC, shiftC, pad));
+        vec4 texC = sampleImage(gridToImageUV(cellCenterC, cosC, sinC, shiftC, pad));
         colorMask(uvC, cellCenterC, getCyan(texC), insideImageBox * texC.a, grain, u_floodC, u_gainC, generalComp, isJoined, outMask[0]);
 
         vec2 cellCenterM = cellCenterPos(uvM, cellOffset, 1.);
-        vec4 texM = texture(u_image, gridToImageUV(cellCenterM, cosM, sinM, shiftM, pad));
+        vec4 texM = sampleImage(gridToImageUV(cellCenterM, cosM, sinM, shiftM, pad));
         colorMask(uvM, cellCenterM, getMagenta(texM), insideImageBox * texM.a, grain, u_floodM, u_gainM, generalComp, isJoined, outMask[1]);
 
         vec2 cellCenterY = cellCenterPos(uvY, cellOffset, 2.);
-        vec4 texY = texture(u_image, gridToImageUV(cellCenterY, cosY, sinY, shiftY, pad));
+        vec4 texY = sampleImage(gridToImageUV(cellCenterY, cosY, sinY, shiftY, pad));
         colorMask(uvY, cellCenterY, getYellow(texY), insideImageBox * texY.a, grain, u_floodY, u_gainY, generalComp, isJoined, outMask[2]);
 
         vec2 cellCenterK = cellCenterPos(uvK, cellOffset, 3.);
-        vec4 texK = texture(u_image, gridToImageUV(cellCenterK, cosK, sinK, shiftK, pad));
+        vec4 texK = sampleImage(gridToImageUV(cellCenterK, cosK, sinK, shiftK, pad));
         colorMask(uvK, cellCenterK, getBlack(texK), insideImageBox * texK.a, grain, u_floodK, u_gainK, generalComp, isJoined, outMask[3]);
       }
     }
   } else {
     // sharp: direct px color sampling
-    vec4 tex = texture(u_image, uv);
+    vec4 tex = sampleImage(uv);
     tex.rgb = applyContrast(tex.rgb);
     insideImageBox *= tex.a;
     vec4 cmykOriginal = RGBAtoCMYK(tex);
@@ -5656,17 +5770,19 @@ void main() {
   opacity += shape;
   opacity = clamp(opacity, 0., 1.);
 
-  float grainOverlay = mix(noiseValues.g, noiseValues.b, .5);
-  grainOverlay = pow(grainOverlay, 1.3);
+  if (u_grainOverlay > 0.) {
+    float grainOverlay = mix(noiseValues.g, noiseValues.b, .5);
+    grainOverlay = pow(grainOverlay, 1.3);
 
-  float grainOverlayV = grainOverlay * 2. - 1.;
-  vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
-  float grainOverlayStrength = u_grainOverlay * abs(grainOverlayV);
-  grainOverlayStrength = pow(grainOverlayStrength, .8);
-  color = mix(color, grainOverlayColor, .5 * grainOverlayStrength);
+    float grainOverlayV = grainOverlay * 2. - 1.;
+    vec3 grainOverlayColor = vec3(step(0., grainOverlayV));
+    float grainOverlayStrength = (u_grainOverlay <= 1. ? u_grainOverlay : sqrt(u_grainOverlay)) * abs(grainOverlayV);
+    grainOverlayStrength = pow(grainOverlayStrength, .8);
+    color = mix(color, grainOverlayColor, min(1., .5 * grainOverlayStrength));
 
-  opacity += .5 * grainOverlayStrength;
-  opacity = clamp(opacity, 0., 1.);
+    opacity += .5 * grainOverlayStrength;
+    opacity = clamp(opacity, 0., 1.);
+  }
 
   fragColor = vec4(color, opacity);
 }
@@ -5822,7 +5938,7 @@ void main() {
 // Smoke UV setup
   vec2 smokeUV = v_objectUV;
   smokeUV = rotate(smokeUV, u_angle * PI / 180.);
-  smokeUV *= mix(4., 1., u_size);
+  smokeUV *= u_size <= 1. ? mix(4., 1., u_size) : 1. / u_size;
 
   // Two swirl paths: inner (shape-masked) and outer (free), each with independent distortion
   vec2 innerUV = smokeUV;

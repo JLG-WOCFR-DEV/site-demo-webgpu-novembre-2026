@@ -1,6 +1,6 @@
 /**
  * Presse — « logo » : des matières animées pour un logo, d'après Form (amirmushich.com/lab/form). Le rendu est celui de
- * Paper Shaders 0.0.82 (© 2026 Paper, Apache-2.0, `licenses/paper-shaders/`), utilisé tel quel (WebGL2, sans
+ * Paper Shaders 0.0.84 (© 2026 Paper, Apache-2.0, `licenses/paper-shaders/`), utilisé tel quel (WebGL2, sans
  * dépendance) et enveloppé ici : attributs, préparation de l'image, boucle, pause, exports.
  *
  *   <div data-logo="liquide-metal" data-logo-src="conference/ubs-logo.svg" aria-label="Université Bretagne Sud"></div>

@@ -1,5 +1,5 @@
 /**
- * Presse — « logo », le rendu (chargé à la demande par `logo.ts`). Paper Shaders 0.0.82 (Apache-2.0) tel quel : un
+ * Presse — « logo », le rendu (chargé à la demande par `logo.ts`). Paper Shaders 0.0.84 (Apache-2.0) tel quel : un
  * ShaderMount WebGL2 par logo affiché, l'horloge tenue ici (vitesse 0 pour Paper : c'est Presse qui pose `frame` à
  * chaque image), ce qui donne d'un même geste la pause, le défilement du temps, l'arrêt hors écran et onglet masqué, le
  * mouvement réduit, et des exports déterministes (une image = un instant fixé).

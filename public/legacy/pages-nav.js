@@ -1,4 +1,4 @@
-import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-BI2cYFVo.js";
+import { C as e, D as t, O as n, _ as r, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-CG7Aqbz-.js";
 import { n as d, t as f } from "./motion-lint-VB4f-K8k.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
 import { r as g } from "./look-BM5vF7ir.js";
@@ -1082,7 +1082,7 @@ function no(e) {
 	}), { pied: a };
 }
 // src/nav/declencheur.ts
-var ro = null, io = () => ro ??= import("./palette-cSKBXm8c.js"), ao = { base: "./" }, oo = !1;
+var ro = null, io = () => ro ??= import("./palette-Cf7uOA_t.js"), ao = { base: "./" }, oo = !1;
 function $(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 	io().then((e) => e.basculerPalette(ao, t));
@@ -1204,7 +1204,7 @@ function as(e, t) {
 			n,
 			a
 		]) t.dataset.gooItem = "", t.dataset.verre = "teinte", t.dataset.verreMoteur = "optique", t.dataset.verreEncre = "auto", e.append(t);
-		document.body.prepend(e), import("./menu-organique-BBB5Vxi-.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
+		document.body.prepend(e), import("./menu-organique-Bekglh4Q.js").then((t) => t.initMenuOrganique(e.parentNode ?? document));
 	}
 	let a = document.createElement("nav");
 	a.id = "pages-pop", a.className = "pages-pop", a.setAttribute("popover", ""), a.setAttribute("aria-label", "Pages");

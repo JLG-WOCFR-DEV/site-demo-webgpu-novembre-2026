@@ -1,10 +1,10 @@
 # Veille Paper Shaders
 
-Généré par `npm run veille:paper` (tools/veille-paper.mjs) le 2026-11-25. Ne pas éditer à la main.
+Généré par `npm run veille:paper` (tools/veille-paper.mjs) le 2026-12-24. Ne pas éditer à la main.
 
-- Version installée : **0.0.82** (package.json, node_modules)
-- Dernière version publiée (npm, dist-tag `latest`) : **0.0.82** — lue sur le registre npm (npm view, npm pack) ; autres étiquettes : debug 0.0.10-debug.4, experimental 0.0.31-backbuffer-experiment.2, next 0.0.58-next.7, canary 0.0.0-canary.23cdcb8a
-- Shaders exportés (version 0.0.82) : 30 ; couverts par Presse : 10 ; non couverts : 20.
+- Version installée : **0.0.84** (package.json, node_modules)
+- Dernière version publiée (npm, dist-tag `latest`) : **0.0.84** — lue sur le registre npm (npm view, npm pack) ; autres étiquettes : debug 0.0.10-debug.4, experimental 0.0.31-backbuffer-experiment.2, next 0.0.58-next.7, canary 0.0.0-canary.3ce21729
+- Shaders exportés (version 0.0.84) : 30 ; couverts par Presse : 10 ; non couverts : 20.
 - Aucune montée de version à faire : la version installée est la dernière publiée.
 
 Couverture lue dans le code : WGSL = `PAPER_FILTERS` de src/gpu/paper.ts (`data-gl-filter`) ; WebGL2 = matières de src/presse/logo.ts (`data-logo`, Paper tel quel) ; mentions = nom cité dans src/components (indicatif).

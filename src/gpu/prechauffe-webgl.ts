@@ -92,6 +92,7 @@ function relever(creer: () => unknown, precision: number): Sources | null {
     VERTEX_SHADER: 1,
     FRAGMENT_SHADER: 2,
     getShaderPrecisionFormat: () => ({ precision }),
+    pixelStorei() {},
     createShader: (type: number) => ({ type }),
     shaderSource: (s: { type: number }, source: string) => void (sources[s.type === 1 ? "sommets" : "fragments"] = source),
     compileShader() {},

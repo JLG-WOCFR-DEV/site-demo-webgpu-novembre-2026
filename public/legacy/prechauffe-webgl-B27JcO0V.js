@@ -56,6 +56,7 @@ function i(e, t) {
 		VERTEX_SHADER: 1,
 		FRAGMENT_SHADER: 2,
 		getShaderPrecisionFormat: () => ({ precision: t }),
+		pixelStorei() {},
 		createShader: (e) => ({ type: e }),
 		shaderSource: (e, t) => void (n[e.type === 1 ? "sommets" : "fragments"] = t),
 		compileShader() {},
