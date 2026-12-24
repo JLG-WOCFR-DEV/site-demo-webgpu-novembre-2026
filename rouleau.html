@@ -19,6 +19,15 @@
         --rouleau-accent: #ff7a6c; --rouleau-trait: rgba(255, 255, 255, 0.85); }
       /* Posé ici, et pas seulement par le menu : lisible avant le script, et sans lui. */
       .presse-studio { color: #fff; }
+      /* Avant le script : les titres sont déjà à leur place (mêmes mesures que src/presse/rouleau.ts, « Dunes » au centre). */
+      @media (scripting: enabled) {
+        [data-rouleau] { overflow: hidden; --corps: clamp(46px, 9.6vw, 220px); --marge: max(20px, 12.8vw); --pas: clamp(24dvh, 1.95 * var(--corps), 36dvh); }
+        [data-rouleau] > a:not(.rouleau-titre) { display: block; width: fit-content; height: 1.08em; margin: 0 0 calc(var(--pas) - 1.08em) var(--marge); padding: 0.02em 0.04em 0.06em;
+          color: #fff; font-size: var(--corps); font-weight: 700; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; text-decoration: none; }
+        [data-rouleau] > a:not(.rouleau-titre):first-child { margin-top: calc(50dvh - 2 * var(--pas) - 0.54em); }
+        [data-rouleau] > a img { display: none; }
+        @media (max-width: 640px) { [data-rouleau] { --corps: clamp(40px, 12.5vw, 90px); --marge: 30px; } }
+      }
       /* Sans JavaScript : une liste de liens qui défile. */
       @media (scripting: none) {
         body { overflow: auto; }
