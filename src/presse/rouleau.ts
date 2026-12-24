@@ -1083,7 +1083,8 @@ class Rouleau {
         im.style.width = `${bw}px`;
         im.style.height = `${bh}px`;
         im.style.transform = `translate3d(${cx - bw / 2}px, ${yc - bh / 2}px, 0)`;
-        im.style.filter = d > 0.01 ? `brightness(${1 - 0.34 * d}) saturate(${1 - 0.4 * d})` : "";
+        // Le voile du shader, étalé sur toute la photo : les lettres blanches restent lisibles sans WebGPU.
+        im.style.filter = `brightness(${(1 - 0.6 * this.voile) * (1 - 0.34 * d)}) saturate(${1 - 0.4 * d})`;
       }
     }
     // Le filet à gauche, au niveau du titre courant.

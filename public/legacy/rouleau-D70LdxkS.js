@@ -732,7 +732,7 @@ var re = () => typeof matchMedia == "function" && matchMedia("(prefers-reduced-m
 			let s = this.plans[o], c = O(o, this.s, e, t, this.pas, this.ecart), l = c < -a || c > t + a;
 			if (s.style.display = l ? "none" : "", l) continue;
 			let u = Math.min(1, Math.abs(p(o, this.s, e)));
-			s.style.width = `${n}px`, s.style.height = `${r}px`, s.style.transform = `translate3d(${i - n / 2}px, ${c - r / 2}px, 0)`, s.style.filter = u > .01 ? `brightness(${1 - .34 * u}) saturate(${1 - .4 * u})` : "";
+			s.style.width = `${n}px`, s.style.height = `${r}px`, s.style.transform = `translate3d(${i - n / 2}px, ${c - r / 2}px, 0)`, s.style.filter = `brightness(${(1 - .6 * this.voile) * (1 - .34 * u)}) saturate(${1 - .4 * u})`;
 		}
 		this.filet.style.top = `${t / 2}px`;
 	}

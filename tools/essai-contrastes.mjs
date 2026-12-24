@@ -8,6 +8,9 @@
  * internes et on ouvre ce qui est fermé, une chose à la fois : onglets, volets, menus, dialogues, palette Ctrl+K
  * (`--ouverts` : lui seul). Un écran dont les couleurs suivent le thème du système est relu en sombre.
  *
+ * `--sites` : non plus dist/, mais les sites exportés (quatre boutiques, cinq sites du Créateur, leur sommaire).
+ * `--sans-gpu`, `--sans-script` : ce que voit un visiteur sans WebGPU, ou sans JavaScript.
+ *
  * On relève la couleur de chaque ligne de texte (opacité des parents comprise), on photographie la page texte caché, et on
  * compare aux pixels qui étaient derrière : canvas, photo et verre compris. Refuse moins de 4,5:1 (3:1 pour un
  * grand texte : 24 px, ou 18,66 px en gras), seuils AA de WCAG 2.2.
@@ -15,17 +18,38 @@
  * `--tout` affiche aussi les textes à moins de 5:1 ; `--vues dossier` y range une vignette de chaque constat, avec le texte puis sans.
  */
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
 const d = process.argv.indexOf("--dossier");
-const dossier = d < 0 ? "dist" : process.argv[d + 1];
+const sites = process.argv.includes("--sites");
+const sansGpu = process.argv.includes("--sans-gpu");
+const sansScript = process.argv.includes("--sans-script");
+const dossier = sites ? await ecrireSites() : d < 0 ? "dist" : process.argv[d + 1];
 const choix = process.argv[2]?.endsWith(".html") ? process.argv[2].split(",") : null;
 const tout = process.argv.includes("--tout");
-const pages = fs.readdirSync(dossier).filter((f) => f.endsWith(".html") && (!choix || choix.includes(f)));
+const pages = fs.readdirSync(dossier, { recursive: sites }).map((f) => f.replaceAll("\\", "/")).filter((f) => f.endsWith(".html") && (!choix || choix.includes(f)));
+// Les fiches et les collections d'une boutique partagent leur modèle : deux de chaque suffisent.
+for (const f of [...pages]) if (/\/(produits|collections)\//.test(f) && pages.filter((x) => x.split("/", 2).join("/") === f.split("/", 2).join("/")).length > 2) pages.splice(pages.lastIndexOf(f), 1);
 if (!pages.length) throw new Error("Aucune page dans dist/ : npm run build d'abord.");
+/** Les sites exportés, écrits dans un dossier temporaire : la sélection publique (la boutique Maison, les cinq sites du Créateur, leur sommaire) et les trois autres boutiques. */
+async function ecrireSites() {
+  const [{ ecrireSelectionPublique }, { compilerScriptBoutique, construireSiteVitrine }, { PREREGLAGES }, { documentDe }] = await Promise.all(
+    ["createur/selection-disque", "vitrine/site-disque", "vitrine/prereglages", "vitrine/modele"].map((m) => import(`../src/${m}.ts`)),
+  );
+  const cible = fs.mkdtempSync(path.join(os.tmpdir(), "presse-contrastes-"));
+  process.on("exit", () => fs.rmSync(cible, { recursive: true, force: true }));
+  const origine = "https://sites.exemple.test";
+  await ecrireSelectionPublique(cible, { origine });
+  const script = await compilerScriptBoutique();
+  for (const p of PREREGLAGES) if (p.id !== "maison") construireSiteVitrine(documentDe(p.plan, p.jetons, p.id), path.join(cible, p.id), { origine, base: `/${p.id}/`, script });
+  return cible;
+}
+
 /** Les listes qui tournent avec le défilement : un mot n'est lu que lorsqu'il arrive au centre (`is-on`), les autres passent. */
 const EN_ROUTE = ".df-wheel-names li:not(.is-on), .df-roller-words li:not([style*='--ink']), .df-drum-words li";
 /** Au plus tant d'écrans par page : au-delà, on les espace. */
@@ -170,12 +194,15 @@ const decoder = (b64) => new Promise((suite) => {
 
 const cle = (l) => `${l.nom} ${l.texte} ${l.r.map(Math.round)}`;
 
+/** Ajoute une feuille (`addStyleTag` attend un événement qui ne vient pas quand JavaScript est coupé). */
+const styler = (page, css) => page.evaluateHandle((css) => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: css })), css);
+
 /** Les lignes de l'écran affiché qui n'atteignent pas leur seuil. `dessous` : celles qui étaient là avant qu'un panneau s'ouvre, à présent dans son ombre. */
 async function mesurer(page, cdp, dessous) {
   const photo = async () => decoder((await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data);
   const avant = await page.evaluate(relever, EN_ROUTE);
   const image = vues && (await photo());
-  const cache = await page.addStyleTag({ content: CACHER });
+  const cache = await styler(page, CACHER);
   await page.waitForTimeout(80);
   const png = await photo();
   await cache.evaluate((s) => s.remove());
@@ -390,13 +417,14 @@ async function gester(v, geste) {
 }
 
 async function visiter(partie, fichier, largeur, geste) {
-  const ctx = await browser.newContext({ viewport: { width: largeur, height: 800 }, reducedMotion: "reduce", colorScheme: "light" });
+  const ctx = await browser.newContext({ viewport: { width: largeur, height: 800 }, reducedMotion: "reduce", colorScheme: "light", javaScriptEnabled: !sansScript });
+  if (sansGpu) await ctx.addInitScript(() => delete Navigator.prototype.gpu);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   const v = { page, cdp, fichier, largeur };
   try {
     await page.goto(srv.url + fichier, { waitUntil: "load" });
-    await page.addStyleTag({ content: "*,*::before,*::after,*::placeholder{transition:none!important}" });
+    await styler(page, "*,*::before,*::after,*::placeholder{transition:none!important}");
     await page.waitForTimeout(1800);
     if (partie === "defile") await defiler(v);
     else if (geste) await gester(v, geste);
@@ -441,8 +469,8 @@ try {
   // Les plus longues d'abord (variations, vitrines, studio, sampler : la fin de l'alphabet), les courtes comblent.
   const file = parties.flatMap((p) => pages.flatMap((f) => [undefined, ...(p === "ouverts" ? (GESTES[f] ?? []) : [])].flatMap((g) => [[p, f, 1280, g], [p, f, 390, g]])).reverse());
   await Promise.all(Array.from({ length: 20 }, async () => { while (file.length) await visiter(...file.shift()); }));
-  if (!choix && parties.includes("ouverts") && ouvertures < 400) constats.set("ouvertures", { r: 0, seuil: 1, texte: `${ouvertures} seulement : les menus ne s'ouvrent plus`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
-  if (!choix && mesures < 5000) constats.set("relevé", { r: 0, seuil: 1, texte: `${mesures} lignes seulement : le relevé ne regarde plus rien`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
+  if (!choix && !sites && parties.includes("ouverts") && ouvertures < 400) constats.set("ouvertures", { r: 0, seuil: 1, texte: `${ouvertures} seulement : les menus ne s'ouvrent plus`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
+  if (!choix && mesures < (sites ? 1000 : 5000)) constats.set("relevé", { r: 0, seuil: 1, texte: `${mesures} lignes seulement : le relevé ne regarde plus rien`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
 } finally {
   await browser.close();
   await Promise.all(fils.map((f) => f.terminate()));

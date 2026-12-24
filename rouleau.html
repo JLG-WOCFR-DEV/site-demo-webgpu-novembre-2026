@@ -17,6 +17,13 @@
       [data-rouleau] { height: 100vh; height: 100dvh; font-family: var(--f-texte); font-variation-settings: "wdth" 100;
         /* Titres blancs sur fond foncé : lisibles aussi là où ils dépassent de la photo. */
         --rouleau-accent: #ff7a6c; --rouleau-trait: rgba(255, 255, 255, 0.85); }
+      /* Sans JavaScript : une liste de liens qui défile. */
+      @media (scripting: none) {
+        body { overflow: auto; }
+        [data-rouleau] { height: auto; padding: 24px; }
+        [data-rouleau] a { display: block; color: #fff; font-size: 32px; font-weight: 700; }
+        [data-rouleau] img { display: block; width: min(100%, 480px); height: auto; }
+      }
     </style>
   </head>
   <body>

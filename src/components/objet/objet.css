@@ -31,7 +31,7 @@
 /* Sans WebGPU, une ligne suffit : pas de cadre vide à la place de l'objet. */
 .x-objet.no-gl { height: auto; min-height: 0; aspect-ratio: auto; cursor: auto; user-select: auto; background: none; }
 .x-objet.no-gl .ob-gl { display: none; }
-.x-objet.no-gl .ob-status { position: static; padding: 12px 0; }
+.x-objet.no-gl .ob-status { position: static; padding: 12px 0; background: none; }
 .x-objet .ob-status {
   position: absolute;
   left: 16px;
@@ -40,6 +40,12 @@
   font: 12px/1.4 var(--f-mono, "IBM Plex Mono", ui-monospace, monospace);
   color: var(--ink-soft, #55534d);
   pointer-events: none;
+}
+/* Posée sur l'objet et son ombre : son propre fond. */
+.x-objet:not(.no-gl) .ob-status:not(:empty) {
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper, #efeee8) 88%, transparent);
 }
 .x-objet.ob-drop::after {
   content: "Déposez un GLB, un SVG ou une image";

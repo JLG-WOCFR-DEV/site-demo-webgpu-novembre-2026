@@ -301,8 +301,8 @@ var D = {
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/rouleau-BvBr2-Xm.js",
-				"assets/rouleau-Cw6xa57Y.js",
+				"assets/rouleau-Bbylnd2e.js",
+				"assets/rouleau-Bd5YXVUG.js",
 				"assets/rythme-C6ki0vMM.js"
 			]
 		},
@@ -704,7 +704,7 @@ var j = [
 			"data-rouleau-respire",
 			"data-rouleau-invite"
 		],
-		charger: () => import("./rouleau-CTW-k-JD.js"),
+		charger: () => import("./rouleau-D70LdxkS.js"),
 		armer: (e, t) => e.initRouleau(t),
 		rendu: "WebGPU",
 		gpu: "moyen",

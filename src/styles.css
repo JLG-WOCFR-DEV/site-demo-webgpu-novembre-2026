@@ -826,7 +826,9 @@ input[type="range"]::-moz-range-thumb {
     grid-template-columns: minmax(0, 1fr);
   }
   .ch-body--stage .stage {
-    position: static;
+    /* Pas `static` : la pile de calques sans WebGPU se cale sur ce cadre, elle couvrirait toute la page. */
+    position: relative;
+    top: auto;
     grid-row: auto;
   }
   .ch-body--stage .prose {

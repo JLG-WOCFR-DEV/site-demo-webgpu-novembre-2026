@@ -53,6 +53,8 @@ npm run essai:repos
 # Chaque ligne de texte contre les pixels derrière elle (photo, canvas, verre), sur ordinateur et téléphone, menus et
 # dialogues ouverts, en clair et en sombre (une moitié seule : -- --defile, ou -- --ouverts)
 npm run essai:contrastes
+# Les sites exportés (boutiques, sites du Créateur) ; ajouter --sans-gpu ou --sans-script pour les replis
+npm run essai:contrastes -- --sites
 
 # Les mêmes pages dans les moteurs de Safari et de Firefox (une fois : npx playwright install webkit firefox)
 npm run essai:navigateurs

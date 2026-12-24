@@ -30,8 +30,9 @@ export function poserMatiereBoutique(racine: HTMLElement, jetons: Jetons) {
   };
 
   if (jetons.matiere === "luxe-verre") {
-    poser(".v-entete, .v-achat-collant", { "data-verre": "", "data-verre-moteur": "optique", "data-verre-encre": "auto" });
-    poser(".v-hero .v-btn", { "data-verre": "teinte", "data-verre-moteur": "optique", "data-verre-encre": "auto" }, 1);
+    // Pas d'encre automatique : ces éléments ont leurs couleurs, et son voile sombre viendrait sous leur texte foncé.
+    poser(".v-entete, .v-achat-collant", { "data-verre": "", "data-verre-moteur": "optique" });
+    poser(".v-hero .v-btn", { "data-verre": "teinte", "data-verre-moteur": "optique" }, 1);
     void import("../presse/verre.ts").then((m) => { if (racine.isConnected) m.assurerVerre(); });
   } else if (jetons.matiere === "organique") {
     poser(".v-badge--promo", { "data-metal-badge": "cuivre" }, 4);

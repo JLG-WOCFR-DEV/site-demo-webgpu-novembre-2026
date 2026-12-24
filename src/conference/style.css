@@ -775,7 +775,7 @@ body.cf {
   padding-top: calc(var(--u) * 2);
 }
 .cf-ubs .cf-kicker {
-  color: var(--ubs);
+  color: color-mix(in srgb, var(--ubs) 82%, black);
   font-size: calc(var(--u) * 1);
 }
 .cf-ubs .cf-h1 {
