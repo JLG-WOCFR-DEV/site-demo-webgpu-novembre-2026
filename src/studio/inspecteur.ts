@@ -52,14 +52,18 @@ export function monterChamps(hote: HTMLElement, o: OptionsChamps): Champs {
 
   const signature = (plan: Groupe[]) => plan.map((g) => g.controles.map((c) => c.p.cle).join(",")).join("|");
 
-  function dessiner() {
+  /** `rang` : après un geste sur une liste, le nouveau rang de l'élément (ou rien s'il est parti) ; les éléments ouverts le suivent. */
+  function dessiner(rang = (_cle: string, r: number): number | null => r) {
     const ouverts = new Set([...hote.querySelectorAll<HTMLDetailsElement>("details.ins-groupe")].filter((d) => d.open).map((d) => d.id));
-    const elementsOuverts = [...hote.querySelectorAll<HTMLDetailsElement>("details.ins-element[open]")].map((d) => `${d.closest<HTMLElement>("[data-param]")?.dataset.param}#${d.dataset.rang}`);
+    const elementsOuverts = [...hote.querySelectorAll<HTMLDetailsElement>("details.ins-element[open]")].flatMap((d) => {
+      const cle = d.closest<HTMLElement>("[data-param]")?.dataset.param ?? "";
+      const r = rang(cle, Number(d.dataset.rang));
+      return r === null ? [] : [`${cle}#${r}`];
+    });
     const premier = !hote.querySelector("details.ins-groupe, .ins-champ");
     const deplies = [...editeurs.keys()];
     const focus = document.activeElement instanceof HTMLElement && hote.contains(document.activeElement) ? document.activeElement : null;
-    const focusId = focus?.id || null;
-    const focusAction = focus?.closest<HTMLElement>("[data-param]")?.dataset.param && focus.dataset.action ? [focus.closest<HTMLElement>("[data-param]")!.dataset.param!, focus.dataset.action] : null;
+    const reperes = focus ? reperesDe(focus) : [];
     for (const ed of editeurs.values()) ed.detruire();
     editeurs.clear();
     const plan = o.plan();
@@ -83,8 +87,28 @@ export function monterChamps(hote: HTMLElement, o: OptionsChamps): Champs {
       const b = hote.querySelector<HTMLButtonElement>(`[data-param="${CSS.escape(cle)}"] .ins-courbe`);
       if (b) void basculerCourbe(cle, b, true);
     }
-    if (focusId) document.getElementById(focusId)?.focus();
-    else if (focusAction) hote.querySelector<HTMLElement>(`[data-param="${focusAction[0]}"] [data-action="${focusAction[1]}"]`)?.focus();
+    focaliser(reperes);
+  }
+
+  /** Où retrouver, après un redessin, l'élément qui a le focus : du plus proche au plus large. */
+  function reperesDe(el: HTMLElement): string[] {
+    const q: string[] = [];
+    const param = el.closest<HTMLElement>("[data-param]")?.dataset.param;
+    const groupe = el.closest<HTMLElement>("details.ins-groupe")?.id;
+    const element = el.closest<HTMLElement>("details.ins-element")?.dataset.rang;
+    if (el.id) q.push(`#${CSS.escape(el.id)}`);
+    if (param && el.dataset.action) q.push(`[data-param="${CSS.escape(param)}"] [data-action="${el.dataset.action}"]`);
+    if (param && element) q.push(`[data-param="${CSS.escape(param)}"] details.ins-element[data-rang="${element}"] > summary`);
+    if (groupe) q.push(`#${CSS.escape(groupe)} > summary`);
+    return q;
+  }
+  /** Le focus au premier repère qui le prend (ni absent, ni désactivé, ni dans un volet fermé). */
+  function focaliser(reperes: readonly string[]) {
+    for (const q of reperes) {
+      const el = hote.querySelector<HTMLElement>(q);
+      el?.focus({ preventScroll: true });
+      if (el && document.activeElement === el) return void el.scrollIntoView({ block: "nearest" });
+    }
   }
 
   /** Les champs d'un élément de liste, dessinés à sa première ouverture. */
@@ -320,8 +344,21 @@ export function monterChamps(hote: HTMLElement, o: OptionsChamps): Champs {
       else if (liste === "haut" && rang > 0) [items[rang - 1], items[rang]] = [items[rang]!, items[rang - 1]!];
       else if (liste === "bas" && rang < items.length - 1) [items[rang + 1], items[rang]] = [items[rang]!, items[rang + 1]!];
       else return;
+      const vers = liste === "haut" ? rang - 1 : liste === "bas" || liste === "dupliquer" ? rang + 1 : rang;
       o.changer(cle, items, true);
-      dessiner();
+      dessiner((k, r) => {
+        if (k !== cle || liste === "ajouter") return r;
+        if (liste === "supprimer") return r === rang ? null : r > rang ? r - 1 : r;
+        if (liste === "dupliquer") return r > rang ? r + 1 : r;
+        return r === rang ? vers : r === vers ? rang : r;
+      });
+      // Le même bouton sur l'élément déplacé ou copié ; son inverse au bout de la liste ; le voisin d'un élément retiré.
+      const champ = `[data-param="${CSS.escape(cle)}"]`;
+      const el = (r: number) => `${champ} details.ins-element[data-rang="${r}"] > summary`;
+      const bouton = (a: string) => `${el(vers)} [data-liste-action="${a}"]`;
+      if (liste === "ajouter") focaliser([`${champ} .ins-ajouter`, el(items.length - 1)]);
+      else if (liste === "supprimer") focaliser([el(Math.min(rang, items.length - 1)), `${champ} .ins-ajouter`]);
+      else focaliser([bouton(liste), ...(liste === "dupliquer" ? [] : [bouton(liste === "haut" ? "bas" : "haut")]), el(vers)]);
       return;
     }
     const action = b.dataset.action;
@@ -355,7 +392,7 @@ export function monterChamps(hote: HTMLElement, o: OptionsChamps): Champs {
   dessiner();
 
   return {
-    rafraichir: dessiner,
+    rafraichir: () => dessiner(),
     maj,
     detruire() {
       for (const ed of editeurs.values()) ed.detruire();

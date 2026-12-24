@@ -96,6 +96,7 @@
 .ve-poignee { display: grid; place-items: center; color: var(--e-doux); cursor: grab; }
 .ve-item--fixe .ve-poignee { cursor: default; opacity: 0.6; }
 .ve-item-choisir { display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 0; padding: 4px 6px; border: 0; background: transparent; text-align: left; }
+.ve-item-choisir > svg { flex: none; }
 .ve-item-textes { display: grid; min-width: 0; }
 .ve-item-nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ve-item-variante { font-size: 12px; color: var(--e-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -104,7 +105,9 @@
 @media (hover: none) { .ve-item-actions { opacity: 1; } }
 .ve-item-actions .ve-ico { width: 36px; height: 44px; color: var(--e-doux); }
 .ve-item-actions .ve-ico:hover { color: var(--e-encre); }
-.ve-item--masque .ve-item-textes, .ve-item--masque .ve-item-choisir > svg { opacity: 0.45; }
+/* Masquée : estompée, mais son nom reste lisible. */
+.ve-item--masque .ve-item-choisir > svg { opacity: 0.45; }
+.ve-item--masque .ve-item-nom { font-weight: 400; color: var(--e-doux); }
 .ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--e-filet); border-radius: 8px; background: var(--e-panneau); font-weight: 600; }
 .ve-btn:hover { background: var(--e-survol); }
 .ve-btn[aria-pressed="true"] { color: var(--e-accent); border-color: var(--e-accent); background: color-mix(in oklab, var(--e-accent) 10%, var(--e-panneau)); }

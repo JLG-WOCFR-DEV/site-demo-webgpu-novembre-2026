@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Presse — les deux créateurs (sites, diaporamas) au clavier : le focus survit à chaque redessin.
+ * Presse — les trois éditeurs (sites, diaporamas, boutiques) au clavier : le focus survit à chaque redessin.
  *
  *   npm run build && npm run essai:createur [-- --dossier dist]
  *
@@ -130,9 +130,52 @@ async function diaporamas() {
   return total;
 }
 
+async function boutiques() {
+  const { page, touche, sur } = await ouvrir("vitrine.html");
+  await page.waitForFunction(() => window.editeur);
+  const section = (i) => page.locator("#ve-liste [data-cle]").nth(i);
+  const cliquer = (type) => page.locator("#ve-liste [data-action=choisir]", { hasText: type }).first().click();
+  /** `section 4/10` (la choisie : `*`), `section … > masquer`, `volet 1/3 > bas` (`+` : ouvert), sinon l'id. */
+  const ou = () =>
+    page.evaluate(() => {
+      const a = document.activeElement;
+      const li = a.closest("#ve-liste [data-cle]");
+      if (li) return `section ${[...li.parentElement.children].indexOf(li)}/${li.parentElement.children.length}${li.getAttribute("aria-current") === "true" ? "*" : ""}${a === li ? "" : ` > ${a.dataset.action}`}`;
+      const v = a.closest(".ins-element");
+      if (v) return `volet ${v.dataset.rang}/${v.parentElement.querySelectorAll(".ins-element").length}${v.open ? "+" : ""}${a.dataset.listeAction ? ` > ${a.dataset.listeAction}` : ""}`;
+      return a.id || a.dataset.prereglage || (a.matches(".ins-groupe > summary") ? "groupe" : a.tagName.toLowerCase());
+    });
+  const n = await page.locator("#ve-liste [data-cle]").count();
+  const volet = (rang, action) => sur(`#ve-champs .ins-element[data-rang="${rang}"] [data-liste-action=${action}]`);
+  const total = await jouer(
+    "boutiques",
+    [
+      ["clic sur une section", () => cliquer("Nouveautés"), `section 4/${n}*`],
+      ["Alt + bas", touche("Alt+ArrowDown"), `section 5/${n}*`],
+      ["flèche bas", touche("ArrowDown"), `section 6/${n}`],
+      ["M : masquer", touche("m"), `section 6/${n}`],
+      ["Ctrl + D", touche("Control+d"), `section 7/${n + 1}*`],
+      ["Suppr", touche("Delete"), `section 7/${n}*`],
+      ["bouton Masquer", sur("#ve-liste [aria-current=true] [data-action=masquer]"), `section 7/${n}* > masquer`],
+      ["descendre un élément ouvert", async () => (await cliquer("Services et réassurance"), await page.locator("#ve-champs .ins-element > summary").first().click(), await volet(0, "bas")()), "volet 1/4+ > bas"],
+      ["le monter jusqu'en haut", async () => (await volet(1, "haut")()), "volet 0/4+ > bas"],
+      ["le retirer", volet(0, "supprimer"), "volet 0/3"],
+      ["réinitialiser un groupe", sur("#ve-champs .ins-reset-groupe"), "groupe"],
+      ["tirer une direction", async () => (await page.click("#ve-onglet-style"), await sur("#ve-tirer")()), "ve-tirer"],
+      ["changer de préréglage", sur("[data-prereglage=district]"), "district"],
+      ["tout annuler", async () => (await page.locator("#ve-annuler").focus(), await page.evaluate(() => { for (const u = document.querySelector("#ve-annuler"); !u.disabled; ) u.click(); })), "ve-retablir"],
+    ],
+    ou,
+  );
+  await section(0).waitFor();
+  const arrets = await page.locator("#ve-liste").evaluate((l) => [...l.querySelectorAll("*")].filter((e) => e.tabIndex >= 0).length);
+  if (arrets > 4) echecs.push(`les sections ont ${arrets} arrêts de Tab, quatre au plus attendus`);
+  return total;
+}
+
 try {
-  const [a, b] = await Promise.all([sites(), diaporamas()]);
-  console.log(echecs.length ? `✗ Créateurs au clavier\n  ${echecs.join("\n  ")}` : `✓ Créateurs au clavier : ${a + b} gestes, le focus suit`);
+  const totaux = await Promise.all([sites(), diaporamas(), boutiques()]);
+  console.log(echecs.length ? `✗ Éditeurs au clavier\n  ${echecs.join("\n  ")}` : `✓ Éditeurs au clavier : ${totaux.reduce((a, b) => a + b)} gestes, le focus suit`);
 } finally {
   await browser.close();
   await srv.fermer();

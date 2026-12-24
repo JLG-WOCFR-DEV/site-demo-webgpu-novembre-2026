@@ -252,14 +252,17 @@ $("#ve-prereglages").addEventListener("click", (ev) => {
   const p = prereglage(b.dataset.prereglage!)!;
   selection = p.plan.sections.find((s) => s.type === "hero")?.id ?? p.plan.sections[0]!.id;
   appliquer(documentDe(structuredClone(p.plan), { ...p.jetons }, p.id), "tout");
-  peindrePrereglages();
   bulle(`Préréglage « ${p.nom} » chargé (annulable).`);
 });
 creerFocusItinerant($("#ve-prereglages"), { elements: "[role=radio]", orientation: "horizontal" });
 
 function peindreOutils() {
-  $<HTMLButtonElement>("#ve-annuler").disabled = rang === 0;
-  $<HTMLButtonElement>("#ve-retablir").disabled = rang >= pile.length - 1;
+  const [annuler, retablir] = [$<HTMLButtonElement>("#ve-annuler"), $<HTMLButtonElement>("#ve-retablir")];
+  annuler.disabled = rang === 0;
+  retablir.disabled = rang >= pile.length - 1;
+  // Plus rien à annuler (ou à rétablir) : le bouton se désactive, le focus va à l'autre.
+  if (document.activeElement === annuler && annuler.disabled) retablir.focus();
+  else if (document.activeElement === retablir && retablir.disabled) annuler.focus();
   for (const b of document.querySelectorAll<HTMLElement>("#ve-prereglages [role=radio]")) b.setAttribute("aria-checked", String(b.dataset.prereglage === doc.depuis));
 }
 $("#ve-annuler").addEventListener("click", () => voyager(-1));
@@ -382,6 +385,14 @@ fichier.addEventListener("change", async () => {
 const liste = $("#ve-liste");
 const HAUT = new Set(["annonce", "entete"]);
 const BAS = new Set(["pied", "popup"]);
+/** Un seul arrêt de Tab pour les sections : celle-ci, puis ses boutons. Le bouton « choisir » reste au pointeur (Entrée fait de même). */
+function poserArret(li: HTMLElement | null) {
+  for (const x of liste.querySelectorAll<HTMLElement>("[data-cle]")) {
+    x.tabIndex = x === li ? 0 : -1;
+    for (const b of x.querySelectorAll<HTMLElement>("button")) b.tabIndex = x === li && b.dataset.action !== "choisir" ? 0 : -1;
+  }
+}
+liste.addEventListener("focusin", (ev) => poserArret((ev.target as Element).closest<HTMLElement>("[data-cle]")));
 function peindreListe() {
   const focus = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("#ve-liste [data-cle]");
   const cleFocus = focus?.dataset.cle;
@@ -397,13 +408,11 @@ function peindreListe() {
 <span class="ve-item-actions"><button type="button" class="ve-ico" data-action="masquer" aria-pressed="${!!s.masque}" aria-label="${e(`${s.masque ? "Afficher" : "Masquer"} : ${r.nom}`)}" title="${s.masque ? "Afficher" : "Masquer"}">${icone(s.masque ? "oeil-barre" : "oeil", 16)}</button>${unique ? "" : `<button type="button" class="ve-ico" data-action="dupliquer" aria-label="${e(`Dupliquer : ${r.nom}`)}" title="Dupliquer">${icone("dupliquer", 16)}</button>`}<button type="button" class="ve-ico" data-action="supprimer" aria-label="${e(`Supprimer : ${r.nom}`)}" title="Supprimer">${icone("corbeille", 16)}</button></span></li>`;
     })
     .join("");
-  // Un seul arrêt de tabulation : l'élément choisi (les flèches passent aux autres).
-  const cible = liste.querySelector<HTMLElement>(`[data-cle="${CSS.escape(cleFocus ?? selection ?? "")}"]`) ?? liste.querySelector<HTMLElement>("[data-cle]");
-  cible?.setAttribute("tabindex", "0");
-  if (cleFocus) {
-    const li = liste.querySelector<HTMLElement>(`[data-cle="${CSS.escape(cleFocus)}"]`);
-    (li?.querySelector<HTMLElement>(`[data-action="${actionFocus}"]`) ?? li)?.focus();
-  }
+  const ligne = (id?: string | null) => liste.querySelector<HTMLElement>(`[data-cle="${CSS.escape(id ?? "")}"]`);
+  const li = ligne(cleFocus) ?? ligne(selection) ?? liste.querySelector<HTMLElement>("[data-cle]");
+  poserArret(li);
+  // Après « choisir », le focus va à la ligne : les flèches et Alt + flèches y répondent.
+  if (cleFocus) ((actionFocus !== "choisir" && li?.querySelector<HTMLElement>(`[data-action="${actionFocus}"]`)) || li || $("#ve-ajouter")).focus();
   $("#ve-nombre").textContent = `${doc.plan.sections.length} sections`;
 }
 
@@ -435,7 +444,7 @@ liste.addEventListener("click", (ev) => {
       const copie = p.sections[p.sections.findIndex((x) => x.id === id) + 1]!;
       selection = copie.id;
       appliquer(avecPlan(p), "plan");
-      liste.querySelector<HTMLElement>(`[data-cle="${CSS.escape(copie.id)}"] [data-action="choisir"]`)?.focus();
+      liste.querySelector<HTMLElement>(`[data-cle="${CSS.escape(copie.id)}"]`)?.focus();
       dire(`${nom} dupliquée.`);
       break;
     }
@@ -450,26 +459,29 @@ liste.addEventListener("click", (ev) => {
     }
   }
 });
-// Flèches haut / bas entre les sections (Alt + flèches : réordonner).
+// Sur une section : flèches, Début, Fin (Alt + flèches : réordonner), Entrée la choisit, M la masque, Ctrl + D, Suppr.
 liste.addEventListener("keydown", (ev) => {
-  const li = (ev.target as Element).closest<HTMLElement>("[data-cle]");
-  if (!li || ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
+  const li = ev.target as HTMLElement;
+  if (!li.matches("[data-cle]") || ev.altKey || ev.defaultPrevented) return;
+  const agir = (a: string) => (ev.preventDefault(), li.querySelector<HTMLElement>(`[data-action="${a}"]`)?.click());
+  if (ev.ctrlKey || ev.metaKey) {
+    if (ev.key.toLowerCase() === "d") agir("dupliquer");
+    return;
+  }
   const items = [...liste.querySelectorAll<HTMLElement>("[data-cle]")];
   const i = items.indexOf(li);
-  const aller = (k: number) => {
-    const c = items[Math.max(0, Math.min(items.length - 1, k))]!;
-    items.forEach((x) => x.setAttribute("tabindex", x === c ? "0" : "-1"));
-    c.focus();
-  };
-  if (ev.target === li && ev.key === "ArrowDown") (ev.preventDefault(), aller(i + 1));
-  else if (ev.target === li && ev.key === "ArrowUp") (ev.preventDefault(), aller(i - 1));
-  else if (ev.target === li && ev.key === "Enter") (ev.preventDefault(), choisir(li.dataset.cle!));
+  const vers = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[ev.key];
+  if (vers !== undefined) (ev.preventDefault(), items[vers]?.focus());
+  else if (ev.key === "Enter") agir("choisir");
+  else if (ev.key === "Delete") agir("supprimer");
+  else if (ev.key.toLowerCase() === "m" && !ev.repeat) agir("masquer");
 });
 creerReordonner(liste, {
   elements: "[data-cle]",
   cle: (el) => el.dataset.cle!,
   nom: (el) => el.querySelector(".ve-item-nom")?.textContent ?? "section",
   ignorer: "button.ve-ico, input, select",
+  consigne: "Entrée : choisir la section. Alt et flèches : la déplacer, ou Espace pour la prendre, flèches, puis Espace pour la poser. M : masquer ou afficher. Contrôle D : dupliquer. Suppr : supprimer.",
   desactive: (el) => el.hasAttribute("data-fixe"),
   surOrdre(de, vers) {
     const p = deplacerSection(doc.plan, de, vers);
@@ -534,7 +546,14 @@ onglets.addEventListener("click", (ev) => {
 });
 creerFocusItinerant(onglets, { elements: "[role=tab]", orientation: "horizontal", activation: "auto" });
 
+/** Redessine l'inspecteur ; si le champ ou le bouton qui avait le focus n'existe plus, l'onglet ouvert le prend. */
 function peindreInspecteur() {
+  const dedans = insp.contains(document.activeElement);
+  dessinerInspecteur();
+  insp.setAttribute("aria-labelledby", `ve-onglet-${onglet}`);
+  if (dedans && !insp.contains(document.activeElement)) $(`#ve-onglet-${onglet}`).focus();
+}
+function dessinerInspecteur() {
   for (const b of onglets.querySelectorAll<HTMLElement>("[role=tab]")) {
     const sel = b.dataset.onglet === onglet;
     b.setAttribute("aria-selected", String(sel));
@@ -568,7 +587,7 @@ function peindreInspecteur() {
     variante: s.variante,
     prefixe: `vi-${s.id}`,
     surChange(cle, valeur, o) {
-      appliquer(avecPlan(changerReglage(doc.plan, s.id, cle, valeur)), { section: s.id }, { fusion: o.fusion ? `${s.id}:${o.fusion}` : undefined, inspecteur: !!o.structure });
+      appliquer(avecPlan(changerReglage(doc.plan, s.id, cle, valeur)), { section: s.id }, { fusion: o.fusion ? `${s.id}:${o.fusion}` : undefined, inspecteur: false });
     },
   });
   void r;
@@ -616,6 +635,7 @@ function suivreCouleurs() {
 const alerteExport = () => (lisibiliteJetons(doc.jetons).ratio < 4.5 ? " Attention : un texte se lit mal, voir Style." : "");
 
 function peindreStyle(focusId?: string) {
+  const catalogueOuvert = insp.querySelector<HTMLDetailsElement>(".ve-catalogue")?.open;
   insp.innerHTML = `<div class="ve-insp-tete">${icone("pinceau", 22)}<div><h2>Style de la boutique</h2><p>Les jetons : couleurs, typographie, forme, mouvement. Branchés sur les systèmes de Variations.</p></div></div>
 <div id="ve-marque-champ"></div>
 <div class="ve-tirage"><button type="button" class="ve-btn" id="ve-tirer">${icone("de", 18)} Tirer une direction</button><span>couleurs et polices d'un système Variations au hasard ; densité, boutons et largeur gardés</span></div>
@@ -625,7 +645,7 @@ function peindreStyle(focusId?: string) {
   <input type="file" id="ve-systeme-fichier" accept=".json,application/json" hidden>
   <a href="variations.html">Variations</a>
 </div>
-<details class="ve-catalogue">
+<details class="ve-catalogue"${catalogueOuvert ? " open" : ""}>
   <summary>Catalogue produits</summary>
   <p>${doc.catalogue ? `${doc.catalogue.length} produit${doc.catalogue.length > 1 ? "s importés" : " importé"}` : "Catalogue de démonstration"}</p>
   <div class="ve-tirage">
@@ -638,7 +658,7 @@ function peindreStyle(focusId?: string) {
   <form id="ve-shopify">
     <label for="ve-boutique-shopify">Catalogue public Shopify</label>
     <input id="ve-boutique-shopify" name="domaine" placeholder="nom.myshopify.com" required>
-    <button type="submit" class="ve-btn" aria-label="Charger le catalogue Shopify" title="Charger le catalogue Shopify">${icone("lien", 18)}</button>
+    <button type="submit" class="ve-btn" id="ve-shopify-charger" aria-label="Charger le catalogue Shopify" title="Charger le catalogue Shopify">${icone("lien", 18)}</button>
   </form>
 </details>
 <div id="ve-jetons"></div>`;
@@ -714,6 +734,7 @@ function peindreStyle(focusId?: string) {
     preparationCatalogue?.abort();
     const { catalogue: _, ...defaut } = doc;
     appliquer(defaut, "tout");
+    $("#ve-catalogue-import", insp).focus({ preventScroll: true });
     bulle("Catalogue de démonstration rétabli.");
   });
   rendreInspecteur($("#ve-jetons", insp), {
@@ -722,7 +743,7 @@ function peindreStyle(focusId?: string) {
     prefixe: "vj",
     surChange(cle, valeur, o) {
       const j = lireJetons({ ...doc.jetons, [cle]: valeur }).jetons;
-      appliquer(avecJetons(j), "jetons", { fusion: o.fusion ? `jetons:${o.fusion}` : undefined, inspecteur: !!o.structure });
+      appliquer(avecJetons(j), "jetons", { fusion: o.fusion ? `jetons:${o.fusion}` : undefined, inspecteur: false });
       if (CHAMPS_JETONS.find((c) => c.cle === cle)?.type === "couleur") suivreCouleurs();
     },
   });

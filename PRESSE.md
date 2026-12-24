@@ -696,7 +696,7 @@ ce que son modèle connaît : papier, encre, accent 1, type, look, transition, e
 ## Vitrine : des boutiques par sections
 
 `vitrine.html` compose la page d'accueil d'une boutique comme un éditeur de thème : à gauche la liste des sections
-(choisir, glisser ou Alt + flèches pour réordonner, masquer, dupliquer, supprimer ; ajout depuis une bibliothèque à
+(choisir, glisser ou Alt + flèches pour réordonner, masquer ou `M`, dupliquer ou Ctrl + D, supprimer ou Suppr ; ajout depuis une bibliothèque à
 vignettes), au centre l'aperçu en direct (`vitrine-apercu.html` en iframe, bureau 1440 / tablette 834 / téléphone 390,
 mis à l'échelle), à droite l'inspecteur généré depuis le schéma de la section et l'onglet Style (jetons, et « Tirer une
 direction » : un système de Variations). Quatre préréglages complets (Maison, District, Tribus, Atelier), annuler /

@@ -5,8 +5,8 @@
  *
  *   rendreInspecteur(conteneur, { champs, valeurs, variante, prefixe, surChange })
  *
- * `surChange(cle, valeur, { fusion, structure })` : `fusion` regroupe les petits pas (un glisser de curseur, une frappe)
- * en un seul pas d'annulation ; `structure` dit que l'inspecteur doit être redessiné (visibilités, liste changée).
+ * `surChange(cle, valeur, { fusion })` : `fusion` regroupe les petits pas (un glisser de curseur, une frappe) en un seul
+ * pas d'annulation. L'inspecteur se redessine seul quand les champs visibles changent (volets et focus gardés).
  */
 import { monterChamps } from "../studio/inspecteur.ts";
 import { planChamps } from "../studio/inspecteur-plan.ts";
@@ -19,7 +19,7 @@ export interface OptionsInspecteur {
   variante?: string;
   /** Préfixe des ids (deux inspecteurs dans la même page). */
   prefixe: string;
-  surChange(cle: string, valeur: Valeur, o: { fusion?: string; structure?: boolean }): void;
+  surChange(cle: string, valeur: Valeur, o: { fusion?: string }): void;
 }
 
 /** Les genres dont un geste (glisser, frappe) fait un seul pas d'annulation. */
@@ -46,7 +46,7 @@ export function rendreInspecteur(conteneur: HTMLElement, o: OptionsInspecteur): 
       if (final && JSON.stringify(brut) === JSON.stringify(valeurs[cle])) return;
       valeurs = { ...valeurs, [cle]: brut as Valeur };
       const continu = c && CONTINUS.has(c.type) && !(c.type === "liste" && final);
-      o.surChange(cle, brut as Valeur, { fusion: continu ? (c.type === "texte" ? `texte:${cle}` : cle) : undefined, structure: deps.has(cle) });
+      o.surChange(cle, brut as Valeur, { fusion: continu ? (c.type === "texte" ? `texte:${cle}` : cle) : undefined });
     },
     redessiner: (cle) => deps.has(cle),
   });
