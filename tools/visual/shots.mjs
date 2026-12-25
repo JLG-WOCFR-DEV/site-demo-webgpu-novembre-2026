@@ -17,7 +17,7 @@ export const SHOTS = [
   // se déroule entière. (Le mouvement réduit n'irait pas : la page reste alors en HTML, comme sans WebGPU.)
   { page: "presse", frames: 60, settle: 5000, after: 240 },
   { page: "matieres", name: "paillettes", frames: 150, before: () => document.querySelector("[data-mt=paillettes]").scrollIntoView(), settle: 6000 },
-  { page: "matieres", name: "trio", frames: 30, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), settle: 3000, ready: ".x-matiere.is-gl ~ .x-matiere.is-gl ~ .x-matiere.is-gl", after: 90 },
+  { page: "matieres", name: "trio", frames: 30, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), settle: 3000, unParUn: ".x-matiere", after: 90 },
   { page: "matieres", name: "phase", frames: 60, before: () => document.querySelector("[data-mt=phase]").scrollIntoView(), settle: 6000, after: 90 },
   { page: "defilement", frames: 90 },
   { page: "tissu", frames: 120, settle: 4000, ready: ".ts-hero.is-gl", after: 60 },
@@ -38,7 +38,7 @@ export const SHOTS = [
   { page: "kerguehennec-styles", frames: 60 },
   { page: "sampler", frames: 60 },
   // Le chemin du mouvement réduit : rien ne doit casser.
-  { page: "matieres", name: "reduit", reducedMotion: true, frames: 30, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), settle: 3000, ready: ".x-matiere.is-gl ~ .x-matiere.is-gl ~ .x-matiere.is-gl", after: 60 },
+  { page: "matieres", name: "reduit", reducedMotion: true, frames: 30, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), settle: 3000, unParUn: ".x-matiere", after: 60 },
 ];
 
 // Sans WebGPU : chaque page, en haut, puis défilée jusqu'au bas (aucune erreur, le HTML tient la page).

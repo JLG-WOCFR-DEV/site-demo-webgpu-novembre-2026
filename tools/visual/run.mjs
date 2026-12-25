@@ -42,7 +42,9 @@ const browser = await chromium.launch(process.platform === "win32" ? {
 
 /** Math.random à graine (mulberry32) : étincelles, éclairs, semis… tirent la même suite à chaque fois. */
 const SEED = () => {
-  let a = 0x9e3779b9;
+  let a = 0;
+  window.__semer = () => (a = 0x9e3779b9);
+  window.__semer();
   Math.random = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
@@ -56,7 +58,8 @@ const SEED = () => {
  * Suivi du travail GPU : chaque `queue.submit` compte jusqu'à son `onSubmittedWorkDone`. On n'avance l'horloge factice
  * que GPU au repos — sinon, sur SwiftShader, les pages lourdes empilent des minutes de travail GPU en quelques images
  * factices et le compositeur ne livre plus aucune image (capture bloquée). C'est aussi plus fidèle : une vraie page
- * est cadencée par son GPU.
+ * est cadencée par son GPU. Demander une carte et compiler un shader comptent aussi : sinon une scène serait prête à une
+ * image qui dépend de la charge, ou pas du tout.
  */
 const GPU_TRACK = () => {
   if (typeof GPUQueue === "undefined") return;
@@ -67,9 +70,44 @@ const GPU_TRACK = () => {
     pending++;
     this.onSubmittedWorkDone().then(() => pending--, () => pending--);
   };
+  const suivre = (proto, nom) => {
+    const f = proto[nom];
+    proto[nom] = function (...a) {
+      const p = f.apply(this, a);
+      pending++;
+      p.then(() => pending--, () => pending--);
+      return p;
+    };
+  };
+  suivre(GPU.prototype, "requestAdapter");
+  suivre(GPUAdapter.prototype, "requestDevice");
+  suivre(GPUShaderModule.prototype, "getCompilationInfo");
+  suivre(GPUDevice.prototype, "createRenderPipelineAsync");
+  suivre(GPUDevice.prototype, "createComputePipelineAsync");
   Object.defineProperty(window, "__gpuPending", { get: () => pending, configurable: true });
 };
 
+/**
+ * `unParUn` (sélecteur) : ces scènes partagent la suite de Math.random et compilent en temps réel ; laissées à elles-mêmes,
+ * elles démarrent dans un ordre qui dépend de la charge, et l'image change. Elles restent donc hors de la page, puis
+ * entrent une à une, chacune quand la précédente est prête (`.is-gl`), horloge arrêtée et suite remise à son début.
+ */
+const RETENIR = (sel) => {
+  const s = new CSSStyleSheet();
+  s.replaceSync(`:is(${sel}):not([data-entree]) { display: none !important; }`);
+  document.adoptedStyleSheets.push(s);
+};
+async function entrer(page, sel) {
+  await page.evaluate(() => window.__semer());
+  for (let i = 0, n = await page.locator(sel).count(); i < n; i++) {
+    const scene = page.locator(sel).nth(i);
+    await scene.evaluate((e) => { e.dataset.entree = ""; e.scrollIntoView({ block: "center" }); });
+    await page.waitForFunction(([s, k]) => document.querySelectorAll(s)[k].classList.contains("is-gl"), [sel, i], { timeout: 120_000, polling: 50 });
+  }
+}
+
+/** L'heure factice (ms) où commence chaque capture. */
+const DEPART = 50;
 const results = [];
 const t0 = Date.now();
 const aFaire = SHOTS.filter((s) => !ONLY || ONLY.includes(s.page));
@@ -79,20 +117,31 @@ async function capturer(shot) {
   const ctx = await browser.newContext({ viewport: shot.viewport ?? { width: 960, height: 600 }, deviceScaleFactor: 1, reducedMotion: shot.reducedMotion ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const errors = [];
+  // Les téléchargements en cours, et leur heure : au-delà de 5 s (un flux), on n'attend plus.
+  const enRoute = new Map();
+  page.on("request", (r) => enRoute.set(r, Date.now()));
+  for (const fin of ["requestfinished", "requestfailed"]) page.on(fin, (r) => enRoute.delete(r));
+  const charge = () => [...enRoute.values()].some((t) => Date.now() - t < 5000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.addInitScript(SEED);
   await page.addInitScript(GPU_TRACK);
+  if (shot.unParUn) await page.addInitScript(RETENIR, shot.unParUn);
   // Sans WebGPU (Firefox sous Linux et macOS, Safari avant 26, vieux appareils) : la page doit rester complète, en HTML.
   if (shot.nogpu) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true }));
-  await page.clock.install({ time: new Date("2026-11-01T12:00:00Z") });
+  // Installée une seconde plus tôt : l'horloge court jusqu'à la pause, et refuse de revenir en arrière.
+  await page.clock.install({ time: new Date("2026-11-01T11:59:59Z") });
   await page.clock.pauseAt(new Date("2026-11-01T12:00:00Z"));
   await page.goto(`http://localhost:${PORT}/${shot.page}.html${shot.query ?? ""}`, { waitUntil: "load" });
+  // L'heure de départ dépend de quelques millisecondes réelles ; le nombre d'images par pas en dépendrait aussi. Une page
+  // très en retard part une ou plusieurs images (16 ms) plus loin.
+  const heure = await page.evaluate(() => performance.now());
+  await page.clock.runFor(DEPART + 16 * Math.ceil(Math.max(0, heure - DEPART) / 16) - heure);
   // Laisser vivre la page : des pas de 1/60 s d'horloge factice, entrecoupés d'un vrai répit (le GPU, les fontes,
   // les promesses de compilation avancent en temps réel).
   const idle = async () => {
     const t = Date.now();
-    while (Date.now() - t < 90_000 && (await page.evaluate(() => window.__gpuPending ?? 0)) > 0) await page.waitForTimeout(20);
+    while (Date.now() - t < 90_000 && ((await page.evaluate(() => window.__gpuPending ?? 0)) > 0 || charge())) await page.waitForTimeout(20);
   };
   const step = async (frames) => {
     for (let k = 0; k < frames; k++) {
@@ -102,7 +151,9 @@ async function capturer(shot) {
     }
   };
   await page.waitForTimeout(1500); // compilation des pipelines (asynchrone, temps réel)
+  await idle();
   await step(shot.frames ?? 120);
+  if (shot.unParUn) await entrer(page, shot.unParUn);
   if (shot.before) await page.evaluate(shot.before);
   // Ce qui se monte à l'approche de l'écran compile ses pipelines en temps réel : `settle` (ms) leur en laisse le temps,
   // horloge arrêtée ; `ready` (sélecteur) attend qu'ils soient prêts.
@@ -148,14 +199,13 @@ async function capturer(shot) {
   }
   results.push({ file, status: ok ? "ok" : "ÉCHEC", diff: `${(part * 100).toFixed(2)} %`, errors });
 }
-// Les scènes d'une page démarrent en temps réel, dans un ordre qui dépend de la charge, et se partagent la suite de
-// Math.random. Les références se font donc une page à la fois ; une capture qui diffère est reprise seule, trois fois au
-// plus : une vraie régression échoue à chaque fois.
+// Une capture qui diffère est reprise seule, une fois, et le résultat le dit (« reprise 1 ») : une vraie régression échoue
+// encore, une capture instable se voit.
 const restant = [...aFaire];
 await Promise.all(Array.from({ length: UPDATE ? 1 : Math.max(1, Number(args.get("files")) || 4) }, async () => {
   for (let shot; (shot = restant.shift()); ) await capturer(shot);
 }));
-for (let essai = 1; essai <= 3 && !UPDATE; essai++) {
+for (let essai = 1; essai <= 1 && !UPDATE; essai++) {
   for (const shot of aFaire) {
     const i = results.findIndex((r) => r.file === nomDe(shot) && r.status.startsWith("ÉCHEC"));
     if (i < 0) continue;
