@@ -8,6 +8,7 @@
  *
  *   npm run build && npm run affiches                 écrit public/affiches/*.webp
  *   npm run build && npm run affiches -- --verifier   compare sans écrire ; code retour 1 si une scène a changé
+ *   npm run affiches -- fluide matieres-phase         celles-là seulement
  *
  * À relancer quand une de ces scènes change. Il faut un GPU et le Chrome installé.
  */
@@ -22,12 +23,13 @@ const SORTIE = "public/affiches";
 /** Écart moyen toléré (0 à 255) entre une affiche et sa scène, vues en 64 × 36. */
 const TOLERANCE = 6;
 const verifier = process.argv.includes("--verifier");
+const noms = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const REGARDS = ["monet", "lavis", "popup", "cyano", "temps", "nuit", "maquette", "points"];
 
 /**
  * `ecran` : largeur, hauteur, densité. `toile` : le sélecteur de la toile. `clic` : ce qu'on choisit d'abord, en
  * mouvement réduit (la scène posée, sans entrée en scène). `rogne` : la part utile, centrée ; `carre` la réduit à un
- * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `site` : la page est celle d'un site de référence, écrit pour l'occasion.
+ * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `attente` : le temps (ms) laissé à une scène qui se forme. `tolerance` : plus large pour un fluide, jamais deux fois le même. `site` : la page est celle d'un site de référence, écrit pour l'occasion.
  */
 const AFFICHES = [
   { nom: "theatre-rideau", page: "kerguehennec.html", toile: "#k-gl", ecran: [1920, 1080, 1], qualite: 0.6 },
@@ -36,6 +38,9 @@ const AFFICHES = [
   { nom: "atelier-ascii", page: "atelier.html", toile: ".ob-gl", ecran: [1280, 800, 1.5], rogne: "carre", qualite: 0.8 },
   { nom: "vase-encre", page: "presse.html", toile: ".ob-gl", ecran: [1280, 800, 1.5], rogne: "carre", qualite: 0.8 },
   { nom: "galerie-tonneau", page: "galerie.html", toile: ".gx-gl", ecran: [1280, 800, 1.5], rogne: "contenu", qualite: 0.75 },
+  { nom: "matieres-paillettes", page: "matieres.html", toile: "[data-mt=paillettes] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.25 },
+  { nom: "matieres-phase", page: "matieres.html", toile: "[data-mt=phase] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.7 },
+  { nom: "fluide", page: "fluide.html", toile: ".fl-gl", ecran: [1440, 900, 1], attente: 5000, qualite: 0.35, tolerance: 12 },
   { nom: "orbital-vase", site: "orbital", page: "index.html", toile: ".ob-gl", ecran: [1280, 1000, 1.5], qualite: 0.8 },
 ];
 
@@ -119,7 +124,7 @@ const defauts = [];
 try {
   fs.mkdirSync(SORTIE, { recursive: true });
   const labo = await browser.newPage();
-  const file = [...AFFICHES];
+  const file = AFFICHES.filter((a) => !noms.length || noms.includes(a.nom));
   const ouvrier = async () => {
     for (let a = file.shift(); a; a = file.shift()) {
       const [width, height, deviceScaleFactor] = a.ecran;
@@ -130,9 +135,9 @@ try {
       await page.locator(a.toile).first().scrollIntoViewIfNeeded();
       const lire = () => page.waitForFunction(() => window.__affiche, null, { timeout: 20000, polling: 50 }).then((v) => v.jsonValue());
       let png = await lire();
-      if (a.clic) {
-        await page.click(a.clic);
-        await page.waitForTimeout(500);
+      if (a.clic || a.attente) {
+        if (a.clic) await page.click(a.clic);
+        await page.waitForTimeout(a.attente ?? 500);
         await page.evaluate(() => (window.__affiche = ""));
         png = await lire();
       }
@@ -141,7 +146,7 @@ try {
       const ancienne = verifier && fs.existsSync(fichier) ? `data:image/webp;base64,${fs.readFileSync(fichier, "base64")}` : null;
       const r = await labo.evaluate(preparer, { png, rogne: a.rogne, qualite: a.qualite, ancienne });
       if (!verifier) fs.writeFileSync(fichier, Buffer.from(r.webp, "base64"));
-      else if (r.ecart === null || r.ecart > TOLERANCE) defauts.push(`${a.nom} : ${r.ecart === null ? "affiche absente" : `écart ${r.ecart.toFixed(1)}`}`);
+      else if (r.ecart === null || r.ecart > (a.tolerance ?? TOLERANCE)) defauts.push(`${a.nom} : ${r.ecart === null ? "affiche absente" : `écart ${r.ecart.toFixed(1)}`}`);
       console.log(`${a.nom.padEnd(18)} ${r.l} × ${r.h}  ${Math.round((r.webp.length * 0.75) / 1024)} ko${r.ecart === null ? "" : `  écart ${r.ecart.toFixed(1)}`}`);
     }
   };

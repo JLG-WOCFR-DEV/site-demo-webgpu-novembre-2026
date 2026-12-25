@@ -411,6 +411,10 @@ export function mount(root: HTMLElement) {
   };
   const focusIdx = () => presentIdx[clamp(focusK, 0, n() - 1)] ?? 0;
 
+  /** Pas de WebGPU : la liste HTML est la galerie ; une photo ouverte s'affiche en HTML, dans la boîte de détail. */
+  let planche = false;
+  const enBoite = () => planche || cfg.selection === "detail";
+  const boutonDe = (idx: number) => items[idx]!.el.querySelector<HTMLButtonElement>("button");
   const open = (idx: number | null) => {
     if (idx === null) return close();
     if (!presentIdx.includes(idx)) return;
@@ -422,9 +426,9 @@ export function mount(root: HTMLElement) {
     root.classList.add("gx-open");
     root.dataset.open = String(idx);
     const it = items[idx]!;
-    if (cfg.selection === "detail" && detail) {
+    if (enBoite() && detail) {
       detail.hidden = false;
-      if (strip) strip.hidden = false;
+      if (strip) strip.hidden = planche;
       if (detailMedia) {
         // L'image en grand : son <picture>, chargé à l'ouverture, posé sur le GPU une fois décodé.
         const pic = it.img.parentElement?.tagName === "PICTURE" ? (it.img.parentElement.cloneNode(true) as HTMLElement) : (it.img.cloneNode(true) as HTMLElement);
@@ -435,13 +439,15 @@ export function mount(root: HTMLElement) {
         im.style.objectFit = cfg.detailFit;
         detailMedia.classList.remove("is-ready");
         detailMedia.replaceChildren(pic);
+        // Sans GPU, aucune image ne vole vers la boîte : elle se montre dès qu'elle est lue.
+        if (planche) void im.decode().catch(() => undefined).then(() => im.isConnected && detailMedia.classList.add("is-ready"));
       }
       if (detailCap) {
         detailCap.textContent = it.title;
         detailCap.dataset.flightTitle = it.id;
       }
     }
-    if (cfg.selection === "reveal" && reveal) {
+    if (!enBoite() && cfg.selection === "reveal" && reveal) {
       reveal.hidden = false;
       reveal.classList.remove("is-in");
       const h = reveal.querySelector("[data-gx-reveal-title]");
@@ -480,7 +486,11 @@ export function mount(root: HTMLElement) {
     detailMedia?.classList.remove("is-ready");
     reveal?.classList.remove("is-in");
     say("Fermée.");
-    root.focus({ preventScroll: true });
+    if (planche) {
+      if (detail) detail.hidden = true;
+      if (sel.last !== null) boutonDe(sel.last)?.focus();
+      sel.last = null;
+    } else root.focus({ preventScroll: true });
   }
   for (const b of root.querySelectorAll<HTMLElement>(".gx-close")) b.addEventListener("click", () => close());
 
@@ -530,7 +540,7 @@ export function mount(root: HTMLElement) {
   const touches = new Map<number, { x: number; y: number }>();
   let pinch: { d: number; z: number } | null = null;
   const onDown = (e: PointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest(".gx-detail, .gx-reveal, .gx-zoom, button, a, input")) return;
+    if (planche || e.button !== 0 || (e.target as HTMLElement).closest(".gx-detail, .gx-reveal, .gx-zoom, button, a, input")) return;
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, local(e));
       if (touches.size === 2 && sel.idx === null) {
@@ -548,6 +558,7 @@ export function mount(root: HTMLElement) {
     root.classList.add("gx-dragging");
   };
   const onMove = (e: PointerEvent) => {
+    if (planche) return;
     const l = local(e);
     pointer.x = l.x;
     pointer.y = l.y;
@@ -630,6 +641,14 @@ export function mount(root: HTMLElement) {
   root.addEventListener("pointerleave", () => (pointer.inside = false));
 
   const onWheel = (e: WheelEvent) => {
+    if (planche) {
+      // Plein écran, la molette fait avancer la rangée ; intégrée, elle fait défiler la page.
+      const liste = root.querySelector<HTMLElement>(".gx-list");
+      if (!full || !liste || sel.idx !== null || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      liste.scrollBy({ left: e.deltaY * (e.deltaMode === 1 ? 24 : 1), behavior: "instant" });
+      return;
+    }
     // Ctrl / ⌘ + molette (et le pincement des pavés tactiles) : zoom sous le pointeur.
     if ((e.ctrlKey || e.metaKey) && sel.idx === null) {
       e.preventDefault();
@@ -700,10 +719,11 @@ export function mount(root: HTMLElement) {
     if (next === null) return;
     e.preventDefault();
     next = loops() ? mod(next, n()) : clamp(next, 0, n() - 1);
-    if (sel.idx !== null && cfg.selection === "detail") open(presentIdx[next]!);
+    if (sel.idx !== null && enBoite()) open(presentIdx[next]!);
     else if (sel.idx !== null) close();
     goTo(next);
     focusK = next;
+    if (planche && sel.idx === null) boutonDe(presentIdx[next]!)?.focus();
     const it = items[presentIdx[next]!];
     say(`${it?.title ?? ""}, ${next + 1} sur ${n()}.`);
   });
@@ -714,6 +734,7 @@ export function mount(root: HTMLElement) {
     btn?.addEventListener("focus", () => {
       if (!presentIdx.includes(i)) return;
       goTo(kOf(i));
+      if (planche) focusK = kOf(i);
     });
     btn?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -1178,7 +1199,12 @@ export function mount(root: HTMLElement) {
     console.warn("[galerie]", e);
     tenues?.rendre();
     finishArrival();
+    if (stopped) return;
+    planche = true;
+    root.classList.remove("is-gl");
     root.classList.add("no-gl");
+    // Ouverte par l'adresse (?photo=…) avant de savoir : elle passe en HTML.
+    if (sel.idx !== null) open(sel.idx);
   };
 
   const start = async () => {
@@ -1367,6 +1393,6 @@ export function mount(root: HTMLElement) {
     unsnap();
     finishArrival();
     apis.delete(root);
-    root.classList.remove("is-gl");
+    root.classList.remove("is-gl", "no-gl");
   };
 }

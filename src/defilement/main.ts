@@ -211,6 +211,8 @@ const engaged = () =>
           (err) => {
             console.warn("[défilement] bruit", err);
             el.classList.add("df-nogl");
+            // L'image du moment tout de suite : le fondu suivra le défilement.
+            imgs.forEach((im, i) => (im.style.opacity = i === Math.max(0, shown) ? "1" : "0"));
           },
         );
       },

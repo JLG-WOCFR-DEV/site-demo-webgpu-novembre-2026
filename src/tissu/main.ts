@@ -54,6 +54,7 @@ panel.querySelector("[data-ts-type]")?.addEventListener("click", () => {
 
 async function start() {
   if (!navigator.gpu) {
+    panel.classList.add("ts-sans-gpu");
     status.textContent = "Sans WebGPU : la section reste du HTML, sur une étoffe dessinée en CSS.";
     return;
   }
@@ -198,5 +199,6 @@ panel.querySelector("[data-ts-reset]")?.addEventListener("click", () => {
 start().catch((e) => {
   console.warn("[tissu]", e);
   hero.classList.remove("is-gl");
+  panel.classList.add("ts-sans-gpu");
   status.textContent = `L'étoffe n'a pas pu démarrer (${(e as Error).message}) : la section reste du HTML.`;
 });

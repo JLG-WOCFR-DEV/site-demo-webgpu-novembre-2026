@@ -182,6 +182,10 @@ body.ts {
   padding: 0;
   border: 0;
 }
+/* Sans étoffe simulée, seul le titre se règle encore. */
+.ts-sans-gpu :is(.ts-seg, .ts-check, [data-ts-reset]) {
+  display: none;
+}
 .ts-seg legend {
   float: left;
   margin-right: 8px;

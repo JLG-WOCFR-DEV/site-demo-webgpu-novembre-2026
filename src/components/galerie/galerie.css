@@ -127,6 +127,10 @@
 }
 .x-galerie.no-gl {
   cursor: auto;
+  touch-action: auto;
+}
+.x-galerie.no-gl .gx-zoom {
+  display: none;
 }
 .x-galerie.is-gl .gx-list {
   position: absolute;
@@ -233,6 +237,19 @@
   pointer-events: none;
 }
 
+/* Sans WebGPU, la photo ouverte couvre la rangée. */
+.x-galerie.no-gl .gx-detail {
+  inset: 0;
+  padding: 64px clamp(16px, 6vw, 72px) 24px;
+  background: var(--paper, #efeee8);
+  color: var(--ink, #121212);
+  pointer-events: auto;
+}
+.x-galerie.no-gl .gx-detail .gx-actions {
+  top: 14px;
+  right: 16px;
+}
+
 /* Fiche révélée : elle s'ouvre depuis le bord de l'image. */
 .x-galerie .gx-reveal {
   position: absolute;
@@ -306,8 +323,15 @@
     --gallery-item-width: 180px;
     --gallery-item-height: 240px;
   }
-  .x-galerie .gx-detail {
+  .x-galerie:not(.no-gl) .gx-detail {
     inset: 8% 4% 22%;
+  }
+  /* Sous les boutons de la page, plein écran. */
+  .x-galerie.no-gl[data-full] .gx-detail {
+    padding-top: 112px;
+  }
+  .x-galerie.no-gl[data-full] .gx-detail .gx-actions {
+    top: 62px;
   }
   .x-galerie .gx-strip {
     left: 4%;

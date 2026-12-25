@@ -263,9 +263,11 @@ body.fl-nogpu .fl-nogl {
   padding: 24px;
   text-align: center;
   color: var(--fg-dim);
+  /* Une image fixe de la scène (tools/affiches.mjs), assombrie sous le message et sous le titre. */
   background:
-    radial-gradient(circle at 30% 40%, rgba(0, 160, 220, 0.18), transparent 40%),
-    radial-gradient(circle at 70% 60%, rgba(229, 0, 126, 0.16), transparent 42%),
+    radial-gradient(farthest-side at 0 100%, rgba(5, 5, 6, 0.92) 40%, transparent) 0 100% / min(720px, 100%) 62% no-repeat,
+    radial-gradient(520px 300px at 50% 50%, rgba(5, 5, 6, 0.9) 45%, rgba(5, 5, 6, 0.25)),
+    url("/affiches/fluide.webp") center / cover,
     var(--night);
 }
 body.fl-nogpu .fl-nogl p {

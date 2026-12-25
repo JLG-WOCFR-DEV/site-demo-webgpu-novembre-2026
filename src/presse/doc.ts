@@ -20,6 +20,8 @@ document.querySelector("[data-pd-morph-btn]")?.addEventListener("click", () => {
 });
 document.querySelector("[data-pd-dust]")?.addEventListener("click", () => {
   settings.dust.target = settings.dust.target > 0.5 ? 0 : 1;
+  // Sans WebGPU, l'image s'efface et revient, d'un coup (doc.css).
+  document.querySelector("[data-gl-material=poussiere]")?.classList.toggle("pd-parti", settings.dust.target > 0.5);
 });
 
 // Direction artistique (D7) : changer de look à chaud.
@@ -148,27 +150,18 @@ if (blurRoot) {
   const io = new IntersectionObserver(async ([e]) => {
     if (!e?.isIntersecting) return;
     io.disconnect();
-    if (!navigator.gpu) {
-      status.textContent = "Sans WebGPU : la démonstration du flou n'est pas disponible ici.";
-      return;
-    }
     const [{ getDevice }, { createBlur }] = await Promise.all([import("../components/device.ts"), import("../gpu/blur.ts")]);
-    const device = await getDevice();
+    const device = await getDevice().catch(() => null);
     const canvas = blurRoot.querySelector<HTMLCanvasElement>("canvas")!;
-    const ctx = canvas.getContext("webgpu")!;
-    const format = navigator.gpu.getPreferredCanvasFormat();
-    ctx.configure({ device, format, alphaMode: "premultiplied" });
     const img = new Image();
     img.src = "./img/lac-960.webp";
     await img.decode();
-    const bmp = await createImageBitmap(img, { resizeWidth: canvas.width, resizeHeight: canvas.height, resizeQuality: "high" });
-    const tex = device.createTexture({ size: [canvas.width, canvas.height], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-    device.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex }, [canvas.width, canvas.height]);
-    const blur = createBlur(device, format, canvas.width, canvas.height);
     const range = blurRoot.querySelector<HTMLInputElement>("[data-pd-blur-r]")!;
     const out = blurRoot.querySelector<HTMLOutputElement>("[data-pd-blur-out]")!;
+    /** Peint la photo floutée de r px (px du canvas). */
+    let peindre: (r: number) => void;
     const draw = (r: number) => {
-      blur.render(tex, ctx.getCurrentTexture().createView(), r);
+      peindre(r);
       out.textContent = `${r.toFixed(1)} px`;
     };
     range.addEventListener("input", () => draw(Number(range.value)));
@@ -186,6 +179,22 @@ if (blurRoot) {
       };
       raf = requestAnimationFrame(tick);
     });
+    if (!device) {
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.style.clipPath = `inset(0 round ${getComputedStyle(canvas).borderRadius})`;
+      peindre = (r) => (canvas.style.filter = r > 0 ? `blur(${(r * canvas.clientWidth) / canvas.width}px)` : "");
+      draw(Number(range.value));
+      status.textContent = "Sans WebGPU : le flou du navigateur (filtre CSS) à la place.";
+      return;
+    }
+    const ctx = canvas.getContext("webgpu")!;
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    ctx.configure({ device, format, alphaMode: "premultiplied" });
+    const bmp = await createImageBitmap(img, { resizeWidth: canvas.width, resizeHeight: canvas.height, resizeQuality: "high" });
+    const tex = device.createTexture({ size: [canvas.width, canvas.height], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+    device.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex }, [canvas.width, canvas.height]);
+    const blur = createBlur(device, format, canvas.width, canvas.height);
+    peindre = (r) => blur.render(tex, ctx.getCurrentTexture().createView(), r);
     draw(Number(range.value));
     status.textContent = `WebGPU : ${blur.levels} niveaux à demi-résolution ; le rayon choisit deux niveaux et les mélange.`;
   });

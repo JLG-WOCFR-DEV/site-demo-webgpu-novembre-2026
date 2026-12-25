@@ -22,6 +22,10 @@ body.ob .x-orbite .or-hint {
   right: 132px;
   text-align: right;
 }
+/* Sans WebGPU, il n'y a pas d'anneau à régler. */
+body:has(.x-orbite.or-nogl) :is(.op-toggle, .op-panel) {
+  display: none;
+}
 .op-toggle {
   position: fixed;
   z-index: 20;

@@ -424,6 +424,8 @@ export function mount(root: HTMLElement) {
   const fallback = (e: unknown) => {
     console.warn("[liquide]", e);
     tenues?.rendre();
+    // Fusion et réfraction règlent le verre : sans lui, elles se cachent.
+    root.classList.add("lq-nogl");
     if (status) status.textContent = "Sans WebGPU : la grille fonctionne, sans le verre.";
     let last = performance.now();
     const tick = (t: number) => {
@@ -574,6 +576,6 @@ export function mount(root: HTMLElement) {
     reflow.disconnect();
     unframe();
     unwire();
-    root.classList.remove("is-gl");
+    root.classList.remove("is-gl", "lq-nogl");
   };
 }

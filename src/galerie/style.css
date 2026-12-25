@@ -112,6 +112,16 @@ body[data-preset="film"] .x-galerie {
   box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--spot);
 }
 
+/* Les boutons de la photo ouverte : sous le menu des exemples, qui les recouvrait. */
+.x-galerie:not(.no-gl) .gx-detail .gx-actions {
+  top: 20px;
+}
+
+/* Sans WebGPU : tout cela règle une scène qui n'est pas là. */
+.gp-sans-gpu :is(.gp-presets, .gp-dress, .gp-toggle, .gp-panel) {
+  display: none;
+}
+
 /* Décors des exemples */
 .gp-dress {
   position: fixed;
@@ -420,6 +430,9 @@ body[data-preset="film"] .x-galerie {
 }
 
 @media (max-width: 760px) {
+  .x-galerie:not(.no-gl) .gx-detail .gx-actions {
+    top: 38px;
+  }
   .gp-presets {
     max-width: calc(100vw - 32px);
     top: 56px;

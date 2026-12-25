@@ -67,6 +67,8 @@
   min-height: 100vh;
   padding: 96px clamp(16px, 5vw, 72px) 48px;
   box-sizing: border-box;
+  display: grid;
+  align-content: center;
 }
 .x-orbite.or-nogl .or-gl,
 .x-orbite.or-nogl .or-caption,

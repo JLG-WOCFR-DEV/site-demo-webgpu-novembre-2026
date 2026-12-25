@@ -31,6 +31,9 @@
   position: relative;
   z-index: 1;
 }
+.x-liquide.lq-nogl .lq-tools > .lq-range {
+  display: none;
+}
 .x-liquide .sr-only {
   position: absolute;
   width: 1px;

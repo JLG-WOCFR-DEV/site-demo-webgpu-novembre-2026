@@ -448,11 +448,11 @@ body.df {
 .df-nogl .df-noise-gl {
   display: none;
 }
-.df-nogl .df-noise-imgs {
-  display: block;
-}
 .df-noise-imgs[hidden] {
   display: none;
+}
+.df-nogl .df-noise-imgs {
+  display: block;
 }
 .df-nogl .df-noise-imgs img {
   position: absolute;

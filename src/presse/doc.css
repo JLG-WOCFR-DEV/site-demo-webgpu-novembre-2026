@@ -660,3 +660,8 @@ body.pd {
   color: #fff;
   cursor: pointer;
 }
+
+/* « Désintégrer » sans WebGPU : l'image s'efface. */
+html:not(.gl-on) .pd-parti img {
+  opacity: 0;
+}

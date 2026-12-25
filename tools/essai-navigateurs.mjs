@@ -73,6 +73,20 @@ const gestes = {
     await p.locator("[data-gr-back]").click();
     await p.waitForFunction((a) => document.activeElement === a && a.querySelector("img").naturalWidth > 0, await lien.elementHandle());
   },
+  async "galerie.html : sans WebGPU, une photo ouverte se voit, et Échap y ramène"(p) {
+    const bouton = p.locator(".gx-btn").nth(2);
+    await bouton.click();
+    await p.waitForFunction(() => {
+      const im = document.querySelector(".gx-detail-media img");
+      return im?.naturalWidth && im.checkVisibility({ opacityProperty: true });
+    });
+    await p.keyboard.press("Escape");
+    await p.waitForFunction((b) => document.activeElement === b, await bouton.elementHandle());
+  },
+  async "defilement.html : sans WebGPU, les images au bruit se croisent en fondu"(p) {
+    await p.evaluate(() => document.getElementById("bruit").scrollIntoView());
+    await p.waitForFunction(() => [...document.querySelectorAll(".df-noise-imgs img")].some((im) => im.naturalWidth && Number(im.style.opacity) > 0.9 && im.checkVisibility()));
+  },
   async "experiences.html : le film joue"(p) {
     await p.locator("#ex-essai-verre").click();
     await joue(p, "#ex-video");

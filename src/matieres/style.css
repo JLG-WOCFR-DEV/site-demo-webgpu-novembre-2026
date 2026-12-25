@@ -276,8 +276,24 @@ body.mt {
 .mt-ranges {
   pointer-events: auto;
 }
-.mt-nogl .mt-gl {
+/* Sans WebGPU : une image fixe de la scène (tools/affiches.mjs), et pas de réglages. */
+.mt-sans {
+  display: none;
+}
+.mt-nogl .mt-sans {
+  display: block;
+}
+.mt-nogl :is(.mt-gl, .mt-tools, .mt-ranges, .mt-trames, .mt-more) {
   display: none !important;
+}
+.mt-nogl[data-mt="paillettes"] {
+  background: url("/affiches/matieres-paillettes.webp") center / cover;
+}
+.mt-nogl[data-mt="phase"] {
+  background: url("/affiches/matieres-phase.webp") center / cover;
+}
+.mt-nogl[data-mt="phase"] .mt-cap {
+  background: rgba(239, 238, 232, 0.95);
 }
 @media (max-width: 860px) {
   .mt-trio {

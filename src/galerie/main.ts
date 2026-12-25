@@ -3,6 +3,7 @@ import { type ArrangeName, OPTIONS } from "../components/galerie/arrange.ts";
 import { type Config, type GalerieApi, galerieOf } from "../components/galerie/galerie.ts";
 import { mountDebugPanel } from "../debug-panel.ts";
 import { mountPagesNav } from "../pages-nav.ts";
+import { getDevice } from "../components/device.ts";
 import { mountComponents } from "../presse/components.ts";
 
 /**
@@ -383,4 +384,12 @@ api = galerieOf(root);
 if (api) {
   const start = new URLSearchParams(location.search).get("exemple");
   applyPreset(start && start in PRESETS ? start : "tonneau", true);
+  // Sans WebGPU, les photos sont une rangée HTML : ni exemples, ni décors, ni options (style.css).
+  getDevice().catch(() => {
+    undress();
+    undress = () => {};
+    document.body.classList.add("gp-sans-gpu");
+    document.querySelector("[data-gp-title]")!.textContent = "Galerie";
+    document.querySelector("[data-gp-lede]")!.textContent = "Sans WebGPU : les photos en rangée. Faites défiler, cliquez une photo pour l'ouvrir.";
+  });
 }
