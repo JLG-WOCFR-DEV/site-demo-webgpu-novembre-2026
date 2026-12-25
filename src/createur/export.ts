@@ -78,7 +78,7 @@ export async function exportZip(source: Site, progress?: Progress): Promise<Blob
   if (!manifest) throw new Error("Le site autonome se fabrique depuis la version construite (npm run build) : ici, exportez la page Presse.");
   const tpl = await (await fetch(`./${manifest.page}`)).text();
   const enc = new TextEncoder();
-  // Les objets 3D d'abord : leur image fixe, prise dans leur page avec sa palette, entre dans l'archive.
+  // Les objets 3D et les matières d'abord : leur image fixe, prise dans leur page avec sa palette, entre dans l'archive.
   const nu = siteAvecAffiches(source, new Map());
   const affiches = await affichesDuSite(nu, (d) => pageFromTemplate(tpl, nu, d));
   const site = siteAvecAffiches(source, affiches);

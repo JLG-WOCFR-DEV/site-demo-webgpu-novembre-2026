@@ -672,7 +672,7 @@ def({
   render: (b, ctx) => {
     const p = b.props;
     const solo = p.layout === "seul";
-    const tag = `<x-matiere kind="${esc(p.kind)}"${attr("word", p.word)}${p.kind === "paillettes" ? attr("metal", p.metal) : ""}${attr("ratio", p.ratio)}${attr("caption", p.caption)}></x-matiere>`;
+    const tag = `<x-matiere kind="${esc(p.kind)}"${attr("word", p.word)}${p.kind === "paillettes" ? attr("metal", p.metal) : ""}${attr("ratio", p.ratio)}${ctx.preview ? "" : attr("affiche", p.affiche)}${attr("caption", p.caption)}></x-matiere>`;
     return `${open(b, ctx, "ps-split ps-matiere", attr("data-layout", solo ? "seul" : "") + attr("data-side", p.side))}
   <div class="ps-in">
     ${solo ? "" : `<div>${kicker(b, ctx)}${h2(b, ctx)}<div class="ps-body">${paras(p.body, ctx, "body")}</div></div>`}

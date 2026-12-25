@@ -29,7 +29,7 @@ const REGARDS = ["monet", "lavis", "popup", "cyano", "temps", "nuit", "maquette"
 /**
  * `ecran` : largeur, hauteur, densité. `toile` : le sélecteur de la toile. `clic` : ce qu'on choisit d'abord, en
  * mouvement réduit (la scène posée, sans entrée en scène). `rogne` : la part utile, centrée ; `carre` la réduit à un
- * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `attente` : le temps (ms) laissé à une scène qui se forme. `tolerance` : plus large pour un fluide, jamais deux fois le même. `site` : la page est celle d'un site de référence, écrit pour l'occasion.
+ * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `attente` : le temps (ms) laissé à une scène qui se forme. `tolerance` : plus large pour un fluide, jamais deux fois le même ; `reprises` : le nombre de photos de plus qu'on laisse à une scène au hasard. `site` : la page est celle d'un site de référence, écrit pour l'occasion.
  */
 const AFFICHES = [
   { nom: "theatre-rideau", page: "kerguehennec.html", toile: "#k-gl", ecran: [1920, 1080, 1], qualite: 0.6 },
@@ -41,7 +41,7 @@ const AFFICHES = [
   { nom: "matieres-paillettes", page: "matieres.html", toile: "[data-mt=paillettes] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.25 },
   { nom: "matieres-phase", page: "matieres.html", toile: "[data-mt=phase] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.7 },
   { nom: "matieres-eau", page: "matieres.html", toile: "[data-kind=eau] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 12 },
-  { nom: "matieres-eclair", page: "matieres.html", toile: "[data-kind=eclair] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 25 },
+  { nom: "matieres-eclair", page: "matieres.html", toile: "[data-kind=eclair] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 15, reprises: 12 },
   { nom: "matieres-feu", page: "matieres.html", toile: "[data-kind=feu] .mx-gl", ecran: [1440, 900, 1.5], attente: 2500, qualite: 0.85, tolerance: 25 },
   { nom: "fluide", page: "fluide.html", toile: ".fl-gl", ecran: [1440, 900, 1], attente: 5000, qualite: 0.35, tolerance: 12 },
   { nom: "orbital-vase", site: "orbital", page: "index.html", toile: ".ob-gl", ecran: [1280, 1000, 1.5], qualite: 0.8 },
@@ -102,15 +102,17 @@ async function preparer({ png, rogne, qualite, ancienne }) {
     v.drawImage(source, 0, 0, 64, 36);
     return v.getImageData(0, 0, 64, 36).data;
   };
+  const actuelle = vignette(c.canvas);
+  const clarte = actuelle.reduce((s, v) => s + v, 0);
   let ecart = null;
   if (ancienne) {
-    const [a, b] = [vignette(await ouvrir(ancienne)), vignette(c.canvas)];
+    const [a, b] = [vignette(await ouvrir(ancienne)), actuelle];
     ecart = a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / ((a.length * 3) / 4);
   }
   const lecteur = new FileReader();
   const blob = await c.canvas.convertToBlob({ type: "image/webp", quality: qualite });
   await new Promise((ok) => ((lecteur.onload = ok), lecteur.readAsDataURL(blob)));
-  return { l, h, ecart, webp: lecteur.result.split(",")[1] };
+  return { l, h, ecart, clarte, webp: lecteur.result.split(",")[1] };
 }
 
 const srv = await demarrerServeurStatique("dist", "/");
@@ -144,10 +146,21 @@ try {
         await page.evaluate(() => (window.__affiche = ""));
         png = await lire();
       }
-      await contexte.close();
       const fichier = `${SORTIE}/${a.nom}.webp`;
       const ancienne = verifier && fs.existsSync(fichier) ? `data:image/webp;base64,${fs.readFileSync(fichier, "base64")}` : null;
-      const r = await labo.evaluate(preparer, { png, rogne: a.rogne, qualite: a.qualite, ancienne });
+      const mesurer = () => labo.evaluate(preparer, { png, rogne: a.rogne, qualite: a.qualite, ancienne });
+      let r = await mesurer();
+      // Une scène au hasard (la foudre) n'est jamais deux fois la même. On garde la photo de clarté médiane, jamais un flash ;
+      // à la vérification, une photo qui ressemble suffit.
+      const photos = [r];
+      while (photos.length <= (a.reprises ?? 0) && !(r.ecart !== null && r.ecart <= a.tolerance)) {
+        await page.waitForTimeout(250);
+        await page.evaluate(() => (window.__affiche = ""));
+        png = await lire();
+        photos.push((r = await mesurer()));
+      }
+      if (!verifier) r = photos.sort((x, y) => x.clarte - y.clarte)[photos.length >> 1];
+      await contexte.close();
       if (!verifier) fs.writeFileSync(fichier, Buffer.from(r.webp, "base64"));
       else if (r.ecart === null || r.ecart > (a.tolerance ?? TOLERANCE)) defauts.push(`${a.nom} : ${r.ecart === null ? "affiche absente" : `écart ${r.ecart.toFixed(1)}`}`);
       console.log(`${a.nom.padEnd(18)} ${r.l} × ${r.h}  ${Math.round((r.webp.length * 0.75) / 1024)} ko${r.ecart === null ? "" : `  écart ${r.ecart.toFixed(1)}`}`);

@@ -876,14 +876,15 @@ sans JavaScript, l'affiche reste, sauf dans `<x-galerie>` : ses vraies photos, q
 - `<x-matiere affiche="./affiches/….webp">` : seulement sans WebGPU (l'image n'est pas chargée sinon), par-dessus le mot.
 
 ```
-npm run build && npm run affiches                 # écrit public/affiches/*.webp (~11 s, vrai GPU, sans fenêtre)
+npm run build && npm run affiches                 # écrit public/affiches/*.webp (~25 s, vrai GPU, sans fenêtre)
 npm run build && npm run affiches -- --verifier   # compare sans écrire ; code 1 si une scène a changé
 npm run affiches -- fluide matieres-phase         # celles-là seulement
 ```
 
-**Sites exportés.** L'objet 3D d'un site du Créateur dépend de sa palette, de son modèle et de son rendu : « Site
-autonome » prend donc son image au moment de l'export, dans la page exportée ouverte dans un cadre invisible
-(`src/createur/affiches-site.ts`, environ une demi-seconde par page), et l'ajoute au ZIP. Sans WebGPU dans le navigateur
+**Sites exportés.** L'objet 3D et la matière vivante d'un site du Créateur dépendent de sa palette, du modèle, du mot et
+des proportions : « Site autonome » prend donc leur image au moment de l'export, dans la page exportée ouverte dans un
+cadre invisible (`src/createur/affiches-site.ts` : environ une demi-seconde par page, et deux secondes par matière, le
+temps qu'elle se forme), et l'ajoute au ZIP. Sans WebGPU dans le navigateur
 qui exporte, le site part sans image fixe. L'aperçu de l'éditeur n'en montre pas. Orbital, écrit sur disque sans
 navigateur, garde la sienne dans `public/affiches/`.
 
