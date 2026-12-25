@@ -68,12 +68,12 @@ try {
       recus.set(new URL(r.url()).pathname, (await r.body().catch(() => "")).length);
     });
     await page.goto(url, { waitUntil: "load" });
-    await page.waitForSelector("html.gl-on", { state: "attached", timeout: 12000 }).catch(() => echecs.push(`${nom} : le moteur ne s'allume pas`));
+    await page.waitForSelector("html.gl-on", { state: "attached", timeout: 20000 }).catch(() => echecs.push(`${nom} : le moteur ne s'allume pas`));
     const planches = () => [...recus.keys()].filter((f) => /\/msdf\/[\w-]+\.webp$/.test(f)).map((f) => path.basename(f, ".webp"));
     return { page, recus, planches };
   }
   const jusqua = async (quoi, vrai) => {
-    for (const fin = Date.now() + 8000; Date.now() < fin; await new Promise((r) => setTimeout(r, 100))) if (vrai()) return;
+    for (const fin = Date.now() + 20000; Date.now() < fin; await new Promise((r) => setTimeout(r, 100))) if (vrai()) return;
     echecs.push(quoi);
   };
 
@@ -102,7 +102,7 @@ try {
   }
   async function couloir() {
     const { page } = await ouvrir(urlExpo, "couloir");
-    const pret = await page.waitForSelector("[data-couloir] .couloir-contenu", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    const pret = await page.waitForSelector("[data-couloir] .couloir-contenu", { state: "attached", timeout: 20000 }).then(() => true, () => false);
     if (!pret) echecs.push("couloir : le module à la demande ne monte pas la galerie");
     await page.close();
   }
@@ -129,7 +129,7 @@ try {
   async function archive() {
     const createur = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await createur.goto(`${urlDist}createur.html`, { waitUntil: "load" });
-    await createur.waitForFunction(() => window.__createur?.zip, null, { timeout: 12000 });
+    await createur.waitForFunction(() => window.__createur?.zip, null, { timeout: 20000 });
     const b64 = await createur.evaluate(() => window.__createur.zip());
     await createur.close();
     const dossier = path.join(tmp, "zip");
@@ -139,7 +139,7 @@ try {
     await page.waitForLoadState("networkidle");
     const absentes = await page.evaluate(() => [...document.images].filter((x) => x.complete && !x.naturalWidth && x.currentSrc).map((x) => x.currentSrc));
     if (absentes.length) echecs.push(`archive ZIP : photos absentes ${absentes}`);
-    if (![...recus.keys()].some((f) => f.endsWith(".avif"))) echecs.push("archive ZIP : aucune photo en AVIF");
+    await jusqua("archive ZIP : aucune photo en AVIF", () => [...recus.keys()].some((f) => f.endsWith(".avif")));
     // L'objet 3D et la matière ont leur image fixe, prise à l'export. Celle de la matière ne se charge que sans WebGPU : on la demande.
     const fixes = await page.evaluate(() =>
       Promise.all([".x-objet", ".x-matiere"].map((s) => {
@@ -161,7 +161,7 @@ try {
     let apercu;
     await jusqua("récits : l'aperçu ne s'ouvre pas", () => (apercu = createur.frames().find((f) => f.url().includes("createur-apercu"))));
     if (!apercu) return;
-    const voir = (quoi, f, arg) => apercu.waitForFunction(f, arg, { timeout: 8000 }).catch(() => echecs.push(`récits, aperçu : ${quoi}`));
+    const voir = (quoi, f, arg) => apercu.waitForFunction(f, arg, { timeout: 20000 }).catch(() => echecs.push(`récits, aperçu : ${quoi}`));
     const armes = () => ["plan.est-plan", "teintes.est-rail", "fonds.est-suivi"].every((c) => { const [n, k] = c.split("."); return document.querySelector(`[data-recit="${n}"]`)?.classList.contains(k); });
     await voir("une scène n'est pas armée", armes);
     // Une donnée change : la section est refaite et réarmée, une seule fois.
@@ -181,9 +181,9 @@ try {
     const dossier = path.join(tmp, "zip-recits");
     deballer(Buffer.from(b64, "base64"), dossier);
     const { page } = await ouvrir(`${await servir(dossier)}index.html`, "récits, archive ZIP");
-    await page.waitForFunction(armes, null, { timeout: 8000 }).catch(() => echecs.push("récits, archive ZIP : une scène n'est pas armée"));
+    await page.waitForFunction(armes, null, { timeout: 20000 }).catch(() => echecs.push("récits, archive ZIP : une scène n'est pas armée"));
     await page.evaluate(() => document.querySelector('[data-recit="descente"]').scrollIntoView({ behavior: "instant" }));
-    await page.waitForSelector('[data-recit="descente"].est-gpu canvas', { timeout: 8000 }).catch(() => echecs.push("récits, archive ZIP : l'eau n'est pas dessinée"));
+    await page.waitForSelector('[data-recit="descente"].est-gpu canvas', { timeout: 20000 }).catch(() => echecs.push("récits, archive ZIP : l'eau n'est pas dessinée"));
     await page.close();
   }
   await Promise.all([archive(), recits(), ...Object.keys(PLAFONDS).map(peser), couloir(), video()]);

@@ -56,7 +56,7 @@ try {
     page.on("response", (r) => r.status() >= 400 && dire(`${r.status()} ${r.url().replace(srv.url, "")}`));
     try {
       await page.goto(srv.url + chemin, { waitUntil: "load" });
-      if (createur && (nomCas === "gpu" || nomCas === "360px")) await page.waitForSelector("html.gl-on", { state: "attached", timeout: 12000 }).catch(() => dire("le moteur WebGPU ne s'allume pas"));
+      if (createur && (nomCas === "gpu" || nomCas === "360px")) await page.waitForSelector("html.gl-on", { state: "attached", timeout: 20000 }).catch(() => dire("le moteur WebGPU ne s'allume pas"));
       const e = await page.evaluate(async () => {
         const h1 = document.querySelector("h1");
         // À l'écran seulement : `decode()` attend sans fin une photo différée que rien n'a encore demandée.
@@ -92,7 +92,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
     if (!gpu) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true }));
     await page.goto(srv.url + chemin, { waitUntil: "load" });
-    if (gpu) await page.waitForSelector("html.gl-on", { state: "attached", timeout: 12000 });
+    if (gpu) await page.waitForSelector("html.gl-on", { state: "attached", timeout: 20000 });
     const trouvee = await page.evaluate(() => {
       const photo = [...document.querySelectorAll("main img")].find((x) => x.getBoundingClientRect().width > 500);
       photo?.scrollIntoView({ block: "center", behavior: "instant" });

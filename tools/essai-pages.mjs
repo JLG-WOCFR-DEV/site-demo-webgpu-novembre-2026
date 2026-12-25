@@ -58,7 +58,7 @@ function relever() {
 
 /** Posée avant tout script : ce qui se fait sur le fil principal et le fige. */
 function sonde() {
-  const vu = (window.__fige = { photos: [], shaders: 0, programmes: [], videos: 0 });
+  const vu = (window.__fige = { photos: [], shaders: [], programmes: [], videos: 0 });
   const decoder = window.createImageBitmap;
   window.createImageBitmap = function (source, ...reste) {
     if (source instanceof HTMLImageElement && new URL(source.currentSrc || source.src, location.href).origin === location.origin && !/\.svg|^blob:|^data:/.test(source.currentSrc)) vu.photos.push(source.currentSrc.split("/").pop());
@@ -93,7 +93,7 @@ function sonde() {
   for (const nom of ["createRenderPipeline", "createComputePipeline"]) {
     const creer = GPUDevice.prototype[nom];
     GPUDevice.prototype[nom] = function (desc) {
-      vu.shaders++;
+      vu.shaders.push(`${desc.label || (desc.fragment ?? desc.compute)?.module.label || new Error().stack.split("\n")[2]?.split("/").pop()} à ${Math.round(performance.now())} ms`);
       return creer.call(this, desc);
     };
   }
@@ -122,7 +122,7 @@ async function visiter(fichier, largeur) {
     boutonsVus += r.boutons;
     const fige = await page.evaluate(() => window.__fige);
     if (fige.photos.length) dire(`${fige.photos.length} photo(s) décodée(s) sur le fil principal : ${[...new Set(fige.photos)].slice(0, 3).join(", ")}`);
-    if (fige.shaders > 2) dire(`${fige.shaders} shaders compilés sans Async`);
+    if (fige.shaders.length > 2) dire(`${fige.shaders.length} shaders compilés sans Async : ${fige.shaders.join(", ")}`);
     if (fige.programmes.length) dire(`${fige.programmes.length} programme(s) WebGL lié(s) sans préparation : ${fige.programmes.join(", ")} caractères`);
     if (fige.videos) dire(`vidéo relue ${fige.videos} fois sur le fil principal`);
     if (lourdes.size) dire(`photo(s) d'origine téléchargée(s) au lieu de leur version légère : ${[...lourdes].join(", ")}`);

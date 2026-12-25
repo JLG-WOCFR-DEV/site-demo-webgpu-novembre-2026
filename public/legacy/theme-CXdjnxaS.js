@@ -568,7 +568,7 @@ var M = [
 			"data-metal-nom",
 			"data-metal-reflet"
 		],
-		charger: () => import("./metal-_s5nrxnW.js"),
+		charger: () => import("./metal-BvmiUNAT.js"),
 		armer: (e, t) => e.initMetal(t),
 		rendu: "WebGPU",
 		gpu: "moyen",

@@ -29,7 +29,7 @@ const REGARDS = ["monet", "lavis", "popup", "cyano", "temps", "nuit", "maquette"
 /**
  * `ecran` : largeur, hauteur, densité. `toile` : le sélecteur de la toile. `clic` : ce qu'on choisit d'abord, en
  * mouvement réduit (la scène posée, sans entrée en scène). `rogne` : la part utile, centrée ; `carre` la réduit à un
- * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `attente` : le temps (ms) laissé à une scène qui se forme. `tolerance` : plus large pour un fluide, jamais deux fois le même ; `reprises` : le nombre de photos de plus qu'on laisse à une scène au hasard. `site` : la page est celle d'un site de référence, écrit pour l'occasion.
+ * carré de la hauteur, aux bords fondus dans le papier (objets), `contenu` à ce qui n'est pas transparent (galerie). `attente` : le temps (ms) laissé à une scène qui se forme. `tolerance` : plus large pour ce qui n'est jamais deux fois pareil ; `reprises` : le nombre de photos de plus qu'on laisse à une scène au hasard ; `image` : une scène qui se déforme sans cesse se photographie à ce numéro de dessin, à l'heure de 30 dessins par seconde ; la vitesse de la machine n'y change rien. `site` : la page est celle d'un site de référence, écrit pour l'occasion.
  */
 const AFFICHES = [
   { nom: "theatre-rideau", page: "kerguehennec.html", toile: "#k-gl", ecran: [1920, 1080, 1], qualite: 0.6 },
@@ -39,17 +39,19 @@ const AFFICHES = [
   { nom: "vase-encre", page: "presse.html", toile: ".ob-gl", ecran: [1280, 800, 1.5], rogne: "carre", qualite: 0.8 },
   { nom: "galerie-tonneau", page: "galerie.html", toile: ".gx-gl", ecran: [1280, 800, 1.5], rogne: "contenu", qualite: 0.75 },
   { nom: "matieres-paillettes", page: "matieres.html", toile: "[data-mt=paillettes] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.25 },
-  { nom: "matieres-phase", page: "matieres.html", toile: "[data-mt=phase] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.7 },
+  { nom: "matieres-phase", page: "matieres.html", toile: "[data-mt=phase] .mt-gl", ecran: [1440, 900, 1], image: 48, qualite: 0.7 },
   { nom: "matieres-eau", page: "matieres.html", toile: "[data-kind=eau] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 12 },
   { nom: "matieres-eclair", page: "matieres.html", toile: "[data-kind=eclair] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 15, reprises: 12 },
   { nom: "matieres-feu", page: "matieres.html", toile: "[data-kind=feu] .mx-gl", ecran: [1440, 900, 1.5], attente: 2500, qualite: 0.85, tolerance: 25 },
-  { nom: "fluide", page: "fluide.html", toile: ".fl-gl", ecran: [1440, 900, 1], attente: 5000, qualite: 0.35, tolerance: 12 },
+  { nom: "fluide", page: "fluide.html", toile: ".fl-gl", ecran: [1440, 900, 1], image: 150, qualite: 0.35, tolerance: 12 },
   { nom: "orbital-vase", site: "orbital", page: "index.html", toile: ".ob-gl", ecran: [1280, 1000, 1.5], qualite: 0.8 },
 ];
 
 /** Dans la page : lit la toile voulue dans l'image même où elle vient d'être dessinée. */
-function guetter(selecteur) {
+function guetter([selecteur, image]) {
   let dessinee = null;
+  let dessins = 0;
+  if (image) performance.now = () => (dessins * 1000) / 30;
   const texture = GPUCanvasContext.prototype.getCurrentTexture;
   GPUCanvasContext.prototype.getCurrentTexture = function () {
     if (this.canvas.isConnected && this.canvas.matches(selecteur)) dessinee = this.canvas;
@@ -60,7 +62,7 @@ function guetter(selecteur) {
     raf((t) => {
       dessinee = null;
       f(t);
-      if (dessinee && !window.__affiche) window.__affiche = dessinee.toDataURL("image/png");
+      if (dessinee && ++dessins >= (image ?? 0) && !window.__affiche) window.__affiche = dessinee.toDataURL("image/png");
     });
 }
 
@@ -135,7 +137,7 @@ try {
       const [width, height, deviceScaleFactor] = a.ecran;
       const contexte = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, reducedMotion: a.clic ? "reduce" : "no-preference" });
       const page = await contexte.newPage();
-      await page.addInitScript(guetter, a.toile);
+      await page.addInitScript(guetter, [a.toile, a.image]);
       await page.goto(new URL(a.page, (sites.get(a.site) ?? srv).url).href);
       await page.locator(a.toile).first().scrollIntoViewIfNeeded();
       const lire = () => page.waitForFunction(() => window.__affiche, null, { timeout: 20000, polling: 50 }).then((v) => v.jsonValue());

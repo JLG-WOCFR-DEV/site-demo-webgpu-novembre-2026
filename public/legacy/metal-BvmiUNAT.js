@@ -253,7 +253,7 @@ function V(e) {
 		ombre: !1,
 		nom: "",
 		graine: Math.random(),
-		visible: !0,
+		visible: !1,
 		rect: {
 			x: 0,
 			y: 0,

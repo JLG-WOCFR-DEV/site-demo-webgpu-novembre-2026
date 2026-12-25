@@ -491,7 +491,7 @@ function armer(el: HTMLElement) {
     ombre: false,
     nom: "",
     graine: Math.random(),
-    visible: true,
+    visible: false, // l'observateur le dira : avant sa réponse, un métal hors écran se compilerait et se dessinerait pour rien
     rect: { x: 0, y: 0, w: 0, h: 0 },
     rayon: 0,
     marge: 6,

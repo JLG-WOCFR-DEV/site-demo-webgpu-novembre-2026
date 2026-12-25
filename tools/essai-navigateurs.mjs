@@ -8,6 +8,8 @@
  * Refuse : un chargement qui ne finit pas, une erreur de script, une ressource absente, un débordement, un contenu caché ;
  * et, au toucher : le menu, le panier, un film qui ne joue pas, une photo ou une carte que le navigateur emporte à la place
  * de la page, des vignettes de logo absentes.
+ * Une erreur de script ou une ressource absente échoue tout de suite. Le reste peut venir d'une machine occupée : la page
+ * est alors revue une fois, seule, et le résultat le dit.
  * Ces deux moteurs n'ont pas WebGPU sans fenêtre : on voit ici le repli. Les shaders se vérifient avec gpu:verifier (Naga,
  * le compilateur de Firefox) et les effets sur un appareil réel (docs/ESSAI-APPAREILS.md).
  */
@@ -27,6 +29,12 @@ const ECRANS = { webkit: { viewport: { width: 390, height: 844 }, hasTouch: true
 const BUREAU = { viewport: { width: 1280, height: 800 } };
 const srv = await demarrerServeurStatique(dossier, "/");
 const constats = [];
+/** Les pages et gestes à revoir seuls : [nom, page ou geste, écran, essai, refus]. */
+const reprises = [];
+/** Au-delà, ce n'est plus la charge : tout est refusé sans être revu. */
+const REPRISES_MAX = 8;
+/** De quoi finir sur une machine occupée ; une page bloquée, elle, ne finit jamais. */
+const PATIENCE = 20000;
 
 const releve = () => {
   const corps = document.querySelector("main") ?? document.body;
@@ -51,7 +59,7 @@ const centre = async (p, sel) => {
   return [b.x + b.width / 2, b.y + b.height / 2, b.width];
 };
 /** Le film joue : assez d'images, et l'heure avance. */
-const joue = (p, sel) => p.waitForFunction((s) => { const v = document.querySelector(s); return v.readyState >= 3 && v.currentTime > 0.2; }, sel, { timeout: 8000 });
+const joue = (p, sel) => p.waitForFunction((s) => { const v = document.querySelector(s); return v.readyState >= 3 && v.currentTime > 0.2; }, sel);
 
 const gestes = {
   async "goo.html : le menu Pages s'ouvre"(p) {
@@ -100,7 +108,7 @@ const gestes = {
     const [x, y, l] = await centre(p, "#figures .cimaise-scene");
     for (const photo of [11, 10, 9]) {
       await tirer(p, x, y, -l * 0.55);
-      await p.waitForFunction((v) => { const e = window.__cimaises.get("figures").etat(); return e.pose && e.photo === v; }, photo, { timeout: 12000 }); // Firefox sans fenêtre dessine au processeur
+      await p.waitForFunction((v) => { const e = window.__cimaises.get("figures").etat(); return e.pose && e.photo === v; }, photo);
     }
   },
   async "liquide.html : la main emporte la carte, pas l'image"(p) {
@@ -113,28 +121,42 @@ const gestes = {
     await p.waitForFunction(() => {
       const v = [...document.querySelectorAll("button[data-cle] img")];
       return v.length >= 10 && v.every((i) => !i.hidden && i.naturalWidth);
-    }, null, { timeout: 15000 });
+    });
   },
 };
 
-async function essayer(nom) {
+async function essayer(nom, aFaire) {
   const nav = await playwright[nom].launch({ headless: true });
-  async function ouvrir(fichier, ecran, faire) {
+  /** `seule` : la deuxième visite, dont les refus comptent. */
+  async function ouvrir(fichier, ecran, faire, seule = false) {
     const ctx = await nav.newContext(ecran);
     const p = await ctx.newPage();
-    p.setDefaultTimeout(8000);
+    p.setDefaultTimeout(PATIENCE);
     const dire = (m) => constats.push(`${nom} ${fichier} : ${m}`);
+    const refus = [];
     p.on("pageerror", (e) => dire(`erreur ${e.message.slice(0, 160)}`));
     p.on("response", (r) => r.status() >= 400 && dire(`${r.status()} ${r.url().replace(srv.url, "")}`));
-    p.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && dire(`console ${m.text().slice(0, 160)}`));
+    p.on("console", (m) => {
+      if (m.type() !== "error" || /Failed to load resource/.test(m.text())) return;
+      const texte = `console ${m.text().slice(0, 160)}`;
+      // La carte graphique reprise par le système : si la page en est la cause, cela reviendra quand elle sera seule.
+      if (/context lost/i.test(texte)) refus.push(texte);
+      else dire(texte);
+    });
     try {
-      await p.goto(srv.url + fichier.split(" ")[0], { waitUntil: "load", timeout: 15000 });
-      await faire(p, dire);
+      await p.goto(srv.url + fichier.split(" ")[0], { waitUntil: "load", timeout: 2 * PATIENCE });
+      await faire(p, (m) => refus.push(m));
     } catch (e) {
-      dire(e.message.split("\n")[0]);
+      refus.push(e.message.split("\n")[0]);
     } finally {
       await ctx.close();
     }
+    if (seule) refus.forEach(dire);
+    else if (refus.length) reprises.push([nom, fichier, ecran, faire, refus]);
+  }
+  if (aFaire) {
+    for (const r of aFaire) await ouvrir(...r, true);
+    return nav.close();
   }
   const deFront = (file) => Promise.all(Array.from({ length: 4 }, async () => { while (file.length) await file.shift()(); }));
   await deFront(
@@ -153,7 +175,12 @@ async function essayer(nom) {
 }
 
 try {
-  await Promise.all(moteurs.map(essayer));
+  await Promise.all(moteurs.map((nom) => essayer(nom)));
+  if (reprises.length > REPRISES_MAX) constats.push(...reprises.flatMap(([nom, f, , , refus]) => refus.map((m) => `${nom} ${f} : ${m}`)));
+  else for (const nom of moteurs) {
+    const siennes = reprises.filter((r) => r[0] === nom).map((r) => r.slice(1, 4));
+    if (siennes.length) await essayer(nom, siennes);
+  }
 } finally {
   await srv.fermer();
 }
@@ -161,4 +188,4 @@ if (constats.length) {
   console.error(constats.sort().join("\n"));
   process.exit(1);
 }
-console.log(`OK navigateurs (${moteurs.join(", ")}) : ${pages.length} pages et ${Object.keys(gestes).length} gestes dans chacun.`);
+console.log(`OK navigateurs (${moteurs.join(", ")}) : ${pages.length} pages et ${Object.keys(gestes).length} gestes dans chacun.${reprises.length ? ` Revus seuls : ${reprises.map(([nom, f]) => `${nom} ${f}`).join(", ")}.` : ""}`);

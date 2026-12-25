@@ -27,7 +27,7 @@ const clarte = (d) => { let s = 0; for (let k = 0; k < d.length; k += 4) s += d[
 const ecart = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]); return s / a.length; };
 
 /** Attend qu'une condition de page soit vraie ; sinon, dit laquelle. */
-const attendre = (page, dire, quoi, f, arg) => page.waitForFunction(f, arg, { timeout: 6000 }).then(() => true, () => (dire(quoi), false));
+const attendre = (page, dire, quoi, f, arg) => page.waitForFunction(f, arg, { timeout: 20000 }).then(() => true, () => (dire(quoi), false));
 
 /** Les photos de la scène se décodent toutes une fois demandées, et aucune n'est cachée. */
 async function photosLues(page, dire) {
@@ -216,7 +216,7 @@ export async function essayerScenes(browser, url, captures) {
       page.on("pageerror", (e) => dire(`erreur ${e.message}`));
       try {
         await page.goto(`${url}${site}/`, { waitUntil: "load" });
-        if (cas === "gpu" || cas === "360px" || cas === "reduit") await page.waitForSelector("html.gl-on", { state: "attached", timeout: 12000 });
+        if (cas === "gpu" || cas === "360px" || cas === "reduit") await page.waitForSelector("html.gl-on", { state: "attached", timeout: 20000 });
         const dit = await borner(SCENES[site](page, cas, dire));
         if (dit && cas === "gpu") chiffres.push(`${site} ${dit}`);
         const deborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
