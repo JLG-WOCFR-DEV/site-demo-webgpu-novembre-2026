@@ -6,7 +6,7 @@
  *   npm run build && npm run essai:navigateurs [-- webkit,firefox] [--dossier dist]
  *
  * Refuse : un chargement qui ne finit pas, une erreur de script, une ressource absente, un débordement, un contenu caché ;
- * et, au toucher : le menu, le panier, un film qui ne joue pas, une photo ou une carte que le navigateur emporte à la place
+ * et, au toucher : le menu, le panier, un film qui ne joue pas, un verre qui fige la page en se compilant, une photo ou une carte que le navigateur emporte à la place
  * de la page, des vignettes de logo absentes.
  * Une erreur de script ou une ressource absente échoue tout de suite. Le reste peut venir d'une machine occupée : la page
  * est alors revue une fois, seule, et le résultat le dit.
@@ -102,6 +102,21 @@ const gestes = {
   async "verre-optique.html : le film joue"(p) {
     await p.locator("#video").evaluate((v) => void v.play());
     await joue(p, "#video");
+  },
+  async "verre-optique.html : le verre liquide se compile sans figer la page"(p) {
+    // Interroger un gros programme dans la tâche qui le lance fige la page jusqu'à trois secondes.
+    await p.addInitScript(() => {
+      const GL = WebGL2RenderingContext.prototype;
+      const { shaderSource, linkProgram, getProgramParameter } = GL;
+      const gros = new WeakSet();
+      const lances = new WeakSet();
+      GL.shaderSource = function (s, source) { if (source.length > 20000) gros.add(this); return shaderSource.call(this, s, source); };
+      GL.linkProgram = function (prog) { if (gros.has(this)) { lances.add(prog); setTimeout(() => lances.delete(prog)); } return linkProgram.call(this, prog); };
+      GL.getProgramParameter = function (prog, quoi) { if (quoi === this.LINK_STATUS && lances.has(prog)) window.__fige = true; return getProgramParameter.call(this, prog, quoi); };
+    });
+    await p.reload();
+    await p.waitForFunction(() => [...document.querySelectorAll("[data-glass-host] > canvas")].some((c) => c.width > 1 && c.style.width !== "0px"));
+    assert.notEqual(await p.evaluate(() => window.__fige), true, "le programme est interrogé dès son lancement");
   },
   async "cimaise.html : tirer trois fois change trois fois de photo"(p) {
     await p.waitForSelector("#figures.cimaise-prete .cimaise-la");

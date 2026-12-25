@@ -1,5 +1,5 @@
 import { t as e } from "./decoder-BROE5j8B.js";
-import { t } from "./prechauffe-webgl-B27JcO0V.js";
+import { n as t } from "./prechauffe-webgl-QB8wMC0f.js";
 // src/vendor/liquid-glass-web/core/motion.ts
 var n = {
 	snappy: {

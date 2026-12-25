@@ -45,7 +45,7 @@
  * Importable par Node (verre.test.ts) : `carte`, `ressort`, `reglagesDe`, `moteurRefracte` sont purs ; la feuille
  * (verre.css) est importée par `initVerre`.
  */
-import { prechauffer } from "../gpu/prechauffe-webgl.ts";
+import { creerSansFiger } from "../gpu/prechauffe-webgl.ts";
 
 /* ───────────────────────── Données (lues par la fiche et les tests) ───────────────────────── */
 
@@ -379,10 +379,7 @@ let liquide: Promise<ModuleLiquide | null> | null = null;
 let liquideCharge: ModuleLiquide | null | undefined;
 function chargerLiquide(): Promise<ModuleLiquide | null> {
   liquide ??= import("../vendor/liquid-glass/couche.ts")
-    .then(async (m) => {
-      await prechauffer("verre-liquide", m.moteurDisponible);
-      return m.moteurDisponible() ? m : null;
-    })
+    .then(async (m) => ((await creerSansFiger("verre-liquide", m.moteurDisponible)) ? m : null))
     .catch((e: unknown) => {
       console.warn("[verre] moteur liquide indisponible", e);
       return null;

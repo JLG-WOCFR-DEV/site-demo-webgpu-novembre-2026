@@ -1,4 +1,4 @@
-import { COMMUNS as e, MATIERES as t, MATIERES_NOMS as n, POLICES as r, SURVOLS as i } from "./logo-Bi3W2e-9.js";
+import { COMMUNS as e, MATIERES as t, MATIERES_NOMS as n, POLICES as r, SURVOLS as i } from "./logo-CuoCDwvE.js";
 // src/registre/parametres/logo.ts
 var a = {
 	"Répétition des bandes": "Répétition",

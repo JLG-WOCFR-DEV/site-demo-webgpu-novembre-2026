@@ -30,9 +30,9 @@
     },
     "menu-organique": {
       "js": 1.4,
-      "differe": 74.8,
+      "differe": 75.3,
       "fichiers": [
-        "assets/menu-organique-BPU5JwNx.js"
+        "assets/menu-organique-DeShMXxu.js"
       ]
     },
     "goo": {
@@ -136,10 +136,10 @@
     },
     "logo": {
       "js": 12.6,
-      "differe": 75.3,
+      "differe": 75.9,
       "fichiers": [
-        "assets/logo-BpPjvrAW.js",
-        "assets/logo-CVvd6zBc.js"
+        "assets/logo-Ck3VBftT.js",
+        "assets/logo-Tplkq4uo.js"
       ]
     },
     "cinetique": {
@@ -208,12 +208,12 @@
       ]
     },
     "verre": {
-      "js": 6.2,
+      "js": 6.8,
       "differe": 58.6,
       "fichiers": [
-        "assets/prechauffe-webgl-BbJmGeXf.js",
-        "assets/verre-Cu01wbej.js",
-        "assets/verre-Dl031Vq5.js"
+        "assets/prechauffe-webgl-BJM-Ekt_.js",
+        "assets/verre-C6R3Nvhw.js",
+        "assets/verre-yyLEB8jc.js"
       ]
     }
   }

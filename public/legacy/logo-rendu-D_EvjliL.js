@@ -1,6 +1,6 @@
-import { n as e, t } from "./prechauffe-webgl-B27JcO0V.js";
+import { n as e, r as t } from "./prechauffe-webgl-QB8wMC0f.js";
 import { n } from "./rythme-DczKDj2j.js";
-import { MATIERES as r, _enregistrer as i, boiteAlpha as a, couleurDesCoins as o, couleurRVBA as s, lirePaires as c, nettoyerAlpha as l, pairesElement as u, rayonHalo as d, recadrage as f, retirerFond as p, tailleRaster as m, uniformesDe as h } from "./logo-Bi3W2e-9.js";
+import { MATIERES as r, _enregistrer as i, boiteAlpha as a, couleurDesCoins as o, couleurRVBA as s, lirePaires as c, nettoyerAlpha as l, pairesElement as u, rayonHalo as d, recadrage as f, retirerFond as p, tailleRaster as m, uniformesDe as h } from "./logo-CuoCDwvE.js";
 // src/presse/logo-atelier.ts?worker&inline
 var g = "(function(){let e={maxColorCount:10};`${e.maxColorCount}${e.maxColorCount+1}`;function t(e){let t=document.createElement(`canvas`),n=1e3;return new Promise((i,a)=>{let o=new Image;o.crossOrigin=`anonymous`,o.addEventListener(`load`,()=>{(typeof e==`string`?e.endsWith(`.svg`):e.type===`image/svg+xml`)&&(o.width=n,o.height=n);let s=o.naturalWidth/o.naturalHeight,c=n,l=n;s>1?l=Math.floor(n/s):c=Math.floor(n*s),t.width=c+750,t.height=l+750;let u=t.getContext(`2d`,{willReadFrequently:!0});if(!u)throw Error(`Failed to get canvas 2d context`);u.fillStyle=`white`,u.fillRect(0,0,t.width,t.height),u.drawImage(o,375,375,c,l);let{width:d,height:f}=t,p=u.getImageData(0,0,d,f).data,m=d*f,h=new Uint8ClampedArray(m);for(let e=0;e<m;e++){let t=e*4,n=p[t]??0,r=p[t+1]??0,i=p[t+2]??0;h[e]=.299*n+.587*r+.114*i|0}let g=r(h,d,f,150,3),_=r(h,d,f,18,3),v=r(h,d,f,5,1),y=u.createImageData(d,f),b=y.data;for(let e=0;e<m;e++){let t=e*4;b[t]=v[e]??0,b[t+1]=g[e]??0,b[t+2]=_[e]??0,b[t+3]=255}u.putImageData(y,0,0),t.toBlob(e=>{e?i({blob:e}):a(/* @__PURE__ */ Error(`Failed to create PNG blob`))},`image/png`)}),o.addEventListener(`error`,()=>{a(/* @__PURE__ */ Error(`Failed to load image`))}),o.src=typeof e==`string`?e:URL.createObjectURL(e)})}function n(e,t,n,r){if(r<=0)return e.slice();let i=new Uint8ClampedArray(t*n),a=new Uint32Array(t*n);for(let r=0;r<n;r++){let n=0;for(let i=0;i<t;i++){let o=r*t+i,s=e[o]??0;n+=s,a[o]=n+(r>0?a[o-t]??0:0)}}for(let e=0;e<n;e++){let o=Math.max(0,e-r),s=Math.min(n-1,e+r);for(let n=0;n<t;n++){let c=Math.max(0,n-r),l=Math.min(t-1,n+r),u=s*t+l,d=s*t+(c-1),f=(o-1)*t+l,p=(o-1)*t+(c-1),m=a[u]??0,h=c>0?a[d]??0:0,g=o>0?a[f]??0:0,_=c>0&&o>0?a[p]??0:0,v=m-h-g+_,y=(l-c+1)*(s-o+1);i[e*t+n]=Math.round(v/y)}}return i}function r(e,t,r,i,a){if(i<=0||a<=1)return n(e,t,r,i);let o=e,s=e;for(let e=0;e<a;e++)o=s=n(o,t,r,i);return s}let i={measurePerformance:!1,workingSize:512,iterations:40};function a(e){let t=document.createElement(`canvas`),n=t.getContext(`2d`),r=typeof e==`string`&&e.startsWith(`blob:`);return new Promise((a,c)=>{if(!e||!n){c(/* @__PURE__ */ Error(`Invalid file or canvas context`));return}let l=r&&fetch(e).then(e=>e.headers.get(`Content-Type`)),u=new Image;u.crossOrigin=`anonymous`;let d=performance.now();u.onload=async()=>{let r,f=await l;r=f?f===`image/svg+xml`:typeof e==`string`?e.endsWith(`.svg`)||e.startsWith(`data:image/svg+xml`):e.type===`image/svg+xml`;let p=u.width||u.naturalWidth,m=u.height||u.naturalHeight;if(r){let e=4096,t=p/m;p>m?(p=e,m=e/t):(m=e,p=e*t),u.width=p,u.height=m}let h=Math.min(p,m),g=i.workingSize/h,_=Math.round(p*g),v=Math.round(m*g);i.measurePerformance&&(console.log(`[Processing Mode]`),console.log(`  Original: ${p}×${m}`),console.log(`  Working: ${_}×${v} (${(g*100).toFixed(1)}% scale)`),g<1&&console.log(`  Speedup: ~${Math.round(1/(g*g))}×`)),t.width=p,t.height=m;let y=document.createElement(`canvas`);y.width=_,y.height=v;let b=y.getContext(`2d`);b.drawImage(u,0,0,_,v);let x=performance.now(),S=b.getImageData(0,0,_,v).data,C=new Uint8Array(_*v),w=new Uint8Array(_*v),T=0;for(let e=0,t=0;e<S.length;e+=4,t++){let n=S[e+3]===0?0:1;C[t]=n,T+=n}let E=[],D=[];for(let e=0;e<v;e++)for(let t=0;t<_;t++){let n=e*_+t;C[n]&&(t===0||t===_-1||e===0||e===v-1||!C[n-1]||!C[n+1]||!C[n-_]||!C[n+_]||!C[n-_-1]||!C[n-_+1]||!C[n+_-1]||!C[n+_+1]?(w[n]=1,E.push(n)):D.push(n))}i.measurePerformance&&(console.log(`[Mask Building] Time: ${(performance.now()-x).toFixed(2)}ms`),console.log(`  Shape pixels: ${T} / ${_*v} (${(T/(_*v)*100).toFixed(1)}%)`),console.log(`  Interior pixels: ${D.length}`),console.log(`  Boundary pixels: ${E.length}`));let O=o(C,w,new Uint32Array(D),new Uint32Array(E),_,v),k=performance.now(),A=s(O,C,w,_,v);i.measurePerformance&&console.log(`[Poisson Solve] Time: ${(performance.now()-k).toFixed(2)}ms`);let j=0,M;for(let e=0;e<D.length;e++){let t=D[e];A[t]>j&&(j=A[t])}let N=document.createElement(`canvas`);N.width=_,N.height=v;let P=N.getContext(`2d`),F=P.createImageData(_,v);for(let e=0;e<v;e++)for(let t=0;t<_;t++){let n=e*_+t,r=n*4;if(!C[n])F.data[r]=255,F.data[r+1]=255,F.data[r+2]=255,F.data[r+3]=0;else{let e=255*(1-A[n]/j);F.data[r]=e,F.data[r+1]=e,F.data[r+2]=e,F.data[r+3]=255}}P.putImageData(F,0,0),n.imageSmoothingEnabled=!0,n.imageSmoothingQuality=`high`,n.drawImage(N,0,0,_,v,0,0,p,m);let I=n.getImageData(0,0,p,m),L=document.createElement(`canvas`);L.width=p,L.height=m;let R=L.getContext(`2d`);R.drawImage(u,0,0,p,m);let z=R.getImageData(0,0,p,m);for(let e=0;e<I.data.length;e+=4){let t=z.data[e+3],n=I.data[e+3];t===0?(I.data[e]=255,I.data[e+1]=0):(I.data[e]=n===0?0:I.data[e],I.data[e+1]=t),I.data[e+2]=255,I.data[e+3]=255}n.putImageData(I,0,0),M=I,t.toBlob(e=>{if(!e)c(/* @__PURE__ */ Error(`Failed to create PNG blob`));else{if(i.measurePerformance){let e=performance.now()-d;if(console.log(`[Total Processing Time] ${e.toFixed(2)}ms`),g<1){let t=e*(p*m/(_*v))**1.5;console.log(`[Estimated time at full resolution] ~${t.toFixed(0)}ms`),console.log(`[Time saved] ~${(t-e).toFixed(0)}ms (${Math.round(t/e)}× faster)`)}}a({imageData:M,pngBlob:e})}},`image/png`)},u.onerror=()=>c(/* @__PURE__ */ Error(`Failed to load image`)),u.src=typeof e==`string`?e:URL.createObjectURL(e)})}function o(e,t,n,r,i,a){let o=n.length,s=new Int32Array(o*4);for(let t=0;t<o;t++){let r=n[t],o=r%i,c=Math.floor(r/i);s[t*4+0]=o<i-1&&e[r+1]?r+1:-1,s[t*4+1]=o>0&&e[r-1]?r-1:-1,s[t*4+2]=c>0&&e[r-i]?r-i:-1,s[t*4+3]=c<a-1&&e[r+i]?r+i:-1}return{interiorPixels:n,boundaryPixels:r,pixelCount:o,neighborIndices:s}}function s(e,t,n,r,a){let o=i.iterations,s=.01,c=new Float32Array(r*a),{interiorPixels:l,neighborIndices:u,pixelCount:d}=e,f=performance.now(),p=1.9,m=[],h=[];for(let e=0;e<d;e++){let t=l[e];(t%r+Math.floor(t/r))%2==0?m.push(e):h.push(e)}for(let e=0;e<o;e++){for(let e of m){let t=l[e],n=u[e*4+0],r=u[e*4+1],i=u[e*4+2],a=u[e*4+3],o=0;n>=0&&(o+=c[n]),r>=0&&(o+=c[r]),i>=0&&(o+=c[i]),a>=0&&(o+=c[a]),c[t]=p*((s+o)/4)+-.8999999999999999*c[t]}for(let e of h){let t=l[e],n=u[e*4+0],r=u[e*4+1],i=u[e*4+2],a=u[e*4+3],o=0;n>=0&&(o+=c[n]),r>=0&&(o+=c[r]),i>=0&&(o+=c[i]),a>=0&&(o+=c[a]),c[t]=p*((s+o)/4)+-.8999999999999999*c[t]}}if(i.measurePerformance){let e=performance.now()-f;console.log(`[Optimized Poisson Solver (SOR ω=${p})]`),console.log(`  Working size: ${r}×${a}`),console.log(`  Iterations: ${o}`),console.log(`  Time: ${e.toFixed(2)}ms`),console.log(`  Interior pixels processed: ${d}`),console.log(`  Speed: ${(o*d/(e*1e3)).toFixed(2)} Mpixels/sec`)}return c}let c={maxColorCount:6};`${c.maxColorCount}${c.maxColorCount+1}`;let l={measurePerformance:!1,workingSize:512,iterations:32};function u(e){let t=document.createElement(`canvas`),n=t.getContext(`2d`),r=typeof e==`string`&&e.startsWith(`blob:`);return new Promise((i,a)=>{if(!e||!n){a(/* @__PURE__ */ Error(`Invalid file or canvas context`));return}let o=r&&fetch(e).then(e=>e.headers.get(`Content-Type`)),s=new Image;s.crossOrigin=`anonymous`;let c=performance.now();s.onload=async()=>{let r,u=await o;r=u?u===`image/svg+xml`:typeof e==`string`?e.endsWith(`.svg`)||e.startsWith(`data:image/svg+xml`):e.type===`image/svg+xml`;let p=s.width||s.naturalWidth,m=s.height||s.naturalHeight;if(r){let e=4096,t=p/m;p>m?(p=e,m=e/t):(m=e,p=e*t),s.width=p,s.height=m}let h=Math.min(p,m),g=l.workingSize/h,_=Math.round(p*g),v=Math.round(m*g);l.measurePerformance&&(console.log(`[Processing Mode]`),console.log(`  Original: ${p}×${m}`),console.log(`  Working: ${_}×${v} (${(g*100).toFixed(1)}% scale)`),g<1&&console.log(`  Speedup: ~${Math.round(1/(g*g))}×`)),t.width=p,t.height=m;let y=.025,b=Math.ceil(_*y),x=Math.ceil(v*y),S=_-2*b,C=v-2*x,w=document.createElement(`canvas`);w.width=_,w.height=v;let T=w.getContext(`2d`);T.drawImage(s,b,x,S,C);let E=performance.now(),D=T.getImageData(0,0,_,v).data,O=new Uint8Array(_*v),k=new Uint8Array(_*v),A=0;for(let e=0,t=0;e<D.length;e+=4,t++){let n=D[e+3]===0?0:1;O[t]=n,A+=n}let j=[],M=[];for(let e=0;e<v;e++)for(let t=0;t<_;t++){let n=e*_+t;O[n]&&(t===0||t===_-1||e===0||e===v-1||!O[n-1]||!O[n+1]||!O[n-_]||!O[n+_]||!O[n-_-1]||!O[n-_+1]||!O[n+_-1]||!O[n+_+1]?(k[n]=1,j.push(n)):M.push(n))}l.measurePerformance&&(console.log(`[Mask Building] Time: ${(performance.now()-E).toFixed(2)}ms`),console.log(`  Shape pixels: ${A} / ${_*v} (${(A/(_*v)*100).toFixed(1)}%)`),console.log(`  Interior pixels: ${M.length}`),console.log(`  Boundary pixels: ${j.length}`));let N=d(O,k,new Uint32Array(M),new Uint32Array(j),_,v),P=performance.now(),F=f(N,O,k,_,v);l.measurePerformance&&console.log(`[Poisson Solve] Time: ${(performance.now()-P).toFixed(2)}ms`);let I=0,L;for(let e=0;e<M.length;e++){let t=M[e];F[t]>I&&(I=F[t])}let R=document.createElement(`canvas`);R.width=_,R.height=v;let z=R.getContext(`2d`),B=z.createImageData(_,v);for(let e=0;e<v;e++)for(let t=0;t<_;t++){let n=e*_+t,r=n*4;if(!O[n])B.data[r]=255,B.data[r+1]=255,B.data[r+2]=255,B.data[r+3]=0;else{let e=255*(1-F[n]/I);B.data[r]=e,B.data[r+1]=e,B.data[r+2]=e,B.data[r+3]=255}}z.putImageData(B,0,0),n.imageSmoothingEnabled=!0,n.imageSmoothingQuality=`high`,n.drawImage(R,0,0,_,v,0,0,p,m);let V=n.getImageData(0,0,p,m),H=Math.ceil(p*y),U=Math.ceil(m*y),W=document.createElement(`canvas`);W.width=p,W.height=m;let G=W.getContext(`2d`);G.drawImage(s,H,U,p-2*H,m-2*U);let K=G.getImageData(0,0,p,m);for(let e=0;e<V.data.length;e+=4){let t=K.data[e+3],n=V.data[e+3];t===0?(V.data[e]=255,V.data[e+1]=0):(V.data[e]=n===0?0:V.data[e],V.data[e+1]=t),V.data[e+2]=255,V.data[e+3]=255}n.putImageData(V,0,0),L=V,t.toBlob(e=>{if(!e)a(/* @__PURE__ */ Error(`Failed to create PNG blob`));else{if(l.measurePerformance){let e=performance.now()-c;if(console.log(`[Total Processing Time] ${e.toFixed(2)}ms`),g<1){let t=e*(p*m/(_*v))**1.5;console.log(`[Estimated time at full resolution] ~${t.toFixed(0)}ms`),console.log(`[Time saved] ~${(t-e).toFixed(0)}ms (${Math.round(t/e)}× faster)`)}}i({imageData:L,pngBlob:e})}},`image/png`)},s.onerror=()=>a(/* @__PURE__ */ Error(`Failed to load image`)),s.src=typeof e==`string`?e:URL.createObjectURL(e)})}function d(e,t,n,r,i,a){let o=n.length,s=new Int32Array(o*4);for(let t=0;t<o;t++){let r=n[t],o=r%i,c=Math.floor(r/i);s[t*4+0]=o<i-1&&e[r+1]?r+1:-1,s[t*4+1]=o>0&&e[r-1]?r-1:-1,s[t*4+2]=c>0&&e[r-i]?r-i:-1,s[t*4+3]=c<a-1&&e[r+i]?r+i:-1}return{interiorPixels:n,boundaryPixels:r,pixelCount:o,neighborIndices:s}}function f(e,t,n,r,i){let a=l.iterations,o=.01,s=new Float32Array(r*i),{interiorPixels:c,neighborIndices:u,pixelCount:d}=e,f=performance.now(),p=1.9,m=[],h=[];for(let e=0;e<d;e++){let t=c[e];(t%r+Math.floor(t/r))%2==0?m.push(e):h.push(e)}for(let e=0;e<a;e++){for(let e of m){let t=c[e],n=u[e*4+0],r=u[e*4+1],i=u[e*4+2],a=u[e*4+3],l=0;n>=0&&(l+=s[n]),r>=0&&(l+=s[r]),i>=0&&(l+=s[i]),a>=0&&(l+=s[a]),s[t]=p*((o+l)/4)+-.8999999999999999*s[t]}for(let e of h){let t=c[e],n=u[e*4+0],r=u[e*4+1],i=u[e*4+2],a=u[e*4+3],l=0;n>=0&&(l+=s[n]),r>=0&&(l+=s[r]),i>=0&&(l+=s[i]),a>=0&&(l+=s[a]),s[t]=p*((o+l)/4)+-.8999999999999999*s[t]}}let g=new Float32Array(r*i);for(let e=0;e<3;e++){g.set(s);for(let e=0;e<d;e++){let t=c[e],n=u[e*4+0],r=u[e*4+1],i=u[e*4+2],a=u[e*4+3],o=0,l=0;n>=0&&(o+=g[n],l++),r>=0&&(o+=g[r],l++),i>=0&&(o+=g[i],l++),a>=0&&(o+=g[a],l++),s[t]=l>0?(g[t]+o/l)*.5:g[t]}}if(l.measurePerformance){let e=performance.now()-f;console.log(`[Optimized Poisson Solver (SOR ω=${p})]`),console.log(`  Working size: ${r}×${i}`),console.log(`  Iterations: ${a}`),console.log(`  Time: ${e.toFixed(2)}ms`),console.log(`  Interior pixels processed: ${d}`),console.log(`  Speed: ${(a*d/(e*1e3)).toFixed(2)} Mpixels/sec`)}return s}function p(e=1,t=1){let n=new OffscreenCanvas(e,t);return Object.assign(n,{toBlob:e=>void n.convertToBlob({type:`image/png`}).then(e,()=>e(null))})}function m(e,n){return new Promise((r,i)=>{let o=Object.assign(p(n.width,n.height),{naturalWidth:n.width,naturalHeight:n.height});o.getContext(`2d`).drawImage(n,0,0),n.close();let s=async()=>{o.dispatchEvent(new Event(`load`)),await o.onload?.()};Object.defineProperty(o,\"src\",{set(){Promise.resolve().then(s).catch(i)}}),Object.assign(globalThis,{document:{createElement:()=>p()},Image:function(){return o}});let c=`logo.png`;e===`chaleur`?t(c).then(e=>r(e.blob),i):(e===`liquide-metal`?a:u)(c).then(e=>r(e.pngBlob),i)})}onmessage=async({data:e})=>{let t=await m(e.genre,e.image).catch(()=>null);postMessage({n:e.n,blob:t})}})();", _ = typeof self < "u" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", g], { type: "text/javascript;charset=utf-8" });
 function v(e) {
@@ -220,9 +220,9 @@ function G(e, t) {
 	return r;
 }
 var K = (e) => e.fragmentShader;
-async function q(e) {
-	let n = await b(), { shader: i } = r[e.matiere];
-	await t(i, () => new n.ShaderMount(document.createElement("div"), n[i], {}));
+async function q(t) {
+	let n = await b(), { shader: i } = r[t.matiere];
+	await e(i, () => new n.ShaderMount(document.createElement("div"), n[i], {}));
 }
 async function J(e, t, n, i, a = {}) {
 	let o = await b(), s = r[t.matiere], c = o[s.shader];
@@ -290,22 +290,22 @@ function le(e, t, n, r) {
 	let o = s(a.fond);
 	r && o && o[3] > 0 && (i.globalCompositeOperation = "destination-over", i.fillStyle = a.fond, i.fillRect(0, 0, t.width, t.height)), i.globalCompositeOperation = "source-over";
 }
-function Q(t) {
+function Q(e) {
 	ee();
-	let a = t.querySelector(":scope > img"), o = () => {
-		let e = c(u(t));
-		return !e.src && !e.texte && a?.getAttribute("src") && (e.src = a.getAttribute("src")), e;
+	let a = e.querySelector(":scope > img"), o = () => {
+		let t = c(u(e));
+		return !t.src && !t.texte && a?.getAttribute("src") && (t.src = a.getAttribute("src")), t;
 	}, s = o(), l = "attente", d = null, f = "", p = null, m = null, g = s.instant >= 0 ? s.instant : r[s.matiere].instantBeau, _ = !s.pause, v = !0, y = !document.hidden, b = null, x = 0, S = 0, w = 0, T = !1, E = 0, O = matchMedia("(prefers-reduced-motion: reduce)");
-	t.hasAttribute("role") || t.setAttribute("role", "img"), !t.hasAttribute("aria-label") && !t.hasAttribute("aria-labelledby") && t.setAttribute("aria-label", s.texte || a?.alt || "Logo");
+	e.hasAttribute("role") || e.setAttribute("role", "img"), !e.hasAttribute("aria-label") && !e.hasAttribute("aria-labelledby") && e.setAttribute("aria-label", s.texte || a?.alt || "Logo");
 	let k = a;
 	function A() {
-		k || (k = document.createElement("img"), k.alt = "", t.append(k)), k.classList.add("logo-repli"), k.setAttribute("aria-hidden", "true"), s.src && k.getAttribute("src") !== s.src ? k.src = s.src : !s.src && p && (k.src = p.url);
+		k || (k = document.createElement("img"), k.alt = "", e.append(k)), k.classList.add("logo-repli"), k.setAttribute("aria-hidden", "true"), s.src && k.getAttribute("src") !== s.src ? k.src = s.src : !s.src && p && (k.src = p.url);
 	}
 	let j = () => {
-		let e = t.getBoundingClientRect();
+		let t = e.getBoundingClientRect();
 		return {
-			l: Math.max(1, e.width),
-			h: Math.max(1, e.height)
+			l: Math.max(1, t.width),
+			h: Math.max(1, t.height)
 		};
 	}, M = () => {
 		let { l: e, h: t } = j();
@@ -343,33 +343,33 @@ function Q(t) {
 	}
 	async function V(n, i = !1) {
 		let a = ++E, o = s;
-		if (s = n, t.style.background = s.fond === "transparent" ? "" : s.fond, !s.src && !s.texte && (s.texte = "Presse"), C ??= await e(), !(a !== E || T)) {
+		if (s = n, e.style.background = s.fond === "transparent" ? "" : s.fond, !s.src && !s.texte && (s.texte = "Presse"), C ??= await t(), !(a !== E || T)) {
 			if (te()) try {
-				let e = await F(s, M());
+				let t = await F(s, M());
 				if (a !== E || T) return;
-				p = e, t.getBoundingClientRect().height || (t.style.aspectRatio = `${e.canvas.width} / ${e.canvas.height}`), A();
-				let [n] = await Promise.all([ne(s, e), q(s)]), c = await re(s, e);
+				p = t, e.getBoundingClientRect().height || (e.style.aspectRatio = `${t.canvas.width} / ${t.canvas.height}`), A();
+				let [n] = await Promise.all([ne(s, t), q(s)]), c = await re(s, t);
 				if (a !== E || T) return;
 				m = c;
 				let u = `${s.matiere}`;
 				if (!d || f !== u || i) {
-					if (d?.dispose(), d = await J(t, s, n, g), a !== E || T) {
+					if (d?.dispose(), d = await J(e, s, n, g), a !== E || T) {
 						d.dispose(), d = null;
 						return;
 					}
 					f = u;
-					let { l: e, h: r } = j();
-					d.setMaxPixelCount(Math.round(e * r * 4));
+					let { l: t, h: r } = j();
+					d.setMaxPixelCount(Math.round(t * r * 4));
 				} else d.setUniforms(G(K(d), {
 					...h(s, g),
 					u_image: n
 				}));
-				o.matiere !== s.matiere && s.instant < 0 && !_ && (g = r[s.matiere].instantBeau), s.instant >= 0 && s.pause && (g = s.instant), l = "pret", t.classList.add("logo-pret"), t.dataset.logoEtat = "pret", N(), P(), e.opaque && t.dispatchEvent(new CustomEvent("logo:avertissement", { detail: { message: "Le logo n'a pas de fond transparent : « sans fond » retire la couleur de ses coins." } })), t.dispatchEvent(new CustomEvent("logo:etat", { detail: { etat: l } })), I() ? R() : B();
-			} catch (e) {
+				o.matiere !== s.matiere && s.instant < 0 && !_ && (g = r[s.matiere].instantBeau), s.instant >= 0 && s.pause && (g = s.instant), l = "pret", e.classList.add("logo-pret"), e.dataset.logoEtat = "pret", N(), P(), t.opaque && e.dispatchEvent(new CustomEvent("logo:avertissement", { detail: { message: "Le logo n'a pas de fond transparent : « sans fond » retire la couleur de ses coins." } })), e.dispatchEvent(new CustomEvent("logo:etat", { detail: { etat: l } })), I() ? R() : B();
+			} catch (t) {
 				if (a !== E) return;
-				console.warn(e), l = d ? "pret" : "erreur", d || (A(), t.classList.remove("logo-pret"), t.dataset.logoEtat = "erreur"), t.dispatchEvent(new CustomEvent("logo:etat", { detail: {
+				console.warn(t), l = d ? "pret" : "erreur", d || (A(), e.classList.remove("logo-pret"), e.dataset.logoEtat = "erreur"), e.dispatchEvent(new CustomEvent("logo:etat", { detail: {
 					etat: l,
-					erreur: String(e?.message ?? e)
+					erreur: String(t?.message ?? t)
 				} }));
 			}
 			else {
@@ -377,14 +377,14 @@ function Q(t) {
 				try {
 					p = await F(s, M());
 				} catch {}
-				A(), t.classList.remove("logo-pret"), t.dataset.logoEtat = "repli", t.dispatchEvent(new CustomEvent("logo:etat", { detail: { etat: l } }));
+				A(), e.classList.remove("logo-pret"), e.dataset.logoEtat = "repli", e.dispatchEvent(new CustomEvent("logo:etat", { detail: { etat: l } }));
 			}
 		}
 	}
 	let H = new IntersectionObserver(([e]) => {
 		(v = !!e?.isIntersecting) ? R() : z();
 	});
-	H.observe(t);
+	H.observe(e);
 	let U = () => {
 		(y = !document.hidden) ? R() : z();
 	};
@@ -396,7 +396,7 @@ function Q(t) {
 		let { l: e, h: t } = j();
 		d.setMaxPixelCount(Math.round(e * t * 4)), N(), b || P();
 	});
-	X.observe(t);
+	X.observe(e);
 	let Q = 0, ue = 0, $ = 0, de = (e) => {
 		if (s.survol === "aucun") return;
 		let t = performance.now(), n = $ ? Math.hypot(e.clientX - Q, e.clientY - ue) / Math.max(8, t - $) : 0;
@@ -404,12 +404,12 @@ function Q(t) {
 	}, et = () => {
 		w = 0, $ = 0;
 	};
-	t.addEventListener("pointermove", de), t.addEventListener("pointerleave", et), V(s);
+	e.addEventListener("pointermove", de), e.addEventListener("pointerleave", et), V(s);
 	async function tt(e, t, n, r) {
 		return se(e, await F(e, Math.max(t, n) * Math.max(1, r / 2)), t, n, r);
 	}
 	return {
-		el: t,
+		el: e,
 		regler: () => V(o()),
 		configurer: (e) => V(structuredClone(e)),
 		config: () => structuredClone(s),
@@ -447,7 +447,7 @@ function Q(t) {
 		etat: () => l,
 		source: () => p?.canvas ?? null,
 		detruire() {
-			T = !0, z(), H.disconnect(), X.disconnect(), document.removeEventListener("visibilitychange", U), O.removeEventListener("change", W), t.removeEventListener("pointermove", de), t.removeEventListener("pointerleave", et), d?.dispose(), d = null, t.classList.remove("logo-pret"), i(t, null);
+			T = !0, z(), H.disconnect(), X.disconnect(), document.removeEventListener("visibilitychange", U), O.removeEventListener("change", W), e.removeEventListener("pointermove", de), e.removeEventListener("pointerleave", et), d?.dispose(), d = null, e.classList.remove("logo-pret"), i(e, null);
 		}
 	};
 }
