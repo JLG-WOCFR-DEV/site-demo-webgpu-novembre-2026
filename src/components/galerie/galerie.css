@@ -63,6 +63,12 @@
   .x-galerie .gx-affiche {
     display: none;
   }
+  .x-galerie {
+    cursor: auto;
+    touch-action: auto;
+    user-select: auto;
+    -webkit-user-select: auto;
+  }
 }
 
 /* Pendant que la scène se prépare, l'image fixe la remplace déjà : la liste reste au clavier, pas à l'œil. */
@@ -143,6 +149,71 @@
 }
 .x-galerie.is-gl .gx-btn:focus-visible {
   outline: 2px solid var(--spot, #c8321c);
+}
+
+/* Sans JavaScript, un lien (dans un <noscript>) couvre chaque photo à la place du bouton, qui ne garde que son image. */
+@media (scripting: none) {
+  .x-galerie .gx-item {
+    display: grid;
+  }
+  .x-galerie .gx-item noscript {
+    display: contents;
+  }
+  .x-galerie .gx-btn,
+  .x-galerie .gx-lien {
+    grid-area: 1 / 1;
+  }
+  .x-galerie .gx-btn {
+    visibility: hidden;
+  }
+  .x-galerie .gx-list:not(:has(.gx-fiche:target)) .gx-btn > * {
+    visibility: visible;
+  }
+  .x-galerie .gx-list:has(.gx-fiche:target) .gx-lien {
+    visibility: hidden;
+  }
+}
+.x-galerie .gx-lien {
+  border-radius: var(--gallery-radius);
+  scroll-margin: 20vh 24px;
+}
+.x-galerie .gx-lien:focus-visible {
+  outline: 3px solid var(--spot, #c8321c);
+  outline-offset: 3px;
+}
+/* La fiche visée couvre la rangée. */
+.x-galerie .gx-fiche {
+  display: none;
+}
+.x-galerie .gx-fiche:target {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.6fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+  padding: 24px clamp(16px, 5vw, 72px);
+  overflow-y: auto;
+  background: var(--paper, #efeee8);
+  color: var(--ink, #121212);
+}
+/* Sinon ses <source> prendraient des cases de la grille. */
+.x-galerie .gx-fiche picture {
+  display: block;
+}
+.x-galerie .gx-fiche .gx-actions {
+  margin: 0 0 16px;
+}
+.x-galerie .gx-fiche img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(72vh, 660px);
+  margin: 0 auto;
+  border-radius: var(--gallery-radius);
 }
 
 /* Boîte de détail : le cadre est la cible du vol de l'image. */
@@ -275,18 +346,20 @@
   font-size: 22px;
   font-weight: 800;
 }
-.x-galerie .gx-reveal dl {
+.x-galerie :is(.gx-reveal, .gx-fiche) dl {
   margin: 0;
   display: grid;
   gap: 6px;
 }
-.x-galerie .gx-reveal dl > div {
+.x-galerie :is(.gx-reveal, .gx-fiche) dl > div {
   display: grid;
   grid-template-columns: 9em 1fr;
   gap: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--rule, #c8c5ba);
   font-size: 13px;
+}
+.x-galerie .gx-reveal dl > div {
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.4s ease, transform 0.4s ease;
@@ -296,17 +369,17 @@
   opacity: 1;
   transform: none;
 }
-.x-galerie .gx-reveal dt {
+.x-galerie :is(.gx-reveal, .gx-fiche) dt {
   font: 500 11px/1.5 var(--f-mono, "IBM Plex Mono", ui-monospace, monospace);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-soft, #55534d);
 }
-.x-galerie .gx-reveal dd {
+.x-galerie :is(.gx-reveal, .gx-fiche) dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-.x-galerie .gx-reveal .gx-actions {
+.x-galerie :is(.gx-reveal, .gx-fiche) .gx-actions {
   position: static;
   justify-content: flex-start;
   margin-top: 14px;
@@ -325,6 +398,13 @@
   }
   .x-galerie:not(.no-gl) .gx-detail {
     inset: 8% 4% 22%;
+  }
+  .x-galerie .gx-fiche:target {
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+  .x-galerie .gx-fiche img {
+    max-height: 46vh;
   }
   /* Sous les boutons de la page, plein écran. */
   .x-galerie.no-gl[data-full] .gx-detail {
@@ -409,6 +489,11 @@
 }
 .x-galerie .gx-zoom-keys kbd + kbd {
   margin-left: 2px;
+}
+@media (scripting: none) {
+  .x-galerie .gx-zoom {
+    display: none;
+  }
 }
 /* Une photo ouverte : le zoom n'a plus cours. */
 .x-galerie.gx-open .gx-zoom {

@@ -114,6 +114,15 @@ const gestes = {
     await lien.waitFor();
     assert.ok(await lien.evaluate((a) => document.activeElement === a), "le retour ne ramène pas à la photo");
   },
+  async "galerie.html : sans JavaScript, une photo ouvre sa fiche, et le retour y ramène"(p) {
+    const lien = p.locator(".gx-lien").nth(8);
+    await lien.click();
+    const fiche = p.locator(".gx-fiche:target");
+    for (const fin = Date.now() + PATIENCE; !(await fiche.locator("img").evaluate((i) => i.naturalWidth)); await p.waitForTimeout(50)) assert.ok(Date.now() < fin, "la photo ne se charge pas");
+    await fiche.locator(".gx-close").click();
+    await lien.waitFor();
+    assert.ok(await lien.evaluate((a) => document.activeElement === a), "le retour ne ramène pas à la photo");
+  },
   async "galerie.html : sans WebGPU, une photo ouverte se voit, et Échap y ramène"(p) {
     const bouton = p.locator(".gx-btn").nth(2);
     await bouton.click();

@@ -121,6 +121,12 @@ body[data-preset="film"] .x-galerie {
 .gp-sans-gpu :is(.gp-presets, .gp-dress, .gp-toggle, .gp-panel) {
   display: none;
 }
+@media (scripting: none) {
+  :is(.gp-presets, .gp-dress, .gp-toggle),
+  body:has(.gx-fiche:target) .gp-head {
+    display: none;
+  }
+}
 
 /* Décors des exemples */
 .gp-dress {

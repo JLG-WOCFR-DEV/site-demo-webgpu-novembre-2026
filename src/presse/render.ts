@@ -233,8 +233,10 @@ const galerie: Render = (a, children, ctx) => {
   const manifest = ctx.manifest ?? (() => ({}) as Manifest);
   const kb = ctx.size ?? (() => "");
   const items = imgs(children);
+  const cle = hash((a.label ?? "") + items.map((im) => im.getAttribute("src")).join());
   // Liens de la photo ouverte vers d'autres pages ; param : la photo ouverte dans l'adresse (?photo=pont).
-  const links = pages(a, "Sur le mur").map(([l, u]) => `<a class="gx-page" href="${esc(u)}" data-gx-page data-page="${esc(u)}">${esc(l)} ↗</a>`).join("");
+  const vers = pages(a, "Sur le mur");
+  const links = vers.map(([l, u]) => `<a class="gx-page" href="${esc(u)}" data-gx-page data-page="${esc(u)}">${esc(l)} ↗</a>`).join("");
   const data = (a.param ? ` data-param="${esc(a.param)}"` : "") + GX_ATTRS.filter((k) => a[k] !== undefined).map((k) => ` data-${k}="${esc(a[k] === "" ? "true" : a[k]!)}"`).join("");
   const li = items
     .map((im, i) => {
@@ -256,7 +258,19 @@ const galerie: Render = (a, children, ctx) => {
           .filter(Boolean)
           .join("|");
       const id = im.getAttribute("data-id") ?? slug(title);
-      return `    <li class="gx-item" data-id="${esc(id)}" data-title="${esc(title)}" data-cat="${esc(cat)}" data-spec="${esc(spec)}"><button type="button" class="gx-btn" aria-label="${esc(title)}"><img src="${esc(im.getAttribute("src") ?? "")}"${dims(im)} alt="${esc(im.getAttribute("alt") ?? "")}" loading="lazy" sizes="(max-width: 760px) 60vw, 320px" /><span class="gx-cap" aria-hidden="true">${esc(title)}</span></button></li>`;
+      // Sans JavaScript, le bouton ne ferait rien : un lien le remplace et mène à la fiche, visée par son ancre.
+      const ancre = esc(a.param ? `${a.param}-${id}` : `galerie-${cle}-${i + 1}`);
+      const hTag = a.full !== undefined ? "h2" : "h3";
+      const fiche = `<noscript><a class="gx-lien" id="${ancre}-vue" href="#${ancre}" aria-label="${esc(title)}"></a><article class="gx-fiche" id="${ancre}">
+      <img src="${esc(im.getAttribute("src") ?? "")}"${dims(im)} alt="${esc(im.getAttribute("alt") ?? "")}" loading="lazy" sizes="(max-width: 760px) 100vw, 60vw" />
+      <div><${hTag} class="gx-reveal-title">${esc(title)}</${hTag}><p class="gx-actions">${vers.map(([l, u]) => `<a class="gx-page" href="${esc(u)}${u.includes("?") ? "&amp;" : "?"}photo=${encodeURIComponent(id)}#photo-${encodeURIComponent(id)}">${esc(l)} ↗</a>`).join("")}<a class="gx-close" href="#${ancre}-vue">Fermer</a></p><dl>${spec
+        .split("|")
+        .map((s) => s.split("="))
+        .filter((s) => s[0] && s[1] !== undefined)
+        .map(([k, v]) => `<div><dt>${esc(k!)}</dt><dd>${esc(v!)}</dd></div>`)
+        .join("")}</dl></div>
+    </article></noscript>`;
+      return `    <li class="gx-item" data-id="${esc(id)}" data-title="${esc(title)}" data-cat="${esc(cat)}" data-spec="${esc(spec)}"><button type="button" class="gx-btn" aria-label="${esc(title)}"><img src="${esc(im.getAttribute("src") ?? "")}"${dims(im)} alt="${esc(im.getAttribute("alt") ?? "")}" loading="lazy" sizes="(max-width: 760px) 60vw, 320px" /><span class="gx-cap" aria-hidden="true">${esc(title)}</span></button>${fiche}</li>`;
     })
     .join("\n");
   return `<section class="x-galerie" data-presse-component="galerie"${data}${a.full !== undefined ? " data-full" : ""} tabindex="0" aria-roledescription="galerie" aria-label="${esc(a.label ?? "Galerie : flèches pour parcourir, Entrée pour ouvrir")}">

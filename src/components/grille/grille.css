@@ -488,6 +488,10 @@
 .x-grille[data-full] .gr-fiche:target {
   padding: 0 clamp(0px, 3vw, 48px);
 }
+/* Sinon ses <source> prendraient des cases de la grille. */
+.x-grille .gr-fiche picture {
+  display: block;
+}
 .x-grille .gr-fiche:target img {
   display: block;
   width: auto;
