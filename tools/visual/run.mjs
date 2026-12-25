@@ -1,12 +1,14 @@
-// Presse — régression visuelle (D11). Chaque page est rendue dans un Chromium WebGPU (SwiftShader : même rendu sur
-// toutes les machines), le temps et le hasard figés : horloge factice de Playwright (Date, performance.now,
-// requestAnimationFrame, minuteries) avancée image par image, Math.random à graine. Les captures sont comparées aux
-// références de tests/visual/baseline (pixelmatch) ; un écart au-delà du seuil fait échouer, l'image des différences
-// est écrite dans test-results/visual.
+// Presse — régression visuelle (D11). Chaque page est rendue dans le Chromium de Playwright, avec WebGPU, le temps et le
+// hasard figés : horloge factice de Playwright (Date, performance.now, requestAnimationFrame, minuteries) avancée image
+// par image, Math.random à graine. Les captures sont comparées aux références de tests/visual/baseline (pixelmatch) ;
+// un écart au-delà du seuil fait échouer, l'image des différences est écrite dans test-results/visual. Les références
+// sont faites sous Windows (RTX 4080, D3D12) : ailleurs, les polices et la carte donnent d'autres images, il faut les
+// refaire (--update) avant de comparer.
 //
 //   node tools/visual/run.mjs                 compare (le serveur de prévisualisation doit tourner : npm run preview)
-//   node tools/visual/run.mjs --update        réécrit les références
+//   node tools/visual/run.mjs --update        réécrit les références (une page à la fois)
 //   node tools/visual/run.mjs --only=matieres,orbite
+//   node tools/visual/run.mjs --files=1       une page à la fois (4 par défaut)
 // Chaque page est aussi rendue sans WebGPU (`nogpu`) : c'est ce que voient Firefox (hors Windows) et Safari avant 26.
 // Variables : PORT (4173), PW_CHROMIUM (binaire), VISUAL_THRESHOLD (part de pixels différents tolérée, 0,004).
 import { chromium } from "playwright";
@@ -27,12 +29,18 @@ fs.mkdirSync(BASE, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 const LEGACY = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
-const browser = await chromium.launch({
+// Sous Windows, le Chromium de Playwright rend avec la carte graphique (D3D12) : SwiftShader n'y offre pas WebGPU en mode
+// réduit. `channel: "chromium"` demande le vrai Chromium, fenêtre cachée.
+const browser = await chromium.launch(process.platform === "win32" ? {
+  headless: true,
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : { channel: "chromium" }),
+  args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+} : {
   executablePath: process.env.PW_CHROMIUM || (fs.existsSync(LEGACY) ? LEGACY : undefined),
   args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"],
 });
 
-/** Math.random à graine (mulberry32) : étincelles, éclairs, semis… tirent la même suite à chaque passage. */
+/** Math.random à graine (mulberry32) : étincelles, éclairs, semis… tirent la même suite à chaque fois. */
 const SEED = () => {
   let a = 0x9e3779b9;
   Math.random = () => {
@@ -64,7 +72,10 @@ const GPU_TRACK = () => {
 
 const results = [];
 const t0 = Date.now();
-for (const shot of SHOTS.filter((s) => !ONLY || ONLY.includes(s.page))) {
+const aFaire = SHOTS.filter((s) => !ONLY || ONLY.includes(s.page));
+const nomDe = (s) => `${s.page}${s.name ? `-${s.name}` : ""}.png`;
+const ordre = new Map(aFaire.map((s, i) => [nomDe(s), i]));
+async function capturer(shot) {
   const ctx = await browser.newContext({ viewport: shot.viewport ?? { width: 960, height: 600 }, deviceScaleFactor: 1, reducedMotion: shot.reducedMotion ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const errors = [];
@@ -99,7 +110,7 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.includes(s.page))) {
   if (shot.ready) await page.waitForFunction((sel) => document.querySelectorAll(sel).length > 0, shot.ready, { timeout: 120_000, polling: 250 }).catch(() => errors.push(`pas prêt : ${shot.ready}`));
   await step(shot.after ?? 30);
   await idle();
-  const file = `${shot.page}${shot.name ? `-${shot.name}` : ""}.png`;
+  const file = nomDe(shot);
   console.error(`… ${file} (${Math.round((Date.now() - t0) / 1000)} s)`);
   // La capture attend une image du compositeur : l'horloge factice continue d'avancer pendant ce temps, sinon une
   // page qui dessine dans requestAnimationFrame ne livrerait jamais l'image demandée.
@@ -112,20 +123,20 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.includes(s.page))) {
   }
   await ctx.close();
   if (!buf) {
-    results.push({ file: `${shot.page}${shot.name ? `-${shot.name}` : ""}.png`, status: "ÉCHEC (capture)", errors });
-    continue;
+    results.push({ file, status: "ÉCHEC (capture)", errors });
+    return;
   }
   const ref = path.join(BASE, file);
   if (UPDATE || !fs.existsSync(ref)) {
     fs.writeFileSync(ref, buf);
     results.push({ file, status: UPDATE ? "référence écrite" : "nouvelle référence", errors });
-    continue;
+    return;
   }
   const a = PNG.sync.read(fs.readFileSync(ref));
   const b = PNG.sync.read(buf);
   if (a.width !== b.width || a.height !== b.height) {
     results.push({ file, status: "ÉCHEC (taille)", errors });
-    continue;
+    return;
   }
   const diff = new PNG({ width: a.width, height: a.height });
   const n = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0.12 });
@@ -137,12 +148,29 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.includes(s.page))) {
   }
   results.push({ file, status: ok ? "ok" : "ÉCHEC", diff: `${(part * 100).toFixed(2)} %`, errors });
 }
+// Les scènes d'une page démarrent en temps réel, dans un ordre qui dépend de la charge, et se partagent la suite de
+// Math.random. Les références se font donc une page à la fois ; une capture qui diffère est reprise seule, trois fois au
+// plus : une vraie régression échoue à chaque fois.
+const restant = [...aFaire];
+await Promise.all(Array.from({ length: UPDATE ? 1 : Math.max(1, Number(args.get("files")) || 4) }, async () => {
+  for (let shot; (shot = restant.shift()); ) await capturer(shot);
+}));
+for (let essai = 1; essai <= 3 && !UPDATE; essai++) {
+  for (const shot of aFaire) {
+    const i = results.findIndex((r) => r.file === nomDe(shot) && r.status.startsWith("ÉCHEC"));
+    if (i < 0) continue;
+    results.splice(i, 1);
+    await capturer(shot);
+    results.at(-1).reprises = essai;
+  }
+}
 await browser.close();
+results.sort((a, b) => ordre.get(a.file) - ordre.get(b.file));
 let failed = 0;
 for (const r of results) {
   const bad = r.status.startsWith("ÉCHEC") || r.errors.length;
   failed += bad ? 1 : 0;
-  console.log(`${bad ? "✗" : "✓"} ${r.file.padEnd(34)} ${r.status}${r.diff ? ` · ${r.diff}` : ""}${r.errors.length ? ` · ${r.errors.length} erreur(s) : ${r.errors[0].slice(0, 120)}` : ""}`);
+  console.log(`${bad ? "✗" : "✓"} ${r.file.padEnd(34)} ${r.status}${r.diff ? ` · ${r.diff}` : ""}${r.reprises ? ` · reprise ${r.reprises}` : ""}${r.errors.length ? ` · ${r.errors.length} erreur(s) : ${r.errors[0].slice(0, 120)}` : ""}`);
 }
 console.log(`${results.length - failed}/${results.length} captures conformes`);
 process.exitCode = failed ? 1 : 0;

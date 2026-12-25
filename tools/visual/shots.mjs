@@ -8,7 +8,7 @@ export const SHOTS = [
   { page: "liquide", frames: 60 },
   { page: "grille", frames: 120 },
   { page: "galerie", frames: 120 },
-  { page: "galerie", name: "anneau", frames: 90, before: () => document.querySelector("[data-gx-preset=ring], [data-arr=ring], button[value=ring]")?.click() },
+  { page: "galerie", name: "ruban", frames: 90, before: () => document.querySelector("[data-preset=ruban]").click(), after: 120 },
   { page: "atelier", frames: 150 },
   { page: "orbite", frames: 90 },
   // Presse : l'intro et les révélations finissent avant la capture (à 90 images, elle tombait à mi-course ou finie selon
@@ -43,5 +43,6 @@ export const SHOTS = [
 
 // Sans WebGPU : chaque page, en haut, puis défilée jusqu'au bas (aucune erreur, le HTML tient la page).
 const PAGES = ["index", "liquide", "grille", "galerie", "atelier", "orbite", "presse", "matieres", "defilement", "fluide", "kerguehennec", "kerguehennec-styles", "sampler", "createur", "tissu", "lave"];
-for (const page of PAGES) SHOTS.push({ page, name: "sans-webgpu", nogpu: true, frames: 60, after: 30 });
+// Cinq secondes : le rideau d'entrée de Défilement, Matières et Orbite est levé.
+for (const page of PAGES) SHOTS.push({ page, name: "sans-webgpu", nogpu: true, frames: 270, after: 30 });
 SHOTS.push({ page: "matieres", name: "sans-webgpu-trio", nogpu: true, frames: 30, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), after: 30 });
