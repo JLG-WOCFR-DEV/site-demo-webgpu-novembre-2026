@@ -59,7 +59,7 @@
     "gpu:verifier": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/gpu-verifier.mjs"
   },
   "devDependencies": {
-    "@fontsource/rubik-wet-paint": "^5.3.1",
+    "@fontsource/rubik-wet-paint": "^6.0.0",
     "@types/node": "^26.6.12",
     "fast-check": "5.0.1",
     "node-html-parser": "^9.0.23",
@@ -73,10 +73,10 @@
     "webgpu": "^0.6.2"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
-    "@fontsource-variable/bodoni-moda": "^5.3.1",
-    "@fontsource/cormorant-garamond": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/bodoni-moda": "^6.0.0",
+    "@fontsource/cormorant-garamond": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
     "@mapbox/tiny-sdf": "^2.3.0",
     "@paper-design/shaders": "0.0.84",
     "@webgpu/types": "^0.1.74",

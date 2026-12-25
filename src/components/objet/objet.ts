@@ -25,6 +25,7 @@ import { MODELS, loadModel } from "./meshfile.ts";
 import { inflate, maskFromSource, type Mesh, pebble, relief, torusKnot, vase } from "./meshes.ts";
 import { GBUF, MAX_TRAIL, PARTICLES_DRAW, PARTICLES_SIM, STYLE } from "./shaders.ts";
 import { hot } from "../../presse/components.ts";
+import { signesUtiles } from "../../presse/police.ts";
 
 // Rechargement à chaud : le module (ou un shader dont il dépend) changé, les objets de la page sont remontés.
 if (import.meta.hot) import.meta.hot.accept((m) => hot(m, "objet"));
@@ -377,7 +378,7 @@ export function mount(root: HTMLElement) {
       const s = getComputedStyle(root);
       return `${s.getPropertyValue("--decor-graisse").trim() || "900"} 40px ${s.getPropertyValue("--decor-police").trim() || '"Archivo Variable", Archivo, sans-serif'}`;
     };
-    const chargerPolice = () => document.fonts.load(police(), cfg.decor).catch(() => []);
+    const chargerPolice = () => document.fonts.load(police(), signesUtiles(cfg.decor)).catch(() => []);
     const poserBack = (W: number, H: number) => {
       const [w, h] = [Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2))];
       backTex?.destroy();
@@ -386,7 +387,7 @@ export function mount(root: HTMLElement) {
       backSigne = "";
     };
     const dessinerBack = (tex: GPUTexture, couleurs: number[][], font: string) => {
-      const signe = [cfg.decor, font, document.fonts.check(font, cfg.decor), ...couleurs.flat()].join();
+      const signe = [cfg.decor, font, document.fonts.check(font, signesUtiles(cfg.decor)), ...couleurs.flat()].join();
       if (signe === backSigne) return;
       backSigne = signe;
       backVersion++;
@@ -586,7 +587,7 @@ export function mount(root: HTMLElement) {
         paper = css(root, "--paper", "#efeee8");
         accent = css(root, "--spot", "#c8321c");
         fonte = police();
-        if (cfg.style === "verre" && !document.fonts.check(fonte, cfg.decor)) void chargerPolice().then(() => sleep?.wake());
+        if (cfg.style === "verre" && !document.fonts.check(fonte, signesUtiles(cfg.decor))) void chargerPolice().then(() => sleep?.wake());
       }
       const si = STYLES.indexOf(cfg.style);
       if (si === 3) dessinerBack(backTex!, [paper, ink, accent], fonte);

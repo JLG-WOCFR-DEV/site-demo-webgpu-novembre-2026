@@ -8,6 +8,7 @@ import { mountDebugPanel, setDebugCaps } from "./debug-panel.ts";
 import { mountPagesNav } from "./pages-nav.ts";
 import { motion, pointer, settings, TRANSITIONS } from "./state.ts";
 import { applyA11y, bindControls, reglagesGpu, setStatus, showContrast, showForced, showLayout, showMotion, showTimings, trackChapters, trackFocus } from "./ui.ts";
+import { signesUtiles } from "./presse/police.ts";
 
 /**
  * Démarrage. Sans WebGPU, ou si quoi que ce soit échoue, la page reste son
@@ -126,9 +127,9 @@ async function start() {
     // Les glyphes sont mesurés et dessinés avec la vraie fonte : on l'attend, mais pas plus de 3 s (une fonte qui
     // arrive plus tard fait remesurer le texte ; un réseau lent ne doit pas retenir le GPU).
     const fonts = Promise.all([
-      document.fonts.load('900 125% 96px "Archivo Variable"'),
-      document.fonts.load('400 16px "Archivo Variable"'),
-      document.fonts.load('500 12px "IBM Plex Mono"'),
+      document.fonts.load('900 125% 96px "Archivo Variable"', signesUtiles()),
+      document.fonts.load('400 16px "Archivo Variable"', signesUtiles()),
+      document.fonts.load('500 12px "IBM Plex Mono"', signesUtiles()),
     ])
       .catch(() => undefined)
       .then(() => document.fonts.ready);

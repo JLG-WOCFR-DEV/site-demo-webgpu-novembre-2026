@@ -6,6 +6,7 @@ import { CUI_EFFECTS, type CuiEffect } from "../gpu/cui.ts";
 import { mountComponents } from "./components.ts";
 import { cycleMoteur } from "./cycle-moteur.ts";
 import { settings, TRANSITIONS } from "../state.ts";
+import { signesUtiles } from "./police.ts";
 
 /**
  * Presse : un « Webflow » WebGPU, sous forme de bibliothèque à attributs.
@@ -111,7 +112,7 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
     },
   }));
   try {
-    await Promise.all((o.fonts ?? []).map((f) => document.fonts.load(f))).catch(() => undefined);
+    await Promise.all((o.fonts ?? []).map((f) => document.fonts.load(f, signesUtiles()))).catch(() => undefined);
     await document.fonts.ready;
     // null : le cycle a été détruit entre-temps, rien à brancher.
     if (!(await c.demarrer())) return api;

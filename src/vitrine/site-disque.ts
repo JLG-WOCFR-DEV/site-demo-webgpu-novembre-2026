@@ -322,8 +322,8 @@ const FEUILLES_POLICES: Readonly<Record<Police, readonly string[]>> = {
 };
 
 /**
- * Les polices d'une boutique, prêtes à joindre : une feuille `polices/polices.css` et ses fichiers WOFF2. Latin et latin
- * étendu seulement ; la feuille garde les `unicode-range`, le navigateur ne charge donc que ce que le texte emploie.
+ * Les polices d'une boutique, prêtes à joindre : une feuille `polices/polices.css` et ses fichiers WOFF2. Latin, latin
+ * étendu et signes (« extra ») seulement ; la feuille garde les `unicode-range`, le navigateur ne charge donc que ce que le texte emploie.
  */
 export function policesAutonomes(jetons: Jetons): { feuilles: Record<string, string>; joints: Record<string, string> } {
   const joints: Record<string, string> = {};
@@ -333,7 +333,7 @@ export function policesAutonomes(jetons: Jetons): { feuilles: Record<string, str
       const source = path.join(RACINE_DEPOT, "node_modules", feuille);
       for (const [regle] of fs.readFileSync(source, "utf8").matchAll(/@font-face\s*\{[^}]*\}/g)) {
         const url = /url\((\.\/files\/[^)]+\.woff2)\)/.exec(regle)?.[1];
-        if (!url || !/-latin(?:-ext)?-/.test(url)) continue;
+        if (!url || !/-(?:latin(?:-ext)?|extra)-/.test(url)) continue;
         const nom = path.basename(url);
         joints[`polices/${nom}`] = path.resolve(path.dirname(source), url);
         regles.push(regle.replace(/src:[^;]+;/, `src: url("${nom}") format("woff2");`));

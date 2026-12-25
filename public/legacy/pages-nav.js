@@ -1,4 +1,4 @@
-import { C as r, D as e, O as n, _ as t, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-CYKaGM_2.js";
+import { C as r, D as e, O as n, _ as t, d as i, f as a, p as o, t as s, v as c, w as l, x as u } from "./theme-EhFw1gh0.js";
 import { n as d, t as f } from "./motion-lint-BVsBmuZz.js";
 import { i as p, n as m, t as h } from "./tokens-Nj0c2PcI.js";
 import { r as g } from "./look-DnspOvr4.js";
@@ -628,7 +628,7 @@ var Y = (e, t = 18) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill
 	studio: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1\"/>"
 }, Z = (e) => e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), 
 // src/nav/declencheur.ts
-ar = null, or = () => ar ??= import("./palette-CeIndNhQ.js"), sr = { base: "./" }, cr = !1;
+ar = null, or = () => ar ??= import("./palette-Di7xCfxy.js"), sr = { base: "./" }, cr = !1;
 function Q(e) {
 	let t = e ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 	or().then((e) => e.basculerPalette(sr, t));

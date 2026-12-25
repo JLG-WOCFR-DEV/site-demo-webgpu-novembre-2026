@@ -10,13 +10,14 @@ import { e } from "./html.ts";
 import { encoder, serialiser } from "./modele.ts";
 import { variables, POLICES } from "../presse/variations.ts";
 import type { DocumentVitrine } from "./types.ts";
+import { plageUtile } from "../presse/police.ts";
 
 /**
  * Les règles @font-face des polices employées, lues dans les feuilles d'un document (l'aperçu : fontsource, déjà
- * chargées), sous-ensemble latin seulement, fichiers intégrés en data: (une page ouverte depuis le disque n'a pas le
+ * chargées), les fichiers dont `texte` a besoin seulement, intégrés en data: (une page ouverte depuis le disque n'a pas le
  * droit de charger une police d'une autre origine). Si une police ne se lit pas, sa pile de repli joue.
  */
-export async function policesEnLigne(doc: DocumentVitrine, source: Document = document): Promise<string> {
+export async function policesEnLigne(doc: DocumentVitrine, source: Document = document, texte = ""): Promise<string> {
   const familles = policesDe(doc.jetons).map((p) => POLICES[p].pile.split(",")[0]!.replace(/"/g, "").trim());
   const regles: { css: string; urls: string[] }[] = [];
   for (const f of Array.from(source.styleSheets)) {
@@ -32,9 +33,8 @@ export async function policesEnLigne(doc: DocumentVitrine, source: Document = do
       const ff = r as CSSFontFaceRule;
       const fam = ff.style.getPropertyValue("font-family").replace(/["']/g, "").trim();
       if (!familles.includes(fam)) continue;
-      // Latin seulement (les sous-ensembles cyrilliques, grecs… ne servent pas à une boutique en français).
-      const plage = ff.style.getPropertyValue("unicode-range");
-      if (plage && !/U\+0+-0*FF\b/i.test(plage)) continue;
+      // Le latin, et les signes de la page (les fichiers cyrilliques, grecs… ne servent pas à une boutique en français).
+      if (!plageUtile(ff.style.getPropertyValue("unicode-range"), `a${texte}`)) continue;
       const urls: string[] = [];
       const css = ff.cssText.replace(/url\((["']?)([^"')]+)\1\)/g, (_, _q, u) => {
         const abs = new URL(u, base).href;
@@ -72,9 +72,10 @@ export async function htmlAutonome(doc: DocumentVitrine, o: { base?: string; tit
   const ctx = contexte(plan, { base, catalogue: doc.catalogue });
   const { default: autonome, styles } = await import("virtual:vitrine-autonome");
   const donnees = JSON.stringify({ plan, base, jetons: doc.jetons, catalogue: doc.catalogue }).replace(/</g, "\\u003c");
+  const corps = htmlPage(plan, ctx);
   const racine = ".vitrine";
   // Les jetons, et les variables du système sur :root (les fenêtres et le fond de page en héritent aussi).
-  const css = `${await policesEnLigne(doc, o.polices)}\n${cssJetons(doc.jetons, racine)}\n${cssVitrine}\n${cssMarchand}\n${styles}\nhtml, body { margin: 0; background: ${variables(systemeVide(doc))["--presse-papier"]}; }`;
+  const css = `${await policesEnLigne(doc, o.polices, corps + donnees)}\n${cssJetons(doc.jetons, racine)}\n${cssVitrine}\n${cssMarchand}\n${styles}\nhtml, body { margin: 0; background: ${variables(systemeVide(doc))["--presse-papier"]}; }`;
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -89,7 +90,7 @@ ${css}
 </head>
 <body>
 <div class="vitrine" data-v-bouton="${e(doc.jetons.bouton)}">
-${htmlPage(plan, ctx)}
+${corps}
 </div>
 <script id="v-document" type="application/json">${donnees}</script>
 <script>

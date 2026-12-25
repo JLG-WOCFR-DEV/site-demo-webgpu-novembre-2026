@@ -51,6 +51,7 @@
  * L'élément porte data-graffiti-etat = vide | pulverise | entier.
  */
 import { alea, graineDe } from "./dechirure.ts";
+import { signesUtiles } from "./police.ts";
 
 /* ---------------------------------------------------------------- pur */
 
@@ -826,7 +827,7 @@ export function graffiti(el: HTMLElement): ControleGraffiti {
   let detruit = false;
   const charger = async () => {
     try {
-      await document.fonts.load(fontDe(100), motPeint);
+      await document.fonts.load(fontDe(100), signesUtiles(motPeint));
     } catch {
       /* la police de repli fera l'affaire */
     }

@@ -19,6 +19,7 @@ import { lireDiaporama, type DiaporamaExport, type ElementLike } from "./modele.
 import { lireOptions, hauteurDe, type OptionsExport } from "./options.ts";
 import { construireHtmlAutonome, preparerDiapos, urlsExternes, type ElementModifiable } from "./html-autonome.ts";
 import { construirePptx, type ImageEtat } from "./pptx.ts";
+import { signesUtiles } from "../presse/police.ts";
 
 /** Le délai laissé aux images et polices d'un SVG-image avant de le dessiner (ms). */
 const ATTENTE_RASTER = 350;
@@ -103,7 +104,7 @@ async function chargerPolices(racine: Element) {
     for (const c of texte) set.add(c);
     vus.set(spec, set);
   }
-  await Promise.all([...vus].map(([spec, cars]) => document.fonts.load(spec, [...cars].join("")).catch(() => [])));
+  await Promise.all([...vus].map(([spec, cars]) => document.fonts.load(spec, signesUtiles([...cars].join(""))).catch(() => [])));
 }
 
 type Css = { css: string; octetsPolices: number; polices: "incluses" | "systeme"; avertissements: string[] };
