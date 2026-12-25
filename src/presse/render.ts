@@ -168,11 +168,13 @@ const grille: Render = (a, children) => {
   <p class="gr-head">${a.kicker ? `<span class="gr-kicker">${esc(a.kicker)}</span>` : ""}<span class="gr-hint" data-gr-hint>${esc(a.hint ?? (a.full !== undefined ? "Tirez le mur, pincez pour zoomer. Cliquez une photo pour l'ouvrir." : "Tirez le mur de côté. Cliquez une photo pour l'ouvrir."))}</span><span class="gr-tools"><span class="gr-zoom"><button type="button" data-gr-zoom="-1" aria-label="Dézoomer">−</button><button type="button" data-gr-zoom="1" aria-label="Zoomer">+</button></span>${a.canvas === "false" ? "" : `<span class="gr-views" role="group" aria-label="Vue"><button type="button" data-gr-view="grille" aria-pressed="${view === "grille"}">Grille</button><button type="button" data-gr-view="canevas" aria-pressed="${view === "canevas"}">Canevas</button></span><button type="button" class="gr-tidy" data-gr-tidy>Ranger</button>`}${a.drop === "false" ? "" : `<label class="gr-add">Ajouter<span class="gr-long"> des photos</span><input type="file" accept="image/*" multiple data-gr-add /></label>`}</span>${grilleKeys(a.full !== undefined, a.canvas !== "false")}</p>
   <div class="gr-drop" aria-hidden="true"><span>Déposez vos photos sur le mur</span></div>
   <nav class="gr-index" aria-label="Photos"><ol>
-${items.map((p) => `    <li><a href="?${esc(param)}=${esc(p.id)}" data-photo="${esc(p.id)}">${esc(p.title)}</a></li>`).join("\n")}
+${items
+  .map((p) => {
+    const cadre = /^\s*([\d.]+)\s*[:/]\s*([\d.]+)\s*$/.exec(p.aspect);
+    return `    <li${cadre ? ` style="--cadre:${cadre[1]}/${cadre[2]}"` : ""}><a href="?${esc(param)}=${esc(p.id)}" data-photo="${esc(p.id)}"><span>${esc(p.title)}</span><img src="${esc(p.src)}" data-photo="${esc(p.id)}" data-title="${esc(p.title)}" data-body="${esc(p.body)}"${p.aspect ? ` data-aspect="${esc(p.aspect)}"` : ""} alt="${esc(p.alt)}" loading="lazy" sizes="(max-width: 760px) 60vw, 340px" /></a></li>`;
+  })
+  .join("\n")}
   </ol></nav>
-  <div class="gr-photos" hidden>
-${items.map((p) => `    <img src="${esc(p.src)}" data-photo="${esc(p.id)}" data-title="${esc(p.title)}" data-body="${esc(p.body)}"${p.aspect ? ` data-aspect="${esc(p.aspect)}"` : ""} alt="${esc(p.alt)}" loading="lazy" sizes="(max-width: 760px) 100vw, 60vw" />`).join("\n")}
-  </div>
   <article class="gr-detail" data-gr-detail hidden>
     <div class="gr-hero" data-gr-hero></div>
     <div class="gr-text">

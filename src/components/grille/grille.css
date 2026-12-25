@@ -444,21 +444,147 @@
 .x-grille.gr-arriving .gr-hero-img {
   opacity: 0;
 }
-/* Sans WebGPU : la liste des photos, en clair. */
-.x-grille.gr-nogl .gr-index a {
-  position: static;
-  display: inline-block;
-  width: auto;
-  height: auto;
-  clip-path: none;
-  margin: 0 8px 8px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--ink, #121212);
-  border-radius: 999px;
-  color: inherit;
-  text-decoration: none;
-}
-.x-grille.gr-nogl .gr-index ol {
+/* La planche : sans WebGPU ou sans JavaScript, les photos en rangées HTML, leur nom dessous. Une rangée se remplit
+   toute seule : chaque photo part de sa proportion (ou de son cadre, --cadre), puis s'élargit un peu. */
+.x-grille .gr-index ol {
+  --h: clamp(116px, 17vw, 210px);
   display: flex;
   flex-wrap: wrap;
+  gap: 18px 14px;
+}
+.x-grille .gr-index ol::after {
+  content: "";
+  flex: 1000 1 0;
+}
+.x-grille .gr-index li {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+.x-grille .gr-index img {
+  display: none;
+  width: auto;
+  min-width: 100%;
+  max-width: 100%;
+  height: var(--h);
+  object-fit: cover;
+  border-radius: 10px;
+}
+.x-grille .gr-index li span {
+  margin-top: 6px;
+}
+.x-grille .gr-index [style] > a img {
+  aspect-ratio: var(--cadre);
+}
+.x-grille.gr-nogl:not([data-full]) {
+  height: auto;
+}
+.x-grille.gr-nogl[data-full] {
+  overflow-y: auto;
+}
+.x-grille.gr-nogl .gr-gl,
+.x-grille.gr-nogl .gr-zoom,
+.x-grille.gr-nogl .gr-views,
+.x-grille.gr-nogl .gr-tidy,
+.x-grille.gr-nogl .gr-keys {
+  display: none;
+}
+.x-grille.gr-nogl:not([data-full]) .gr-head,
+.x-grille.gr-nogl:not([data-full]) .gr-detail {
+  position: static;
+}
+.x-grille.gr-nogl:not([data-full]) .gr-head {
+  max-width: none;
+  padding: 16px 16px 0;
+  background: none;
+  box-shadow: none;
+}
+.x-grille.gr-nogl .gr-index {
+  position: static;
+  padding: 16px;
+}
+.x-grille.gr-nogl[data-full] .gr-index {
+  padding: 64px 16px 96px;
+}
+.x-grille.gr-nogl .gr-index a,
+.x-grille.gr-nogl .gr-index a:focus-visible {
+  position: static;
+  display: flex;
+  flex-direction: column-reverse;
+  width: auto;
+  height: auto;
+  padding: 0;
+  clip-path: none;
+  background: none;
+  color: inherit;
+  font: 500 12px/1.4 var(--f-mono, monospace);
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: none;
+}
+.x-grille.gr-nogl .gr-index a:focus-visible img {
+  outline: 3px solid var(--spot, #c8321c);
+  outline-offset: 2px;
+}
+.x-grille.gr-nogl .gr-index img {
+  display: block;
+}
+@media (scripting: none) {
+  .x-grille:not([data-full]) {
+    height: auto;
+  }
+  .x-grille[data-full] {
+    overflow-y: auto;
+  }
+  .x-grille .gr-gl,
+  .x-grille .gr-zoom,
+  .x-grille .gr-views,
+  .x-grille .gr-tidy,
+  .x-grille .gr-keys {
+    display: none;
+  }
+  .x-grille:not([data-full]) .gr-head,
+  .x-grille:not([data-full]) .gr-detail {
+    position: static;
+  }
+  .x-grille:not([data-full]) .gr-head {
+    max-width: none;
+    padding: 16px 16px 0;
+    background: none;
+    box-shadow: none;
+  }
+  .x-grille .gr-index {
+    position: static;
+    padding: 16px;
+  }
+  .x-grille[data-full] .gr-index {
+    padding: 64px 16px 96px;
+  }
+  .x-grille .gr-index a,
+  .x-grille .gr-index a:focus-visible {
+    position: static;
+    display: flex;
+    flex-direction: column-reverse;
+    width: auto;
+    height: auto;
+    padding: 0;
+    clip-path: none;
+    background: none;
+    color: inherit;
+    font: 500 12px/1.4 var(--f-mono, monospace);
+    letter-spacing: 0;
+    text-transform: none;
+    text-decoration: none;
+  }
+  .x-grille .gr-index a:focus-visible img {
+    outline: 3px solid var(--spot, #c8321c);
+    outline-offset: 2px;
+  }
+  .x-grille .gr-index img {
+    display: block;
+  }
+  .x-grille .gr-hint,
+  .x-grille .gr-tools,
+  .x-grille .gr-head:not(:has(.gr-kicker)) {
+    display: none;
+  }
 }

@@ -245,8 +245,8 @@ var O = {
 		},
 		"menu-organique": {
 			js: 1.4,
-			differe: 74.7,
-			fichiers: ["assets/menu-organique-Md-z1KzB.js"]
+			differe: 74.8,
+			fichiers: ["assets/menu-organique-BPU5JwNx.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -338,7 +338,7 @@ var O = {
 		logo: {
 			js: 12.6,
 			differe: 75.3,
-			fichiers: ["assets/logo-N37xTMOF.js", "assets/logo-bSEqUolU.js"]
+			fichiers: ["assets/logo-BpPjvrAW.js", "assets/logo-CVvd6zBc.js"]
 		},
 		cinetique: {
 			js: 17.6,
@@ -392,9 +392,9 @@ var O = {
 			js: 6.2,
 			differe: 58.6,
 			fichiers: [
-				"assets/prechauffe-webgl-DIQx6d6T.js",
-				"assets/verre-B2aaXhdN.js",
-				"assets/verre-DVc0MXEM.js"
+				"assets/prechauffe-webgl-BbJmGeXf.js",
+				"assets/verre-Cu01wbej.js",
+				"assets/verre-Dl031Vq5.js"
 			]
 		}
 	}

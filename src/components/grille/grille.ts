@@ -156,7 +156,7 @@ export function mount(root: HTMLElement) {
     if (live) live.textContent = s;
   };
 
-  const photos: Photo[] = [...root.querySelectorAll<HTMLImageElement>(".gr-photos img")].map((img, i) => {
+  const photos: Photo[] = [...root.querySelectorAll<HTMLImageElement>(".gr-index img")].map((img, i) => {
     const aspect = (Number(img.getAttribute("width")) || img.naturalWidth || 3) / (Number(img.getAttribute("height")) || img.naturalHeight || 2);
     // Cadre : la proportion naturelle de la photo, ou un recadrage demandé (data-aspect="4:5").
     const frame = ratio(img.dataset.aspect) || aspect;
@@ -164,6 +164,8 @@ export function mount(root: HTMLElement) {
   });
   const byId = new Map(photos.map((p) => [p.id, p]));
   if (!photos.length) return () => {};
+  /** Pas de WebGPU : les photos se lisent en planche HTML, qui défile (voir grille.css) ; le mur ne prend plus aucun geste. */
+  let planche = false;
   /** Les photos présentes (sans celles qu'on a retirées). */
   const present = () => photos.filter((p) => !p.gone);
 
@@ -595,6 +597,8 @@ export function mount(root: HTMLElement) {
     });
     say(`${p.title}, photo ${rank} sur ${ps.length}.`);
     back.focus({ preventScroll: true });
+    // La planche dépassait de l'écran : la page de la photo commence en haut du composant.
+    if (planche && !full && root.getBoundingClientRect().top < 0) root.scrollIntoView();
   };
   const hideDetail = () => {
     detail.hidden = true;
@@ -608,18 +612,21 @@ export function mount(root: HTMLElement) {
     if (push) history.pushState({ [param]: p.id }, "", urlWith(p.id));
     pushed = push;
     open = { photo: p, ref };
-    fly = { photo: p, from: shownRect(ref), t0: clockNow(), dir: 1, ref, lid: `grille-vol-${++flyN}` };
+    if (!planche) fly = { photo: p, from: shownRect(ref), t0: clockNow(), dir: 1, ref, lid: `grille-vol-${++flyN}` };
     showDetail(p);
   };
   /** La référence d'une photo dans la vue courante. */
   const refOf = (p: Photo): Ref => (mode === "canevas" ? { item: p.layer } : { tile: nearestTile(p) });
   const closePhoto = () => {
     if (!open) return;
-    fly = { photo: open.photo, from: { ...heroRect(), rot: 0 }, t0: clockNow(), dir: -1, ref: open.ref, lid: `grille-vol-${++flyN}` };
+    const lien = planche ? root.querySelector<HTMLElement>(`.gr-index a[data-photo="${CSS.escape(open.photo.id)}"]`) : null;
+    if (!planche) fly = { photo: open.photo, from: { ...heroRect(), rot: 0 }, t0: clockNow(), dir: -1, ref: open.ref, lid: `grille-vol-${++flyN}` };
     open = null;
     hideDetail();
     say("Retour au mur.");
-    if (!full) root.focus({ preventScroll: true });
+    // Sur la planche, on revient à la photo qu'on regardait ; le navigateur défile jusqu'à elle.
+    if (lien) lien.focus();
+    else if (!full) root.focus({ preventScroll: true });
   };
 
   /** La case la plus proche du centre qui montre cette photo. */
@@ -702,7 +709,12 @@ export function mount(root: HTMLElement) {
     const a = document.createElement("a");
     a.href = `?${param}=${p.id}`;
     a.dataset.photo = p.id;
-    a.textContent = p.title;
+    const nom = document.createElement("span");
+    nom.textContent = p.title;
+    // La vignette de la planche ; muette, car le nom la dit déjà.
+    const vignette = p.img.cloneNode() as HTMLImageElement;
+    vignette.alt = "";
+    a.append(nom, vignette);
     wireLink(a);
     li.append(a);
     root.querySelector(".gr-index ol")?.append(li);
@@ -939,7 +951,7 @@ export function mount(root: HTMLElement) {
   canvas.addEventListener("pointercancel", endDrag);
   // Plein écran, la molette tire le mur ; intégré, seulement l'horizontale (la verticale fait défiler la page).
   const onWheel = (e: WheelEvent) => {
-    if (open) return;
+    if (open || planche) return;
     // Ctrl + molette (et le pincement des pavés tactiles) : zoom sous le pointeur.
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
@@ -960,7 +972,7 @@ export function mount(root: HTMLElement) {
       if (e.key === "Escape") history.back();
       return;
     }
-    if (!full && e.target !== root) return;
+    if (planche || (!full && e.target !== root)) return;
     const zt = mode === "canevas" ? czT : zoomT;
     if (e.key === "+" || e.key === "=") return zoomTo(zt * 1.25);
     if (e.key === "-" || e.key === "_") return zoomTo(zt / 1.25);
@@ -1082,7 +1094,7 @@ export function mount(root: HTMLElement) {
   void restoreLocal();
   // Le balayage entre les pages : le mur (ou la table) dessiné dans la capture, une photo par case.
   const unsnap = onSnapshot((g) => {
-    if (!onScreen) return;
+    if (!onScreen || planche) return;
     const ox = full ? 0 : box.left;
     const oy = full ? 0 : box.top;
     if (!full) {
@@ -1400,10 +1412,15 @@ export function mount(root: HTMLElement) {
   start().catch((e) => {
     console.warn("[grille]", e);
     tenues?.rendre();
-    // Sans WebGPU : la liste des photos devient visible, chaque lien ouvre sa page.
+    if (stopped) return;
+    // Sans WebGPU : les photos en planche, chacune ouvre sa page.
+    planche = true;
+    fly = null;
+    // Après une perte de l'appareil, la photo ouverte redevient visible en HTML.
+    root.classList.remove("gr-gl");
     root.classList.add("gr-nogl");
     const hint = root.querySelector("[data-gr-hint]");
-    if (hint) hint.textContent = "Sans WebGPU : la liste des photos reste disponible au clavier.";
+    if (hint) hint.textContent = "Cliquez une photo pour l'ouvrir.";
     route(false);
   });
 
@@ -1417,6 +1434,7 @@ export function mount(root: HTMLElement) {
     unsnap();
     finishLanding();
     unwire();
+    root.classList.remove("gr-nogl");
     removeEventListener("popstate", onPop);
     dropTarget.removeEventListener("dragenter", onDragEnter as EventListener);
     dropTarget.removeEventListener("dragover", onDragOver as EventListener);

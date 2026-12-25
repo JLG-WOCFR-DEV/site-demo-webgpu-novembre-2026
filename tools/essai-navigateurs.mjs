@@ -66,6 +66,13 @@ const gestes = {
   async "espace.html : la liste reste lisible sans WebGPU"(p) {
     await p.locator("main img").first().waitFor();
   },
+  async "grille.html : sans WebGPU, une photo de la planche s'ouvre, et le retour y ramène"(p) {
+    const lien = p.locator(".gr-index a").last();
+    await lien.locator("img").click();
+    await p.locator(".gr-hero-img").waitFor();
+    await p.locator("[data-gr-back]").click();
+    await p.waitForFunction((a) => document.activeElement === a && a.querySelector("img").naturalWidth > 0, await lien.elementHandle());
+  },
   async "experiences.html : le film joue"(p) {
     await p.locator("#ex-essai-verre").click();
     await joue(p, "#ex-video");
