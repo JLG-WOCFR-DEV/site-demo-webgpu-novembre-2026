@@ -29,6 +29,18 @@
 .x-matiere.is-gl .mx-word {
   opacity: 0;
 }
+/* L'image fixe (tools/affiches.mjs) : chargée et montrée seulement sans WebGPU, par-dessus le mot. */
+.x-matiere .mx-affiche {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+.x-matiere.mx-nogl .mx-affiche {
+  display: block;
+}
 .x-matiere figcaption {
   position: absolute;
   left: 14px;

@@ -1,7 +1,7 @@
 /**
  * <x-matiere> côté navigateur : monte la matière demandée quand la figure approche de l'écran (300 px), et seulement
  * alors (cinq matières sur une page ne compilent pas cinq jeux de shaders au chargement). Sans WebGPU, la figure garde
- * son mot en HTML ; avec, elle reçoit `.is-gl` et le mot HTML s'efface. L'arrêt (démontage, perte de l'appareil GPU :
+ * son mot en HTML, ou montre son image fixe (`affiche`) ; avec, elle reçoit `.is-gl` et le mot HTML s'efface. L'arrêt (démontage, perte de l'appareil GPU :
  * src/presse/components.ts) arrête la boucle de dessin et l'observateur.
  */
 import { hot } from "../../presse/components.ts";
@@ -53,6 +53,6 @@ export function mount(root: HTMLElement) {
     io.disconnect();
     inst?.stop();
     inst = null;
-    root.classList.remove("is-gl");
+    root.classList.remove("is-gl", "mx-nogl");
   };
 }

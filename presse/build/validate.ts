@@ -32,7 +32,7 @@ export const SCHEMAS: Record<string, Spec> = {
   objet: { attrs: { style: ["ascii", "tramage", "encre", "verre", "particules", "liquide"], model: "any", cell: "num", amount: "num", frost: "num", spin: "num", decor: "any", full: "any", label: "any", caption: "any", affiche: "any" } },
   orbite: { attrs: { ...orbiteAttrs, aperture: "num", kicker: "any", open: "any", hint: "any", full: "any", label: "any" } },
   tambour: { attrs: { label: "any", speed: "num", scroll: "num", height: "any", numerals: ["oui", "non"] } },
-  matiere: { attrs: { kind: ["eau", "eclair", "feu", "paillettes", "phase"], word: "any", image: "any", metal: ["argent", "or", "noir"], ratio: "any", class: "any", label: "any", caption: "any" } },
+  matiere: { attrs: { kind: ["eau", "eclair", "feu", "paillettes", "phase"], word: "any", image: "any", metal: ["argent", "or", "noir"], ratio: "any", affiche: "any", class: "any", label: "any", caption: "any" } },
 };
 
 function distance(a: string, b: string) {

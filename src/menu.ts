@@ -411,7 +411,7 @@ function onKey(e: KeyboardEvent) {
   }
   if (e.key === "Tab") {
     // Piège de focus : le dialogue est modal.
-    const f = [...root!.querySelectorAll<HTMLElement>("a[href], button, input:checked")].filter((el) => !el.closest("[hidden]"));
+    const f = [...root!.querySelectorAll<HTMLElement>("a[href], button, input:checked")].filter((el) => !el.closest("[hidden]") && !el.matches(":disabled"));
     const first = f[0];
     const last = f[f.length - 1];
     if (e.shiftKey && document.activeElement === first) {

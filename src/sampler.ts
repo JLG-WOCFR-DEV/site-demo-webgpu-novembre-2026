@@ -175,6 +175,8 @@ function select(id: string, fromHash = false) {
   info.intro.textContent = cat.intro;
   info.action.hidden = !s.action;
   if (s.action) info.action.textContent = s.action.label;
+  info.action.toggleAttribute("data-gpu-seul", !!s.action?.gpu);
+  info.action.disabled = !!s.action?.gpu && document.documentElement.classList.contains("sans-gpu");
 
   for (const b of side.querySelectorAll<HTMLButtonElement>("[data-sample]")) b.setAttribute("aria-pressed", String(b.dataset.sample === id));
   const det = document.getElementById(`ch-cat-${cat.id}`) as HTMLDetailsElement | null;

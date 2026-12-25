@@ -35,6 +35,8 @@
 
       .panneau { background: var(--carte); border: 1px solid var(--filet); border-radius: 20px; padding: 20px; display: grid; gap: 14px; }
       .champ { display: grid; gap: 4px; font-size: 14px; }
+      .champ:has(:disabled), .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .sans-gpu { margin: 0; font-size: 14px; color: var(--gris); }
       .champ-ligne { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
       .champ-val { font: 500 13px/1 ui-monospace, "IBM Plex Mono", monospace; color: var(--gris); }
       .champ select, .champ input[type="range"], .champ input[type="number"] { width: 100%; font: inherit; }
@@ -138,6 +140,8 @@
               <option value="nuit">Nuit</option>
             </select>
           </label>
+
+          <p class="sans-gpu" id="sans-gpu" hidden>Sans WebGPU, un dégradé CSS remplace la surface : seules les couleurs et la rotation agissent.</p>
 
           <div class="actions">
             <button type="button" class="btn" id="btn-aleatoire">Aléatoire</button>

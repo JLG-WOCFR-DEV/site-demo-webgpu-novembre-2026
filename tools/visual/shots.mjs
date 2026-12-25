@@ -45,4 +45,4 @@ export const SHOTS = [
 const PAGES = ["index", "liquide", "grille", "galerie", "atelier", "orbite", "presse", "matieres", "defilement", "fluide", "kerguehennec", "kerguehennec-styles", "sampler", "createur", "tissu", "lave"];
 // Cinq secondes : le rideau d'entrée de Défilement, Matières et Orbite est levé.
 for (const page of PAGES) SHOTS.push({ page, name: "sans-webgpu", nogpu: true, frames: 270, after: 30 });
-SHOTS.push({ page: "matieres", name: "sans-webgpu-trio", nogpu: true, frames: 30, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), after: 30 });
+SHOTS.push({ page: "matieres", name: "sans-webgpu-trio", nogpu: true, frames: 270, before: () => document.querySelector(".mt-trio").scrollIntoView({ block: "center" }), settle: 1000, after: 30 });

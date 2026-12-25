@@ -7,7 +7,7 @@ import { setupMenu } from "./menu.ts";
 import { mountDebugPanel, setDebugCaps } from "./debug-panel.ts";
 import { mountPagesNav } from "./pages-nav.ts";
 import { motion, pointer, settings, TRANSITIONS } from "./state.ts";
-import { applyA11y, bindControls, setStatus, showContrast, showForced, showLayout, showMotion, showTimings, trackChapters, trackFocus } from "./ui.ts";
+import { applyA11y, bindControls, reglagesGpu, setStatus, showContrast, showForced, showLayout, showMotion, showTimings, trackChapters, trackFocus } from "./ui.ts";
 
 /**
  * Démarrage. Sans WebGPU, ou si quoi que ce soit échoue, la page reste son
@@ -33,6 +33,7 @@ function fallback(reason: string) {
   setupHtmlInCanvas(null);
   root.classList.remove("gl-on");
   engine = null;
+  reglagesGpu(false);
   setStatus(`HTML seul — ${reason}`);
   const btn = document.querySelector<HTMLButtonElement>("[data-action='toggle-gpu']");
   if (btn) btn.textContent = userOff ? "Rallumer WebGPU" : "Réessayer WebGPU";
@@ -90,6 +91,7 @@ async function start() {
       engine = eng;
       eng.pause(settings.dom.hideGpu);
       if (!settings.dom.hideGpu) root.classList.add("gl-on");
+      reglagesGpu(true);
       setStatus(`WebGPU natif${eng.canTime ? " · horodaté" : ""}`);
       setDebugCaps({
         wire: (on) => (settings.debug.wire = on),

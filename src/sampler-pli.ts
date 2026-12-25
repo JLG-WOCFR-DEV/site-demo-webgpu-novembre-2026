@@ -14,7 +14,8 @@ export type Sample = {
   /** Matière posée par attribut (data-gl-material) sur les éléments visés. */
   material?: { sel: string; name: string };
   patch?: () => void;
-  action?: { label: string; run: () => void };
+  /** `gpu` : l'action ne se voit qu'avec le moteur. */
+  action?: { label: string; run: () => void; gpu?: true };
 };
 export type Category = { id: string; name: string; intro: string; samples: Sample[] };
 
@@ -127,7 +128,7 @@ export function categoriesPli({ ouvrirMenu = ignorer, replay = ignorer, morphSpe
         settings.chain.print = true;
         settings.transition.style = i;
       },
-      action: { label: "Rejouer", run: replay },
+      action: { label: "Rejouer", run: replay, gpu: true },
     })),
   },
   {
@@ -273,6 +274,7 @@ export function categoriesPli({ ouvrirMenu = ignorer, replay = ignorer, morphSpe
         material: { sel: "[data-sp-stage] .sp-plate, .sp-page-plate", name: "poussiere" },
         action: {
           label: "Désintégrer / recomposer",
+          gpu: true,
           run: () => (settings.dust.target = settings.dust.target > 0.5 ? 0 : 1),
         },
       },
@@ -285,7 +287,7 @@ export function categoriesPli({ ouvrirMenu = ignorer, replay = ignorer, morphSpe
           settings.chain.print = true;
           settings.transition.style = 12;
         },
-        action: { label: "Rejouer", run: replay },
+        action: { label: "Rejouer", run: replay, gpu: true },
       },
       {
         id: "hic-liquide",
@@ -307,7 +309,7 @@ export function categoriesPli({ ouvrirMenu = ignorer, replay = ignorer, morphSpe
       patch: () => {
         settings.cui.effect = CUI_EFFECTS.indexOf(id as (typeof CUI_EFFECTS)[number]);
       },
-      action: act ? { label: act, run: rippleHere } : undefined,
+      action: act ? { label: act, run: rippleHere, gpu: true } : undefined,
     })),
   },
   {

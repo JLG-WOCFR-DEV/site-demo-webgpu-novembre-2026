@@ -643,6 +643,22 @@ input[type="range"]::-moz-range-thumb {
   accent-color: var(--spot);
 }
 
+.controls-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+/* Sans moteur : les réglages qui ne parlent qu'à lui (reglagesGpu, src/ui.ts). */
+:is(.range, .toggle, .choices label, .chain label):has(input:disabled),
+.btn:disabled {
+  opacity: 0.45;
+}
+:is(.range, .toggle, .choices label, .chain label):has(input:disabled),
+:is(.range, .toggle, .choices, .chain) input:disabled,
+.btn:disabled {
+  cursor: not-allowed;
+}
+
 .btn {
   justify-self: start;
   min-height: 44px;
@@ -656,7 +672,7 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 2px;
   cursor: pointer;
 }
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: var(--spot);
 }
 

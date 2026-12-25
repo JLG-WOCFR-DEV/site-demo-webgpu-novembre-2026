@@ -2,6 +2,7 @@
 import "@fontsource-variable/archivo/standard.css";
 import "@fontsource-variable/bodoni-moda/opsz.css";
 import { exporterTuileTexture, initTexture, lireReglagesTexture, PRESETS_TEXTURE, UNITE_PX, type NomTexture } from "../texture.ts";
+import { getDevice } from "../../components/device.ts";
 import { mountPagesNav } from "../../pages-nav.ts";
 
 mountPagesNav();
@@ -108,3 +109,9 @@ document.querySelector("#btn-png")?.addEventListener("click", async () => {
 });
 
 synchroniserAffichage();
+
+// Sans WebGPU, le dégradé de repli ne connaît que les couleurs et la rotation : les autres commandes se taisent.
+getDevice().catch(() => {
+  for (const c of [echelleEl, rugositeEl, reliefEl, graineEl, lumiereEl, document.querySelector<HTMLButtonElement>("#btn-png")!]) c.disabled = true;
+  document.querySelector<HTMLElement>("#sans-gpu")!.hidden = false;
+});

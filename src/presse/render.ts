@@ -364,7 +364,7 @@ const matiere: Render = (a) => {
   const cls = a.class ? ` ${esc(a.class)}` : "";
   return `<figure class="x-matiere${cls}" data-presse-component="matiere"${data}${ratio} role="img" aria-label="${esc(label)}">
   <canvas class="mx-gl" aria-hidden="true"></canvas>
-  ${word ? `<span class="mx-word" aria-hidden="true">${esc(word)}</span>` : ""}
+  ${word ? `<span class="mx-word" aria-hidden="true">${esc(word)}</span>` : ""}${affiche(a, "mx-affiche")}
   ${a.caption ? `<figcaption>${esc(a.caption)}</figcaption>` : ""}
 </figure>`;
 };

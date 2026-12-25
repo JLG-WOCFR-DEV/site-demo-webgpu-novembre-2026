@@ -299,6 +299,32 @@ export function trackFocus() {
 }
 
 /** Applique les réglages du cours qui touchent au DOM. */
+/** Les réglages d'accessibilité qui agissent sur le HTML ; tous les autres champs ne règlent que le moteur. */
+const AGIT_EN_HTML = new Set(["reader", "spacing"]);
+
+/**
+ * Sans moteur (WebGPU absent, coupé, ou couleurs forcées), les réglages qui ne parlent qu'à lui sont désactivés, avec
+ * un mot sur la raison ; ils reviennent avec lui. `data-gpu-seul` : une commande hors formulaire dans le même cas.
+ */
+export function reglagesGpu(actifs: boolean) {
+  document.documentElement.classList.toggle("sans-gpu", !actifs);
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-controls]")) {
+    const champs = [...form.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input[name], [data-action='replay']")].filter((c) => !AGIT_EN_HTML.has(c.name));
+    if (!champs.length) continue;
+    for (const c of champs) c.disabled = !actifs;
+    let note = form.querySelector<HTMLElement>("[data-sans-gpu]");
+    if (!note && !actifs) {
+      note = document.createElement("p");
+      note.className = "controls-note";
+      note.dataset.sansGpu = "";
+      note.textContent = "Ces réglages demandent WebGPU.";
+      form.querySelector(".controls-title")?.after(note);
+    }
+    if (note) note.hidden = actifs;
+  }
+  for (const el of document.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLFieldSetElement>("[data-gpu-seul]")) el.disabled = !actifs;
+}
+
 export function applyA11y() {
   document.documentElement.classList.toggle("wcag-spacing", settings.a11y.spacing);
   const panel = document.querySelector<HTMLElement>("[data-reader]");

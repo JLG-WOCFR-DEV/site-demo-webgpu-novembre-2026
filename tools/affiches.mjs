@@ -40,6 +40,9 @@ const AFFICHES = [
   { nom: "galerie-tonneau", page: "galerie.html", toile: ".gx-gl", ecran: [1280, 800, 1.5], rogne: "contenu", qualite: 0.75 },
   { nom: "matieres-paillettes", page: "matieres.html", toile: "[data-mt=paillettes] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.25 },
   { nom: "matieres-phase", page: "matieres.html", toile: "[data-mt=phase] .mt-gl", ecran: [1440, 900, 1], attente: 1500, qualite: 0.7 },
+  { nom: "matieres-eau", page: "matieres.html", toile: "[data-kind=eau] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 12 },
+  { nom: "matieres-eclair", page: "matieres.html", toile: "[data-kind=eclair] .mx-gl", ecran: [1440, 900, 1.5], attente: 1500, qualite: 0.92, tolerance: 25 },
+  { nom: "matieres-feu", page: "matieres.html", toile: "[data-kind=feu] .mx-gl", ecran: [1440, 900, 1.5], attente: 2500, qualite: 0.85, tolerance: 25 },
   { nom: "fluide", page: "fluide.html", toile: ".fl-gl", ecran: [1440, 900, 1], attente: 5000, qualite: 0.35, tolerance: 12 },
   { nom: "orbital-vase", site: "orbital", page: "index.html", toile: ".ob-gl", ecran: [1280, 1000, 1.5], qualite: 0.8 },
 ];
