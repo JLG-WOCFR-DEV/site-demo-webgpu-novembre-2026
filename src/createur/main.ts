@@ -1109,11 +1109,15 @@ $("[data-cr-dialog=export]").addEventListener("click", async (e) => {
   if (x === "zip") {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cr-x]")!;
     const bar = $("[data-cr-zip-progress]");
+    const etat = $("[data-cr-zip-etat]");
     if (btn.disabled) return;
     btn.disabled = true;
     bar.hidden = false;
     try {
-      const blob = await exportZip(site, (d, n) => bar.style.setProperty("--k", String(d / n)));
+      const blob = await exportZip(site, (part, etape) => {
+        bar.style.setProperty("--k", String(part));
+        if (etat.textContent !== etape) etat.textContent = etape;
+      });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `${slugName()}.zip`;
@@ -1127,6 +1131,8 @@ $("[data-cr-dialog=export]").addEventListener("click", async (e) => {
     } finally {
       btn.disabled = false;
       bar.hidden = true;
+      bar.style.removeProperty("--k");
+      etat.textContent = "";
     }
   } else if (x === "html") {
     // Une page : le fichier ; plusieurs : une archive des sources (chacune à son adresse).

@@ -63,8 +63,8 @@ window.requestAnimationFrame = (f) => image((t) => {
 const enWebp = (toile: HTMLCanvasElement, qualite: number) =>
   new Promise<Uint8Array | null>((ok) => toile.toBlob((b) => (b?.type === "image/webp" ? void b.arrayBuffer().then((a) => ok(new Uint8Array(a))) : ok(null)), "image/webp", qualite));
 
-/** Les images d'une page, dans l'ordre de ses scènes ; `null` pour celle qui n'a pas pu être prise. */
-function photographier(html: string, nombre: number): Promise<(Uint8Array | null)[]> {
+/** `avance` reçoit le nombre d'images faites, fraction de pose comprise. Rend les images d'une page, dans l'ordre de ses scènes ; `null` pour celle qui n'a pas pu être prise. */
+function photographier(html: string, nombre: number, avance: (faites: number) => void): Promise<(Uint8Array | null)[]> {
   return new Promise((ok) => {
     const cadre = document.createElement("iframe") as Cadre;
     // Réduit et non caché : hors de l'écran, le navigateur arrêterait ses animations. À cette échelle, tout y tient.
@@ -101,6 +101,8 @@ function photographier(html: string, nombre: number): Promise<(Uint8Array | null
     const ronde = setInterval(() => {
       const f = figures();
       f.forEach((e, i) => e.matches(".no-gl, .mx-nogl") && vues.add(i));
+      const poses = [...debuts].filter(([i]) => !vues.has(i)).map(([, t]) => Math.min(0.95, (performance.now() - t) / POSE));
+      avance(poses.reduce((s, p) => s + p, vues.size));
       if (vues.size >= nombre) finir();
       else f.find((_, i) => !vues.has(i))?.scrollIntoView({ block: "center", behavior: "instant" });
     }, 100);
@@ -110,14 +112,17 @@ function photographier(html: string, nombre: number): Promise<(Uint8Array | null
   });
 }
 
-/** Les images fixes du site, par identifiant de bloc. `rendre` donne le HTML exporté d'une page. */
-export async function affichesDuSite(site: Site, rendre: (doc: SitePage) => string): Promise<Map<string, Uint8Array>> {
+/** Les images fixes du site, par identifiant de bloc. `rendre` donne le HTML exporté d'une page ; `avance` suit les photos. */
+export async function affichesDuSite(site: Site, rendre: (doc: SitePage) => string, avance?: (faites: number, total: number) => void): Promise<Map<string, Uint8Array>> {
   const out = new Map<string, Uint8Array>();
   if (!navigator.gpu) return out;
+  const total = site.pages.flatMap(scenes).length;
+  let avant = 0;
   for (const doc of site.pages) {
     const blocs = scenes(doc);
     if (!blocs.length) continue;
-    const images = await photographier(rendre(doc), blocs.length);
+    const images = await photographier(rendre(doc), blocs.length, (n) => avance?.(avant + n, total));
+    avant += blocs.length;
     blocs.forEach((b, i) => images[i] && out.set(b.id, images[i]));
   }
   return out;

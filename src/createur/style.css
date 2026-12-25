@@ -1129,6 +1129,16 @@ body[data-cr-mode="try"] .cr-frame {
   background: var(--accent);
   transition: width 0.15s;
 }
+.cr-x-etat {
+  margin: 0 14px;
+  color: var(--dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* Vide, elle reste dans la page (une annonce ne part que d'une zone déjà là) sans élargir l'écart de la grille. */
+.cr-x-etat:empty {
+  position: absolute;
+}
 .cr-x span {
   color: var(--dim);
   font-size: 12.5px;

@@ -68,7 +68,10 @@ export function pageFromTemplate(tpl: string, site: Site, doc: SitePage) {
     .replace(/<main data-ps-main><\/main>/, () => body);
 }
 
-export type Progress = (done: number, total: number) => void;
+/** L'avancement d'un export : la part faite (0 à 1) et l'étape en cours. */
+export type Progress = (part: number, etape: string) => void;
+/** La part de la barre qui revient aux photos, quand le site a des scènes : elles durent plus que les fichiers. */
+const PART_PHOTOS = 0.6;
 
 /** L'archive du site autonome. Lève une erreur claire si le gabarit n'est pas construit (serveur de développement). */
 export async function exportZip(source: Site, progress?: Progress): Promise<Blob> {
@@ -80,7 +83,11 @@ export async function exportZip(source: Site, progress?: Progress): Promise<Blob
   const enc = new TextEncoder();
   // Les objets 3D et les matières d'abord : leur image fixe, prise dans leur page avec sa palette, entre dans l'archive.
   const nu = siteAvecAffiches(source, new Map());
-  const affiches = await affichesDuSite(nu, (d) => pageFromTemplate(tpl, nu, d));
+  let socle = 0;
+  const affiches = await affichesDuSite(nu, (d) => pageFromTemplate(tpl, nu, d), (faites, total) => {
+    socle = PART_PHOTOS;
+    progress?.((PART_PHOTOS * faites) / total, `Photo des scènes : ${Math.min(total, Math.floor(faites) + 1)} sur ${total}`);
+  });
   const site = siteAvecAffiches(source, affiches);
   // Sans le manifeste des variantes, les pages gardent les photos d'origine.
   const images = await fetch("./img/manifest.json")
@@ -102,7 +109,7 @@ export async function exportZip(source: Site, progress?: Progress): Promise<Blob
         const r = await fetch(`./${n}`).catch(() => null);
         if (r?.ok) entries.push({ name: n, data: new Uint8Array(await r.arrayBuffer()) });
         else missing.push(n);
-        progress?.(++done, names.length);
+        progress?.(socle + ((1 - socle) * ++done) / names.length, "Fichiers du site");
       }
     }),
   );
