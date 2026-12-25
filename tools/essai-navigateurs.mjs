@@ -6,7 +6,7 @@
  *   npm run build && npm run essai:navigateurs [-- webkit,firefox] [--dossier dist]
  *
  * Refuse : un chargement qui ne finit pas, une erreur de script, une ressource absente, un débordement, un contenu caché ;
- * et, au toucher : le menu, le panier, un film qui ne joue pas, un verre qui fige la page en se compilant, une photo ou une carte que le navigateur emporte à la place
+ * et, au toucher : le menu, le panier, un film qui ne joue pas, un verre ou un logo qui fige la page en se compilant, une photo ou une carte que le navigateur emporte à la place
  * de la page, des vignettes de logo absentes.
  * Une erreur de script ou une ressource absente échoue tout de suite. Le reste peut venir d'une machine occupée : la page
  * est alors revue une fois, seule, et le résultat le dit.
@@ -61,6 +61,28 @@ const centre = async (p, sel) => {
 /** Le film joue : assez d'images, et l'heure avance. */
 const joue = (p, sel) => p.waitForFunction((s) => { const v = document.querySelector(s); return v.readyState >= 3 && v.currentTime > 0.2; }, sel);
 
+/** Recharge la page et attend `pret` : interroger un programme de plus de `taille` caractères dans la tâche qui le lance fige la page. */
+async function sansFiger(p, taille, pret) {
+  await p.addInitScript((taille) => {
+    const GL = WebGL2RenderingContext.prototype;
+    const { shaderSource, linkProgram, getProgramParameter } = GL;
+    const gros = new WeakSet();
+    const lances = new WeakSet();
+    window.__lies = 0;
+    GL.shaderSource = function (s, source) { if (source.length > taille) gros.add(this); return shaderSource.call(this, s, source); };
+    GL.linkProgram = function (prog) { if (gros.has(this)) { window.__lies++; lances.add(prog); setTimeout(() => lances.delete(prog)); } return linkProgram.call(this, prog); };
+    GL.getProgramParameter = function (prog, quoi) { if (quoi === this.LINK_STATUS && lances.has(prog)) window.__fige = true; return getProgramParameter.call(this, prog, quoi); };
+  }, taille);
+  await p.reload();
+  await p.waitForFunction(pret);
+  assert.notEqual(await p.evaluate(() => window.__lies), 0, "aucun programme lancé : l'essai ne prouve rien");
+  assert.notEqual(await p.evaluate(() => window.__fige), true, "un programme est interrogé dès son lancement");
+}
+const vignettesPretes = () => {
+  const v = [...document.querySelectorAll("button[data-cle] img")];
+  return v.length >= 10 && v.every((i) => !i.hidden && i.naturalWidth);
+};
+
 const gestes = {
   async "goo.html : le menu Pages s'ouvre"(p) {
     await p.locator(".pages-pill").click();
@@ -104,19 +126,7 @@ const gestes = {
     await joue(p, "#video");
   },
   async "verre-optique.html : le verre liquide se compile sans figer la page"(p) {
-    // Interroger un gros programme dans la tâche qui le lance fige la page jusqu'à trois secondes.
-    await p.addInitScript(() => {
-      const GL = WebGL2RenderingContext.prototype;
-      const { shaderSource, linkProgram, getProgramParameter } = GL;
-      const gros = new WeakSet();
-      const lances = new WeakSet();
-      GL.shaderSource = function (s, source) { if (source.length > 20000) gros.add(this); return shaderSource.call(this, s, source); };
-      GL.linkProgram = function (prog) { if (gros.has(this)) { lances.add(prog); setTimeout(() => lances.delete(prog)); } return linkProgram.call(this, prog); };
-      GL.getProgramParameter = function (prog, quoi) { if (quoi === this.LINK_STATUS && lances.has(prog)) window.__fige = true; return getProgramParameter.call(this, prog, quoi); };
-    });
-    await p.reload();
-    await p.waitForFunction(() => [...document.querySelectorAll("[data-glass-host] > canvas")].some((c) => c.width > 1 && c.style.width !== "0px"));
-    assert.notEqual(await p.evaluate(() => window.__fige), true, "le programme est interrogé dès son lancement");
+    await sansFiger(p, 20000, () => [...document.querySelectorAll("[data-glass-host] > canvas")].some((c) => c.width > 1 && c.style.width !== "0px"));
   },
   async "cimaise.html : tirer trois fois change trois fois de photo"(p) {
     await p.waitForSelector("#figures.cimaise-prete .cimaise-la");
@@ -132,11 +142,8 @@ const gestes = {
     await tirer(p, x, y, 120);
     assert.notEqual(await p.evaluate(() => window.__emporte), true, "le navigateur emporte l'image");
   },
-  async "logos.html : une vignette par matière"(p) {
-    await p.waitForFunction(() => {
-      const v = [...document.querySelectorAll("button[data-cle] img")];
-      return v.length >= 10 && v.every((i) => !i.hidden && i.naturalWidth);
-    });
+  async "logos.html : une vignette par matière, compilée sans figer la page"(p) {
+    await sansFiger(p, 0, vignettesPretes);
   },
 };
 

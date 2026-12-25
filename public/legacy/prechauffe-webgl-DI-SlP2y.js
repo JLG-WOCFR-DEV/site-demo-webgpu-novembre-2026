@@ -89,8 +89,8 @@ var l = (e) => new Promise((t) => setTimeout(t, e));
 async function u(e, t) {
 	let n = e.getExtension("KHR_parallel_shader_compile"), r = n ? null : e.fenceSync(e.SYNC_GPU_COMMANDS_COMPLETE, 0);
 	e.flush();
-	let i = () => e.isContextLost() || (n ? e.getProgramParameter(t, n.COMPLETION_STATUS_KHR) : !r || e.getSyncParameter(r, e.SYNC_STATUS) === e.SIGNALED), a = 30;
-	for (let e = performance.now() + 3e4; !i() && performance.now() < e;) await l(a = Math.min(250, a * 1.1));
+	let i = () => e.isContextLost() || (n ? e.getProgramParameter(t, n.COMPLETION_STATUS_KHR) : !r || e.getSyncParameter(r, e.SYNC_STATUS) === e.SIGNALED), a = 8;
+	for (let e = performance.now() + 3e4; !i() && performance.now() < e;) await l(a = Math.min(250, a * 1.2));
 	r && e.deleteSync(r);
 }
 function d(e) {
@@ -100,7 +100,7 @@ function d(e) {
 		return e[0] !== "webgl2" || !t || o || (o = t, t.getExtension("KHR_parallel_shader_compile"), t.createShader = (e) => {
 			let n = WebGL2RenderingContext.prototype.createShader.call(t, e);
 			return n && r.push(n), n;
-		}, t.linkProgram = (e) => {
+		}, t.getShaderParameter = () => !0, t.linkProgram = (e) => {
 			throw WebGL2RenderingContext.prototype.linkProgram.call(t, e), a = {
 				toile: this,
 				gl: t,
@@ -124,7 +124,8 @@ var f = [
 	"compileShader",
 	"createProgram",
 	"attachShader",
-	"linkProgram"
+	"linkProgram",
+	"getShaderParameter"
 ], p = (e) => f.forEach((t) => delete e[t]);
 function m({ toile: e, gl: t, programme: n, shaders: r }, i) {
 	let a = () => {};
@@ -142,13 +143,13 @@ function m({ toile: e, gl: t, programme: n, shaders: r }, i) {
 		delete document.createElement, p(t);
 	}
 }
-async function h(e, n) {
-	if (t()) await c(e, n);
-	else {
-		let e = d(n);
-		if (e && (await (s = u(e.gl, e.programme)), !e.gl.isContextLost())) return m(e, n);
-	}
-	return n();
+async function h(e, n, r = n) {
+	if (t()) return await c(e, r), n();
+	let i = s.then(async () => {
+		let e = d(r);
+		return e && await u(e.gl, e.programme), e && !e.gl.isContextLost() ? m(e, n) : n();
+	});
+	return s = i.then(() => {}, () => {}), i;
 }
 var g = () => r().then((e) => e?.webgl2 ?? null);
 export { c as n, g as r, h as t };

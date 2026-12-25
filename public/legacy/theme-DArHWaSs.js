@@ -245,8 +245,8 @@ var O = {
 		},
 		"menu-organique": {
 			js: 1.4,
-			differe: 74.8,
-			fichiers: ["assets/menu-organique-BPU5JwNx.js"]
+			differe: 75.3,
+			fichiers: ["assets/menu-organique-D15JNh3-.js"]
 		},
 		goo: {
 			js: 9.9,
@@ -337,8 +337,8 @@ var O = {
 		},
 		logo: {
 			js: 12.6,
-			differe: 75.3,
-			fichiers: ["assets/logo-BpPjvrAW.js", "assets/logo-CVvd6zBc.js"]
+			differe: 75.9,
+			fichiers: ["assets/logo-BJQAPDRC.js", "assets/logo-C4SX4CdV.js"]
 		},
 		cinetique: {
 			js: 17.6,
@@ -389,12 +389,12 @@ var O = {
 			fichiers: ["assets/douceur-CKK1wNsK.js"]
 		},
 		verre: {
-			js: 6.2,
+			js: 6.8,
 			differe: 58.6,
 			fichiers: [
-				"assets/prechauffe-webgl-BbJmGeXf.js",
-				"assets/verre-Cu01wbej.js",
-				"assets/verre-Dl031Vq5.js"
+				"assets/prechauffe-webgl-BFUeQDQ6.js",
+				"assets/verre-B7Nrls0W.js",
+				"assets/verre-CMVIr2dF.js"
 			]
 		}
 	}
@@ -504,7 +504,7 @@ var M = [
 		categorie: "interface",
 		selecteur: "[data-menu-organique]",
 		attributs: ["data-menu-organique"],
-		charger: () => import("./menu-organique-PNmZi5i7.js"),
+		charger: () => import("./menu-organique-D2EM_nwF.js"),
 		armer: (e, t) => e.initMenuOrganique(t),
 		rendu: "DOM + WebGPU",
 		repliWebGPU: "Les commandes restent accessibles en HTML.",
@@ -839,7 +839,7 @@ var M = [
 		categorie: "matiere",
 		selecteur: "[data-logo]",
 		attributs: /* @__PURE__ */ "data-logo.data-logo-src.data-logo-texte.data-logo-police.data-logo-marge.data-logo-sans-fond.data-logo-presets.data-logo-teinte.data-logo-repetition.data-logo-adoucissement.data-logo-frange-rouge.data-logo-frange-bleue.data-logo-distorsion.data-logo-contour.data-logo-angle.data-logo-echelle.data-logo-couleurs.data-logo-interieur.data-logo-distorsion-interieure.data-logo-distorsion-exterieure.data-logo-lueur-interieure.data-logo-lueur-exterieure.data-logo-decalage.data-logo-taille.data-logo-grain.data-logo-caustique.data-logo-vagues.data-logo-couches.data-logo-bords.data-logo-reflet.data-logo-reflets.data-logo-motif.data-logo-relief.data-logo-etirement.data-logo-flou.data-logo-ombre.data-logo-ombres.data-logo-contraste.data-logo-bruit.data-logo-type.data-logo-cyan.data-logo-magenta.data-logo-jaune.data-logo-noir.data-logo-encre.data-logo-rayon.data-logo-grille.data-logo-inverse.data-logo-couleurs-image.data-logo-sombre.data-logo-pixel.data-logo-niveaux.data-logo-ecart.data-logo-dispersion.data-logo-tourbillon.data-logo-biais.data-logo-perspective.data-logo-nombre.data-logo-spectre.data-logo-centre.data-logo-bombement.data-logo-papier.data-logo-melange.data-logo-graine.data-logo-rugosite.data-logo-fibres.data-logo-plis.data-logo-froissage.data-logo-froisses.data-logo-gouttes.data-logo-feuille-coupee.data-logo-fond.data-logo-vitesse.data-logo-pause.data-logo-instant.data-logo-survol.data-logo-masque.data-logo-mouvement".split("."),
-		charger: () => import("./logo-CuoCDwvE.js"),
+		charger: () => import("./logo-RT1qJnGX.js"),
 		armer: (e, t) => e.initLogo(t),
 		rendu: "WebGL2",
 		gpu: "lourd",
@@ -847,7 +847,7 @@ var M = [
 		module: "src/presse/logo.ts",
 		resume: "Une matière animée sur un logo : métal liquide, fumée, chaleur, eau, verre, trames.",
 		exemple: "logos.html",
-		parametres: () => import("./logo-D5aqu7-D.js")
+		parametres: () => import("./logo-CkKcT2cj.js")
 	}),
 	j({
 		id: "cinetique",
@@ -1081,7 +1081,7 @@ var M = [
 		categorie: "interface",
 		selecteur: "[data-verre], [data-verre-groupe]",
 		attributs: /* @__PURE__ */ "data-verre.data-verre-groupe.data-verre-moteur.data-verre-vivant.data-verre-voile.data-verre-refraction.data-verre-flou.data-verre-biseau.data-verre-ressort.data-verre-teinte.data-verre-etat.data-verre-mat.data-verre-appui.data-verre-arme.data-verre-indice.data-verre-epaisseur.data-verre-profil.data-verre-lumiere.data-verre-encre.data-verre-fusion.data-verre-optique.data-verre-encre-etat.data-verre-fondu.data-verre-lueur.data-verre-union.data-verre-gpu-actif".split("."),
-		charger: () => import("./verre-ReH4fL38.js"),
+		charger: () => import("./verre-BkjsFvlb.js"),
 		armer: (e, t) => e.initVerre(t),
 		manuel: !0,
 		rendu: "DOM",

@@ -7,8 +7,8 @@
  * millisecondes. Le premier contexte WebGL, qui démarre le pilote, se crée aussi dans le Worker.
  *
  * Seul Chromium partage ses programmes ainsi : ailleurs, ou au moindre refus, `prechauffer` ne fait rien et le moteur
- * compile comme avant. Pour un moteur créé une seule fois par page, `creerSansFiger` évite l'attente partout : dans Firefox
- * et Safari, le programme se lie à l'avance dans le contexte même du moteur.
+ * compile comme avant. `creerSansFiger`, elle, évite l'attente partout : dans Firefox et Safari, le programme se lie à
+ * l'avance dans le contexte même du moteur, un moteur après l'autre.
  */
 
 type Sources = { sommets: string; fragments: string };
@@ -122,7 +122,7 @@ function relever(creer: () => unknown, precision: number): Sources | null {
 }
 
 const faits = new Map<string, Promise<void>>();
-/** Hors Chromium, le programme en train de se lier (`creerSansFiger`) : demander un autre contexte avant sa fin figerait la page. */
+/** Hors Chromium, la file des moteurs de `creerSansFiger` : demander un autre contexte pendant un lien figerait la page. */
 let lienEnCours: Promise<void> = Promise.resolve();
 /**
  * Prépare le programme que `creer` va lier. `creer` est appelée une fois à blanc (elle s'arrête avant de lier), puis
@@ -151,8 +151,8 @@ async function finDuLien(gl: WebGL2RenderingContext, programme: WebGLProgram) {
   gl.flush();
   const fini = () =>
     gl.isContextLost() || (suite ? gl.getProgramParameter(programme, suite.COMPLETION_STATUS_KHR) : !barriere || gl.getSyncParameter(barriere, gl.SYNC_STATUS) === gl.SIGNALED);
-  let ms = 30;
-  for (const limite = performance.now() + 30000; !fini() && performance.now() < limite; ) await pause((ms = Math.min(250, ms * 1.1)));
+  let ms = 8;
+  for (const limite = performance.now() + 30000; !fini() && performance.now() < limite; ) await pause((ms = Math.min(250, ms * 1.2)));
   if (barriere) gl.deleteSync(barriere);
 }
 
@@ -174,6 +174,7 @@ function lancer(creer: () => unknown): Prepare | null {
       if (s) shaders.push(s);
       return s;
     };
+    gl.getShaderParameter = () => true; // la réponse aussi se ferait attendre ; une erreur se verra au lien
     gl.linkProgram = (programme) => {
       WebGL2RenderingContext.prototype.linkProgram.call(gl, programme);
       prepare = { toile: this, gl, programme, shaders };
@@ -192,7 +193,7 @@ function lancer(creer: () => unknown): Prepare | null {
   return prepare;
 }
 
-const PRETES = ["createShader", "shaderSource", "compileShader", "createProgram", "attachShader", "linkProgram"] as const;
+const PRETES = ["createShader", "shaderSource", "compileShader", "createProgram", "attachShader", "linkProgram", "getShaderParameter"] as const;
 /** Le contexte retrouve ses propres méthodes. */
 const rendre = (gl: WebGL2RenderingContext) => PRETES.forEach((nom) => delete (gl as Partial<WebGL2RenderingContext>)[nom]);
 
@@ -221,19 +222,23 @@ function achever<T>({ toile, gl, programme, shaders }: Prepare, creer: () => T):
 }
 
 /**
- * Crée un moteur WebGL2 unique dans la page, sans la figer pendant que son programme se compile. `creer` fait sa toile
- * (la première qu'elle demande), un contexte « webgl2 » et un programme ; elle est lancée une fois à blanc, puis pour de bon.
+ * Crée un moteur WebGL2 sans figer la page pendant que son programme se compile. `creer` fait sa toile (la première
+ * qu'elle demande), un contexte « webgl2 » et un programme. `aBlanc`, lancée d'abord et arrêtée au lien, fait la même chose
+ * sans toucher à la page ; par défaut, c'est `creer`. `cle` : un nom par programme.
  */
-export async function creerSansFiger<T>(cle: string, creer: () => T): Promise<T> {
-  if (estChromium()) await prechauffer(cle, creer);
-  else {
-    const prepare = lancer(creer);
-    if (prepare) {
-      await (lienEnCours = finDuLien(prepare.gl, prepare.programme));
-      if (!prepare.gl.isContextLost()) return achever(prepare, creer);
-    }
+export async function creerSansFiger<T>(cle: string, creer: () => T, aBlanc: () => unknown = creer): Promise<T> {
+  if (estChromium()) {
+    await prechauffer(cle, aBlanc);
+    return creer();
   }
-  return creer();
+  // L'un après l'autre, création comprise : elle interroge la carte graphique, qui finirait d'abord le lien suivant.
+  const tour = lienEnCours.then(async () => {
+    const prepare = lancer(aBlanc);
+    if (prepare) await finDuLien(prepare.gl, prepare.programme);
+    return prepare && !prepare.gl.isContextLost() ? achever(prepare, creer) : creer();
+  });
+  lienEnCours = tour.then(() => {}, () => {});
+  return tour;
 }
 
 /** WebGL2 est-il là ? Le Worker répond sans que la page attende le pilote ; null : à la page de regarder. */

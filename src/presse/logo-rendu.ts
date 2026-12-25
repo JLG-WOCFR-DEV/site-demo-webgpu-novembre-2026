@@ -14,7 +14,7 @@
  */
 import archivoUrl from "@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url";
 import bodoniUrl from "@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-normal.woff2?url";
-import { prechauffer, webgl2Present } from "../gpu/prechauffe-webgl.ts";
+import { creerSansFiger, prechauffer, webgl2Present } from "../gpu/prechauffe-webgl.ts";
 import { demanderImage } from "../gpu/rythme.ts";
 import { boiteAlpha, couleurDesCoins, couleurRVBA, lirePaires, MATIERES, nettoyerAlpha, pairesElement, rayonHalo, recadrage, retirerFond, tailleRaster, uniformesDe, _enregistrer, type ConfigLogo, type ControleLogo, type Preparation, type Sequence } from "./logo.ts";
 import type { Demande, Reponse } from "./logo-atelier.ts";
@@ -46,13 +46,18 @@ function poserStyle() {
 /* ───────────────────────── WebGL2 ? ───────────────────────── */
 
 let webgl2: boolean | null = null;
+/** Rend le contexte de l'essai, une fois le premier logo monté (ou refusé) : rendu avant, Firefox démarrerait deux fois la carte graphique. */
+let rendreEssai = () => {};
 export function aWebgl2() {
   if (webgl2 === null) {
     try {
       const c = document.createElement("canvas");
       const gl = c.getContext("webgl2");
       webgl2 = !!gl;
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      rendreEssai = () => {
+        rendreEssai = () => {};
+        gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      };
     } catch {
       webgl2 = false;
     }
@@ -352,11 +357,13 @@ function filtrer(frag: string, u: Record<string, unknown>) {
 }
 const fragDe = (m: Mount) => (m as unknown as { fragmentShader: string }).fragmentShader;
 
-/** Le programme de la matière se compile sans figer la page. */
+/** Une matière montée hors de la page, sans image ni réglage : de quoi compiler son programme. */
+const aBlanc = (P: Paper, shader: string, contexte?: WebGLContextAttributes) => () => new P.ShaderMount(document.createElement("div"), (P as unknown as Record<string, string>)[shader]!, {}, contexte);
+
+/** Dans Chromium, le programme de la matière se compile pendant que son image se prépare. */
 async function chauffer(c: ConfigLogo): Promise<void> {
-  const P = await paper();
   const { shader } = MATIERES[c.matiere];
-  await prechauffer(shader, () => new P.ShaderMount(document.createElement("div"), (P as unknown as Record<string, string>)[shader]!, {}));
+  await prechauffer(shader, aBlanc(await paper(), shader));
 }
 
 async function monter(parent: HTMLElement, c: ConfigLogo, img: HTMLImageElement, t: number, opts: { minPixelRatio?: number; maxPixelCount?: number; conserver?: boolean } = {}): Promise<Mount> {
@@ -366,7 +373,8 @@ async function monter(parent: HTMLElement, c: ConfigLogo, img: HTMLImageElement,
   if (typeof frag !== "string") throw new Error(`Logo : shader ${d.shader} absent de Paper Shaders`);
   const u: Record<string, unknown> = { ...uniformesDe(c, t), u_image: img };
   if (d.bruit) u.u_noiseTexture = await texturebruit();
-  const m = new P.ShaderMount(parent, frag, filtrer(frag, u) as never, { premultipliedAlpha: true, preserveDrawingBuffer: !!opts.conserver, alpha: true }, 0, t, opts.minPixelRatio ?? 2, opts.maxPixelCount, ["u_image"]);
+  const contexte = { premultipliedAlpha: true, preserveDrawingBuffer: !!opts.conserver, alpha: true };
+  const m = await creerSansFiger(d.shader, () => new P.ShaderMount(parent, frag, filtrer(frag, u) as never, contexte, 0, t, opts.minPixelRatio ?? 2, opts.maxPixelCount, ["u_image"]), aBlanc(P, d.shader, contexte)).finally(() => rendreEssai());
   m.canvasElement.setAttribute("aria-hidden", "true");
   return m;
 }
@@ -607,13 +615,11 @@ export function monterLogo(el: HTMLElement): ControleLogo {
       masque = mq;
       const cle = `${config.matiere}`;
       if (!mount || monteePour !== cle || forcer) {
+        // L'ancienne matière reste affichée jusqu'à ce que la nouvelle soit prête.
+        const neuf = await monter(el, config, img, t);
+        if (j !== jeton || detruit) return neuf.dispose();
         mount?.dispose();
-        mount = await monter(el, config, img, t);
-        if (j !== jeton || detruit) {
-          mount.dispose();
-          mount = null;
-          return;
-        }
+        mount = neuf;
         monteePour = cle;
         const { l, h } = taille();
         mount.setMaxPixelCount(Math.round(l * h * 4));
