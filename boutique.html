@@ -95,7 +95,7 @@
           <p class="num clair">03. Campagne</p>
           <h2 id="t-camp" class="titre" data-etire>La lumière<br />revient.</h2>
           <p class="mono">Pull pervenche, pantalon Nuit.<br />Photographié un matin de novembre,<br />entre deux averses.</p>
-          <a class="crochet clair" href="#boutique" data-filtre="hauts">voir les hauts</a>
+          <a class="crochet clair" href="#rayon-hauts" data-filtre="hauts">voir les hauts</a>
         </div>
       </section>
 
@@ -119,22 +119,23 @@
         <div class="ruban" data-rail data-rail-sansfin data-rail-vitesse="34" role="region" aria-label="Catégories">
           <ul class="tuiles" data-rail-piste id="piste-cat"></ul>
         </div>
+        <noscript data-sans-script="rayons"></noscript>
       </section>
 
       <!-- Deux familles -->
       <section class="vignettes" aria-label="Deux familles à la une">
-        <button type="button" class="vignette" data-filtre="hauts">
+        <a class="vignette" href="#rayon-hauts" data-filtre="hauts">
           <img data-photo="olive" src="boutique/olive-600.jpg" srcset="boutique/olive-600.jpg 600w, boutique/olive.jpg 1200w" sizes="(max-width: 700px) 100vw, 50vw" width="1200" height="1600" alt="" loading="lazy" decoding="async" style="object-position: 50% 24%" />
           <span class="vignette-nom titre">Hauts<span class="accroche">(amples)</span></span>
           <span class="compte mono" data-bq-compte="hauts">[4]</span>
           <span class="visuellement-cache">Voir les hauts</span>
-        </button>
-        <button type="button" class="vignette" data-filtre="pantalons">
+        </a>
+        <a class="vignette" href="#rayon-pantalons" data-filtre="pantalons">
           <img data-photo="sauge" src="boutique/sauge-600.jpg" srcset="boutique/sauge-600.jpg 600w, boutique/sauge.jpg 1200w" sizes="(max-width: 700px) 100vw, 50vw" width="1200" height="1600" alt="" loading="lazy" decoding="async" style="object-position: 50% 84%" />
           <span class="vignette-nom titre">Pantalons<span class="accroche">(larges)</span></span>
           <span class="compte mono" data-bq-compte="pantalons">[4]</span>
           <span class="visuellement-cache">Voir les pantalons</span>
-        </button>
+        </a>
       </section>
 
       <!-- 05 · Bijoux -->
@@ -143,6 +144,7 @@
           <p class="num">05. Bijoux</p>
           <h2 id="t-bij" class="titre" data-etire>Argent<br />recyclé</h2>
           <p class="mono">Deux boucles d'oreilles, gravées à la main dans un atelier de Lorient. Légères : <em>on les oublie</em>, on ne les perd pas.</p>
+          <noscript><a class="crochet" href="#rayon-bijoux">voir les bijoux</a></noscript>
         </div>
         <ul class="cartes bijoux-liste" id="liste-bijoux"></ul>
       </section>
@@ -162,6 +164,7 @@
           </div>
         </div>
         <ul class="cartes grille" id="grille" data-autocollant="voir" data-autocollant-forme="goutte" data-autocollant-couleur="#c0481f" data-autocollant-taille="84"></ul>
+        <noscript data-sans-script="pieces"></noscript>
         <div class="vide" id="vide" hidden>
           <p class="titre">Rien<br />ici.</p>
           <p class="mono" id="vide-texte">Aucune pièce ne correspond.</p>

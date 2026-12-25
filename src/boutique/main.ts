@@ -693,7 +693,9 @@ document.addEventListener("click", (e) => {
   categorie = el.dataset.filtre as IdCategorie;
   recherche.value = "";
   appliquerFiltre();
-  if (el.tagName !== "A") $("#boutique").scrollIntoView({ behavior: reduit() ? "auto" : "smooth" });
+  // Les rayons (#rayon-…) n'existent que dans la page sans JavaScript : ici, le lien filtre la grille.
+  e.preventDefault();
+  $("#boutique").scrollIntoView({ behavior: reduit() ? "auto" : "smooth" });
   annoncer(`Filtre : ${nomCategorie(categorie)}`);
 });
 

@@ -88,6 +88,16 @@ const gestes = {
     await p.locator(".pages-pill").click();
     await p.locator("#pages-pop a:visible").first().waitFor();
   },
+  async "boutique.html : sans JavaScript, chaque pièce est là, ouvre sa fiche, et le retour y ramène"(p) {
+    const cartes = p.locator("#boutique .carte-ouvrir");
+    assert.equal(await cartes.count(), parseInt(await p.locator("#resultat").textContent()), "des pièces manquent");
+    const lien = cartes.last();
+    await lien.click();
+    await p.locator(".ss-fiche:target h4").waitFor();
+    await p.locator(".ss-fiche:target a").click();
+    await lien.waitFor();
+    assert.ok(await lien.evaluate((a) => document.activeElement === a), "le retour ne ramène pas à la pièce");
+  },
   async "boutique.html : le panier s'ouvre"(p) {
     await p.locator(".intro-passer").click({ timeout: 3000 }).catch(() => {});
     await p.locator('[data-ouvrir="panier"]').click();
