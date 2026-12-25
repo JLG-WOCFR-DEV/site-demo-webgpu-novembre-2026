@@ -169,9 +169,14 @@ const grille: Render = (a, children) => {
   <div class="gr-drop" aria-hidden="true"><span>Déposez vos photos sur le mur</span></div>
   <nav class="gr-index" aria-label="Photos"><ol>
 ${items
-  .map((p) => {
+  .map((p, i) => {
+    // L'ancre ne vise que la fiche du <noscript> : quand JavaScript marche, elle ne désigne rien.
+    const ancre = esc(`${param}-${p.id}`);
     const cadre = /^\s*([\d.]+)\s*[:/]\s*([\d.]+)\s*$/.exec(p.aspect);
-    return `    <li${cadre ? ` style="--cadre:${cadre[1]}/${cadre[2]}"` : ""}><a href="?${esc(param)}=${esc(p.id)}" data-photo="${esc(p.id)}"><span>${esc(p.title)}</span><img src="${esc(p.src)}" data-photo="${esc(p.id)}" data-title="${esc(p.title)}" data-body="${esc(p.body)}"${p.aspect ? ` data-aspect="${esc(p.aspect)}"` : ""} alt="${esc(p.alt)}" loading="lazy" sizes="(max-width: 760px) 60vw, 340px" /></a></li>`;
+    return `    <li${cadre ? ` style="--cadre:${cadre[1]}/${cadre[2]}"` : ""}><a id="${ancre}-mur" href="?${esc(param)}=${esc(p.id)}#${ancre}" data-photo="${esc(p.id)}"><span>${esc(p.title)}</span><img src="${esc(p.src)}" data-photo="${esc(p.id)}" data-title="${esc(p.title)}" data-body="${esc(p.body)}"${p.aspect ? ` data-aspect="${esc(p.aspect)}"` : ""} alt="${esc(p.alt)}" loading="lazy" sizes="(max-width: 760px) 60vw, 340px" /></a><noscript><article class="gr-fiche" id="${ancre}">
+      <img src="${esc(p.src)}" alt="" loading="lazy" sizes="(max-width: 760px) 100vw, 60vw" />
+      <div class="gr-text"><p class="gr-num">${[i + 1, items.length].map((n) => String(n).padStart(2, "0")).join(" / ")}</p><${hTag} class="gr-title">${esc(p.title)}</${hTag}><p class="gr-body">${esc(p.body)}</p><p class="gr-alt">${esc(p.alt)}</p><p class="gr-actions"><a class="gr-back" href="#${ancre}-mur">← ${esc(a.back ?? "Le mur")}</a></p></div>
+    </article></noscript></li>`;
   })
   .join("\n")}
   </ol></nav>

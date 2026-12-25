@@ -103,6 +103,17 @@ const gestes = {
     await p.locator("[data-gr-back]").click();
     await p.waitForFunction((a) => document.activeElement === a && a.querySelector("img").naturalWidth > 0, await lien.elementHandle());
   },
+  async "grille.html : sans JavaScript, une photo ouvre sa fiche, et le retour y ramène"(p) {
+    const lien = p.locator(".gr-index li > a").last();
+    await lien.locator("img").click();
+    const fiche = p.locator(".gr-fiche:target");
+    await fiche.locator(".gr-body").waitFor();
+    // Sans JavaScript, une promesse de la page ne répond jamais : on redemande.
+    for (const fin = Date.now() + PATIENCE; !(await fiche.locator("img").evaluate((i) => i.naturalWidth)); await p.waitForTimeout(50)) assert.ok(Date.now() < fin, "la photo ne se charge pas");
+    await fiche.locator(".gr-back").click();
+    await lien.waitFor();
+    assert.ok(await lien.evaluate((a) => document.activeElement === a), "le retour ne ramène pas à la photo");
+  },
   async "galerie.html : sans WebGPU, une photo ouverte se voit, et Échap y ramène"(p) {
     const bouton = p.locator(".gx-btn").nth(2);
     await bouton.click();
@@ -167,7 +178,10 @@ async function essayer(nom, aFaire) {
     });
     try {
       await p.goto(srv.url + fichier.split(" ")[0], { waitUntil: "load", timeout: 2 * PATIENCE });
-      await faire(p, (m) => refus.push(m));
+      // `evaluate` n'a pas de limite de temps : sans celle-ci, une page muette bloquerait tout l'essai.
+      let minuteur;
+      const trop = new Promise((_, ko) => { minuteur = setTimeout(() => ko(new Error("l'essai ne finit pas")), 4 * PATIENCE); });
+      await Promise.race([faire(p, (m) => refus.push(m)), trop]).finally(() => clearTimeout(minuteur));
     } catch (e) {
       refus.push(e.message.split("\n")[0]);
     } finally {
@@ -192,7 +206,7 @@ async function essayer(nom, aFaire) {
     })),
   );
   // Les gestes ensuite, l'un après l'autre : ils attendent des images, que les autres pages prendraient au processeur.
-  for (const [titre, faire] of Object.entries(gestes)) await ouvrir(titre, BUREAU, faire);
+  for (const [titre, faire] of Object.entries(gestes)) await ouvrir(titre, { ...BUREAU, javaScriptEnabled: !titre.includes("sans JavaScript") }, faire);
   await nav.close();
 }
 

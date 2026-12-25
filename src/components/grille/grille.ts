@@ -156,7 +156,7 @@ export function mount(root: HTMLElement) {
     if (live) live.textContent = s;
   };
 
-  const photos: Photo[] = [...root.querySelectorAll<HTMLImageElement>(".gr-index img")].map((img, i) => {
+  const photos: Photo[] = [...root.querySelectorAll<HTMLImageElement>(".gr-index li > a img")].map((img, i) => {
     const aspect = (Number(img.getAttribute("width")) || img.naturalWidth || 3) / (Number(img.getAttribute("height")) || img.naturalHeight || 2);
     // Cadre : la proportion naturelle de la photo, ou un recadrage demandé (data-aspect="4:5").
     const frame = ratio(img.dataset.aspect) || aspect;
@@ -539,7 +539,8 @@ export function mount(root: HTMLElement) {
     if (id) q.set(param, id);
     else q.delete(param);
     const s = q.toString();
-    return `${location.pathname}${s ? `?${s}` : ""}${location.hash}`;
+    // L'ancre d'une photo ne sert qu'à la page sans JavaScript (src/presse/render.ts) : un lien ouvert dans un onglet l'apporte.
+    return `${location.pathname}${s ? `?${s}` : ""}${location.hash.startsWith(`#${param}-`) ? "" : location.hash}`;
   };
 
   const showDetail = (p: Photo) => {
@@ -668,7 +669,7 @@ export function mount(root: HTMLElement) {
       if (!p) return;
       openPhoto(p, refOf(p));
     });
-  root.querySelectorAll<HTMLAnchorElement>(".gr-index a").forEach(wireLink);
+  root.querySelectorAll<HTMLAnchorElement>(".gr-index li > a").forEach(wireLink);
 
   /* ───── Déposer ses photos ───── */
 

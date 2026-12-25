@@ -260,7 +260,7 @@
   padding: 0;
   list-style: none;
 }
-.x-grille .gr-index a {
+.x-grille .gr-index li > a {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -268,7 +268,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.x-grille .gr-index a:focus-visible {
+.x-grille .gr-index li > a:focus-visible {
   position: static;
   display: inline-block;
   width: auto;
@@ -475,6 +475,44 @@
 .x-grille .gr-index [style] > a img {
   aspect-ratio: var(--cadre);
 }
+/* Sans JavaScript, le lien d'une photo mène à sa fiche, seule à la place de la planche. Elle est dans un <noscript>. */
+.x-grille .gr-fiche {
+  display: none;
+}
+.x-grille .gr-fiche:target {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+}
+.x-grille[data-full] .gr-fiche:target {
+  padding: 0 clamp(0px, 3vw, 48px);
+}
+.x-grille .gr-fiche:target img {
+  display: block;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  max-height: 72vh;
+  margin: 0 auto;
+  border-radius: 18px;
+}
+.x-grille li:has(.gr-fiche:target) {
+  flex-basis: 100%;
+}
+.x-grille .gr-index li > a:target {
+  scroll-margin-top: 16px;
+}
+.x-grille li:has(.gr-fiche:target) > a,
+.x-grille ol:has(.gr-fiche:target) > li:not(:has(.gr-fiche:target)),
+.x-grille:has(.gr-fiche:target) .gr-head {
+  display: none;
+}
+@media (max-width: 760px) {
+  .x-grille .gr-fiche:target {
+    grid-template-columns: 1fr;
+  }
+}
 .x-grille.gr-nogl:not([data-full]) {
   height: auto;
 }
@@ -505,8 +543,8 @@
 .x-grille.gr-nogl[data-full] .gr-index {
   padding: 64px 16px 96px;
 }
-.x-grille.gr-nogl .gr-index a,
-.x-grille.gr-nogl .gr-index a:focus-visible {
+.x-grille.gr-nogl .gr-index li > a,
+.x-grille.gr-nogl .gr-index li > a:focus-visible {
   position: static;
   display: flex;
   flex-direction: column-reverse;
@@ -521,7 +559,7 @@
   text-transform: none;
   text-decoration: none;
 }
-.x-grille.gr-nogl .gr-index a:focus-visible img {
+.x-grille.gr-nogl .gr-index li > a:focus-visible img {
   outline: 3px solid var(--spot, #c8321c);
   outline-offset: 2px;
 }
@@ -559,8 +597,8 @@
   .x-grille[data-full] .gr-index {
     padding: 64px 16px 96px;
   }
-  .x-grille .gr-index a,
-  .x-grille .gr-index a:focus-visible {
+  .x-grille .gr-index li > a,
+  .x-grille .gr-index li > a:focus-visible {
     position: static;
     display: flex;
     flex-direction: column-reverse;
@@ -575,7 +613,7 @@
     text-transform: none;
     text-decoration: none;
   }
-  .x-grille .gr-index a:focus-visible img {
+  .x-grille .gr-index li > a:focus-visible img {
     outline: 3px solid var(--spot, #c8321c);
     outline-offset: 2px;
   }
