@@ -5,12 +5,12 @@
       "js": 18.3,
       "differe": 2.6,
       "fichiers": [
-        "assets/oklch-C1YY-iqE.js",
-        "assets/slide-transition-D961mTKO.js",
+        "assets/oklch-BLRUvVYN.js",
+        "assets/slide-transition-5xJHCVTx.js",
         "assets/state-CqJ8_sSg.js",
-        "assets/systeme-Bvu-SaQr.js",
-        "assets/systeme-DGI9Klru.js",
-        "assets/variations-BEVT7usG.js"
+        "assets/systeme-CENGyEm9.js",
+        "assets/systeme-Cb8j_w7f.js",
+        "assets/variations-Qsyr2qHk.js"
       ]
     },
     "lightbox": {
@@ -18,7 +18,7 @@
       "differe": 0,
       "fichiers": [
         "assets/hold-BzG9ibAy.js",
-        "assets/lightbox-ol2ALSu-.js"
+        "assets/lightbox-SooBIAjd.js"
       ]
     },
     "vague": {
@@ -30,26 +30,26 @@
     },
     "menu-organique": {
       "js": 1.4,
-      "differe": 75.3,
+      "differe": 75.2,
       "fichiers": [
-        "assets/menu-organique-D15JNh3-.js"
+        "assets/menu-organique-Cbko05ha.js"
       ]
     },
     "goo": {
       "js": 9.9,
       "differe": 0,
       "fichiers": [
-        "assets/goo-CPIbCa3J.js",
-        "assets/goo-D20WCH-0.js",
-        "assets/schema-B_lS7nL_.js"
+        "assets/goo-D_tlySaD.js",
+        "assets/goo-bX6PxP6j.js",
+        "assets/schema-D7v0-IZe.js"
       ]
     },
     "metal": {
       "js": 9.5,
       "differe": 0,
       "fichiers": [
-        "assets/metal-BTePVyJh.js",
-        "assets/metal-DKoOIeQz.js",
+        "assets/metal-CodGj_uy.js",
+        "assets/metal-D9IPnPo6.js",
         "assets/rythme-C6ki0vMM.js"
       ]
     },
@@ -57,18 +57,18 @@
       "js": 7.9,
       "differe": 0,
       "fichiers": [
-        "assets/lumiere-scene-CuYnaUs_.js",
-        "assets/oklch-C1YY-iqE.js",
-        "assets/texture-BdzryKAt.js",
-        "assets/texture-BeS-mXK_.js"
+        "assets/lumiere-scene-Dj7fS6oZ.js",
+        "assets/oklch-BLRUvVYN.js",
+        "assets/texture-DBrZzrOn.js",
+        "assets/texture-Df2tg2bg.js"
       ]
     },
     "voix": {
       "js": 10.4,
       "differe": 0,
       "fichiers": [
-        "assets/voix-HfFUUHrl.js",
-        "assets/voix-LimqD7O3.js"
+        "assets/voix-CKDJ2nNW.js",
+        "assets/voix-DSKE0rkI.js"
       ]
     },
     "ruban": {
@@ -76,8 +76,8 @@
       "differe": 0,
       "fichiers": [
         "assets/gesture-DarPHbJj.js",
-        "assets/ruban-Be1o8pfV.js",
-        "assets/ruban-C5JqjYTK.js",
+        "assets/ruban-BnBkaXs1.js",
+        "assets/ruban-CAGI22QA.js",
         "assets/rythme-C6ki0vMM.js"
       ]
     },
@@ -85,17 +85,17 @@
       "js": 12.5,
       "differe": 0,
       "fichiers": [
-        "assets/typo-C-9_uewM.js",
-        "assets/typo-_GoB64JB.js"
+        "assets/typo-CAlx6Zab.js",
+        "assets/typo-DWkkLtcC.js"
       ]
     },
     "rouleau": {
-      "js": 13.3,
+      "js": 13.2,
       "differe": 0,
       "fichiers": [
         "assets/gesture-DarPHbJj.js",
-        "assets/rouleau-BZwS4ehH.js",
-        "assets/rouleau-mYn6H-P6.js",
+        "assets/rouleau-CIOAda2j.js",
+        "assets/rouleau-CvMiOCX1.js",
         "assets/rythme-C6ki0vMM.js"
       ]
     },
@@ -103,26 +103,26 @@
       "js": 13.7,
       "differe": 11.7,
       "fichiers": [
-        "assets/couloir-Bpz6dy8o.js",
-        "assets/couloir-DRSbkhtg.js",
+        "assets/couloir-C9JbST3R.js",
+        "assets/couloir-T5f_6mkt.js",
         "assets/rythme-C6ki0vMM.js",
-        "assets/schema-B_lS7nL_.js"
+        "assets/schema-D7v0-IZe.js"
       ]
     },
     "recit": {
       "js": 3.7,
       "differe": 7.9,
       "fichiers": [
-        "assets/recit--bX0t5L2.js",
-        "assets/recit-C5ysi-wj.js"
+        "assets/recit-CigYcGMW.js",
+        "assets/recit-ohNuFa-S.js"
       ]
     },
     "espace": {
       "js": 4.1,
       "differe": 10.9,
       "fichiers": [
-        "assets/espace-ARnxtFSZ.js",
-        "assets/espace-C81AoPvf.js"
+        "assets/espace-C5e6faKw.js",
+        "assets/espace-D8ntm5bj.js"
       ]
     },
     "cimaise": {
@@ -136,18 +136,18 @@
     },
     "logo": {
       "js": 12.6,
-      "differe": 75.9,
+      "differe": 75.1,
       "fichiers": [
-        "assets/logo-BJQAPDRC.js",
-        "assets/logo-C4SX4CdV.js"
+        "assets/logo-CQqFqsJj.js",
+        "assets/logo-DwNCuYuE.js"
       ]
     },
     "cinetique": {
       "js": 17.6,
       "differe": 0,
       "fichiers": [
-        "assets/cinetique-BMPrMV5J.js",
-        "assets/cinetique-CoMwPgfU.js",
+        "assets/cinetique-CNZf-49n.js",
+        "assets/cinetique-DeFgvoHp.js",
         "assets/tranches-BuMAZMXB.js"
       ]
     },
@@ -155,8 +155,8 @@
       "js": 4.2,
       "differe": 0,
       "fichiers": [
-        "assets/dechirure-CaHe4cFJ.js",
-        "assets/dechirure-cdzMLA4d.js"
+        "assets/dechirure-D-09IwKV.js",
+        "assets/dechirure-WI4L0-Fx.js"
       ]
     },
     "forme": {
@@ -171,8 +171,8 @@
       "js": 4.2,
       "differe": 0,
       "fichiers": [
-        "assets/autocollant-LJaNBl3i.js",
-        "assets/autocollant-QspVekyT.js",
+        "assets/autocollant-CBBObdZO.js",
+        "assets/autocollant-DMTtFJ6m.js",
         "assets/forme-DnYhGuBo.js"
       ]
     },
@@ -180,7 +180,7 @@
       "js": 7.8,
       "differe": 0,
       "fichiers": [
-        "assets/folio-BN8STdfZ.js",
+        "assets/folio-Cp1z3fOJ.js",
         "assets/gesture-DarPHbJj.js"
       ]
     },
@@ -196,24 +196,24 @@
       "js": 5.7,
       "differe": 0,
       "fichiers": [
-        "assets/trace-BPLJ5D48.js",
-        "assets/trace-Z6Zv9Aog.js"
+        "assets/trace-DqPlf56i.js",
+        "assets/trace-Kf3kgg-L.js"
       ]
     },
     "douceur": {
-      "js": 5,
+      "js": 4.9,
       "differe": 0,
       "fichiers": [
-        "assets/douceur-CKK1wNsK.js"
+        "assets/douceur-DtSmuwlq.js"
       ]
     },
     "verre": {
       "js": 6.8,
-      "differe": 58.6,
+      "differe": 58.4,
       "fichiers": [
-        "assets/prechauffe-webgl-BFUeQDQ6.js",
-        "assets/verre-B7Nrls0W.js",
-        "assets/verre-CMVIr2dF.js"
+        "assets/prechauffe-webgl-BOXIfa4U.js",
+        "assets/verre-BZYINzvJ.js",
+        "assets/verre-DUGZE739.js"
       ]
     }
   }
