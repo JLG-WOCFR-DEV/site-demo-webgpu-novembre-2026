@@ -292,7 +292,7 @@ export const EFFETS: readonly Manifeste<any>[] = [
     selecteur: "[data-voix]",
     attributs: [
       "data-voix", "data-voix-micro", "data-voix-etat", "data-voix-palette", "data-voix-couleur", "data-voix-force",
-      "data-voix-hauteur", "data-voix-debord", "data-voix-fond", "data-voix-auto", "data-voix-demo",
+      "data-voix-hauteur", "data-voix-debord", "data-voix-fond", "data-voix-auto", "data-voix-demo", "data-voix-braise",
     ],
     charger: () => import("../presse/voix.ts"),
     armer: (m, racine) => m.initVoix(racine),

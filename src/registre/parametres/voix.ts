@@ -2,9 +2,9 @@
  * Fiche Studio de la voix (src/presse/voix.ts) : un champ de discussion avec son bouton micro. Lus par
  * `lireReglages()` (et relus à chaque changement d'attribut) : `data-voix` (« ecran »), `-palette` (PALETTES + mono),
  * `-couleur` (teinte de mono, #8f5bff), `-force` (0–2, 1), `-hauteur` (0,05–1,5 : 0,9, 0,6 en écran), `-debord`
- * (0–200 px : 24, 0 en écran), `-fond` (clair / sombre, deviné sinon), `-auto`, `-demo` ; l'état initial
+ * (0–200 px : 24, 0 en écran), `-fond` (clair / sombre, deviné sinon), `-auto`, `-demo`, `-braise` ; l'état initial
  * `data-voix-etat` (ETATS). Hauteur, débord et fond dépendent du mode ou de la page : `auto`.
- * Hors de l'inspecteur : `data-voix-micro` (le bouton, structure) ; `data-voix-braise` n'est pas documenté.
+ * Hors de l'inspecteur : `data-voix-micro` (le bouton, structure).
  * L'aperçu n'ouvre jamais le micro de lui-même : « Écoute » sans micro attend un clic, « Réflexion » balaie seul.
  */
 import type { FicheParametres } from "./types.ts";
@@ -64,6 +64,7 @@ export default {
       auto: "deviné sur le fond de la page",
       attribut: "data-voix-fond",
     },
+    { cle: "braise", type: "interrupteur", libelle: "Braise au repos", groupe: "Lueur", defaut: false, attribut: "data-voix-braise", aide: "Garde une lueur discrète quand la voix est au repos." },
   ],
   demo: {
     racine: "[data-voix]",

@@ -625,7 +625,8 @@ var A = [
 			"data-voix-debord",
 			"data-voix-fond",
 			"data-voix-auto",
-			"data-voix-demo"
+			"data-voix-demo",
+			"data-voix-braise"
 		],
 		charger: () => import("./voix-D6AlYHTH.js"),
 		armer: (e, t) => e.initVoix(t),
@@ -635,7 +636,7 @@ var A = [
 		module: "src/presse/voix.ts",
 		resume: "Une lueur qui monte avec le niveau du micro, puis balaie pendant la réponse.",
 		exemple: "voix.html",
-		parametres: () => import("./voix-Cl6svHQW.js")
+		parametres: () => import("./voix-BaorU7ek.js")
 	}),
 	O({
 		id: "ruban",

@@ -155,6 +155,15 @@ var e = {
 			defaut: "clair",
 			auto: "deviné sur le fond de la page",
 			attribut: "data-voix-fond"
+		},
+		{
+			cle: "braise",
+			type: "interrupteur",
+			libelle: "Braise au repos",
+			groupe: "Lueur",
+			defaut: !1,
+			attribut: "data-voix-braise",
+			aide: "Garde une lueur discrète quand la voix est au repos."
 		}
 	],
 	demo: {
