@@ -98,6 +98,11 @@ const gestes = {
     await lien.waitFor();
     assert.ok(await lien.evaluate((a) => document.activeElement === a), "le retour ne ramène pas à la pièce");
   },
+  async "diapo-demos.html : sans JavaScript, les diapos se lisent l'une sous l'autre"(p) {
+    const boites = await p.locator("[data-diapo-slide]").evaluateAll((l) => l.map((s) => [s.offsetTop, s.offsetHeight]));
+    assert.ok(boites.length > 1 && boites.every(([y, h], i) => h > 100 && (!i || y >= boites[i - 1][0] + boites[i - 1][1])), "des diapos manquent ou se superposent");
+    assert.equal(await p.locator("[data-compte]").first().innerText(), "87", "les nombres restent à zéro");
+  },
   async "boutique.html : le panier s'ouvre"(p) {
     await p.locator(".intro-passer").click({ timeout: 3000 }).catch(() => {});
     await p.locator('[data-ouvrir="panier"]').click();

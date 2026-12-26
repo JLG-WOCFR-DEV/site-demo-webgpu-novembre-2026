@@ -569,3 +569,34 @@ html.diapo-laser-on .diapo-menu:not([data-fixe]) {
 @media print {
   .diapo-menu { display: none !important; }
 }
+
+/* ───── Sans JavaScript : les diapos l'une sous l'autre, avec toutes leurs étapes ───── */
+@media (scripting: none) {
+  html,
+  html.diapo-on {
+    --u: calc(min(96vw, 170svh) / 100);
+    height: auto;
+    overflow: visible;
+  }
+  html.diapo-on body {
+    height: auto;
+    overflow: visible;
+  }
+  [data-diapo] {
+    position: static !important;
+    display: grid;
+    justify-content: center;
+    gap: 2vw;
+    padding-block: 2vw;
+  }
+  [data-diapo] [data-diapo-slide] {
+    position: relative;
+    left: auto;
+    top: auto;
+    translate: none;
+    display: grid;
+    width: calc(var(--u) * 100);
+    height: calc(var(--u) * 56.25);
+    outline: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  }
+}

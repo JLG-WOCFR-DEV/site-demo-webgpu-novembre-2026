@@ -59,7 +59,7 @@ export function preparerDiapos(racine: ElementModifiable, modele: DiaporamaExpor
     el.setAttribute("data-appuis", String(d.appuis));
     for (const b of el.querySelectorAll("[data-barre]")) {
       const v = Number(b.getAttribute("data-barre")) || 0;
-      const st = (b.getAttribute("style") ?? "").trim();
+      const st = (b.getAttribute("style") ?? "").replace(/--h\s*:[^;]*;?/g, "").trim();
       b.setAttribute("style", `${st}${st && !st.endsWith(";") ? ";" : ""}--h:${v}`);
     }
     for (const c of el.querySelectorAll("[data-compte]")) {

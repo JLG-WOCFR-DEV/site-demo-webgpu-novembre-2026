@@ -787,3 +787,88 @@ body.cf {
   margin: 0;
   font-size: calc(var(--u) * 1.05);
 }
+
+/* ───── Sans JavaScript : le numéro vient d'un compteur ; sur un téléphone, chaque diapo devient une page à lire ───── */
+@media (scripting: none) {
+  .cf [data-diapo] {
+    counter-reset: diapo;
+  }
+  .cf [data-diapo-slide] {
+    counter-increment: diapo;
+  }
+  .cf [data-diapo-slide]:where(:not([data-num]))::after {
+    content: counter(diapo, decimal-leading-zero);
+  }
+  .cf-avis {
+    padding: 2vw 2vw 0;
+    font: 400 1rem / 1.5 var(--sans);
+  }
+  .cf-avis > * {
+    margin: 0;
+  }
+  .cf-avis h1 {
+    font: 700 1.6rem / 1.2 var(--display);
+  }
+}
+@media (scripting: none) and (max-width: 700px) {
+  html,
+  html.diapo-on {
+    --u: 2.7vw;
+  }
+  .cf [data-diapo] [data-diapo-slide] {
+    width: 96vw;
+    height: auto;
+    grid-template: none / minmax(0, 1fr);
+    padding: 8vw 5vw 14vw;
+    gap: 4vw;
+  }
+  .cf [data-diapo-slide] :is(.cf-demo-text, .cf-media-text) {
+    order: 0;
+  }
+  .cf [data-diapo-slide]::before {
+    left: 5vw;
+  }
+  .cf [data-diapo-slide] :is(p, h1, h2, h3) {
+    max-width: none;
+  }
+  .cf [data-diapo-slide] .cf-h1 {
+    font-size: 9vw;
+  }
+  .cf [data-diapo-slide] :is(.cf-h2, .cf-big) {
+    font-size: 7vw;
+  }
+  .cf [data-diapo-slide] :is(.cf-list, .cf-four, .cf-numbers, .cf-passes, .cf-hours-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf [data-diapo-slide] .cf-trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cf [data-diapo-slide] .cf-full-img {
+    width: 100%;
+    height: auto;
+  }
+  /* Le nom, ses deux barres, puis les temps. */
+  .cf [data-diapo-slide] .cf-hbars > div {
+    grid-template: none / minmax(0, 1fr);
+  }
+  .cf [data-diapo-slide] .cf-hbars > div > * {
+    grid-area: auto;
+  }
+  /* La couverture : la photo, le logo, le titre. Sans l'encoche, qui se place en hauteur de diapo. */
+  .cf [data-diapo] .cf-ubs {
+    padding: 0 0 14vw;
+  }
+  .cf [data-diapo] .cf-ubs > :not([data-notes]) {
+    grid-area: auto;
+  }
+  .cf [data-diapo] .cf-ubs-notch {
+    display: none;
+  }
+  .cf [data-diapo] .cf-ubs-text {
+    padding: 0 5vw;
+  }
+  .cf [data-diapo] .cf-ubs-logo {
+    margin-left: 5vw;
+    width: 40vw;
+  }
+}

@@ -38,9 +38,9 @@ function empreintes(f: string) {
 
 const ATTENDU: Record<string, { modele: string; pptx: string; html: string }> = {
   "diapo-demos.html": {
-    modele: "1a96714a08962b64ce58f6d3cf6d21803def17b5e7e4013adfda4460be66de13",
-    pptx: "679a03e7190a27362cb8c62777373b0a011273d3f8293c351223436dd085c05a",
-    html: "069a9da0488aac770112d2bebd2d7d42a740959128b85ff1fbd8501946f8151b",
+    modele: "099e17cdeac77024003a5dd23ef4cda8ef9f987dba32815fb34f64cddd2aa75d",
+    pptx: "61c24a30e6b96b6796528c8301d27434976b31d20daf7e42d21ccdc61521a7a4",
+    html: "7e973326655540f21e322f1ecad969f16189ad8069d4807507635b50314d7335",
   },
   "conference.html": {
     modele: "ca65bdbf13484d7ecb3bd31e05a1bae70228635941be3eee926f35414e4fa6eb",

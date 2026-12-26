@@ -27,9 +27,18 @@
       .diapo-choix button[aria-pressed="true"] { background: #fff; color: #141618; }
       .diapo-choix button:focus-visible { outline: 3px solid #ffdb70; outline-offset: 1px; }
       @media (max-width: 640px) { .diapo-choix h1 { width: 100%; text-align: center; margin: 8px 0 2px; } }
+      @media (scripting: none) {
+        .cf.verre [data-diapo] [data-diapo-slide] { width: calc(var(--u) * 100); height: auto; aspect-ratio: 3 / 2; padding: 0; }
+      }
     </style>
   </head>
   <body class="cf verre">
+    <noscript>
+      <header class="cf-avis">
+        <h1>Bris de verre</h1>
+        <p>Voici les cinq photos du diaporama. Les vitres qui se brisent entre elles demandent JavaScript et WebGPU.</p>
+      </header>
+    </noscript>
     <main data-diapo aria-label="Bris de verre en Californie">
       <section data-diapo-slide data-gl-print="page" data-transition="aucune" aria-label="Le jardin japonais">
         <img data-gl-img src="./plates/jardin.jpg" width="1728" height="1150" alt="Azalées rouges et lanterne de pierre sous les pins du jardin japonais." />

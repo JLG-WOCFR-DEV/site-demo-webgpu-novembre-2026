@@ -14,6 +14,7 @@
     <script type="module" src="/src/conference/main.ts"></script>
   </head>
   <body class="cf cf-demos">
+    <noscript><p class="cf-avis">Sans JavaScript, les diapos se lisent l'une sous l'autre. Les transitions et le clavier demandent JavaScript.</p></noscript>
     <main data-diapo aria-label="Diaporama Presse : démonstrations">
       <section data-diapo-slide data-gl-print="page" data-transition="impression" class="cf-title-slide" aria-label="Diaporama Presse, démonstrations">
         <p class="cf-kicker" data-gl-text>Presse · diaporama</p>
@@ -129,15 +130,15 @@
       <section data-diapo-slide data-gl-print="page" data-transition="points" class="cf-figures" aria-label="Chiffres et barres">
         <p class="cf-kicker" data-gl-text>Chiffres d'exemple · ils comptent, les barres montent</p>
         <ul class="cf-numbers">
-          <li><b data-gl-text data-compte="87">0</b><span data-gl-text>% de diapos lues jusqu'au bout</span></li>
-          <li><b data-gl-text data-compte="12.5">0</b><span data-gl-text>Mo pour tout le diaporama</span></li>
-          <li><b data-gl-text data-compte="120">0</b><span data-gl-text>images par seconde visées</span></li>
+          <li><b data-gl-text data-compte="87">87</b><span data-gl-text>% de diapos lues jusqu'au bout</span></li>
+          <li><b data-gl-text data-compte="12.5">12,5</b><span data-gl-text>Mo pour tout le diaporama</span></li>
+          <li><b data-gl-text data-compte="120">120</b><span data-gl-text>images par seconde visées</span></li>
         </ul>
         <div class="cf-chart" data-step="fondu" aria-label="Diagramme en barres, données d'exemple">
-          <div><i data-barre="0.35"></i><span data-gl-text>V1</span></div>
-          <div><i data-barre="0.52"></i><span data-gl-text>V2</span></div>
-          <div><i data-barre="0.71"></i><span data-gl-text>V3</span></div>
-          <div><i data-barre="0.94"></i><span data-gl-text>V4</span></div>
+          <div><i data-barre="0.35" style="--h: 0.35"></i><span data-gl-text>V1</span></div>
+          <div><i data-barre="0.52" style="--h: 0.52"></i><span data-gl-text>V2</span></div>
+          <div><i data-barre="0.71" style="--h: 0.71"></i><span data-gl-text>V3</span></div>
+          <div><i data-barre="0.94" style="--h: 0.94"></i><span data-gl-text>V4</span></div>
         </div>
         <aside data-notes>Données d'exemple. Les nombres comptent à l'arrivée ; un appui fait monter les barres.</aside>
       </section>
