@@ -32,6 +32,8 @@ html { background: var(--gris); scroll-padding-top: calc(var(--tete-h) + 8px); -
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { margin: 0; color: var(--encre); background: var(--gris); font: 400 15px/1.5 var(--f-texte); overflow-x: clip; }
 img { display: block; max-width: 100%; }
+picture { display: contents; }
+picture > source { display: none; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }

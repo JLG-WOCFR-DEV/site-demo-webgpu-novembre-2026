@@ -24,6 +24,8 @@
 :where(.vitrine) *, :where(.vitrine) *::before, :where(.vitrine) *::after { box-sizing: border-box; }
 .vitrine [hidden] { display: none !important; }
 :where(.vitrine) :where(img, video) { display: block; max-width: 100%; height: auto; }
+:where(.vitrine) picture { display: contents; }
+:where(.vitrine) picture > source { display: none; }
 :where(.vitrine) a { color: inherit; }
 :where(.vitrine) :where(button, input, select, textarea) { font: inherit; color: inherit; }
 :where(.vitrine) button { cursor: pointer; }

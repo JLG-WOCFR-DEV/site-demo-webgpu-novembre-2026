@@ -18,6 +18,8 @@
 .experiences h2 { margin: 0 0 .6em; font-size: clamp(1.9rem, 4vw, 3.8rem); line-height: 1.1 }
 .ex-grille { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1px; background: #b9b5a9; border: 1px solid #b9b5a9 }
 .ex-carte { display: grid; align-content: start; background: #f7f4ec; text-decoration: none }
+.ex-carte picture { display: contents }
+.ex-carte picture > source { display: none }
 .ex-carte img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1.18; object-fit: cover; background: #ded8cb }
 .ex-carte.ex-grande { grid-row: span 2 }
 .ex-carte.ex-grande img { aspect-ratio: 4 / 4.65 }

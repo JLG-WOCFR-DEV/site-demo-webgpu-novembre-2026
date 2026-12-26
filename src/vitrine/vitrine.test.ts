@@ -4,11 +4,15 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { champsVisibles, conditionTient, controlerSchema, validerReglages, valeursParDefaut, type Champ } from "./schema.ts";
 import { definitions, definition, nombreVariantes } from "./bibliotheque.ts";
 import { ajouterSection, basculerMasque, changerReglage, changerVariante, creerSection, decoder, deplacerSection, documentDe, dupliquerSection, encoder, migrer, retirerSection, serialiser, validerPlan, CONNU } from "./modele.ts";
 import { PREREGLAGES } from "./prereglages.ts";
 import { contexte, htmlPage, htmlSection } from "./rendu.ts";
+import { img } from "./html.ts";
+import { PHOTOS } from "../boutique/catalogue.ts";
 import { CHAMPS_JETONS, cssJetons, JETONS_DEFAUT, lireJetons, systemeDe, tirerJetons } from "./jetons.ts";
 import { formaterMontant, PRODUITS, produitsDe, rechercher, recommandes } from "./donnees.ts";
 import { contrasteHex } from "../presse/oklch.ts";
@@ -229,4 +233,28 @@ test("données : collections, recommandations, recherche, devises", () => {
   assert.equal(rechercher("").produits.length > 0, true);
   assert.equal(formaterMontant(54, "EUR").replace(/\s/g, " "), "54 €");
   assert.match(formaterMontant(100, "CHF"), /94/);
+});
+
+test("images boutique : variante WebP plus légère et balisage <picture>", () => {
+  const dossier = path.resolve("public/boutique");
+  const jpgs = fs.readdirSync(dossier).filter((f) => f.endsWith(".jpg"));
+  assert.ok(jpgs.length >= 30, `${jpgs.length} JPEG`);
+  for (const f of jpgs) {
+    const webp = path.join(dossier, f.replace(/\.jpg$/, ".webp"));
+    assert.ok(fs.existsSync(webp), `WebP manquant pour ${f}`);
+    const tWebp = fs.statSync(webp).size;
+    const tJpg = fs.statSync(path.join(dossier, f)).size;
+    assert.ok(tWebp > 0 && tWebp < tJpg, `${f} : WebP ${tWebp} o >= JPG ${tJpg} o`);
+  }
+  const ctx = contexte(PREREGLAGES[0]!.plan);
+  const std = img(PHOTOS.bordeaux, ctx, { alt: "Test", sizes: "50vw" });
+  assert.match(std, /^<picture><source type="image\/webp" srcset="boutique\/bordeaux-600\.webp 600w, boutique\/bordeaux\.webp 1200w" sizes="50vw"><img [^>]*src="boutique\/bordeaux-600\.jpg"[^>]*><\/picture>$/);
+  const det = img(PHOTOS.bordeaux, ctx, { alt: "Détourée", sizes: "50vw", detouree: true });
+  assert.match(det, /^<img [^>]*src="boutique\/bordeaux-d-600\.webp"/);
+  assert.doesNotMatch(det, /<picture>/);
+  const ext = img(PHOTOS.bordeaux, ctx, { alt: "Externe", sizes: "50vw", url: "https://cdn.exemple.test/a.jpg" });
+  assert.match(ext, /^<img [^>]*src="https:\/\/cdn\.exemple\.test\/a\.jpg"/);
+  assert.doesNotMatch(ext, /<picture>/);
+  const unique = img(PHOTOS.accueilCouleur, ctx, { alt: "Unique", sizes: "50vw" });
+  assert.match(unique, /^<picture><source type="image\/webp" srcset="boutique\/accueil-couleur\.webp"><img [^>]*src="boutique\/accueil-couleur\.jpg"[^>]*><\/picture>$/);
 });

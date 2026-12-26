@@ -58,9 +58,12 @@ export function surveillerPhoto(img: HTMLImageElement, photo: Photo, opts: { som
   const remplacer = () => {
     if (img.dataset.attente) return;
     img.dataset.attente = photo.fichier;
+    img.src = svgAttente(photo, opts.sombre);
     img.removeAttribute("srcset");
     img.removeAttribute("sizes");
-    img.src = svgAttente(photo, opts.sombre);
+    if (img.parentElement?.tagName === "PICTURE") {
+      for (const s of img.parentElement.querySelectorAll("source")) s.remove();
+    }
   };
   if (opts.forcer) return remplacer();
   img.addEventListener("error", remplacer, { once: true });

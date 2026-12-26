@@ -36,7 +36,10 @@ function vuesSansScript(ctx: Contexte): string {
   const ancre = (id: string) => c.lienCollection(id).slice(1);
   const vue = (id: string, html: string, autres: readonly string[] = []) => {
     const v = parse(`<article class="v-conteneur vm-page vm-vue" id="${id}">${autres.map((a) => `<span class="v-ancre" id="${a}"></span>`).join("")}${html}</article>`);
-    for (const el of v.querySelectorAll(SANS_EFFET)) el.remove();
+    for (const el of v.querySelectorAll(SANS_EFFET)) {
+      const parent = el.parentNode;
+      (parent?.rawTagName?.toLowerCase() === "picture" ? parent : el).remove();
+    }
     // Une photo cachée se chargerait quand même : elle attend que sa vue s'ouvre.
     for (const im of v.querySelectorAll("img[fetchpriority]")) {
       im.removeAttribute("fetchpriority");

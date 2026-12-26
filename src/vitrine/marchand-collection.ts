@@ -235,11 +235,16 @@ export function armerFiche(el: HTMLElement, p: ProduitVitrine) {
     ev.preventDefault();
     // Le second temps d'un double clic sur la carte qui a ouvert cette fiche.
     if (ev.detail > 1) return;
-    const originale = photo.querySelectorAll("img")[vue]!.cloneNode() as HTMLImageElement;
+    const imgSource = photo.querySelectorAll("img")[vue]!;
+    const cadre = imgSource.parentElement?.tagName === "PICTURE"
+      ? (imgSource.parentElement.cloneNode(true) as HTMLElement)
+      : (imgSource.cloneNode() as HTMLElement);
+    const originale = (cadre.tagName === "IMG" ? cadre : cadre.querySelector("img")!) as HTMLImageElement;
     originale.sizes = "100vw";
+    for (const s of cadre.querySelectorAll?.("source[sizes]") ?? []) (s as HTMLSourceElement).sizes = "100vw";
     // Cliquée pendant son vol, la photo est cachée : sa copie ne doit pas l'être.
     originale.removeAttribute("style");
-    dlg.querySelector("div")!.replaceChildren(originale);
+    dlg.querySelector("div")!.replaceChildren(cadre);
     dlg.showModal();
     loupe?.abort();
     loupe = new AbortController();

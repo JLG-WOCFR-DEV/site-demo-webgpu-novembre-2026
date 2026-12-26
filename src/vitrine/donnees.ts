@@ -210,6 +210,8 @@ export const IDS_PHOTOS: ReadonlySet<string> = new Set(Object.keys(PHOTOTHEQUE))
 
 /** Le chemin d'une photo (depuis la racine du site), à la largeur donnée. */
 export const cheminPhoto = (p: Photo, l: number) => `boutique/${p.fichier}${l === p.grand ? "" : `-${l}`}.jpg`;
+/** La variante WebP d'une photo (générée par tools/images.py), à la largeur donnée. */
+export const cheminPhotoWebp = (p: Photo, l: number) => `boutique/${p.fichier}${l === p.grand ? "" : `-${l}`}.webp`;
 /** La photo détourée (WebP à fond transparent), pour la seconde image d'une carte. */
 export const cheminDetoure = (p: Photo, l: number) => `boutique/${p.fichier}-d${l === p.grand ? "" : `-${l}`}.webp`;
 /** Toutes les photos produit ont leur version détourée (public/boutique/*-d.webp) ; la campagne non. */

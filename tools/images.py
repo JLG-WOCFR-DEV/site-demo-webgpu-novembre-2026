@@ -12,7 +12,9 @@ Pour chaque photo de public/plates/*.jpg et chaque capture de public/conference/
   côte à côte. Le moteur la décode une fois et copie chaque niveau, au lieu de
   décoder l'original de 1728 px et de le réduire quatre fois à l'exécution ;
 - la couleur moyenne, posée en fond de l'image tant qu'elle charge, et les
-  trois couleurs dominantes (fond dégradé de la galerie).
+  trois couleurs dominantes (fond dégradé de la galerie) ;
+- pour chaque photo de public/boutique/*.jpg, une variante WebP voisine
+  (public/boutique/<nom>.webp, sans inscription dans public/img/manifest.json).
 
 Le tout est décrit dans public/img/manifest.json, que lit le plugin de
 construction (presse/build/images.ts) pour réécrire les <img>.
@@ -28,6 +30,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "public" / "plates"
 CAPTURES = ROOT / "public" / "conference"
+BOUTIQUE = ROOT / "public" / "boutique"
 OUT = ROOT / "public" / "img"
 WIDTHS = [480, 960, 1440]
 # Une capture se montre en plein écran, avec du texte et des traits fins : jusqu'à sa taille d'origine.
@@ -121,6 +124,16 @@ def main():
         after += (ROOT / "public" / f"{entry['base']}-{entry['widths'][-1]}.avif").stat().st_size
     man_path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8", newline="\n")
     print(f"originaux {before / 1e6:.2f} Mo, plus grande largeur en AVIF {after / 1e6:.2f} Mo")
+    if BOUTIQUE.exists():
+        b_before = b_after = b_gen = 0
+        for src in sorted(BOUTIQUE.glob("*.jpg")):
+            out = src.with_suffix(".webp")
+            if force or not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+                Image.open(src).convert("RGB").save(out, quality=Q_WEBP, method=6)
+                b_gen += 1
+            b_before += src.stat().st_size
+            b_after += out.stat().st_size
+        print(f"boutique : {b_gen} générés, {b_before / 1e6:.2f} Mo JPG -> {b_after / 1e6:.2f} Mo WebP")
 
 
 if __name__ == "__main__":

@@ -10,8 +10,15 @@ import { formaterPrix } from "../presse/panier.ts";
 import { CATALOGUE, CATEGORIES, nombreDans, type Piece } from "./catalogue.ts";
 import { cotesDe, tailleDeReference } from "./schema.ts";
 
-const image = ({ photo: p, cadrage }: Piece, alt: string, sizes: string) =>
-  `<img src="boutique/${p.fichier}-${p.petit}.jpg" srcset="boutique/${p.fichier}-${p.petit}.jpg ${p.petit}w, boutique/${p.fichier}.jpg ${p.grand}w" sizes="${sizes}" width="${p.grand}" height="${Math.round((p.grand * p.ratio[1]) / p.ratio[0])}" alt="${esc(alt)}" loading="lazy" decoding="async"${cadrage ? ` style="object-position: ${cadrage}"` : ""} />`;
+const image = ({ photo: p, cadrage }: Piece, alt: string, sizes: string) => {
+  const multi = p.petit < p.grand;
+  const webp = multi
+    ? `boutique/${p.fichier}-${p.petit}.webp ${p.petit}w, boutique/${p.fichier}.webp ${p.grand}w`
+    : `boutique/${p.fichier}.webp`;
+  const jpg = multi ? ` srcset="boutique/${p.fichier}-${p.petit}.jpg ${p.petit}w, boutique/${p.fichier}.jpg ${p.grand}w" sizes="${sizes}"` : "";
+  const sizesWebp = multi ? ` sizes="${sizes}"` : "";
+  return `<picture><source type="image/webp" srcset="${webp}"${sizesWebp} /><img src="boutique/${p.fichier}${multi ? `-${p.petit}` : ""}.jpg"${jpg} width="${p.grand}" height="${Math.round((p.grand * p.ratio[1]) / p.ratio[0])}" alt="${esc(alt)}" loading="lazy" decoding="async"${cadrage ? ` style="object-position: ${cadrage}"` : ""} /></picture>`;
+};
 
 function carte(p: Piece): string {
   const ancre = `piece-${p.id}`;

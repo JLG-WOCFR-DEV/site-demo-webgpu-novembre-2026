@@ -41,6 +41,7 @@ const SEUIL_LIVRAISON = 120;
 /* ---------------------------------------------------------------- photos */
 
 const cheminPhoto = (p: Photo, l: number) => `boutique/${p.fichier}${l === p.grand ? "" : `-${l}`}.jpg`;
+const cheminPhotoWebp = (p: Photo, l: number) => `boutique/${p.fichier}${l === p.grand ? "" : `-${l}`}.webp`;
 /** Les photos détourées (WebP à fond transparent) : `nom-d-<petit>.webp` et `nom-d.webp`. */
 const cheminDetoure = (p: Photo, l: number) => `boutique/${p.fichier}-d${l === p.grand ? "" : `-${l}`}.webp`;
 
@@ -62,7 +63,8 @@ function imageDetouree(p: Photo, alt: string, sizes: string): HTMLImageElement {
   return img;
 }
 
-function imagePhoto(p: Photo, alt: string, sizes: string, cadrage?: string): HTMLImageElement {
+function imagePhoto(p: Photo, alt: string, sizes: string, cadrage?: string): HTMLPictureElement {
+  const pic = document.createElement("picture");
   const img = new Image();
   img.alt = alt;
   img.width = p.grand;
@@ -72,14 +74,23 @@ function imagePhoto(p: Photo, alt: string, sizes: string, cadrage?: string): HTM
   img.draggable = false;
   if (cadrage) img.style.objectPosition = cadrage;
   if (!SANS_PHOTOS) {
+    const source = document.createElement("source");
+    source.type = "image/webp";
     if (p.petit < p.grand) {
+      source.srcset = `${cheminPhotoWebp(p, p.petit)} ${p.petit}w, ${cheminPhotoWebp(p, p.grand)} ${p.grand}w`;
+      source.sizes = sizes;
       img.srcset = `${cheminPhoto(p, p.petit)} ${p.petit}w, ${cheminPhoto(p, p.grand)} ${p.grand}w`;
       img.sizes = sizes;
+    } else {
+      source.srcset = cheminPhotoWebp(p, p.petit);
     }
     img.src = cheminPhoto(p, p.petit);
+    pic.append(source, img);
+  } else {
+    pic.append(img);
   }
   surveillerPhoto(img, p, { forcer: SANS_PHOTOS });
-  return img;
+  return pic;
 }
 
 // Les images écrites dans le HTML : data-photo="clé de PHOTOS".

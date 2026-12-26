@@ -3,7 +3,7 @@
  * est une fonction pure `réglages → texte HTML`, testable sous Node, réutilisée telle quelle par l'export autonome.
  */
 import type { Photo } from "../boutique/catalogue.ts";
-import { aDetoure, cheminDetoure, cheminPhoto, formaterMontant, PHOTOTHEQUE, prixCatalogue, type ProduitVitrine } from "./donnees.ts";
+import { aDetoure, cheminDetoure, cheminPhoto, cheminPhotoWebp, formaterMontant, PHOTOTHEQUE, prixCatalogue, type ProduitVitrine } from "./donnees.ts";
 import type { Contexte } from "./types.ts";
 
 const ECH: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -51,10 +51,11 @@ export interface OptionsImage {
 
 /** Une `<img>` d'une photo du catalogue : srcset aux deux largeurs, `width` / `height`, `alt`, chargement paresseux. */
 export function img(p: Photo, ctx: Contexte, o: OptionsImage): string {
-  const ch = o.detouree && aDetoure(p) ? cheminDetoure : cheminPhoto;
+  const detouree = !!(o.detouree && aDetoure(p));
+  const ch = detouree ? cheminDetoure : cheminPhoto;
   const b = ctx.base;
   const srcset = !o.url && p.petit < p.grand ? `${b}${ch(p, p.petit)} ${p.petit}w, ${b}${ch(p, p.grand)} ${p.grand}w` : undefined;
-  return `<img${attrs({
+  const baliseImg = `<img${attrs({
     class: o.classe,
     src: o.url ?? b + ch(p, p.petit),
     srcset,
@@ -67,6 +68,12 @@ export function img(p: Photo, ctx: Contexte, o: OptionsImage): string {
     decoding: "async",
     style: o.cadrage ? `object-position:${o.cadrage}` : undefined,
   })}>`;
+  if (o.url || detouree) return baliseImg;
+  const srcsetWebp =
+    p.petit < p.grand
+      ? `${b}${cheminPhotoWebp(p, p.petit)} ${p.petit}w, ${b}${cheminPhotoWebp(p, p.grand)} ${p.grand}w`
+      : `${b}${cheminPhotoWebp(p, p.petit)}`;
+  return `<picture><source${attrs({ type: "image/webp", srcset: srcsetWebp, sizes: p.petit < p.grand ? o.sizes : undefined })}>${baliseImg}</picture>`;
 }
 
 /** Une image de la photothèque (clé d'un champ « image ») ; `alt` vide si décorative. */

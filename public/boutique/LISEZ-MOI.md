@@ -9,6 +9,7 @@ dans sa console réseau. Pour voir la page entière en cadres d'attente sans
 demander une seule photo : `boutique.html?sans-photos`.
 
 Proportions : 3:4 = portrait (largeur × 4/3 de hauteur). JPEG, sRGB, qualité ~80.
+La commande `npm run images` (`tools/images.py`) génère une variante `.webp` à côté de chaque `.jpg`.
 
 ## Photos produit — 3:4, fond gris clair (≈ #b9b9bf), non détourées
 
