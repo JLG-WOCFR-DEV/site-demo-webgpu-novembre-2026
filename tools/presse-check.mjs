@@ -24,8 +24,26 @@ const ALL = ["index", "presse", "lave", "liquide", "grille", "galerie", "orbite"
 const PAGES = args.get("only") ? String(args.get("only")).split(",") : ALL;
 const OUT = path.resolve("test-results/check");
 fs.mkdirSync(OUT, { recursive: true });
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"];
-const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM ?? "/opt/pw-browsers/chromium-1194/chrome-linux/chrome", args: GPU_ARGS });
+const LEGACY = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+async function lancerNavigateur() {
+  if (process.platform === "win32" || process.platform === "darwin") {
+    const gpuArgs = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"];
+    if (process.env.PW_CHROMIUM) return chromium.launch({ headless: true, executablePath: process.env.PW_CHROMIUM, args: gpuArgs });
+    for (const channel of ["chrome", "chromium", undefined]) {
+      try {
+        return await chromium.launch({ headless: true, ...(channel ? { channel } : {}), args: gpuArgs });
+      } catch {
+        // Essayer le navigateur suivant.
+      }
+    }
+  }
+  return chromium.launch({
+    headless: true,
+    executablePath: process.env.PW_CHROMIUM || (fs.existsSync(LEGACY) ? LEGACY : undefined),
+    args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=swiftshader", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"],
+  });
+}
+const browser = await lancerNavigateur();
 
 const COUNT = () => {
   // Le rendu logiciel de la machine de contrôle est lent : le gouverneur y baisserait l'échelle palier par palier à
@@ -250,6 +268,7 @@ function diffTree(prev, next) {
 
 const report = ["# presse check", "", `${new Date().toISOString()} — ${PAGES.length} page(s)`, ""];
 let hard = 0;
+try {
 for (const name of PAGES) {
   const url = `http://localhost:${PORT}/${name}.html`;
   const t0 = Date.now();
@@ -332,7 +351,9 @@ for (const name of PAGES) {
   // Le rapport s'écrit au fil des pages : un arrêt en route n'efface pas ce qui est fait.
   fs.writeFileSync(path.join(OUT, "rapport.md"), report.join("\n"));
 }
-await browser.close();
 fs.writeFileSync(path.join(OUT, "rapport.md"), report.join("\n"));
 console.log(`\nRapport : ${path.join(OUT, "rapport.md")}`);
+} finally {
+  await browser.close();
+}
 if (STRICT && hard) process.exit(1);
