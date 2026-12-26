@@ -303,9 +303,13 @@ button.mark {
   content: counter(toc, decimal-leading-zero);
   color: var(--ink);
 }
-.toc a:hover,
 .toc a[aria-current="true"] {
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .toc a:hover {
+    color: var(--ink);
+  }
 }
 .toc a[aria-current="true"]::before {
   color: var(--spot);
@@ -672,8 +676,10 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 2px;
   cursor: pointer;
 }
-.btn:hover:not(:disabled) {
-  background: var(--spot);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    background: var(--spot);
+  }
 }
 
 .readout {
@@ -962,6 +968,7 @@ html.gl-on .stage--ink {
 }
 
 /* Transition d'impression : ce que le DOM peint lui-même suit le front. */
+/* presse-lint-ignore: duree-longue : synchro avec le front d'impression WebGPU, coupé en mouvement réduit */
 html.gl-on .chapter :is(.controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button),
 html.gl-on .colophon a {
   opacity: 0;
@@ -978,9 +985,10 @@ html.gl-on[data-transition="massicot"] .chapter :is(.controls, .meter, .wgsl, .r
 html.gl-on[data-transition="massicot"] .colophon a {
   transition: none;
 }
+/* presse-lint-ignore: duree-longue : mode fondu synchronisé avec le front d'impression WebGPU, coupé en mouvement réduit */
 html.gl-on[data-transition="fondu"] .chapter :is(.controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button),
 html.gl-on[data-transition="fondu"] .colophon a {
-  transition-duration: 1s;
+  transition: opacity 1s ease;
 }
 @media (prefers-reduced-motion: reduce) {
   html.gl-on .chapter :is(.controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button),
@@ -1027,8 +1035,10 @@ html.gl-on[data-transition="fondu"] .colophon a {
   font: 500 12px/1 var(--f-mono);
   color: var(--spot);
 }
-.lessons-toc a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .lessons-toc a:hover {
+    text-decoration: underline;
+  }
 }
 
 .lesson {
@@ -1617,8 +1627,9 @@ html.gl-on .menu[data-style="planche"] .sheet {
   stroke-dashoffset: 1;
 }
 .menu-circle.draw path {
-  animation: grease 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) forwards;
+  animation: grease 0.3s cubic-bezier(0.3, 0.7, 0.4, 1) forwards;
 }
+/* presse-lint-ignore: propriete-animee : tracé SVG du cercle au crayon gras, coupé en mouvement réduit */
 @keyframes grease {
   to {
     stroke-dashoffset: 0;
@@ -2244,9 +2255,9 @@ html.gl-on .menu[data-style="planche"] .sheet {
   display: inline-block;
   /* Le double de la lettre, une ligne plus bas, pour le roulement. */
   text-shadow: 0 1.1em 0 var(--spot);
-  animation: menu-rise 0.65s cubic-bezier(0.2, 0.7, 0.1, 1) backwards;
+  animation: menu-rise 0.3s cubic-bezier(0.2, 0.7, 0.1, 1) backwards;
   animation-delay: calc(var(--row-i, 0) * 55ms + var(--i, 0) * 16ms);
-  transition: transform 0.5s cubic-bezier(0.6, 0, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.6, 0, 0.2, 1);
   transition-delay: calc(var(--i, 0) * 14ms);
 }
 .menu[data-style="lettres"] .sheet.is-active .ltr > span {
