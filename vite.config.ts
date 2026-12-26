@@ -10,6 +10,7 @@ import { presseExport } from "./presse/build/export.ts";
 import { presseCatalog } from "./presse/build/catalog.ts";
 import { presseRedirections } from "./presse/build/redirections.ts";
 import { remplirSansScript } from "./src/boutique/sans-script.ts";
+import { remplirVitrine } from "./src/vitrine/prerendu.ts";
 import { modePrechargement, pressePrechargement } from "./presse/build/prechargement.ts";
 
 // Chemins relatifs : le build tourne tel quel sur n'importe quel hébergeur
@@ -23,7 +24,7 @@ export default defineConfig(({ command }) => ({
   // qui préchargent le HTML des pages liées ; sans la variable, le HTML construit ne change pas.
   // Presse : les balises <x-…> sont déroulées en HTML statique, puis les
   // images préparées (tools/images.py) passent en AVIF/WebP aux bonnes tailles.
-  plugins: [vitrineAutonome(import.meta.dirname), { name: "boutique-sans-script", transformIndexHtml: { order: "pre", handler: remplirSansScript } }, presseComponents(), presseImages(import.meta.dirname), presseFlight({ transition: "ascii" }), presseWgsl(), presseHead(), presseExport(), presseCatalog(import.meta.dirname), presseRedirections(), pressePrechargement(modePrechargement(process.env.PRESSE_PRECHARGER))],
+  plugins: [vitrineAutonome(import.meta.dirname), { name: "boutique-sans-script", transformIndexHtml: { order: "pre", handler: remplirSansScript } }, presseComponents(), presseImages(import.meta.dirname), { name: "vitrine-prerendue", transformIndexHtml: remplirVitrine }, presseFlight({ transition: "ascii" }), presseWgsl(), presseHead(), presseExport(), presseCatalog(import.meta.dirname), presseRedirections(), pressePrechargement(modePrechargement(process.env.PRESSE_PRECHARGER))],
   build: {
     target: "es2022",
     assetsInlineLimit: 0,

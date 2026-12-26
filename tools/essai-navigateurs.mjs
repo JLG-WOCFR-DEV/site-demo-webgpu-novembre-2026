@@ -103,6 +103,13 @@ const gestes = {
     assert.ok(boites.length > 1 && boites.every(([y, h], i) => h > 100 && (!i || y >= boites[i - 1][0] + boites[i - 1][1])), "des diapos manquent ou se superposent");
     assert.equal(await p.locator("[data-compte]").first().innerText(), "87", "les nombres restent à zéro");
   },
+  async "vitrine-tribus.html : sans JavaScript, une fiche s'ouvre, et le fil ramène à l'accueil"(p) {
+    await p.locator("#v-contenu .v-carte-lien").first().click();
+    await p.locator(".vm-vue:target h1").waitFor();
+    assert.equal(await p.locator("#v-contenu > section").first().isVisible(), false, "l'accueil reste sous la fiche");
+    await p.locator(".vm-vue:target .vm-fil a").first().click();
+    await p.locator("#v-contenu > section").first().waitFor();
+  },
   async "boutique.html : le panier s'ouvre"(p) {
     await p.locator(".intro-passer").click({ timeout: 3000 }).catch(() => {});
     await p.locator('[data-ouvrir="panier"]').click();

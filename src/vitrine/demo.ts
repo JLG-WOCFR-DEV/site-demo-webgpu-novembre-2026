@@ -1,7 +1,8 @@
 /**
  * Vitrine — les pages de démonstration (vitrine-maison.html, vitrine-district.html, vitrine-tribus.html) :
  * `<div class="vitrine" data-vitrine="maison">` reçoit le préréglage du même nom, rendu par le même moteur que l'éditeur.
- * Le HTML de la page garde un repli lisible sans script (titre, phrase, lien vers l'éditeur).
+ * La construction a déjà écrit la boutique dans la page (prerendu.ts) : il ne reste qu'à l'armer. Seuls les produits vus
+ * récemment, gardés par le navigateur, se rendent ici.
  */
 import { mountPagesNav } from "../pages-nav.ts";
 import { documentDe } from "./modele.ts";
@@ -15,6 +16,8 @@ for (const racine of document.querySelectorAll<HTMLElement>("[data-vitrine]")) {
     console.warn(`[vitrine] préréglage inconnu : « ${racine.dataset.vitrine} » (maison, district, tribus, atelier)`);
     continue;
   }
-  const m = monter(racine, documentDe(p.plan, p.jetons, p.id));
+  const doc = documentDe(p.plan, p.jetons, p.id);
+  const m = monter(racine, doc, { prerendu: !!racine.querySelector(":scope > main") });
+  if (m.ctx.recents.length) for (const s of doc.plan.sections) if (s.variante === "recents" && !s.masque) m.majSection(s, doc.plan);
   (window as unknown as { vitrine?: unknown }).vitrine = m;
 }

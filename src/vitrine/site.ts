@@ -19,7 +19,7 @@ import { prereglage } from "./prereglages.ts";
 import { contexte, groupes, htmlPage, htmlSection } from "./rendu.ts";
 import { inscrireRessources } from "./ressources.ts";
 import type { DonneesBoutique } from "./hydratation.ts";
-import { CSS_SANS_SCRIPT } from "./sans-script.ts";
+import { CSS_ENTETE_AVANT_SCRIPT, CSS_SANS_SCRIPT } from "./sans-script.ts";
 import type { Contexte, DocumentVitrine } from "./types.ts";
 
 export type TypePagePubliee = "accueil" | "collection" | "produit";
@@ -343,9 +343,7 @@ function enveloppeHtml(
 <meta property="og:url" content="${e(page.canonique)}">${ogImage}${liensFeuilles}
 <style>
 ${css}
-/* La hauteur de l'en-tête avant que le script ne la mesure : le hero posé dessous ne bouge pas au montage. */
-.vitrine { --v-entete-hauteur: 77px; }
-@media (max-width: 1023px) { .vitrine { --v-entete-hauteur: 61px; } }
+${CSS_ENTETE_AVANT_SCRIPT}
 html, body { margin: 0; background: ${variables(systemeDe(doc.jetons).systeme)["--presse-papier"]}; }
 .v-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }${blocCssExtra}
 ${CSS_SANS_SCRIPT}

@@ -36,6 +36,10 @@ const REGLES = `
   & .v-tiroir-lien { min-height: 44px; font-size: var(--v-t-1); border: 0; gap: 4px; }
 `;
 
+/** La hauteur de l'en-tête avant que le script ne la mesure : le hero posé dessous ne bouge pas au montage. */
+export const CSS_ENTETE_AVANT_SCRIPT = `.vitrine { --v-entete-hauteur: 77px; }
+@media (max-width: 1023px) { .vitrine { --v-entete-hauteur: 61px; } }`;
+
 export const CSS_SANS_SCRIPT = `.v-sans-script { display: none; }
 html[data-v-inerte] {${REGLES}}
 @media (scripting: none) { html {${REGLES}} }`;
