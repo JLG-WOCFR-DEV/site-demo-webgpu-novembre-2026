@@ -58,12 +58,16 @@
   font: inherit;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
-.ec-bouton:hover { background: var(--ec-grille); }
+@media (hover: hover) and (pointer: fine) {
+  .ec-bouton:hover { background: var(--ec-grille); }
+}
 .ec-bouton:focus-visible, .ec-bouton:has(input:focus-visible) { outline: 2px solid var(--ec-accent); outline-offset: 1px; }
 .ec-bouton input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
 .ec-bouton:has(input:checked), .ec-bouton[aria-pressed="true"] { background: var(--ec-encre); color: var(--ec-fond); }
 .ec-bouton:has(input:disabled) { opacity: 0.32; cursor: default; }
-.ec-bouton:has(input:disabled):hover { background: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .ec-bouton:has(input:disabled):hover { background: transparent; }
+}
 .ec-actions .ec-bouton[aria-pressed="true"] { background: var(--ec-accent-doux); color: var(--ec-accent); }
 
 /* ── Graphe ── */
@@ -171,7 +175,10 @@
 .ec-famille-liste { display: flex; flex-wrap: wrap; gap: 2px; }
 .ec-pre { min-width: 40px; min-height: 40px; }
 .ec-vignette-cadre { fill: none; stroke: currentColor; stroke-width: 0.6; opacity: 0.25; }
-@media (pointer: coarse) { .ec-pre { min-width: 44px; min-height: 44px; } }
+@media (pointer: coarse) {
+  .ec-pre { min-width: 44px; min-height: 44px; }
+  .ec-num input, .ec-css { font-size: 16px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ec-bouton { transition: none; }

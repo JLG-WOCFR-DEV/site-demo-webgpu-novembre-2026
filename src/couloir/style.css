@@ -38,7 +38,9 @@ body { background: var(--fond); color: var(--encre); font: 400 16px/1.4 var(--f-
   border: 1px solid color-mix(in srgb, var(--encre) 22%, transparent); background: color-mix(in srgb, #fff 84%, transparent); color: var(--encre);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
-.outil:hover { background: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .outil:hover { background: #fff; }
+}
 .outil:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 .outil[aria-expanded="true"] { background: var(--encre); color: var(--fond); }
 .outil svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -66,7 +68,9 @@ body { background: var(--fond); color: var(--encre); font: 400 16px/1.4 var(--f-
 .reglages-titre { margin: 0; font: 600 20px/1 var(--f-titre); }
 .reglages-actions { display: flex; gap: 4px; }
 .reglages .outil { width: 44px; height: 44px; background: transparent; border-color: transparent; backdrop-filter: none; }
-.reglages .outil:hover { background: color-mix(in srgb, var(--encre) 8%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .reglages .outil:hover { background: color-mix(in srgb, var(--encre) 8%, transparent); }
+}
 .reglages svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ligne { display: grid; grid-template-columns: 24px minmax(0, 1fr) 3.6em; align-items: center; gap: 10px; min-height: 44px; }
 .ligne select { grid-column: 2 / 4; min-height: 40px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 8px; background: #fff; color: inherit; font: inherit; }
@@ -75,7 +79,9 @@ body { background: var(--fond); color: var(--encre); font: 400 16px/1.4 var(--f-
 .groupe { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; padding: 4px 0; border: 0; border-top: 1px solid var(--trait); }
 .pastille { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; cursor: pointer; color: var(--pale); }
 .pastille input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.pastille:hover { background: color-mix(in srgb, var(--encre) 7%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .pastille:hover { background: color-mix(in srgb, var(--encre) 7%, transparent); }
+}
 .pastille:has(input:checked) { background: var(--encre); color: var(--fond); }
 .pastille:has(input:focus-visible) { outline: 3px solid #1d4ed8; outline-offset: 1px; }
 .curseurs { border-top: 1px solid var(--trait); padding-top: 4px; }

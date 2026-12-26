@@ -260,10 +260,15 @@
   background: var(--paper, #efeee8) linear-gradient(90deg, transparent 4px, var(--ink, #121212) 4px 5px, transparent 5px 7px, var(--ink, #121212) 7px 8px, transparent 8px) center / 100% 40% no-repeat;
   transition: transform 0.15s;
 }
-.lq-handle:hover .lq-grip,
 .lq-frame.is-resizing .lq-grip {
   transform: scaleX(1.25);
   border-color: var(--spot, #c8321c);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lq-handle:hover .lq-grip {
+    transform: scaleX(1.25);
+    border-color: var(--spot, #c8321c);
+  }
 }
 
 .lq-card {
@@ -321,10 +326,12 @@ a.lq-cap::after {
   content: " ↗";
   color: var(--spot, #c8321c);
 }
-a.lq-cap:hover {
-  color: var(--ink, #121212);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  a.lq-cap:hover {
+    color: var(--ink, #121212);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 a.lq-cap:focus-visible {
   outline: 2px solid var(--spot, #c8321c);

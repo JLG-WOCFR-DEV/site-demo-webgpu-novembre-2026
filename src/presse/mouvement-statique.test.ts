@@ -157,6 +157,8 @@ test("lint mouvement : numéros de ligne, style=\"\", JS au clavier (heuristique
   assert.deepEqual(lintJs(`el.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });`, "x.ts"), [], "sans animation");
   assert.deepEqual(lintJs(`el.addEventListener("click", () => el.animate([], 200));`, "x.ts"), [], "pas un gestionnaire clavier");
   assert.deepEqual(lintJs(`// presse-lint-ignore: clavier-anime — défilement doux voulu au clavier\nel.addEventListener("keydown", () => el.scrollIntoView({ behavior: "smooth" }));`, "x.ts"), []);
+  const commentApostrophe = `const surTouche = (e) => {\n  if (!el) return; // l'élément reste au bouton\n};\nfunction glisser() { el.style.transition = "translate 0.16s"; }\nconteneur.addEventListener("keydown", surTouche, true);`;
+  assert.deepEqual(lintJs(commentApostrophe, "x.ts"), [], "apostrophe dans un commentaire JS");
 });
 
 test("lint mouvement : une page — <style>, style=\"\" (avec <!-- presse-lint-ignore -->), scripts en ligne ; branché au validateur en avertissements", () => {

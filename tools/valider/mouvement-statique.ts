@@ -599,13 +599,24 @@ export function lintStyleAttr(style: string, ou: string, fichier: string, ligne:
 
 const SIGNES_ANIMATION = /\.animate\(|\.play\(\s*\)|\.reverse\(\s*\)|style\.(transition|animation)\b|startViewTransition|new Timeline\b|behavior:\s*["']smooth["']|classList\.(add|toggle)\(\s*["'][^"']*(anim|transition|entre|sort|glisse|ouvre)/;
 
-/** Le texte entre une parenthèse (ou accolade) ouvrante et sa fermante, chaînes et gabarits sautés grossièrement. */
+/** Le texte entre une parenthèse (ou accolade) ouvrante et sa fermante, commentaires et chaînes sautés. */
 function equilibre(src: string, debut: number): string {
   const ouvre = src[debut]!;
   const ferme = ouvre === "(" ? ")" : "}";
   let p = 0;
   for (let j = debut; j < src.length; j++) {
     const c = src[j]!;
+    if (c === "/" && src[j + 1] === "/") {
+      j += 2;
+      while (j < src.length && src[j] !== "\n") j++;
+      continue;
+    }
+    if (c === "/" && src[j + 1] === "*") {
+      j += 2;
+      while (j + 1 < src.length && !(src[j] === "*" && src[j + 1] === "/")) j++;
+      j++;
+      continue;
+    }
     if (c === '"' || c === "'" || c === "`") {
       const q = c;
       j++;

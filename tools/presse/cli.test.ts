@@ -75,8 +75,10 @@ test("cli : valider — 0 sans erreur, 1 avec, 2 chemin refusé, 3 introuvable ;
   assert.equal(presse("valider", "../goo.html").code, 2);
   assert.equal(presse("valider", "/etc/hosts").code, 2);
   assert.equal(presse("valider", "absente.html").code, 3);
-  // goo.html a des avertissements de mouvement : --strict les compte.
-  assert.equal(presse("valider", "goo.html", "--strict", "--sans-budget").code, 1);
+  fs.writeFileSync(path.join(tmp.racine, "avert.html"), `<!doctype html>\n<html lang="fr"><head><meta charset="utf-8"><title>Avert</title><style>.b:hover{opacity:.8}</style></head><body><main><h1>T</h1></main></body></html>\n`);
+  assert.equal(surCopie("valider", "avert.html", "--sans-budget").code, 0);
+  assert.equal(surCopie("valider", "avert.html", "--strict", "--sans-budget").code, 1);
+  assert.equal(presse("valider", "goo.html", "--strict", "--sans-budget").code, 0);
 });
 
 test("cli : courbes, budget, audit", () => {

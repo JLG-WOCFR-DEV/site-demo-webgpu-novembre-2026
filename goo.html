@@ -38,7 +38,7 @@
       .menu > [data-goo-item] { position: absolute; display: grid; place-items: center; border: 0; padding: 0; border-radius: 50%; background: #fff; color: var(--encre); }
       .menu > .base { inset: 0; }
       .menu > .sat { left: 6px; top: 6px; width: 44px; height: 44px; }
-      .menu .base .ic { transition: rotate 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+      .menu .base .ic { transition: rotate 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
       .menu[data-goo-ouvert] .base .ic { rotate: 90deg; }
 
       /* (2) Les onglets : l'indicateur est une goutte (deux pièces, l'une vive, l'autre lente). */
@@ -56,7 +56,7 @@
       .scinde > .sat { left: 0; top: 6px; width: 76px; height: 44px; border-radius: 999px; font-weight: 600; font-size: 14px; gap: 6px; grid-auto-flow: column; }
       /* Écran étroit : les actions coulent vers le bas (décalages posés par src/presse/essais/goo.ts). */
       @media (max-width: 430px) { .scinde { margin: 0 0 178px; } .scinde > .sat { left: -10px; } }
-      .scinde .base .ic { width: 24px; height: 24px; stroke-width: 2.2; transition: rotate 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+      .scinde .base .ic { width: 24px; height: 24px; stroke-width: 2.2; transition: rotate 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
       .scinde[data-goo-ouvert] .base .ic { rotate: 135deg; }
 
       /* Le bloc sombre. */
