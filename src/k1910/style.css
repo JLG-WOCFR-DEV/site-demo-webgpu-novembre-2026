@@ -199,12 +199,12 @@ a {
     inset 0 0 0 1px rgba(194, 157, 85, 0.65),
     inset 0 0 0 4px var(--k-ink),
     inset 0 0 0 5px rgba(194, 157, 85, 0.35);
-  transition:
-    background-color 0.35s ease,
-    box-shadow 0.35s ease;
+  transition: background-color 0.24s ease;
 }
-.k-nav button:hover {
-  background: rgba(194, 157, 85, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .k-nav button:hover {
+    background: rgba(194, 157, 85, 0.08);
+  }
 }
 .k-nav button[aria-pressed="true"] {
   background: var(--k-blood);
@@ -226,15 +226,20 @@ a {
 .k-name::after {
   content: "";
   display: block;
-  width: 0;
+  width: 60%;
   height: 1px;
   margin: 6px auto 0;
   background: var(--k-gold);
-  transition: width 0.4s ease;
+  transform: scaleX(0);
+  transition: transform 0.28s ease;
 }
-.k-nav button:hover .k-name::after,
 .k-nav button[aria-pressed="true"] .k-name::after {
-  width: 60%;
+  transform: scaleX(1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .k-nav button:hover .k-name::after {
+    transform: scaleX(1);
+  }
 }
 
 /* Carton d'intertitre, comme au cinéma muet. */

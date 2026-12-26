@@ -28,7 +28,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .outils { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
 .sep { width: 1px; height: 24px; background: var(--trait); margin: 0 6px; }
 .outil { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
-.outil:hover:not(:disabled) { background: var(--champ); }
+@media (hover: hover) and (pointer: fine) {
+  .outil:hover:not(:disabled) { background: var(--champ); }
+}
 .outil:disabled { opacity: 0.35; cursor: default; }
 .exemples select, .pastille-fond select, .choix select {
   min-height: 36px; padding: 0 28px 0 10px; border: 1px solid var(--trait); border-radius: 7px; background: var(--champ); cursor: pointer;
@@ -39,7 +41,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .matieres { border-right: 1px solid var(--trait); background: var(--panneau); padding: 10px 8px; overflow-y: auto; }
 .liste-matieres { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .matiere { position: relative; display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 4px 8px 4px 4px; border: 1px solid transparent; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; }
-.matiere:hover { background: var(--champ); }
+@media (hover: hover) and (pointer: fine) {
+  .matiere:hover { background: var(--champ); }
+}
 .matiere[aria-pressed="true"] { background: var(--champ); border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
 /* Les damiers sont des images : un dégradé conique fait compiler un programme à Chrome avant la première image. */
 .vignette { display: grid; place-items: center; width: 56px; height: 36px; border-radius: 6px; overflow: hidden; color: var(--pale);
@@ -107,14 +111,18 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .interrupteur input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .verrou { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--pale); cursor: pointer; opacity: 0.55; }
 .verrou svg { width: 16px; height: 16px; }
-.verrou:hover { opacity: 1; background: var(--champ); }
+@media (hover: hover) and (pointer: fine) {
+  .verrou:hover { opacity: 1; background: var(--champ); }
+}
 .verrou[aria-pressed="true"] { opacity: 1; color: var(--accent); }
 .ligne-angle .angle-champ { display: flex; align-items: center; gap: 8px; }
 .ligne-angle input[type="number"] { width: 5em; min-height: 30px; padding: 0 6px; border: 1px solid var(--trait); border-radius: 6px; background: var(--champ); }
 .segment { display: flex; gap: 2px; }
 .pastille { position: relative; display: grid; place-items: center; min-width: 40px; height: 36px; padding: 0 8px; border-radius: 7px; cursor: pointer; color: var(--pale); }
 .pastille input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.pastille:hover { background: var(--champ); }
+@media (hover: hover) and (pointer: fine) {
+  .pastille:hover { background: var(--champ); }
+}
 .pastille:has(input:checked) { background: var(--encre); color: var(--fond); }
 .pastille:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ligne .segment, .ligne .fond-ligne { grid-column: 2 / 5; }
@@ -125,7 +133,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .bloc legend { padding: 0 6px; font: 600 11px/1 var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--pale); }
 .taille-lue { margin: 0; font: 500 12px/1.35 var(--f-mono); color: var(--pale); }
 .action { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 9px; background: var(--champ); cursor: pointer; text-align: left; }
-.action:hover:not(:disabled) { border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .action:hover:not(:disabled) { border-color: var(--accent); }
+}
 .action:disabled { opacity: 0.4; cursor: not-allowed; }
 .action.petite { min-height: 36px; padding: 0 10px; font-size: 13px; }
 .rangee { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
