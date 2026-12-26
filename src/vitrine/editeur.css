@@ -33,14 +33,20 @@
 .ve-barre { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--e-panneau); border-bottom: 1px solid var(--e-filet); min-width: 0; }
 .ve-titre { margin: 0 8px 0 0; font-size: 16px; font-weight: 700; letter-spacing: 0.01em; }
 .ve-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--e-encre); }
-.ve-ico:hover:not(:disabled) { background: var(--e-survol); }
+@media (hover: hover) and (pointer: fine) {
+  .ve-ico:hover:not(:disabled) { background: var(--e-survol); }
+}
 .ve-ico:disabled { opacity: 0.35; cursor: default; }
 .ve-ico--fort { background: var(--e-encre); color: #fff; }
-.ve-ico--fort:hover:not(:disabled) { background: #000; }
+@media (hover: hover) and (pointer: fine) {
+  .ve-ico--fort:hover:not(:disabled) { background: #000; }
+}
 .ve-sep { width: 1px; height: 24px; background: var(--e-filet); margin-inline: 2px; }
 .ve-prereglages { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--e-fond); overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .ve-prereglages button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 8px; background: transparent; font-weight: 600; white-space: nowrap; }
-.ve-prereglages button:hover { background: var(--e-survol); }
+@media (hover: hover) and (pointer: fine) {
+  .ve-prereglages button:hover { background: var(--e-survol); }
+}
 .ve-prereglages button[aria-checked="true"] { background: var(--e-panneau); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
 /* Trois aplats plutôt qu'un dégradé conique : Chrome compile un programme à part pour lui, et la première image de la
    page l'attend plus de 200 ms. */
@@ -57,7 +63,10 @@
 .ve-sauve[data-etat="refuse"] { background: var(--e-rouge); }
 .ve-menu { position: fixed; z-index: 50; display: grid; min-width: 260px; padding: 6px; background: var(--e-panneau); border: 1px solid var(--e-filet); border-radius: 10px; box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.3); }
 .ve-menu [role="menuitem"] { min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
-.ve-menu [role="menuitem"]:hover, .ve-menu [role="menuitem"]:focus-visible { background: var(--e-survol); }
+.ve-menu [role="menuitem"]:focus-visible { background: var(--e-survol); }
+@media (hover: hover) and (pointer: fine) {
+  .ve-menu [role="menuitem"]:hover { background: var(--e-survol); }
+}
 
 /* Corps */
 /* La coque commune (src/studio/coque.ts) : --coque-sections, --coque-inspecteur, data-coque-mode / -replie. */
@@ -89,7 +98,9 @@
 .ve-aide { margin: 0; padding-inline: 6px; }
 .ve-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ve-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 2px; padding-left: 4px; border-radius: 8px; background: var(--e-panneau); }
-.ve-item:hover { background: var(--e-survol); }
+@media (hover: hover) and (pointer: fine) {
+  .ve-item:hover { background: var(--e-survol); }
+}
 .ve-item[aria-current="true"] { background: var(--e-accent-doux); box-shadow: inset 3px 0 0 var(--e-accent); }
 .ve-item:focus-visible { outline-offset: -2px; }
 .ve-item[data-reordonner] { box-shadow: 0 10px 24px rgb(0 0 0 / 0.18); background: var(--e-panneau); z-index: 2; position: relative; }
@@ -101,21 +112,28 @@
 .ve-item-nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ve-item-variante { font-size: 12px; color: var(--e-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ve-item-actions { display: flex; opacity: 0; transition: opacity 120ms; }
-.ve-item:hover .ve-item-actions, .ve-item:focus-within .ve-item-actions, .ve-item[aria-current="true"] .ve-item-actions, .ve-item--masque .ve-item-actions { opacity: 1; }
+.ve-item:focus-within .ve-item-actions, .ve-item[aria-current="true"] .ve-item-actions, .ve-item--masque .ve-item-actions { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .ve-item:hover .ve-item-actions { opacity: 1; }
+}
 @media (hover: none) { .ve-item-actions { opacity: 1; } }
 .ve-item-actions .ve-ico { width: 36px; height: 44px; color: var(--e-doux); }
-.ve-item-actions .ve-ico:hover { color: var(--e-encre); }
+@media (hover: hover) and (pointer: fine) {
+  .ve-item-actions .ve-ico:hover { color: var(--e-encre); }
+}
 /* Masquée : estompée, mais son nom reste lisible. */
 .ve-item--masque .ve-item-choisir > svg { opacity: 0.45; }
 .ve-item--masque .ve-item-nom { font-weight: 400; color: var(--e-doux); }
 .ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--e-filet); border-radius: 8px; background: var(--e-panneau); font-weight: 600; }
-.ve-btn:hover { background: var(--e-survol); }
+@media (hover: hover) and (pointer: fine) {
+  .ve-btn:hover { background: var(--e-survol); }
+}
 .ve-btn[aria-pressed="true"] { color: var(--e-accent); border-color: var(--e-accent); background: color-mix(in oklab, var(--e-accent) 10%, var(--e-panneau)); }
 .ve-btn--ajouter { border-style: dashed; color: var(--e-accent); border-color: color-mix(in oklab, var(--e-accent) 50%, white); }
 
 /* Aperçu */
 .ve-centre { position: relative; display: grid; place-items: start center; padding: 16px; overflow: hidden; min-width: 0; }
-.ve-cadre { position: relative; overflow: hidden; background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 40px -16px rgb(0 0 0 / 0.25); transition: width 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ve-cadre { position: relative; overflow: hidden; background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 40px -16px rgb(0 0 0 / 0.25); }
 .ve-cadre[data-appareil="mobile"], .ve-cadre[data-appareil="tablette"] { border-radius: 18px; box-shadow: 0 0 0 8px #1d1d1b, 0 20px 50px -18px rgb(0 0 0 / 0.5); }
 .ve-cadre iframe { display: block; border: 0; transform-origin: 0 0; background: #fff; }
 .ve-echelle { position: absolute; right: 20px; bottom: 2px; margin: 0; font-size: 11px; color: var(--e-doux); font-variant-numeric: tabular-nums; }
@@ -191,5 +209,5 @@
 }
 @media (max-width: 400px) { .ve-outils .ve-sep { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .ve *, .ve *::before, .ve *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  .ve *, .ve *::before, .ve *::after { transition: none !important; animation-duration: 1ms !important; }
 }
