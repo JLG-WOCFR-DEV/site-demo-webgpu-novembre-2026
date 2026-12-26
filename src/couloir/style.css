@@ -39,7 +39,7 @@ body { background: var(--fond); color: var(--encre); font: 400 16px/1.4 var(--f-
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 @media (hover: hover) and (pointer: fine) {
-  .outil:hover { background: #fff; }
+  .outil:hover, .barre .couloir-commandes button:hover { background: #fff; }
 }
 .outil:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 .outil[aria-expanded="true"] { background: var(--encre); color: var(--fond); }
