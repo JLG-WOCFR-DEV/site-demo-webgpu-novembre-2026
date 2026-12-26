@@ -171,8 +171,10 @@ textarea {
   background: transparent;
   font-weight: 600;
 }
-.cr-name input:hover {
-  border-color: var(--line);
+@media (hover: hover) and (pointer: fine) {
+  .cr-name input:hover {
+    border-color: var(--line);
+  }
 }
 .cr-name input:focus {
   border-color: var(--accent);
@@ -210,8 +212,10 @@ textarea {
   color: var(--dim);
   cursor: pointer;
 }
-.cr-seg button:hover {
-  color: var(--fg);
+@media (hover: hover) and (pointer: fine) {
+  .cr-seg button:hover {
+    color: var(--fg);
+  }
 }
 .cr-seg button[aria-pressed="true"] {
   background: var(--panel-2);
@@ -227,8 +231,10 @@ textarea {
   cursor: pointer;
   white-space: nowrap;
 }
-.cr-btn:hover {
-  border-color: var(--dim);
+@media (hover: hover) and (pointer: fine) {
+  .cr-btn:hover {
+    border-color: var(--dim);
+  }
 }
 .cr-btn--fill {
   border-color: var(--accent);
@@ -236,8 +242,10 @@ textarea {
   color: #fff;
   font-weight: 600;
 }
-.cr-btn--fill:hover {
-  border-color: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .cr-btn--fill:hover {
+    border-color: #fff;
+  }
 }
 .cr-icon {
   width: 32px;
@@ -248,8 +256,10 @@ textarea {
   font-size: 17px;
   cursor: pointer;
 }
-.cr-icon:hover {
-  background: var(--panel-2);
+@media (hover: hover) and (pointer: fine) {
+  .cr-icon:hover {
+    background: var(--panel-2);
+  }
 }
 
 /* ───── Panneaux ───── */
@@ -330,8 +340,10 @@ textarea {
   cursor: pointer;
   user-select: none;
 }
-.cr-layer:hover {
-  background: var(--panel-2);
+@media (hover: hover) and (pointer: fine) {
+  .cr-layer:hover {
+    background: var(--panel-2);
+  }
 }
 .cr-layer[aria-selected="true"] {
   background: var(--accent-soft);
@@ -402,9 +414,11 @@ textarea {
   font-size: 12px;
   cursor: pointer;
 }
-.cr-mini:hover:not(:disabled) {
-  background: var(--line);
-  color: var(--fg);
+@media (hover: hover) and (pointer: fine) {
+  .cr-mini:hover:not(:disabled) {
+    background: var(--line);
+    color: var(--fg);
+  }
 }
 .cr-mini:disabled {
   opacity: 0.3;
@@ -417,10 +431,14 @@ textarea {
 .cr-layer .cr-mini[data-eye] {
   opacity: 0;
 }
-.cr-layer:hover .cr-mini[data-eye],
 .cr-layer[data-hidden] .cr-mini[data-eye],
 .cr-layer:focus-within .cr-mini[data-eye] {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cr-layer:hover .cr-mini[data-eye] {
+    opacity: 1;
+  }
 }
 .cr-empty {
   padding: 16px 8px;
@@ -436,9 +454,11 @@ textarea {
   color: var(--dim);
   cursor: pointer;
 }
-.cr-add-wide:hover {
-  border-color: var(--accent);
-  color: var(--fg);
+@media (hover: hover) and (pointer: fine) {
+  .cr-add-wide:hover {
+    border-color: var(--accent);
+    color: var(--fg);
+  }
 }
 
 /* Bibliothèque */
@@ -476,8 +496,10 @@ textarea {
   font-size: 11.5px;
   line-height: 1.35;
 }
-.cr-lib-card:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .cr-lib-card:hover {
+    border-color: var(--accent);
+  }
 }
 
 /* ───── Scène ───── */
@@ -512,7 +534,6 @@ textarea {
     0 0 0 1px var(--line-2),
     0 24px 80px -20px rgba(0, 0, 0, 0.8);
   background: #fff;
-  transition: width 0.35s var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .cr-frame iframe {
   display: block;
@@ -614,8 +635,10 @@ body[data-cr-mode="try"] .cr-frame {
 .cr-group[open] > summary::after {
   rotate: 45deg;
 }
-.cr-group summary:hover {
-  color: var(--fg);
+@media (hover: hover) and (pointer: fine) {
+  .cr-group summary:hover {
+    color: var(--fg);
+  }
 }
 .cr-count {
   padding: 2px 6px;
@@ -656,8 +679,10 @@ body[data-cr-mode="try"] .cr-frame {
   resize: vertical;
   line-height: 1.45;
 }
-.cr-field :is(input, textarea, select):hover {
-  border-color: var(--line-2);
+@media (hover: hover) and (pointer: fine) {
+  .cr-field :is(input, textarea, select):hover {
+    border-color: var(--line-2);
+  }
 }
 .cr-field :is(input, textarea, select):focus {
   border-color: var(--accent);
@@ -771,8 +796,10 @@ body[data-cr-mode="try"] .cr-frame {
   text-align: left;
   cursor: pointer;
 }
-.cr-img:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .cr-img:hover {
+    border-color: var(--accent);
+  }
 }
 .cr-img img,
 .cr-img > span:first-child {
@@ -993,9 +1020,11 @@ body[data-cr-mode="try"] .cr-frame {
   opacity: 0;
   cursor: pointer;
 }
-.cr-segb:hover {
-  color: var(--fg);
-  background: var(--panel-2);
+@media (hover: hover) and (pointer: fine) {
+  .cr-segb:hover {
+    color: var(--fg);
+    background: var(--panel-2);
+  }
 }
 .cr-segb:has(input:checked) {
   color: #fff;
@@ -1039,9 +1068,13 @@ body[data-cr-mode="try"] .cr-frame {
   cursor: pointer;
   overflow: hidden;
 }
-.cr-picker-grid button[aria-pressed="true"],
-.cr-picker-grid button:hover {
+.cr-picker-grid button[aria-pressed="true"] {
   border-color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cr-picker-grid button:hover {
+    border-color: var(--accent);
+  }
 }
 .cr-picker-grid img {
   display: block;
@@ -1095,9 +1128,13 @@ body[data-cr-mode="try"] .cr-frame {
   text-align: left;
   cursor: pointer;
 }
-.cr-x:hover,
 .cr-x:focus-within {
   border-color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cr-x:hover {
+    border-color: var(--accent);
+  }
 }
 .cr-x b {
   font-size: 14px;
@@ -1125,9 +1162,11 @@ body[data-cr-mode="try"] .cr-frame {
 .cr-x-progress i {
   display: block;
   height: 100%;
-  width: calc(var(--k, 0) * 100%);
+  width: 100%;
   background: var(--accent);
-  transition: width 0.15s;
+  transform-origin: left;
+  transform: scaleX(var(--k, 0));
+  transition: transform 0.15s;
 }
 .cr-x-etat {
   margin: 0 14px;
@@ -1249,8 +1288,10 @@ body[data-cr-mode="try"] .cr-frame {
   font: 500 10.5px/1.2 var(--mono);
   opacity: 0.8;
 }
-.cr-preset:hover {
-  border-color: var(--dim);
+@media (hover: hover) and (pointer: fine) {
+  .cr-preset:hover {
+    border-color: var(--dim);
+  }
 }
 .cr-preset[aria-pressed="true"] {
   outline: 2px solid var(--accent);
@@ -1295,8 +1336,10 @@ body[data-cr-mode="try"] .cr-frame {
   text-align: left;
   cursor: pointer;
 }
-.cr-page:hover {
-  background: var(--panel-2);
+@media (hover: hover) and (pointer: fine) {
+  .cr-page:hover {
+    background: var(--panel-2);
+  }
 }
 .cr-page[aria-current="page"] {
   background: var(--panel-2);
