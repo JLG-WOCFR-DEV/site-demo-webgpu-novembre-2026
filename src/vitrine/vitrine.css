@@ -409,12 +409,14 @@
 .v-carte-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 500ms var(--v-courbe), transform 900ms var(--v-courbe); }
 .v-carte--detouree .v-carte-img:not(.v-carte-img--2), .v-carte:not(.v-carte--detouree) .v-carte-img--2 { object-fit: contain; padding: 6% 8% 0; object-position: center bottom; }
 .v-carte-img--2 { opacity: 0; }
+/* Sur un écran tactile, la seconde photo ne se verrait jamais : sans boîte, elle ne se charge pas. */
+@media (hover: none) { .v-carte-img--2 { display: none; } }
 @media (hover: hover) {
   .v-carte--seconde:hover .v-carte-img--2 { opacity: 1; }
   .v-carte--seconde:hover .v-carte-img:not(.v-carte-img--2) { opacity: 0; }
   .v-carte--zoom:hover .v-carte-img { transform: scale(1.06); }
 }
-.v-carte--seconde:has(.v-carte-lien:focus-visible) .v-carte-img--2 { opacity: 1; }
+.v-carte--seconde:has(.v-carte-lien:focus-visible) .v-carte-img--2 { display: block; opacity: 1; }
 .v-badges { position: absolute; z-index: 2; top: 10px; left: 10px; right: 52px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
 .v-badge { padding: 4px 8px; border-radius: var(--v-rayon-petit); background: var(--presse-papier); color: var(--presse-encre); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; text-transform: uppercase; }
 .v-badge--promo { background: var(--v-accent); color: var(--v-sur-accent); }

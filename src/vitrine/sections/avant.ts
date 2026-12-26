@@ -114,7 +114,8 @@ function rendreHero(s: Section, ctx: Contexte): string {
   let corps = "";
   switch (s.variante) {
     case "duo":
-      corps = `<div class="v-hero-media v-hero-media--duo">${imgHero(g.image, "(max-width: 700px) 100vw, 50vw")}${imgPhoto(photoOu(g.image2), ctx, { sizes: "(max-width: 700px) 100vw, 50vw", chargement: niveau === 1 ? "eager" : "lazy", classe: "v-hero-img v-large-seul" })}</div>${voile}${texteHero(t, niveau, idT)}`;
+      // La seconde photo ne se montre que sur un grand écran (.v-large-seul) : ailleurs, la plus petite suffit.
+      corps = `<div class="v-hero-media v-hero-media--duo">${imgHero(g.image, "(max-width: 700px) 100vw, 50vw")}${imgPhoto(photoOu(g.image2), ctx, { sizes: "(max-width: 1023px) 1px, 50vw", chargement: niveau === 1 ? "eager" : "lazy", classe: "v-hero-img v-large-seul" })}</div>${voile}${texteHero(t, niveau, idT)}`;
       break;
     case "partage":
       corps = `<div class="v-hero-panneau">${texteHero(t, niveau, idT)}</div><div class="v-hero-media">${imgHero(g.image, "(max-width: 700px) 100vw, 50vw")}</div>`;
