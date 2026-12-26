@@ -158,10 +158,12 @@ async function contrast(page) {
 const VARIANTS = {
   normale: () => {},
   "texte 150 %": () => {
+    const tailles = [];
     for (const el of document.querySelectorAll("body *")) {
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (fs && typeof el.style?.setProperty === "function") el.style.setProperty("font-size", `${fs * 1.5}px`, "important");
+      if (fs && typeof el.style?.setProperty === "function") tailles.push([el, fs]);
     }
+    for (const [el, fs] of tailles) el.style.setProperty("font-size", `${fs * 1.5}px`, "important");
   },
   "allemand long": () => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -183,9 +185,15 @@ async function layout(page) {
     const W = document.documentElement.clientWidth;
     const desc = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : el.className && typeof el.className === "string" ? "." + el.className.split(/\s+/)[0] : ""}`;
     if (document.documentElement.scrollWidth > W + 1) {
+      const dansCadre = (e) => {
+        for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+          if (/^(auto|scroll|hidden|clip)$/.test(getComputedStyle(p).overflowX)) return true;
+        }
+        return false;
+      };
       const out = [...document.querySelectorAll("body *")].filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width > 0 && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== "fixed" && !e.closest(".sr-only");
+        return r.width > 0 && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== "fixed" && !e.closest(".sr-only") && !dansCadre(e);
       });
       const top = out.filter((e) => !out.includes(e.parentElement)).slice(0, 3);
       res.overflow.push(`${document.documentElement.scrollWidth - W} px de trop (${top.map(desc).join(", ")})`);

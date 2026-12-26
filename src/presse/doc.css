@@ -583,6 +583,7 @@ body.pd {
   margin: 0 0 18px;
 }
 .pd-iu-case {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -631,6 +632,9 @@ body.pd {
 }
 .pd-iu-champ {
   flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -641,6 +645,7 @@ body.pd {
 }
 .pd-iu-champ textarea {
   flex: 1;
+  width: 0;
   min-width: 0;
   border: 0;
   outline: 0;

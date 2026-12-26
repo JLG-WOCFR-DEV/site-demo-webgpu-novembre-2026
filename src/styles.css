@@ -240,16 +240,8 @@ body::before {
   button.mark {
     min-width: 48px;
   }
-  /* L'état et le débogage sont masqués : sans leurs pistes, la grille rend leurs deux gouttières (16 px). */
-  .bar {
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-  }
 }
 @media (max-width: 400px) {
-  .bar {
-    column-gap: 6px;
-    padding-inline: 12px;
-  }
   .bar .pause-btn {
     padding-inline: 8px;
     font-size: 11px;
@@ -273,6 +265,10 @@ button.mark {
   font-weight: 500;
 }
 
+.bar nav {
+  min-width: 0;
+  overflow: hidden;
+}
 .toc {
   display: flex;
   gap: 2px 18px;
@@ -885,14 +881,25 @@ input[type="range"]::-moz-range-thumb {
 /* Tablette : la ligne d'état (« WebGPU natif · horodaté »…) poussait Transitions et Pause hors de l'écran
    (presse check, 768 px) ; elle cède la place, le sommaire de la barre garde la sienne. */
 @media (max-width: 1100px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  }
   .bar .status {
     display: none;
   }
 }
 @media (max-width: 640px) {
   .bar {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    height: auto;
+    min-height: var(--bar-h);
+    padding-block: 4px;
+  }
+  .bar .mark {
+    margin-right: auto;
   }
   /* Sur téléphone, le sommaire de la barre cède la place au bouton Sommaire. */
   .bar nav {
@@ -903,6 +910,12 @@ input[type="range"]::-moz-range-thumb {
   }
   .display .line--ink {
     padding-left: 0;
+  }
+}
+@media (max-width: 400px) {
+  .bar {
+    gap: 4px 6px;
+    padding-inline: 12px;
   }
 }
 
@@ -2318,6 +2331,26 @@ html.gl-on .menu[data-style="planche"] .sheet {
 .slow-start button[data-slow="reload"] {
   background: var(--paper);
   color: var(--ink);
+}
+
+@media (max-width: 480px) {
+  .range,
+  .sp-inspector .range,
+  .tr-pop .range {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .range span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .range input[type="range"] {
+    grid-column: 1 / -1;
+  }
+  .layer-mode {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
 }
 
 /* Le spécimen dans une carte du Catalogue conserve ses commandes utiles dans un cadre étroit. */
