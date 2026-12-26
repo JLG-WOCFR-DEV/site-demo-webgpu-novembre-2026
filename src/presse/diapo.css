@@ -10,6 +10,7 @@ html.diapo-on body {
 }
 html.diapo-on {
   --u: calc(min(100vw, 177.7778vh) / 100);
+  --u: calc(min(100vw, 177.7778svh) / 100);
 }
 /* Le pointeur disparaît après deux secondes d'immobilité (il revient au moindre geste). */
 html.diapo-on.diapo-idle,
@@ -27,7 +28,9 @@ html.diapo-on.diapo-idle * {
   left: 50%;
   top: 50%;
   width: min(100vw, 177.7778vh);
+  width: min(100vw, 177.7778svh);
   height: min(100vh, 56.25vw);
+  height: min(100svh, 56.25vw);
   translate: -50% -50%;
   display: none;
   box-sizing: border-box;
@@ -48,7 +51,7 @@ html.diapo-on.diapo-idle * {
   transform-origin: 0 50%;
   transform: scaleX(var(--p, 0));
   background: var(--accent, #c8321c);
-  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .diapo-noir {
   position: fixed !important;
@@ -213,8 +216,9 @@ html.diapo-presentateur body {
 [data-move] {
   transform-origin: 0 0;
 }
+/* presse-lint-ignore: propriete-animee : loupe Z, suivi lissé du point focal au pointeur */
 [data-diapo-slide] {
-  transition: scale 0.55s cubic-bezier(0.2, 0.7, 0.2, 1), transform-origin 0.15s linear;
+  transition: scale 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), transform-origin 0.15s linear;
 }
 /* Une barre : sa hauteur suit --h (0 → sa valeur), depuis le bas. */
 [data-barre] {
@@ -260,10 +264,12 @@ html.diapo-edit .de-sel {
   outline-offset: 4px;
   border-radius: 2px;
 }
-html.diapo-edit [data-diapo-slide] :is([data-gl-text], p, h1, h2, h3):hover {
-  outline: 1px dashed rgba(42, 99, 242, 0.7);
-  outline-offset: 4px;
-  cursor: text;
+@media (hover: hover) and (pointer: fine) {
+  html.diapo-edit [data-diapo-slide] :is([data-gl-text], p, h1, h2, h3):hover {
+    outline: 1px dashed rgba(42, 99, 242, 0.7);
+    outline-offset: 4px;
+    cursor: text;
+  }
 }
 html.diapo-edit [contenteditable="true"] {
   caret-color: #2a63f2;
@@ -277,10 +283,13 @@ html.diapo-edit [data-diapo-slide] {
   /* Place pour le panneau : la diapo se décale à gauche. */
   left: calc(50% - 170px);
   width: min(calc(100vw - 360px), 177.7778vh);
+  width: min(calc(100vw - 360px), 177.7778svh);
   height: min(100vh, calc((100vw - 360px) * 0.5625));
+  height: min(100svh, calc((100vw - 360px) * 0.5625));
 }
 html.diapo-edit {
   --u: calc(min(100vw - 360px, 177.7778vh) / 100);
+  --u: calc(min(100vw - 360px, 177.7778svh) / 100);
 }
 .de-panel {
   position: fixed !important;
@@ -334,8 +343,10 @@ html.diapo-edit {
   padding: 6px 9px;
   min-height: 30px;
 }
-.de-panel button:hover:not(:disabled) {
-  background: rgba(239, 230, 210, 0.16);
+@media (hover: hover) and (pointer: fine) {
+  .de-panel button:hover:not(:disabled) {
+    background: rgba(239, 230, 210, 0.16);
+  }
 }
 .de-panel button:disabled {
   opacity: 0.35;
@@ -535,12 +546,18 @@ html.gl-on:where(:not(.gl-lecture)) [data-diapo] [data-diapo-slide] [data-gl-tex
   display: flex;
   gap: 6px;
   opacity: 0.92;
-  transition: opacity 0.35s;
+  transition: opacity 0.25s;
 }
-html.diapo-idle .diapo-menu:not([data-fixe]):not(:focus-within):not(:hover),
+html.diapo-idle .diapo-menu:not([data-fixe]):not(:focus-within),
 html.diapo-laser-on .diapo-menu:not([data-fixe]) {
   opacity: 0;
   pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html.diapo-idle:not(.diapo-laser-on) .diapo-menu:not([data-fixe]):hover {
+    opacity: 0.92;
+    pointer-events: auto;
+  }
 }
 .diapo-menu a,
 .diapo-menu button {
@@ -553,9 +570,11 @@ html.diapo-laser-on .diapo-menu:not([data-fixe]) {
   text-decoration: none;
   cursor: pointer !important;
 }
-.diapo-menu a:hover,
-.diapo-menu button:hover {
-  background: #000;
+@media (hover: hover) and (pointer: fine) {
+  .diapo-menu a:hover,
+  .diapo-menu button:hover {
+    background: #000;
+  }
 }
 .diapo-menu :focus-visible {
   outline: 2px solid #fff;

@@ -32,7 +32,9 @@
 .dc button, .dc select, .dc input, .dc textarea { font: inherit; color: inherit; background: rgba(239, 230, 210, 0.07); border: 1px solid rgba(239, 230, 210, 0.24); border-radius: 5px; padding: 6px 9px; min-height: 30px; }
 .dc select option, .dc select optgroup { background: #221b15; color: var(--ink); }
 .dc button { cursor: pointer; white-space: nowrap; }
-.dc button:hover:not(:disabled) { background: rgba(239, 230, 210, 0.15); }
+@media (hover: hover) and (pointer: fine) {
+  .dc button:hover:not(:disabled) { background: rgba(239, 230, 210, 0.15); }
+}
 .dc button:disabled { opacity: 0.35; cursor: default; }
 .dc :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .dc-btn--fill { background: var(--ink) !important; color: #16110d !important; border-color: var(--ink) !important; font-weight: 600; }
@@ -46,7 +48,9 @@
 .dc-left { grid-area: diapos; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
 .dc-slides { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 8px; list-style: none; display: grid; gap: 4px; align-content: start; }
 .dc-slide { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 6px; padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
-.dc-slide:hover { background: rgba(239, 230, 210, 0.06); }
+@media (hover: hover) and (pointer: fine) {
+  .dc-slide:hover { background: rgba(239, 230, 210, 0.06); }
+}
 .dc-slide[aria-current="true"] { background: rgba(42, 99, 242, 0.22); border-color: var(--blue); }
 .dc-slide.is-over { box-shadow: 0 -2px 0 var(--blue); }
 .dc-slide b { grid-row: span 2; color: var(--dim); font-weight: 500; text-align: right; }
@@ -92,10 +96,14 @@
 /* ───── Icônes : la barre se lit comme celle d'un traitement de texte ───── */
 .dc-svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 .dc .dc-ic { display: inline-grid; place-items: center; width: 34px; min-width: 34px; height: 32px; padding: 0; border-color: transparent; background: none; }
-.dc .dc-ic:hover:not(:disabled) { background: rgba(239, 230, 210, 0.13); }
+@media (hover: hover) and (pointer: fine) {
+  .dc .dc-ic:hover:not(:disabled) { background: rgba(239, 230, 210, 0.13); }
+}
 .dc .dc-ic[aria-pressed="true"] { background: var(--blue); color: #fff; }
 .dc .dc-ic--fill { background: var(--ink); color: #16110d; }
-.dc .dc-ic--fill:hover:not(:disabled) { background: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .dc .dc-ic--fill:hover:not(:disabled) { background: #fff; }
+}
 .dc .dc-glyph { font: 600 15px/1 Georgia, "Times New Roman", serif; }
 .dc .dc-glyph i { font-style: italic; }
 .dc-logo span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: #c8321c; color: #fff; font: 700 15px/1 Georgia, serif; }
@@ -189,8 +197,12 @@
 .dc-sec-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 12px; cursor: default; }
 .dc-section small { color: var(--dim); font-size: 10.5px; white-space: nowrap; }
 .dc-sec-tools { display: none; gap: 0; }
-.dc-section:hover .dc-sec-tools, .dc-section:focus-within .dc-sec-tools { display: flex; }
-.dc-section:hover small, .dc-section:focus-within small { display: none; }
+.dc-section:focus-within .dc-sec-tools { display: flex; }
+.dc-section:focus-within small { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .dc-section:hover .dc-sec-tools { display: flex; }
+  .dc-section:hover small { display: none; }
+}
 .dc .dc-section .dc-ic { width: 22px; min-width: 22px; height: 24px; min-height: 24px; }
 .dc-section .dc-svg { width: 15px; height: 15px; }
 .dc .dc-sec-input { flex: 1; min-width: 0; min-height: 24px; padding: 2px 6px; font-size: 12px; }
@@ -246,7 +258,9 @@
 .dc-export[hidden] { display: none; }
 .dc-export-ligne { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .dc-export .dc-ic { font: inherit; color: inherit; background: rgba(239, 230, 210, 0.07); border: 1px solid rgba(239, 230, 210, 0.24); border-radius: 5px; min-height: 30px; cursor: pointer; }
-.dc-export .dc-ic:hover:not(:disabled) { background: rgba(239, 230, 210, 0.15); }
+@media (hover: hover) and (pointer: fine) {
+  .dc-export .dc-ic:hover:not(:disabled) { background: rgba(239, 230, 210, 0.15); }
+}
 .dc-export .dc-ic:disabled { opacity: 0.35; cursor: not-allowed; }
 .dc-export .dc-ic:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .dc-export .dc-export-format { width: 44px; height: 40px; }
