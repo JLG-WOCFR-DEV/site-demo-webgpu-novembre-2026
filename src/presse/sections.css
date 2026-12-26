@@ -230,10 +230,12 @@ html[data-ps-type="technique"] body.ps {
   background: var(--ink);
   color: var(--paper);
 }
-.ps-btn:hover {
-  background: var(--spot);
-  border-color: var(--spot);
-  color: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .ps-btn:hover {
+    background: var(--spot);
+    border-color: var(--spot);
+    color: #fff;
+  }
 }
 /* Le bouton en flammes : la plaque est le bouton plus la marge où monte le feu (WRAP_PAD du moteur). */
 .ps-fire {
@@ -278,9 +280,11 @@ html[data-ps-type="technique"] body.ps {
   text-decoration: none;
   opacity: 0.8;
 }
-.ps-nav-links a:hover {
-  opacity: 1;
-  color: var(--spot);
+@media (hover: hover) and (pointer: fine) {
+  .ps-nav-links a:hover {
+    opacity: 1;
+    color: var(--spot);
+  }
 }
 .ps-nav .ps-btn {
   min-height: 38px;
@@ -613,10 +617,12 @@ html[data-ps-type="technique"] body.ps {
   color: var(--ink-soft);
   font-size: 15px;
 }
-.ps-proj:hover .ps-proj-title {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.15em;
+@media (hover: hover) and (pointer: fine) {
+  .ps-proj:hover .ps-proj-title {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+  }
 }
 @media (max-width: 760px) {
   .ps-proj-grid {
@@ -782,8 +788,10 @@ html[data-ps-type="technique"] body.ps {
 .ps-foot-links a {
   text-decoration: none;
 }
-.ps-foot-links a:hover {
-  color: var(--spot);
+@media (hover: hover) and (pointer: fine) {
+  .ps-foot-links a:hover {
+    color: var(--spot);
+  }
 }
 .ps-foot-legal {
   grid-column: 1 / -1;

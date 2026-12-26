@@ -197,8 +197,10 @@ body.lv {
   font-size: 16px;
   cursor: grab;
 }
-.lv-grip:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .lv-grip:hover {
+    color: var(--ink);
+  }
 }
 .lv-check:focus-visible,
 .lv-grip:focus-visible,
@@ -241,6 +243,7 @@ body.lv {
   pointer-events: none;
 }
 /* Sans GPU, une carte jetée tombe et se consume en CSS. */
+/* presse-lint-ignore: duree-longue : chute et combustion d'une carte dans la lave sans GPU, calées sur le retrait JS à 900 ms (0 ms en mouvement réduit) */
 .lv-card.is-burning {
   transition:
     transform 0.9s cubic-bezier(0.5, 0, 0.9, 0.5),
@@ -304,8 +307,10 @@ body.lv {
   text-transform: uppercase;
   cursor: pointer;
 }
-.lv-small:hover {
-  border-color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .lv-small:hover {
+    border-color: var(--ink);
+  }
 }
 .lv-hint,
 .lv-status {
@@ -426,6 +431,7 @@ body.lv {
     linear-gradient(#0d2233, #06121c);
 }
 /* Sans GPU, une carte jetée sur la glace blanchit et s'efface. */
+/* presse-lint-ignore: duree-longue : chute et gel d'une carte sur la glace sans GPU, calés sur le retrait JS à 900 ms (0 ms en mouvement réduit) */
 .lv-card.is-freezing {
   transition:
     transform 0.9s cubic-bezier(0.2, 0.7, 0.3, 1),

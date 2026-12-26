@@ -33,7 +33,9 @@
 .sp-puce { position: relative; display: inline-flex; }
 .sp-puce input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .sp-puce > span { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 11px; border: 1px solid var(--st-filet); border-radius: 999px; color: var(--st-texte); font: 500 13px/1 var(--st-texte-police); white-space: nowrap; }
-.sp-puce:hover > span { background: var(--st-surface); }
+@media (hover: hover) and (pointer: fine) {
+  .sp-puce:hover > span { background: var(--st-surface); }
+}
 .sp-puce input:checked + span { border-color: var(--st-accent); background: var(--st-accent-doux); color: var(--st-accent-texte); }
 .sp-puce input:focus-visible + span { outline: 2px solid var(--st-focus); outline-offset: 2px; }
 .sp-n { color: var(--st-doux); font-size: 11.5px; font-variant-numeric: tabular-nums; }
@@ -55,13 +57,19 @@
 .sp-attr code { color: var(--st-doux); font-size: 11.5px; }
 .sp-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 12px; }
 .sp-action { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border: 1px solid var(--st-filet); border-radius: 9px; color: var(--st-texte); font: 550 13px/1 var(--st-texte-police); text-decoration: none; }
-.sp-action:hover { background: var(--st-surface); }
+@media (hover: hover) and (pointer: fine) {
+  .sp-action:hover { background: var(--st-surface); }
+}
 .sp-action-studio { border-color: transparent; background: var(--st-accent-plein); color: #fff; }
-.sp-action-studio:hover { background: color-mix(in srgb, var(--st-accent-plein) 86%, #000); }
+@media (hover: hover) and (pointer: fine) {
+  .sp-action-studio:hover { background: color-mix(in srgb, var(--st-accent-plein) 86%, #000); }
+}
 .sp-vide { grid-column: 1 / -1; padding: 40px 0; color: var(--st-doux); font-size: 15px; }
 .sp-lien { padding: 0; border: 0; background: none; color: var(--st-accent-texte); font: inherit; text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .sp-carte article { transition: border-color 0.15s, translate 0.2s; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .sp-carte article:hover { border-color: color-mix(in srgb, var(--st-accent) 60%, var(--st-filet)); translate: 0 -2px; }
 }
 @media (max-width: 520px) {

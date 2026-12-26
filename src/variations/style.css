@@ -111,10 +111,12 @@ kbd {
   padding: 0;
   width: 40px;
 }
-.vr-btn-ico:hover,
-.vr-btn:hover {
-  background: #26262c;
-  border-color: #50505a;
+@media (hover: hover) and (pointer: fine) {
+  .vr-btn-ico:hover,
+  .vr-btn:hover {
+    background: #26262c;
+    border-color: #50505a;
+  }
 }
 .vr-btn-ico[aria-pressed="true"],
 .vr-seg [aria-checked="true"] {
@@ -127,9 +129,11 @@ kbd {
   border-color: var(--accent);
   color: #fff;
 }
-.vr-btn-plein:hover {
-  background: #3a70f5;
-  border-color: #3a70f5;
+@media (hover: hover) and (pointer: fine) {
+  .vr-btn-plein:hover {
+    background: #3a70f5;
+    border-color: #3a70f5;
+  }
 }
 .vr-btn-ico:disabled {
   opacity: 0.4;
@@ -183,9 +187,11 @@ kbd {
   cursor: pointer;
   font: 600 12px/1 var(--mono);
 }
-.vr-seg button:hover {
-  color: var(--fg);
-  background: var(--panel-2);
+@media (hover: hover) and (pointer: fine) {
+  .vr-seg button:hover {
+    color: var(--fg);
+    background: var(--panel-2);
+  }
 }
 .vr-seg button svg {
   width: 18px;
@@ -716,9 +722,13 @@ input[type="range"] {
   box-shadow: 0 0 0 1px var(--line);
   overflow: hidden;
 }
-.vr-tuile:hover,
 .vr-tuile:focus-within {
   box-shadow: 0 0 0 2px var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .vr-tuile:hover {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
 }
 .vr-tuile-appliquer {
   position: absolute;
