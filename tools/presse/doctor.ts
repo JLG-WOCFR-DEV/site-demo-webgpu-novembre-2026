@@ -79,7 +79,7 @@ export type Observation = { navigateur: { canal: string; version: string; headle
 export type ResumeObserve = {
   parGenre: Record<GenreRessource, { requetes: number; octets: number }>;
   total: { requetes: number; octets: number };
-  /** JS servi, recompressé gzip -9 depuis dist/ : comparable au budget (le serveur local ne compresse pas). */
+  /** JS servi, mesuré en gzip -9 depuis dist/ sans en-têtes : directement comparable au budget. */
   jsGzipKo: number | null;
   effetsCharges: string[];
 };
@@ -453,7 +453,7 @@ export function texteDoctor(r: RapportDoctor): string {
   if (!r.observe) L.push("OBSERVÉ : navigateur non lancé (presse doctor <page> --navigateur).");
   else {
     const o = r.observe;
-    L.push(`OBSERVÉ (${o.navigateur.canal} ${o.navigateur.version}${o.navigateur.headless ? ", sans fenêtre" : ""} ; dist/ servi en local, sans compression ni cache ; requêtes externes bloquées${o.defilement ? " ; page défilée jusqu'en bas" : ""})`);
+    L.push(`OBSERVÉ (${o.navigateur.canal} ${o.navigateur.version}${o.navigateur.headless ? ", sans fenêtre" : ""} ; dist/ servi en local, compressé en gzip, sans cache ; requêtes externes bloquées${o.defilement ? " ; page défilée jusqu'en bas" : ""})`);
     for (const v of o.visites) {
       const s = o.resumes[v.nom]!;
       const w = v.webgpu;

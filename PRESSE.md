@@ -284,7 +284,7 @@ Playwright, navigateur) · 4 erreur interne.
 répond au HTML source (coût GPU estimé, JS de `couts.json`), les constats du validateur, le budget JS gzip mesuré sur
 le manifeste du dernier build (`tools/valider/budget.ts` ; « non mesuré » sans build) et les ressources que le HTML
 construit et ses feuilles référencent (octets sur disque). *Observé*, avec `--navigateur` seulement (Playwright n'est
-pas requis sans lui) : `dist/` servi en local sans compression, réseau externe bloqué et rapporté, Chrome installé
+pas requis sans lui) : `dist/` servi en local, compressé en gzip, réseau externe bloqué et rapporté, Chrome installé
 (`--canal chromium|msedge…`), deux visites (`--visites gpu,repli` ; `repli` retire `navigator.gpu`) — requêtes par
 genre (JS, CSS, fontes, images, vidéo…), octets transférés, JS recompressé gzip pour le comparer au budget, effets
 réellement chargés, FCP, adaptateur (logiciel signalé), premier rendu WebGPU estimé, `gl-on` et rendu du moteur de page,

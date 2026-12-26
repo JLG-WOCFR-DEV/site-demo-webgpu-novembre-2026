@@ -20,8 +20,8 @@ import { DEFAULT_PAGE, makeBlock, makePage } from "../src/createur/model.ts";
 import { TEMPLATES } from "../src/createur/templates.ts";
 import { construireSiteCreateur, demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
-/** Ko reçus par l'accueil à 1280 px (en-têtes non comptés, sans compression). Orbital porte un modèle 3D de 363 ko. */
-const PLAFONDS = { abysses: 860, forma: 930, chromatic: 830, memoire: 980, orbital: 1230 };
+/** Ko reçus sur le fil par l'accueil à 1280 px (gzip, en-têtes non comptés). Orbital porte un modèle 3D de 363 ko. */
+const PLAFONDS = { abysses: 580, forma: 640, chromatic: 550, memoire: 680, orbital: 930 };
 const i = process.argv.indexOf("--visites");
 const visites = i < 0 ? 0 : Number(process.argv[i + 1]);
 
@@ -65,7 +65,14 @@ try {
     page.on("console", (m) => /\[(pli|presse)\]|GPUValidation/.test(m.text()) && ["warning", "error"].includes(m.type()) && echecs.push(`${nom} : ${m.text()}`));
     page.on("response", async (r) => {
       if (r.status() >= 400) echecs.push(`${nom} : ${r.status()} ${r.url()}`);
-      recus.set(new URL(r.url()).pathname, (await r.body().catch(() => "")).length);
+      const chemin = new URL(r.url()).pathname;
+      const clBrut = r.headers()["content-length"];
+      const cl = clBrut ? Number(clBrut) : NaN;
+      const octets = Number.isFinite(cl) ? cl : (await r.body().catch(() => "")).length;
+      recus.set(chemin, octets);
+      if (/\.(?:html|css|js|json)$/.test(chemin) && octets >= 512 && r.headers()["content-encoding"] !== "gzip") {
+        echecs.push(`${nom} : ${chemin} reçu sans compression gzip`);
+      }
     });
     await page.goto(url, { waitUntil: "load" });
     await page.waitForSelector("html.gl-on", { state: "attached", timeout: 20000 }).catch(() => echecs.push(`${nom} : le moteur ne s'allume pas`));

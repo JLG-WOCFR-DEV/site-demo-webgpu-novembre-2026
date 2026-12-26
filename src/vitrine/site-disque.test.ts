@@ -2,16 +2,20 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fixtureMaison, rendreSite } from "./site.ts";
 import { documentDe } from "./modele.ts";
 import { PREREGLAGES } from "./prereglages.ts";
 import { estLocale } from "./ressources.ts";
 import {
+  accepteGzip,
   construireSiteVitrine,
   demarrerServeurStatique,
   ecrireSiteAtomique,
+  preparerCorpsHttp,
   trouverBinairePresseCli,
   verifierCheminsSite,
   verifierDestination,
@@ -182,6 +186,69 @@ describe("vitrine/site-disque — écriture atomique, Rust verifier-site et serv
         fs.writeFileSync(path.join(sortie, absent), contenu);
       }
     } finally {
+      fs.rmSync(racine, { recursive: true, force: true });
+    }
+  });
+
+  it("compresse en gzip les types texte et structurés sans toucher aux binaires ni aux requêtes Range", async () => {
+    assert.equal(accepteGzip("gzip, deflate, br"), true);
+    assert.equal(accepteGzip("br, gzip;q=0.5"), true);
+    assert.equal(accepteGzip("gzip;q=0"), false);
+    assert.equal(accepteGzip("br, deflate"), false);
+    assert.equal(accepteGzip(undefined), false);
+
+    const court = preparerCorpsHttp(".html", Buffer.from("ok"), "gzip");
+    assert.equal(court.compresse, false);
+    assert.equal(court.entetes.Vary, "Accept-Encoding");
+    assert.equal(court.entetes["Content-Encoding"], undefined);
+
+    const racine = dossierTemporaire("gzip");
+    const html = Buffer.from(`<!doctype html><html lang="fr"><title>Essai</title><body>${"<p>Texte compressible de démonstration.</p>".repeat(40)}</body></html>`);
+    const css = Buffer.from(`${".bloc{display:grid;gap:12px;color:#111;background:#fff;}\n".repeat(40)}`);
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array.from({ length: 60 }, (_, i) => i % 256)]);
+    fs.writeFileSync(path.join(racine, "index.html"), html);
+    fs.writeFileSync(path.join(racine, "style.css"), css);
+    fs.writeFileSync(path.join(racine, "photo.jpg"), jpg);
+
+    const lireBrut = (url: string, headers: Record<string, string>) =>
+      new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+        http.get(url, { headers }, (res) => {
+          const morceaux: Buffer[] = [];
+          res.on("data", (chunk: Buffer) => morceaux.push(chunk));
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(morceaux) }));
+          res.on("error", reject);
+        }).on("error", reject);
+      });
+
+    const serveur = await demarrerServeurStatique(racine, "/");
+    try {
+      for (const [nom, attendu] of [["index.html", html], ["style.css", css]] as const) {
+        const rep = await lireBrut(`${serveur.url}${nom}`, { "Accept-Encoding": "gzip" });
+        assert.equal(rep.status, 200);
+        assert.equal(rep.headers["content-encoding"], "gzip");
+        assert.equal(rep.headers.vary, "Accept-Encoding");
+        assert.ok(Number(rep.headers["content-length"]) < attendu.length, `${nom} doit être plus petit compressé`);
+        assert.deepEqual(zlib.gunzipSync(rep.body), attendu);
+      }
+
+      const brutHtml = await lireBrut(`${serveur.url}index.html`, { "Accept-Encoding": "identity" });
+      assert.equal(brutHtml.status, 200);
+      assert.equal(brutHtml.headers["content-encoding"], undefined);
+      assert.equal(brutHtml.headers.vary, "Accept-Encoding");
+      assert.deepEqual(brutHtml.body, html);
+
+      const repJpg = await lireBrut(`${serveur.url}photo.jpg`, { "Accept-Encoding": "gzip" });
+      assert.equal(repJpg.status, 200);
+      assert.equal(repJpg.headers["content-encoding"], undefined);
+      assert.deepEqual(repJpg.body, jpg);
+
+      const repRange = await lireBrut(`${serveur.url}index.html`, { "Accept-Encoding": "gzip", Range: "bytes=0-15" });
+      assert.equal(repRange.status, 206);
+      assert.equal(repRange.headers["content-encoding"], undefined);
+      assert.equal(repRange.headers["content-range"], `bytes 0-15/${html.length}`);
+      assert.deepEqual(repRange.body, html.subarray(0, 16));
+    } finally {
+      await serveur.fermer();
       fs.rmSync(racine, { recursive: true, force: true });
     }
   });

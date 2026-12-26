@@ -7,8 +7,8 @@
  *                                                [--verifier] [--lisible] [--preuves dossier] [--dist dossier]
  *                                                [--json sortie.json]
  *
- * Sert dist/ comme tools/mesurer-prechargement.mjs (petit serveur, « cache-control: max-age=600 » comme un hébergeur
- * statique, latence ajoutée au choix, journal des requêtes et de leurs octets), dans le Chrome installé (le Chromium
+ * Sert dist/ comme tools/mesurer-prechargement.mjs (petit serveur, « cache-control: max-age=600 » et compression gzip
+ * comme un hébergeur statique, latence ajoutée au choix, journal des requêtes et de leurs octets), dans le Chrome installé (le Chromium
  * fourni n'a pas WebGPU sous Windows), adaptateur matériel demandé. L'adaptateur obtenu est relevé à chaque tour : un
  * adaptateur logiciel (SwiftShader, « fallback ») est signalé et rend la série fausse.
  *
@@ -65,6 +65,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
+import { preparerCorpsHttp } from "../src/vitrine/site-disque.ts";
 
 const a = process.argv.slice(2);
 const opt = (k, d) => {
@@ -82,6 +83,7 @@ for (const p of PAGES) if (!existsSync(path.join(racine, p))) throw new Error(`d
 // ——— Le serveur (comme mesurer-prechargement.mjs) ———
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".wgsl": "text/plain", ".bin": "application/octet-stream", ".ktx2": "application/octet-stream", ".mp4": "video/mp4", ".webm": "video/webm" };
 const journal = [];
+const cacheGzip = new Map();
 const serveur = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   let p = decodeURIComponent(u.pathname);
@@ -95,10 +97,12 @@ const serveur = http.createServer(async (req, res) => {
     res.writeHead(404).end();
     return;
   }
-  const corps = await readFile(f);
-  ligne.octets = corps.length;
-  res.writeHead(200, { "content-type": TYPES[path.extname(p)] ?? "application/octet-stream", "cache-control": "max-age=600", "content-length": corps.length });
-  res.end(corps);
+  const brut = await readFile(f);
+  const ext = path.extname(p).toLowerCase();
+  const pret = preparerCorpsHttp(ext, brut, req.headers["accept-encoding"], cacheGzip, f);
+  ligne.octets = pret.corps.length;
+  res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": "max-age=600", "content-length": pret.corps.length, ...pret.entetes });
+  res.end(pret.corps);
 });
 await new Promise((r) => serveur.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${serveur.address().port}/`;

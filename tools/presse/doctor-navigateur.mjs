@@ -3,7 +3,7 @@
  *
  * Chargé seulement avec `--navigateur` : Playwright n'est pas requis pour l'analyse statique. La recette, la même que
  * tools/mesurer-demarrage.mjs et tools/essai-repli-html.mjs, en plus court :
- *   - dist/ servi par un petit serveur local (127.0.0.1, port libre), sans compression ni cache ; toute requête hors
+ *   - dist/ servi par un petit serveur local (127.0.0.1, port libre), compressé en gzip et sans cache ; toute requête hors
  *     de ce serveur est bloquée et rapportée (le diagnostic reste local, rien ne part sur le réseau) ;
  *   - Chrome installé par défaut (`--canal chrome` : le Chromium fourni n'a pas WebGPU sous Windows ; `--canal
  *     chromium` pour lui), adaptateur matériel demandé ; un contexte neuf par visite (cache vide) ;
@@ -14,8 +14,8 @@
  *     gl-on posé : tools/mesurer-demarrage.mjs) ; FCP, DOMContentLoaded, load par les entrées de performance ;
  *   - visites : `gpu` (WebGPU tel que le navigateur le donne) et `repli` (navigator.gpu retiré : la machine sans
  *     matériel) ; `--visites gpu` ou `--visites repli` pour une seule.
- * Octets transférés : ceux du navigateur (Request.sizes() : en-têtes + corps reçus) ; le serveur ne compressant pas,
- * c'est le poids brut — le budget JS gzip, lui, est recalculé sur les fichiers servis (doctor.ts).
+ * Octets transférés : ceux du navigateur (Request.sizes() : en-têtes + corps reçus, compressés en gzip pour les types texte).
+ * Le budget JS gzip, lui, est recalculé en gzip -9 sur les fichiers servis depuis dist/ (doctor.ts).
  *
  * Erreurs : Playwright absent, navigateur introuvable, page absente de dist/ → ErreurPresse « absent » (code 3).
  */
@@ -25,12 +25,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ErreurPresse } from "./coeur.ts";
 import { genreRessource } from "./doctor.ts";
+import { preparerCorpsHttp } from "../../src/vitrine/site-disque.ts";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".gif": "image/gif", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".wgsl": "text/plain", ".bin": "application/octet-stream", ".ktx2": "application/octet-stream", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg", ".glb": "model/gltf-binary", ".wasm": "application/wasm", ".txt": "text/plain" };
 
 /** Un serveur statique de `dist` sur 127.0.0.1 (port libre). */
 async function servir(dist) {
   const base = path.resolve(dist);
+  const cacheGzip = new Map();
   const serveur = http.createServer(async (req, res) => {
     let p;
     try {
@@ -41,10 +43,12 @@ async function servir(dist) {
     if (p.endsWith("/")) p += "index.html";
     const f = path.resolve(base, `.${p}`);
     if (!f.startsWith(base + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return void res.writeHead(404).end();
-    const corps = await readFile(f).catch(() => null);
-    if (!corps) return void res.writeHead(500).end();
-    res.writeHead(200, { "content-type": TYPES[path.extname(f).toLowerCase()] ?? "application/octet-stream", "content-length": corps.length, "cache-control": "no-store" });
-    res.end(corps);
+    const brut = await readFile(f).catch(() => null);
+    if (!brut) return void res.writeHead(500).end();
+    const ext = path.extname(f).toLowerCase();
+    const pret = preparerCorpsHttp(ext, brut, req.headers["accept-encoding"], cacheGzip, f);
+    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "content-length": pret.corps.length, "cache-control": "no-store", ...pret.entetes });
+    res.end(pret.corps);
   });
   await new Promise((r) => serveur.listen(0, "127.0.0.1", r));
   return { serveur, origine: `http://127.0.0.1:${serveur.address().port}` };

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { Site } from "../createur/model.ts";
@@ -467,6 +468,13 @@ const TYPES_MIME: Readonly<Record<string, string>> = {
   ".xml": "application/xml; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".wgsl": "text/plain; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".glb": "model/gltf-binary",
+  ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".png": "image/png",
@@ -477,11 +485,74 @@ const TYPES_MIME: Readonly<Record<string, string>> = {
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
 };
+
+/** Extensions textuelles ou structurées qu'un hébergeur statique compresse en gzip. */
+export const EXTENSIONS_COMPRESSIBLES: ReadonlySet<string> = new Set([
+  ".html",
+  ".css",
+  ".js",
+  ".mjs",
+  ".json",
+  ".svg",
+  ".xml",
+  ".txt",
+  ".wgsl",
+  ".wasm",
+]);
+
+/** Vrai si l'en-tête Accept-Encoding accepte gzip (sans q=0). */
+export function accepteGzip(entete: string | string[] | undefined): boolean {
+  const brut = Array.isArray(entete) ? entete.join(",") : (entete ?? "");
+  for (const part of brut.split(",")) {
+    const [codage, ...params] = part.trim().toLowerCase().split(";");
+    if (codage?.trim() !== "gzip") continue;
+    const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+    return q ? Number(q.slice(2)) > 0 : true;
+  }
+  return false;
+}
+
+export interface CorpsHttp {
+  corps: Buffer;
+  entetes: Record<string, string>;
+  compresse: boolean;
+}
+
+/**
+ * Compresse un corps en gzip si son extension s'y prête, que le client l'accepte et que le résultat est plus petit.
+ * Si un cache et une clé sont fournis, le tampon compressé est réutilisé entre les requêtes.
+ */
+export function preparerCorpsHttp(
+  ext: string,
+  brut: Buffer,
+  acceptEncoding: string | string[] | undefined,
+  cache?: Map<string, Buffer>,
+  cle?: string,
+): CorpsHttp {
+  if (!EXTENSIONS_COMPRESSIBLES.has(ext.toLowerCase())) {
+    return { corps: brut, entetes: {}, compresse: false };
+  }
+  const entetes: Record<string, string> = { Vary: "Accept-Encoding" };
+  if (!accepteGzip(acceptEncoding)) {
+    return { corps: brut, entetes, compresse: false };
+  }
+  let gz = cle ? cache?.get(cle) : undefined;
+  if (!gz) {
+    const cand = zlib.gzipSync(brut, { level: 6 });
+    if (cand.length >= brut.length) return { corps: brut, entetes, compresse: false };
+    gz = cand;
+    if (cle) cache?.set(cle, gz);
+  }
+  return { corps: gz, entetes: { ...entetes, "Content-Encoding": "gzip" }, compresse: true };
+}
 
 /**
  * Démarre un serveur HTTP statique strict sur `127.0.0.1` (port éphémère) sans aucune redirection
  * globale vers `index.html` : chaque route inconnue renvoie HTTP 404.
+ * Les types texte et structurés sont compressés en gzip quand le client l'accepte.
  */
 export async function demarrerServeurStatique(
   dossier: string,
@@ -489,6 +560,7 @@ export async function demarrerServeurStatique(
 ): Promise<{ url: string; fermer: () => Promise<void> }> {
   const racine = path.resolve(dossier);
   const prefixe = base === "/" ? "/" : `/${base.replace(/^\/+|\/+$/g, "")}/`;
+  const cacheGzip = new Map<string, Buffer>();
 
   const serveur = http.createServer((req, res) => {
     const brut = (req.url ?? "/").split("?")[0] ?? "/";
@@ -502,7 +574,8 @@ export async function demarrerServeurStatique(
     if (!chemin || chemin.endsWith("/")) chemin += "index.html";
     const abs = path.resolve(racine, chemin);
     const rel = path.relative(racine, abs);
-    if (rel.startsWith("..") || path.isAbsolute(rel) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+    const infos = fs.statSync(abs, { throwIfNoEntry: false });
+    if (rel.startsWith("..") || path.isAbsolute(rel) || !infos?.isFile()) {
       const f404 = path.join(racine, "404.html");
       res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
       res.end(fs.existsSync(f404) ? fs.readFileSync(f404) : "404");
@@ -510,7 +583,7 @@ export async function demarrerServeurStatique(
     }
     const ext = path.extname(abs).toLowerCase();
     const type = TYPES_MIME[ext] ?? "application/octet-stream";
-    const taille = fs.statSync(abs).size;
+    const taille = infos.size;
     // Safari ne lit une vidéo que par morceaux (`Range`).
     const plage = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
     const debut = Number(plage?.[1] ?? 0);
@@ -518,6 +591,20 @@ export async function demarrerServeurStatique(
     if (plage && debut <= fin) {
       res.writeHead(206, { "Content-Type": type, "Content-Length": fin - debut + 1, "Content-Range": `bytes ${debut}-${fin}/${taille}`, "Accept-Ranges": "bytes" });
       fs.createReadStream(abs, { start: debut, end: fin }).pipe(res);
+      return;
+    }
+    if (EXTENSIONS_COMPRESSIBLES.has(ext)) {
+      const cle = `${abs}:${infos.mtimeMs}:${taille}`;
+      const veutGzip = accepteGzip(req.headers["accept-encoding"]);
+      const gz = veutGzip ? cacheGzip.get(cle) : undefined;
+      if (gz) {
+        res.writeHead(200, { "Content-Type": type, "Content-Length": gz.length, Vary: "Accept-Encoding", "Content-Encoding": "gzip" });
+        res.end(gz);
+        return;
+      }
+      const pret = preparerCorpsHttp(ext, fs.readFileSync(abs), req.headers["accept-encoding"], cacheGzip, cle);
+      res.writeHead(200, { "Content-Type": type, "Content-Length": pret.corps.length, ...pret.entetes });
+      res.end(pret.corps);
       return;
     }
     res.writeHead(200, { "Content-Type": type, "Content-Length": taille, "Accept-Ranges": "bytes" });

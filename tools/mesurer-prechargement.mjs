@@ -30,6 +30,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { poserPrechargement } from "../presse/build/prechargement.ts";
+import { preparerCorpsHttp } from "../src/vitrine/site-disque.ts";
 
 const a = process.argv.slice(2);
 const opt = (k, d) => {
@@ -63,6 +64,7 @@ const PAGE_ELIGIBILITE = (autre) => `<!doctype html><html lang="fr"><head><meta 
 </body></html>`;
 let autreOrigine = "";
 
+const cacheGzip = new Map();
 const serveur = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   let p = decodeURIComponent(u.pathname);
@@ -78,9 +80,10 @@ const serveur = http.createServer(async (req, res) => {
     return;
   }
   let corps;
+  let f = "";
   if (p === "/essai-eligibilite.html") corps = Buffer.from(poserPrechargement(PAGE_ELIGIBILITE(autreOrigine), "survol"));
   else {
-    const f = path.join(racine, p);
+    f = path.join(racine, p);
     if (!f.startsWith(racine) || !existsSync(f)) {
       ligne.statut = 404;
       res.writeHead(404).end();
@@ -89,10 +92,13 @@ const serveur = http.createServer(async (req, res) => {
     corps = await readFile(f);
     if (etat.regles && p.endsWith(".html")) corps = Buffer.from(poserPrechargement(corps.toString("utf-8"), "survol"));
   }
-  ligne.octets = corps.length;
-  // Comme un hébergeur statique courant (GitHub Pages : max-age=600).
-  res.writeHead(200, { "content-type": TYPES[path.extname(p)] ?? "application/octet-stream", "cache-control": "max-age=600", "content-length": corps.length });
-  res.end(corps);
+  const ext = path.extname(p).toLowerCase();
+  const cle = p === "/essai-eligibilite.html" ? undefined : `${f}:${etat.regles ? 1 : 0}`;
+  const pret = preparerCorpsHttp(ext, corps, req.headers["accept-encoding"], cacheGzip, cle);
+  ligne.octets = pret.corps.length;
+  // Comme un hébergeur statique courant (GitHub Pages : max-age=600) avec compression gzip.
+  res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": "max-age=600", "content-length": pret.corps.length, ...pret.entetes });
+  res.end(pret.corps);
 });
 await new Promise((r) => serveur.listen(0, "127.0.0.1", r));
 const port = serveur.address().port;
