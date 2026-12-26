@@ -65,10 +65,12 @@ body.ts {
   color: inherit;
   text-decoration: none;
 }
-.ts-nav a:hover,
-.ts-bar-cta:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .ts-nav a:hover,
+  .ts-bar-cta:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 .ts-bar-cta {
   margin-left: auto;

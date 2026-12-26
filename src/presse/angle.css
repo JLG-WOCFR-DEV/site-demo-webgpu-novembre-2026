@@ -29,9 +29,13 @@
 .pr-angle-hub {
   fill: currentColor;
 }
-.pr-angle:hover .pr-angle-ring,
 .pr-angle.is-drag .pr-angle-ring {
   stroke-opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pr-angle:hover .pr-angle-ring {
+    stroke-opacity: 1;
+  }
 }
 .pr-angle.is-drag {
   cursor: grabbing;

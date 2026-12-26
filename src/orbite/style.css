@@ -196,8 +196,10 @@ body.op-open .x-orbite .or-hint {
   cursor: pointer;
   white-space: nowrap;
 }
-.op-panel button:hover {
-  background: rgba(241, 239, 232, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .op-panel button:hover {
+    background: rgba(241, 239, 232, 0.1);
+  }
 }
 .op-note {
   font: 12px/1.3 "IBM Plex Mono", monospace;

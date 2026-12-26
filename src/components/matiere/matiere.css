@@ -24,10 +24,15 @@
   place-items: center;
   font: 900 clamp(32px, 22cqi, 160px) / 1 "Archivo Variable", Archivo, sans-serif;
   letter-spacing: -0.02em;
-  transition: opacity 0.4s;
+  transition: opacity 0.25s ease;
 }
 .x-matiere.is-gl .mx-word {
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .x-matiere .mx-word {
+    transition: none;
+  }
 }
 /* L'image fixe (tools/affiches.mjs) : chargée et montrée seulement sans WebGPU, par-dessus le mot. */
 .x-matiere .mx-affiche {

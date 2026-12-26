@@ -38,7 +38,9 @@
       /* Commandes communes */
       .cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 44px; font: 500 12px/1 var(--f-mono); }
       .cmd button, .cmd label.pastille { appearance: none; border: 1px solid #c9c2b2; background: #f7f4ec; color: var(--encre); border-radius: 99px; padding: 9px 14px; font: inherit; letter-spacing: 0.04em; cursor: pointer; }
-      .cmd button:hover { background: #fff; }
+      @media (hover: hover) and (pointer: fine) {
+        .cmd button:hover { background: #fff; }
+      }
       .cmd button[aria-pressed="true"] { background: var(--encre); color: var(--papier); border-color: var(--encre); }
       .cmd .demo { background: var(--encre); color: var(--papier); border-color: var(--encre); }
       .cmd .sep { width: 1px; height: 22px; background: var(--filet); margin: 0 4px; }

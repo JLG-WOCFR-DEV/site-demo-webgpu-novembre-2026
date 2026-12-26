@@ -105,8 +105,10 @@ body.mt {
   text-transform: uppercase;
   cursor: pointer;
 }
-.mt-tools button:hover {
-  background: rgba(241, 239, 232, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .mt-tools button:hover {
+    background: rgba(241, 239, 232, 0.1);
+  }
 }
 .mt-tools button[aria-pressed="true"] {
   background: #f1efe8;

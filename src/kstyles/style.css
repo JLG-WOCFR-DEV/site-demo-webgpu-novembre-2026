@@ -29,8 +29,10 @@
   cursor: pointer;
   transition: background-color 0.3s ease;
 }
-.k-tabs-list button:hover {
-  background: rgba(194, 157, 85, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .k-tabs-list button:hover {
+    background: rgba(194, 157, 85, 0.1);
+  }
 }
 .k-tabs-list button[aria-pressed="true"] {
   background: var(--k-paper);

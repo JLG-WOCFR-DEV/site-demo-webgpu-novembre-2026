@@ -37,7 +37,9 @@ main { outline: none; }
 .editeur-hote { max-width: 980px; }
 
 .icone { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; color: var(--encre); background: var(--blanc); border: 1px solid var(--filet); border-radius: 10px; cursor: pointer; }
-.icone:hover { border-color: rgba(21, 21, 26, 0.32); }
+@media (hover: hover) and (pointer: fine) {
+  .icone:hover { border-color: rgba(21, 21, 26, 0.32); }
+}
 .icone:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 
 /* ── Comparer ── */

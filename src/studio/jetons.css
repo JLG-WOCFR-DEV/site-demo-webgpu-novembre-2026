@@ -93,7 +93,9 @@ a { color: var(--st-accent-texte); }
   cursor: pointer;
   text-decoration: none;
 }
-.st-bouton:hover { background: var(--st-surface); }
+@media (hover: hover) and (pointer: fine) {
+  .st-bouton:hover { background: var(--st-surface); }
+}
 .st-bouton:disabled { opacity: 0.4; cursor: not-allowed; }
 .st-bouton[aria-pressed="true"] { background: var(--st-accent-doux); color: var(--st-accent-texte); }
 .st-puce {

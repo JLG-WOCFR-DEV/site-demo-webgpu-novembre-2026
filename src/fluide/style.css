@@ -199,8 +199,10 @@ body.fl[data-fl-light="1"] :is(.fl-kicker, .fl-group) {
   font: inherit;
   cursor: pointer;
 }
-.fl-panel button:hover {
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .fl-panel button:hover {
+    background: color-mix(in srgb, var(--fg) 10%, transparent);
+  }
 }
 .fl-panel button[aria-pressed="true"] {
   background: var(--fg);
