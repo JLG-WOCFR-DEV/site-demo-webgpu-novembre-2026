@@ -984,7 +984,7 @@ function renderTools() {
   const color = $<HTMLSelectElement>('[data-t="color"]');
   const c = el?.style.getPropertyValue("--couleur").trim() ?? "";
   color.value = COLORS.some(([v]) => v && v === c) ? c : "";
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-t="align"]')) b.setAttribute("aria-pressed", String(!!el && el.style.textAlign === b.dataset.v));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-t="align"]')) b.setAttribute("aria-pressed", String(!!el && el.style.textAlign === b.dataset.dcVal));
   if (on("style", !!el?.matches(PARA))) style.value = STYLE_CLASSES.find((c) => el!.classList.contains(c)) ?? "";
   else style.value = "";
   on("bold", isText);
@@ -1377,8 +1377,8 @@ const onTool = (e: Event) => {
   const t = b.dataset.t;
   if (t === "bold") return inline("strong");
   if (t === "italic") return inline("em");
-  if (t === "align") return format((x) => (x.style.textAlign = b.dataset.v!));
-  if (t === "size") return resize(Number(b.dataset.v));
+  if (t === "align") return format((x) => (x.style.textAlign = b.dataset.dcVal!));
+  if (t === "size") return resize(Number(b.dataset.dcVal));
   if (t === "clear")
     return format((x) => {
       for (const p of FORMAT_PROPS) x.style.removeProperty(p);
