@@ -50,7 +50,7 @@ const CSS = `
 .plb-ui { position: absolute; inset: 0; pointer-events: none; color: #f2efe8; font: 500 13px/1.3 var(--f-mono, ui-monospace, monospace); }
 .plb-ui > * { pointer-events: auto; }
 .plb-btn { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 99px; background: rgba(20, 20, 22, 0.55); color: inherit; font: 400 22px/1 system-ui, sans-serif; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.plb-btn:hover { background: rgba(40, 40, 44, 0.75); }
+@media (hover: hover) and (pointer: fine) { .plb-btn:hover { background: rgba(40, 40, 44, 0.75); } }
 .plb-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .plb-btn[disabled] { opacity: 0.25; cursor: default; }
 .plb-close { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }

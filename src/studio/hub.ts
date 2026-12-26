@@ -58,8 +58,10 @@ const CSS_HUB = `
     cursor: pointer;
     white-space: nowrap;
   }
-  .st-hub-btn:hover {
-    background: color-mix(in srgb, currentColor 13%, transparent);
+  @media (hover: hover) and (pointer: fine) {
+    .st-hub-btn:hover {
+      background: color-mix(in srgb, currentColor 13%, transparent);
+    }
   }
   .st-hub-btn:focus-visible {
     outline: 2px solid #c8321c;
@@ -134,8 +136,10 @@ const CSS_HUB = `
     color: inherit;
     text-decoration: none;
   }
-  .st-hub-lien:hover {
-    background: var(--hb-survol);
+  @media (hover: hover) and (pointer: fine) {
+    .st-hub-lien:hover {
+      background: var(--hb-survol);
+    }
   }
   .st-hub-lien[aria-current="page"] {
     background: var(--hb-actif);

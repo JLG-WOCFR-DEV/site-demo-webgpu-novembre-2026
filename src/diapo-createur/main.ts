@@ -365,7 +365,7 @@ frame.addEventListener("load", () => {
   const st = d.createElement("style");
   st.textContent = `
     html.dc-edit [data-dc-pick] { outline: 2px solid #2a63f2 !important; outline-offset: 4px; border-radius: 2px; }
-    html.dc-edit [data-diapo-slide] :is(${PICK}):hover { outline: 1px dashed rgba(42, 99, 242, 0.75); outline-offset: 4px; cursor: pointer; }
+    @media (hover: hover) and (pointer: fine) { html.dc-edit [data-diapo-slide] :is(${PICK}):hover { outline: 1px dashed rgba(42, 99, 242, 0.75); outline-offset: 4px; cursor: pointer; } }
     html.dc-edit [contenteditable="true"] { outline: 2px solid #2a63f2 !important; cursor: text; }
     html.dc-edit, html.dc-edit * { cursor: auto !important; }
     html.dc-edit [data-libre]:is([data-dc-pick], :has([data-dc-pick])), html.dc-edit [data-libre]:is([data-dc-pick], :has([data-dc-pick])) * { cursor: move !important; }

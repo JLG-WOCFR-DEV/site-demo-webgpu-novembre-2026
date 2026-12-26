@@ -44,7 +44,8 @@ html.presse-presentation .bar .status { display: none !important; }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 44px;
   padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.pages-switch:hover, .pages-switch:focus-visible { background: rgba(127, 127, 127, 0.14); }
+.pages-switch:focus-visible { background: rgba(127, 127, 127, 0.14); }
+@media (hover: hover) and (pointer: fine) { .pages-switch:hover { background: rgba(127, 127, 127, 0.14); } }
 .pages-switch .pages-text { grid-column: 1; }
 .pages-switch-state {
   grid-column: 2; grid-row: 1 / span 2; min-width: 4.6em; padding: 4px 8px; border: 1px solid currentColor; border-radius: 99px;

@@ -107,7 +107,7 @@ header p { max-width: 52ch; margin: 16px 0 clamp(32px, 6vw, 64px); color: var(--
 .carte li a { display: inline-block; padding: 8px 0; font-size: 14px; }
 a { color: inherit; text-underline-offset: 0.2em; }
 .carte-lien { display: block; text-decoration: none; }
-.carte-lien:hover h2 { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .carte-lien:hover h2 { text-decoration: underline; } }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
 </style>
 </head>

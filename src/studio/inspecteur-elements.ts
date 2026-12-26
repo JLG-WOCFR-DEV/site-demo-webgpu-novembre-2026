@@ -50,7 +50,8 @@ export function nomCadre(el: NoeudLike, registre: ReadonlySet<string>): string {
 const CSS = `
 .si-calque { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
 .si-cadre { position: fixed; box-sizing: border-box; margin: 0; padding: 0; border: 1.5px solid #4b8dff; border-radius: 3px; background: rgba(75, 141, 255, .08); pointer-events: auto; cursor: help; transition: background-color .15s, border-color .15s; }
-.si-cadre:hover, .si-cadre:focus-visible, .si-cadre[aria-current="true"] { background: rgba(75, 141, 255, .18); border-color: #9cc0ff; outline: 2px solid #fff; outline-offset: 1px; }
+.si-cadre:focus-visible, .si-cadre[aria-current="true"] { background: rgba(75, 141, 255, .18); border-color: #9cc0ff; outline: 2px solid #fff; outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { .si-cadre:hover { background: rgba(75, 141, 255, .18); border-color: #9cc0ff; outline: 2px solid #fff; outline-offset: 1px; } }
 .si-bulle { position: fixed; max-width: min(420px, calc(100vw - 16px)); margin: 0; padding: 8px 10px; border-radius: 8px; background: #17171b; color: #e9e9ee; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); font: 500 12px/1.45 "IBM Plex Mono", ui-monospace, Menlo, monospace; pointer-events: none; opacity: 1; transition: opacity .12s; }
 .si-bulle[hidden] { display: block; opacity: 0; visibility: hidden; }
 .si-bulle .si-balise { color: #9cc0ff; }

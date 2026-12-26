@@ -159,7 +159,7 @@ const CSS = `
 .rouleau-compteur { position: absolute; top: 8%; right: 13.2%; color: var(--rouleau-accent, #e0352b); font-weight: 500; letter-spacing: 0.02em; }
 .rouleau-fleches { position: absolute; right: max(8px, 5.4%); top: 26%; display: flex; flex-direction: column; gap: 20px; pointer-events: auto; }
 .rouleau-fleches button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--rouleau-trait, rgba(0,0,0,.62)); cursor: pointer; transition: background-color .2s; }
-.rouleau-fleches button:hover { background: rgba(0,0,0,.06); }
+@media (hover: hover) and (pointer: fine) { .rouleau-fleches button:hover { background: rgba(0,0,0,.06); } }
 .rouleau-fleches button:focus-visible { outline: 2px solid var(--rouleau-accent, #e0352b); outline-offset: 2px; }
 .rouleau-fleches svg { width: 22px; height: 22px; }
 .rouleau-invite { position: absolute; right: 13.2%; bottom: 6%; color: var(--rouleau-encre, #fff); font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.18); }

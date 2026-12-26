@@ -356,8 +356,10 @@ html:not([data-cr-edit]) .cr-overlay { display: none; }
 .cr-hover .cr-tag { padding-right: 8px; background: color-mix(in srgb, #2f6bff 80%, transparent); }
 .cr-sel .cr-tag b { font-weight: 500; margin-right: 6px; }
 .cr-sel .cr-tag button { pointer-events: auto; width: 22px; height: 20px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.cr-sel .cr-tag button:hover { background: rgba(255,255,255,.22); }
-html[data-cr-edit] [data-cr-field]:hover { outline: 1px dotted color-mix(in srgb, #2f6bff 70%, transparent); outline-offset: 3px; cursor: text; }
+@media (hover: hover) and (pointer: fine) {
+  .cr-sel .cr-tag button:hover { background: rgba(255,255,255,.22); }
+  html[data-cr-edit] [data-cr-field]:hover { outline: 1px dotted color-mix(in srgb, #2f6bff 70%, transparent); outline-offset: 3px; cursor: text; }
+}
 [data-cr-editing] { outline: 2px solid #2f6bff !important; outline-offset: 4px; caret-color: var(--spot, #2f6bff); cursor: text; }
 html.gl-on [data-cr-editing] { -webkit-user-modify: read-write-plaintext-only; }
 `;
