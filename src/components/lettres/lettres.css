@@ -29,6 +29,7 @@
   color: var(--spot, #c8321c);
 }
 .x-lettres .xl-title {
+  min-width: 0;
   /* Chaque mot est un bloc de lettres insécable : à 320 px, un mot long doit tenir dans la colonne. */
   font-size: clamp(21px, 5vw, 56px);
   font-weight: 800;
@@ -37,6 +38,9 @@
   letter-spacing: -0.02em;
 }
 .x-lettres .ltrs {
+  display: inline;
+}
+.x-lettres .xl-mot {
   display: inline-block;
   white-space: nowrap;
 }

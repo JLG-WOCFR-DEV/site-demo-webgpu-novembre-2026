@@ -53,13 +53,21 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/** Titre coupé en lettres, à la construction : chaque lettre a son masque et son rang. */
+/** Titre coupé en lettres, à la construction : chaque mot reste insécable, chaque lettre garde son rang. */
 export function letters(text: string, row = 0) {
-  const parts = [...text].map((ch, i) => {
-    const c = ch === " " ? "&nbsp;" : esc(ch);
-    return `<span class="ltr" aria-hidden="true"><span style="--i:${i}" data-c="${ch === " " ? "\u00a0" : esc(ch)}">${c}</span></span>`;
+  let i = 0;
+  const words = text.split(/(\s+)/).map((tok) => {
+    if (!tok) return "";
+    if (/^\s+$/.test(tok)) {
+      i += tok.length;
+      return " ";
+    }
+    const chars = [...tok]
+      .map((ch) => `<span class="ltr"><span style="--i:${i++}" data-c="${esc(ch)}">${esc(ch)}</span></span>`)
+      .join("");
+    return `<span class="xl-mot">${chars}</span>`;
   });
-  return `<span class="sr-only">${esc(text)}</span><span class="ltrs" style="--row-i:${row}">${parts.join("")}</span>`;
+  return `<span class="sr-only">${esc(text)}</span><span class="ltrs" aria-hidden="true" style="--row-i:${row}">${words.join("")}</span>`;
 }
 
 /**

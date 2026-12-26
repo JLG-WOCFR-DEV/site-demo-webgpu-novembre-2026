@@ -637,6 +637,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: 14px;
 }
 .toggle input {
+  flex: none;
   width: 16px;
   height: 16px;
   margin: 0;
@@ -728,6 +729,9 @@ input[type="range"]::-moz-range-thumb {
   gap: 10px;
   min-width: 0;
   min-height: 32px;
+}
+.chain label input {
+  flex: none;
 }
 .chain .tag {
   font: 500 11px/1 var(--f-mono);
@@ -2350,6 +2354,14 @@ html.gl-on .menu[data-style="planche"] .sheet {
   .layer-mode {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
+  }
+  .chain li {
+    grid-template-columns: 2.2em minmax(0, 1fr);
+    gap: 2px 10px;
+  }
+  .chain .tag {
+    grid-column: 2;
+    white-space: normal;
   }
 }
 
