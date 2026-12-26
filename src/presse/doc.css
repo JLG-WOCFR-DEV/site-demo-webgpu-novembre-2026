@@ -622,6 +622,9 @@ body.pd {
 }
 .pd-iu-lien {
   flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: inherit;
   font: 500 13px/1.2 var(--f-mono, ui-monospace, monospace);
   text-underline-offset: 3px;

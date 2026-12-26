@@ -90,6 +90,7 @@ async function contrast(page) {
         for (let e = el; e; e = e.parentElement) {
           const cs = getComputedStyle(e);
           if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) return false;
+          if ((cs.clipPath !== "none" && e.clientWidth <= 2) || (cs.position === "absolute" && cs.clip !== "auto")) return false;
         }
         return true;
       };
