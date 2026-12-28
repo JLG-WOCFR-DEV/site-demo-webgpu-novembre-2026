@@ -145,10 +145,14 @@ try {
       await p.goto(`${srv.url}texture.html`, { waitUntil: "load" });
       await p.waitForTimeout(300);
       assert.match(await p.locator("#scene-principale").evaluate((el) => el.style.backgroundImage), /linear-gradient/);
-      await p.locator("#btn-png").click();
-      await p.waitForFunction(() => /WebGPU/.test(document.querySelector("#statut").textContent));
+      assert.equal(await p.locator("#btn-png").isDisabled(), true, "l'export PNG doit être désactivé sans WebGPU");
+      for (const id of ["#ctl-echelle", "#ctl-rugosite", "#ctl-relief", "#ctl-graine", "#ctl-lumiere"]) {
+        assert.equal(await p.locator(id).isDisabled(), true, `${id} doit être désactivé sans WebGPU`);
+      }
+      assert.equal(await p.locator("#sans-gpu").isVisible(), true, "l'avis sans WebGPU doit s'afficher");
+      assert.match(await p.locator("#sans-gpu").textContent(), /WebGPU/);
       await sans.close();
-      bilans.push("360 px sans débordement ; sans WebGPU, dégradé en place et export refusé avec un message");
+      bilans.push("360 px sans débordement ; sans WebGPU, dégradé en place, export et réglages GPU désactivés avec avis");
     })(),
   ]);
   console.log(`Essai textures réussi :\n${bilans.map((x) => `  ✓ ${x}`).join("\n")}`);
