@@ -25,6 +25,17 @@ test("chaque bloc se rend, en export et en aperçu, sans attribut d'aperçu à l
   }
 });
 
+test("sous une matière qui floute, le texte reste au DOM, donc net", () => {
+  const { site, doc } = fresh();
+  const net = (html: string) => html.includes("data-gl-skip");
+  for (const type of ["hero", "appel"]) {
+    for (const [stage, voulu] of [["givre", true], ["nuages", true], ["flammes", false], ["", false]] as const)
+      assert.equal(net(renderBlock(makeBlock(type, { stage }), site, doc)), voulu, `${type}, ${stage || "aucune"}`);
+  }
+  for (const [material, voulu] of [["givre", true], ["nuages", true], ["gouttes", true], ["toile", true], ["flammes", false], ["", false]] as const)
+    assert.equal(net(renderBlock(makeBlock("cartes", {}, [{ kicker: "a", title: "b", text: "c", material, src: "" }]), site, doc)), voulu, `carte, ${material || "aucune"}`);
+});
+
 test("chaque champ a une valeur par défaut", () => {
   for (const d of BLOCK_LIST) for (const f of d.fields) assert.ok(f.key in d.defaults, `${d.type}.${f.key}`);
 });

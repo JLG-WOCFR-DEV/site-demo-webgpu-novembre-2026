@@ -129,7 +129,7 @@ html.gl-on html {
 }
 /* Ce qu'un fond animé contient (src/presse/fond.ts) reste peint par le DOM.
    .gl-lecture : le temps que le moteur lise les vraies couleurs (src/gpu/text.ts). */
-html.gl-on:where(:not(.gl-lecture)) [data-gl-text]:where(:not([data-fond] *)) {
+html.gl-on:where(:not(.gl-lecture)) [data-gl-text]:where(:not([data-fond] *, [data-gl-skip], [data-gl-skip] *)) {
   color: transparent;
 }
 html.gl-on [data-gl-text] a,
@@ -144,7 +144,7 @@ html.gl-on .plate,
 html.gl-on .stage--type {
   background: transparent;
 }
-html.gl-on :where(:not([data-fond] *))::selection {
+html.gl-on :where(:not([data-fond] *, [data-gl-skip], [data-gl-skip] *))::selection {
   color: transparent;
 }
 

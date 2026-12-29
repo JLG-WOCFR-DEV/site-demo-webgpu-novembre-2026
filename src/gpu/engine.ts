@@ -946,7 +946,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   encreObs.observe(document.body, { childList: true, subtree: true });
   // Ce que le DOM peint lui-même (réglages, code, liens) apparaît quand le
   // front d'impression l'atteint. Le focus clavier imprime tout le chapitre.
-  const DOM_INK = ".controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button";
+  const DOM_INK = ".controls, .meter, .wgsl, .readout, .stage--type, .stage--ink, .stage--layers, .code-inline, a, button, [data-gl-skip]";
   const onFocus = (e: FocusEvent) => {
     const ch = (e.target as Element | null)?.closest?.(CHAPITRES);
     const st = ch ? printDepth.get(ch) : undefined;

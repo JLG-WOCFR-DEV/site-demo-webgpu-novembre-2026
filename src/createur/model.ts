@@ -168,10 +168,13 @@ const STAGES = c(["", "Aucun"], ["flammes", "Flammes"], ["nuages", "Brume"], ["g
 const FONDS = c(["", "Aucun"], ["degrade", "Dégradé fluide"], ["grain", "Grain"], ["rayons", "Rayons de lumière"]);
 const CHAMPS_FOND: Field[] = [
   { key: "fond", label: "Fond animé", type: "select", choices: FONDS, group: "Effets GPU", hint: "Aux couleurs de la page. Le texte reste net : la typo cinétique et les flammes s'effacent" },
-  { key: "stage", label: "Fond de matière", type: "select", choices: STAGES, group: "Effets GPU", when: (p) => !p.fond },
+  { key: "stage", label: "Fond de matière", type: "select", choices: STAGES, group: "Effets GPU", when: (p) => !p.fond, hint: "Sous la brume et le givre, le texte reste net : la typo cinétique s'efface" },
 ];
 /** Les attributs du fond d'une section : le fond animé l'emporte sur la matière, qu'il cacherait. */
 const fondDe = (p: Props) => (str(p.fond) ? `${attr("data-fond", p.fond)} data-stage` : str(p.stage) ? `${attr("data-gl-stage", p.stage)} data-stage` : "");
+/** Ces matières floutent ce qu'elles couvrent : le texte passe au-dessus, peint par le DOM. */
+const VOILES = ["givre", "nuages", "gouttes"];
+const sousVoile = (matiere: Value | undefined, voiles = VOILES) => flag("data-gl-skip", voiles.includes(str(matiere)));
 const CARD_MATERIALS = c(["", "Aucune"], ["givre", "Givre"], ["nuages", "Brume"], ["flammes", "Flammes"], ["toile", "Toile (photo)"], ["gouttes", "Gouttes (photo)"]);
 const REVEALS = c(["", "Aucune"], ["rideau", "Rideau"], ["dissolution", "Dissolution"], ["pixels", "Pixels"], ["tri", "Tri de pixels"], ["etirement", "Étirement"]);
 /** Filtres d'image de Paper Shaders (src/gpu/paper.ts), noms français. */
@@ -386,7 +389,7 @@ def({
     const p = b.props;
     const main = button(p.cta, p.ctaHref, true, ctx, "cta");
     return `${open(b, ctx, "ps-hero", attr("data-align", p.align === "centre" ? "centre" : "") + attr("data-height", p.height) + fondDe(p))}
-  <div class="ps-in">
+  <div class="ps-in"${sousVoile(str(p.fond) ? "" : p.stage)}>
     ${kicker(b, ctx)}
     <h1 class="ps-display" data-size="${esc(p.size)}"${attr("data-flight-title", landingId(ctx))} data-gl-text${flag("data-gl-morph", p.morph)}${attr("data-gl-kinetic", p.kinetic)}${ed(ctx, "title")}>${esc(p.title).replace(/\n/g, "<br />")}</h1>
     ${str(p.lede) ? `<p class="ps-lede" data-gl-text${ed(ctx, "lede")}>${esc(p.lede)}</p>` : ""}
@@ -569,7 +572,7 @@ def({
     const cards = (b.items ?? []).map((it, i) => {
       const photoIn = (it.material === "toile" || it.material === "gouttes") && str(it.src);
       return `<div class="ps-card"${attr("data-gl-stage", it.material)}>
-        <div data-gl-text>${str(it.kicker) ? `<p class="ps-kicker"${ed(ctx, "kicker", i)}>${esc(it.kicker)}</p>` : ""}<p class="ps-h3"${ed(ctx, "title", i)}>${esc(it.title)}</p><p class="ps-p"${ed(ctx, "text", i)}>${esc(it.text)}</p></div>
+        <div data-gl-text${sousVoile(it.material, [...VOILES, "toile"])}>${str(it.kicker) ? `<p class="ps-kicker"${ed(ctx, "kicker", i)}>${esc(it.kicker)}</p>` : ""}<p class="ps-h3"${ed(ctx, "title", i)}>${esc(it.title)}</p><p class="ps-p"${ed(ctx, "text", i)}>${esc(it.text)}</p></div>
         ${photoIn ? `<figure class="ps-fig ps-card-fig"><img data-gl-img src="${esc(it.src)}" alt="" /></figure>` : ""}
       </div>`;
     });
@@ -1241,7 +1244,7 @@ def({
     const p = b.props;
     const btn = button(p.cta, p.ctaHref, true, ctx, "cta");
     return `${open(b, ctx, "ps-cta", attr("data-align", p.align === "centre" ? "centre" : "") + fondDe(p))}
-  <div class="ps-in">
+  <div class="ps-in"${sousVoile(str(p.fond) ? "" : p.stage)}>
     ${kicker(b, ctx)}
     <h2 class="ps-display" data-size="l" data-gl-text${attr("data-gl-kinetic", p.kinetic)}${ed(ctx, "title")}>${esc(p.title).replace(/\n/g, "<br />")}</h2>
     ${btn ? `<div class="ps-actions">${on(p.fire) && !str(p.fond) ? `<span class="ps-fire" data-gl-stage="enveloppe">${btn}</span>` : btn}</div>` : ""}

@@ -2359,6 +2359,11 @@ fn m_flames(px: vec2f, st: vec4f, amt: f32) -> vec3f {
   return mix(col, col * vec3f(0.62, 0.6, 0.58), smoke * 0.35 * min(amt, 1.0));
 }
 
+// La teinte d'un voile suit le papier : claire sur un papier clair ; sur un papier sombre, k fois plus proche de lui.
+fn voile(clair: vec3f, k: f32) -> vec3f {
+  return select(clair, mix(u.paper.rgb, clair, k), dot(u.paper.rgb, vec3f(0.2126, 0.7152, 0.0722)) < 0.4);
+}
+
 // Brume : un voile épais qui floute et dévie ce qu'il couvre ; le pointeur
 // souffle dedans, l'écarte et le pousse, puis la brume revient.
 fn m_clouds(px: vec2f, st: vec4f, amt: f32) -> vec3f {
@@ -2373,7 +2378,7 @@ fn m_clouds(px: vec2f, st: vec4f, amt: f32) -> vec3f {
   let gy = fbm(s + vec2f(0.0, e)) - fbm(s - vec2f(0.0, e));
   let off = vec2f(gx, gy) / e * 5.0 * dpr * dens;
   let blurred = stage_blur(px + off, st, 7.0 * dpr * dens);
-  return mix(blurred, vec3f(0.968, 0.966, 0.958), clamp(dens * 0.75, 0.0, 0.92));
+  return mix(blurred, voile(vec3f(0.968, 0.966, 0.958), 0.16), clamp(dens * 0.75, 0.0, 0.92));
 }
 
 // Toile : le HTML peint sur une toile de lin tissée. Le pointeur traîne la
@@ -2385,7 +2390,7 @@ fn m_canvas(px: vec2f, st: vec4f, amt: f32) -> vec3f {
   let jitter = (vec2f(vnoise(px / (dpr * 3.0)), vnoise(px / (dpr * 3.0) + 9.1)) - 0.5) * 2.5 * dpr * amt;
   var col = stage_src(px + drag + jitter, st);
   let paperish = 1.0 - smoothstep(0.03, 0.12, distance(col, u.paper.rgb));
-  col = mix(col, vec3f(0.85, 0.81, 0.72), paperish * min(amt, 1.0));
+  col = mix(col, voile(vec3f(0.85, 0.81, 0.72), 0.17), paperish * min(amt, 1.0));
   // Tissage : un fil sur deux passe dessus, en damier.
   let g = px / (5.0 * dpr);
   let cell = floor(g);
@@ -2456,7 +2461,7 @@ fn m_drops(px: vec2f, st: vec4f, amt: f32) -> vec3f {
   mask *= (1.0 - wipe) * min(amt, 1.0);
   let fog = 0.5 * min(amt, 1.0) * (1.0 - trail) * (1.0 - wipe);
   let behind = mix(stage_src(px, st), stage_blur(px, st, 4.0 * dpr), min(fog * 2.0, 1.0));
-  let fogged = mix(behind, vec3f(0.95, 0.955, 0.96), fog * 0.6);
+  let fogged = mix(behind, voile(vec3f(0.95, 0.955, 0.96), 0.4), fog * 0.6);
   // La goutte est une lentille : elle montre ce qui est derrière, retourné.
   var drop = stage_src(px - lens * 14.0 * dpr, st);
   let hl = smoothstep(0.55, 0.95, dot(normalize(lens + vec2f(1e-4)), vec2f(-0.6, -0.8))) * smoothstep(0.3, 0.8, length(lens));
@@ -2492,7 +2497,7 @@ fn m_frost(px: vec2f, st: vec4f, amt: f32) -> vec3f {
   let gy = crumple(s + vec2f(0.0, e)) - crumple(s - vec2f(0.0, e));
   let off = vec2f(gx, gy) / e * 3.0 * dpr * frost;
   var col = stage_blur(px + off, st, 5.0 * dpr * frost);
-  col = mix(col, vec3f(0.92, 0.95, 0.99), clamp(frost * (0.42 + crystal * 0.45), 0.0, 0.95));
+  col = mix(col, voile(vec3f(0.92, 0.95, 0.99), 0.2), clamp(frost * (0.42 + crystal * 0.45), 0.0, 0.95));
   col += vec3f(0.08) * crystal * frost;
   let edge = clamp(frost * (1.0 - frost) * 4.0, 0.0, 1.0);
   return mix(col, col * 0.84, edge * 0.5 * step(0.02, tr.z));

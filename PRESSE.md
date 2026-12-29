@@ -60,6 +60,7 @@ du premier élément portant cet attribut, après le rendu des lettres et des ef
 | Attribut | Sur | Effet |
 |---|---|---|
 | `data-gl-text` | tout bloc de texte | Repeint par le GPU, lettre par lettre (positions lues sur le DOM). |
+| `data-gl-skip` | avec `data-gl-text`, ou un parent | Le GPU ne dessine pas ce texte : le DOM le peint, au-dessus du canvas. Pour un texte à lire sur une matière qui flouterait ses lettres (`givre`, `nuages`, `gouttes`). Dans une section `data-gl-print`, il apparaît quand le front l'atteint. |
 | `data-gl-morph` | avec `data-gl-text` | Quand le texte change, les lettres communes voyagent, les autres naissent ou s'effacent. |
 | `data-gl-fx` | avec `data-gl-text` | Traitement de texte du moteur : `hero` (titre d'ouverture qui répond au pointeur) ou `specimen` (spécimen typographique en vague). |
 | `data-gl-img` | `img` ou `video` | Plan GPU, avec coins et ombre calculés par pixel. Une image utilise ses mipmaps. Une vidéo sans contrôles est importée à chaque nouvelle image avec `importExternalTexture` quand le navigateur et la source le permettent. Le HTML garde le poster, le contrôle de lecture et les vidéos non prises en charge. |

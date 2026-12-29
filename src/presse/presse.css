@@ -27,7 +27,8 @@ html.gl-on body {
 }
 /* .gl-lecture : le temps que le moteur lise les vraies couleurs (src/gpu/text.ts). */
 /* Un fond animé (src/presse/fond.ts) cache la toile du moteur : ce qu'il contient reste peint par le DOM. */
-html.gl-on:where(:not(.gl-lecture)) [data-gl-text]:where(:not([data-fond] *)) {
+/* data-gl-skip : un texte que le GPU ne dessine pas, donc net au-dessus d'une matière qui le voilerait. */
+html.gl-on:where(:not(.gl-lecture)) [data-gl-text]:where(:not([data-fond] *, [data-gl-skip], [data-gl-skip] *)) {
   color: transparent;
 }
 html.gl-on [data-gl-text] a {
@@ -42,23 +43,23 @@ html.gl-on video[data-gl-video-active] {
   /* !important : une opacité posée en style (moteur de temps) ne doit pas rallumer l'image DOM ; le GPU la lit. */
   opacity: 0 !important;
 }
-html.gl-on :where(:not([data-fond] *))::selection {
+html.gl-on :where(:not([data-fond] *, [data-gl-skip], [data-gl-skip] *))::selection {
   color: transparent;
 }
 /* Sections imprimées au défilement : ce que le DOM peint lui-même suit le front. */
-html.gl-on [data-gl-print] :is(a, button, .controls) {
+html.gl-on [data-gl-print] :is(a, button, .controls, [data-gl-skip]) {
   opacity: 0;
   transition: opacity 0.28s ease;
 }
 /* Un composant a son propre rendu : ses liens et boutons ne suivent pas l'impression. */
 html.gl-on [data-gl-print] [data-presse-component] :is(a, button, .controls),
-html.gl-on [data-gl-print] :is(a, button, .controls).is-printed,
+html.gl-on [data-gl-print] :is(a, button, .controls, [data-gl-skip]).is-printed,
 html.gl-on [data-gl-print] :focus-within,
 html.gl-on [data-gl-print] :focus-visible {
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  html.gl-on [data-gl-print] :is(a, button, .controls) {
+  html.gl-on [data-gl-print] :is(a, button, .controls, [data-gl-skip]) {
     opacity: 1;
     transition: none;
   }
