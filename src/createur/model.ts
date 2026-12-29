@@ -164,6 +164,14 @@ export const CUI_CHOICES = CUI_EFFECTS.map((t) => [t, t === "aucun" ? "Aucun" : 
 
 const MATERIALS = c(["", "Aucune"], ["lentille", "Lentille"], ["poussiere", "Poussière"], ["gouttes", "Gouttes"], ["toile", "Toile"], ["givre", "Givre"], ["nuages", "Brume"]);
 const STAGES = c(["", "Aucun"], ["flammes", "Flammes"], ["nuages", "Brume"], ["givre", "Givre"], ["toile", "Toile"]);
+/** Fonds animés (src/presse/fond.ts) : aux couleurs de la page, sous le texte de la section. */
+const FONDS = c(["", "Aucun"], ["degrade", "Dégradé fluide"], ["grain", "Grain"], ["rayons", "Rayons de lumière"]);
+const CHAMPS_FOND: Field[] = [
+  { key: "fond", label: "Fond animé", type: "select", choices: FONDS, group: "Effets GPU", hint: "Aux couleurs de la page. Le texte reste net : la typo cinétique et les flammes s'effacent" },
+  { key: "stage", label: "Fond de matière", type: "select", choices: STAGES, group: "Effets GPU", when: (p) => !p.fond },
+];
+/** Les attributs du fond d'une section : le fond animé l'emporte sur la matière, qu'il cacherait. */
+const fondDe = (p: Props) => (str(p.fond) ? `${attr("data-fond", p.fond)} data-stage` : str(p.stage) ? `${attr("data-gl-stage", p.stage)} data-stage` : "");
 const CARD_MATERIALS = c(["", "Aucune"], ["givre", "Givre"], ["nuages", "Brume"], ["flammes", "Flammes"], ["toile", "Toile (photo)"], ["gouttes", "Gouttes (photo)"]);
 const REVEALS = c(["", "Aucune"], ["rideau", "Rideau"], ["dissolution", "Dissolution"], ["pixels", "Pixels"], ["tri", "Tri de pixels"], ["etirement", "Étirement"]);
 /** Filtres d'image de Paper Shaders (src/gpu/paper.ts), noms français. */
@@ -354,7 +362,7 @@ def({
     { key: "height", label: "Hauteur", type: "select", choices: c(["auto", "Contenu"], ["ecran", "Plein écran"]), group: "Mise en page" },
     { key: "kinetic", label: "Typo cinétique", type: "select", choices: KINETICS, group: "Effets GPU" },
     { key: "morph", label: "Morphing des lettres", type: "toggle", hint: "Quand le titre change, les lettres communes voyagent", group: "Effets GPU" },
-    { key: "stage", label: "Fond de matière", type: "select", choices: STAGES, group: "Effets GPU" },
+    ...CHAMPS_FOND,
   ],
   defaults: {
     kicker: "Studio de création · Depuis 2026",
@@ -371,17 +379,18 @@ def({
     kinetic: "respire",
     morph: true,
     stage: "",
+    fond: "",
     space: "normal",
   },
   render: (b, ctx) => {
     const p = b.props;
     const main = button(p.cta, p.ctaHref, true, ctx, "cta");
-    return `${open(b, ctx, "ps-hero", attr("data-align", p.align === "centre" ? "centre" : "") + attr("data-height", p.height) + attr("data-gl-stage", p.stage) + (str(p.stage) ? " data-stage" : ""))}
+    return `${open(b, ctx, "ps-hero", attr("data-align", p.align === "centre" ? "centre" : "") + attr("data-height", p.height) + fondDe(p))}
   <div class="ps-in">
     ${kicker(b, ctx)}
     <h1 class="ps-display" data-size="${esc(p.size)}"${attr("data-flight-title", landingId(ctx))} data-gl-text${flag("data-gl-morph", p.morph)}${attr("data-gl-kinetic", p.kinetic)}${ed(ctx, "title")}>${esc(p.title).replace(/\n/g, "<br />")}</h1>
     ${str(p.lede) ? `<p class="ps-lede" data-gl-text${ed(ctx, "lede")}>${esc(p.lede)}</p>` : ""}
-    ${main || str(p.cta2) ? `<div class="ps-actions">${on(p.fire) && main ? `<span class="ps-fire" data-gl-stage="enveloppe">${main}</span>` : main}${button(p.cta2, p.cta2Href, false, ctx, "cta2")}</div>` : ""}
+    ${main || str(p.cta2) ? `<div class="ps-actions">${on(p.fire) && main && !str(p.fond) ? `<span class="ps-fire" data-gl-stage="enveloppe">${main}</span>` : main}${button(p.cta2, p.cta2Href, false, ctx, "cta2")}</div>` : ""}
   </div>
 </section>`;
   },
@@ -1223,19 +1232,19 @@ def({
     { key: "cta", label: "Bouton", type: "text", group: "Contenu" },
     { key: "ctaHref", label: "Adresse", type: "link", group: "Contenu" },
     { key: "fire", label: "Bouton en flammes", type: "toggle", group: "Effets GPU" },
-    { key: "stage", label: "Fond de matière", type: "select", choices: STAGES, group: "Effets GPU" },
+    ...CHAMPS_FOND,
     { key: "kinetic", label: "Typo cinétique", type: "select", choices: KINETICS, group: "Effets GPU" },
     { key: "align", label: "Alignement", type: "select", choices: ALIGNS, group: "Mise en page" },
   ],
-  defaults: { kicker: "Contact", title: "Un projet ? Parlons-en.", cta: "Écrire au studio", ctaHref: "mailto:bonjour@exemple.fr", fire: true, stage: "", kinetic: "", align: "centre", anchor: "contact", space: "ample" },
+  defaults: { kicker: "Contact", title: "Un projet ? Parlons-en.", cta: "Écrire au studio", ctaHref: "mailto:bonjour@exemple.fr", fire: true, stage: "", fond: "", kinetic: "", align: "centre", anchor: "contact", space: "ample" },
   render: (b, ctx) => {
     const p = b.props;
     const btn = button(p.cta, p.ctaHref, true, ctx, "cta");
-    return `${open(b, ctx, "ps-cta", attr("data-align", p.align === "centre" ? "centre" : "") + attr("data-gl-stage", p.stage) + (str(p.stage) ? " data-stage" : ""))}
+    return `${open(b, ctx, "ps-cta", attr("data-align", p.align === "centre" ? "centre" : "") + fondDe(p))}
   <div class="ps-in">
     ${kicker(b, ctx)}
     <h2 class="ps-display" data-size="l" data-gl-text${attr("data-gl-kinetic", p.kinetic)}${ed(ctx, "title")}>${esc(p.title).replace(/\n/g, "<br />")}</h2>
-    ${btn ? `<div class="ps-actions">${on(p.fire) ? `<span class="ps-fire" data-gl-stage="enveloppe">${btn}</span>` : btn}</div>` : ""}
+    ${btn ? `<div class="ps-actions">${on(p.fire) && !str(p.fond) ? `<span class="ps-fire" data-gl-stage="enveloppe">${btn}</span>` : btn}</div>` : ""}
   </div>
 </section>`;
   },

@@ -49,6 +49,9 @@ test("veille : couverture, nouveautés, disparus, idées priorisées, rapport", 
   assert.equal(i[0]!.shader, "liquid-metal", "à image, en WebGL2 mais pas en WGSL : porter");
   assert.ok(i.some((x) => x.priorite === 2 && x.shader === "mesh-gradient"));
   assert.ok(i.some((x) => x.priorite === 3 && x.shader === "tout-neuf"));
+  const e = analyser(installe, dernier, c, "faux paquet", new Map([["liquid-metal", "une matière du logo"]]));
+  assert.ok(!idees(e).some((x) => x.shader === "liquid-metal"), "un shader écarté n'est plus proposé");
+  assert.match(rapportMarkdown(e, "2026-11-25"), /## Écartés du portage\n\n- `liquid-metal` : une matière du logo\./);
   const md = rapportMarkdown(a, "2026-11-25");
   assert.match(md, /Version installée : \*\*1\.0\.0\*\*/);
   assert.match(md, /Montée possible\*\* : 1\.0\.0 → 1\.1\.0/);

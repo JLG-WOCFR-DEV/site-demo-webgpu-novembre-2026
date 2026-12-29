@@ -16,6 +16,7 @@ import { ouvrirDawn, compiler } from "./gpu-verifier/dawn.mjs";
 import { VERRE_HDR, REDUIRE as VERRE_HDR_REDUIRE } from "../src/gpu/verre-hdr.ts";
 import { ABYSSE_WGSL } from "../src/matieres/abysse.ts";
 import { TEXTURE_WGSL } from "../src/presse/texture.ts";
+import { FOND_WGSL } from "../src/presse/fond.ts";
 
 const args = process.argv.slice(2);
 const opt = (nom, defaut) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : defaut);
@@ -49,6 +50,7 @@ try {
   // Lot 26a : inclure toujours les deux shaders de verre-hdr.ts même si le parcours automatique ne déclenche pas le bouton d'essai.
   capture["src/gpu/verre-hdr.ts"] = { codes: [VERRE_HDR, VERRE_HDR_REDUIRE], erreursPage: 0 };
   capture["src/presse/texture.ts"] = { codes: [TEXTURE_WGSL], erreursPage: 0 };
+  capture["src/presse/fond.ts"] = { codes: [FOND_WGSL], erreursPage: 0 };
   // L'eau de la descente ne vit que dans les sites exportés du Créateur.
   capture["src/matieres/abysse.ts"] = { codes: [ABYSSE_WGSL], erreursPage: 0 };
   // Dawn ne s'ouvre qu'ici : Chromium est déjà parti (cf. sonde.mjs).

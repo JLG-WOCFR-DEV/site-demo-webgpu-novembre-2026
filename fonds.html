@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fonds animés · dégradé, grain, rayons · Presse</title>
+    <meta name="description" content="Trois fonds animés en WebGPU pour une section : dégradé fluide, grain et rayons de lumière, aux couleurs du site, avec un texte toujours lisible." />
+    <meta name="theme-color" content="#f6f4ef" />
+    <script type="module" src="/src/presse/essais/fonds.ts"></script>
+    <style>
+      :root { --paper: #f6f4ef; --ink: #1c2430; --spot: #2f5bea; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif; }
+      h1, h2, h3, p { margin: 0; }
+      h1, h2 { font-weight: 640; letter-spacing: -0.03em; line-height: 0.98; text-wrap: balance; }
+      h1 { font-size: clamp(48px, 10vw, 148px); }
+      h2 { font-size: clamp(38px, 6.4vw, 92px); }
+      code { font: 500 0.88em/1.4 ui-monospace, "IBM Plex Mono", monospace; }
+      .plein { min-height: 100svh; display: grid; align-content: end; gap: 22px; padding: 96px clamp(20px, 5vw, 72px) clamp(32px, 6vw, 72px); }
+      .plein p { max-width: 54ch; }
+      .plein pre { margin: 0; overflow-x: auto; }
+      .milieu { align-content: center; justify-items: center; text-align: center; }
+      .nuit { --paper: #0d0d10; --ink: #f0ede6; --spot: #ff5a36; background-color: var(--paper); color: var(--ink); }
+      .foret { --paper: #e3ece6; --ink: #13241c; --spot: #007851; background-color: var(--paper); color: var(--ink); }
+      .encre { --paper: #101522; --ink: #e9edf5; --spot: #7aa2ff; background-color: var(--paper); color: var(--ink); }
+      .sable { --paper: #e9e1d3; --ink: #2a2118; --spot: #a64807; background-color: var(--paper); color: var(--ink); }
+      .formes { padding: clamp(48px, 9vw, 120px) clamp(20px, 5vw, 72px); display: grid; gap: 28px; }
+      .formes h2 { font-size: clamp(30px, 4vw, 56px); }
+      .grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .carte { min-height: clamp(240px, 27vw, 400px); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: flex-end; }
+      .carte h3 { font-size: 22px; line-height: 1.2; }
+      a.lien { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: inherit; font-weight: 600; text-underline-offset: 4px; }
+      a.lien:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+      @media (max-width: 760px) { .grille { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="plein" data-fond="degrade">
+        <h1>Fonds animés</h1>
+        <p>Un attribut sur une section, et son fond se met à vivre. Les couleurs viennent du site ; chaque teinte est réglée pour que le texte reste lisible.</p>
+        <pre tabindex="0" aria-label="Exemple de code"><code>&lt;section data-fond="degrade"&gt;…&lt;/section&gt;</code></pre>
+      </section>
+
+      <section class="plein nuit" data-fond="grain">
+        <h2>Le grain d'une impression</h2>
+        <p>Une vague lente, cassée par un grain de papier. Quatre formes : vague, coins, ondes, bulles.</p>
+        <pre tabindex="0" aria-label="Exemple de code"><code>&lt;section data-fond="grain" data-fond-forme="vague"&gt;…&lt;/section&gt;</code></pre>
+      </section>
+
+      <section class="plein milieu encre" data-fond="rayons" data-fond-force="0.75">
+        <h2>Des rayons de lumière</h2>
+        <p>Ils partent du haut, du centre, du bas ou d'un coin.</p>
+        <pre tabindex="0" aria-label="Exemple de code"><code>&lt;section data-fond="rayons" data-fond-origine="haut"&gt;…&lt;/section&gt;</code></pre>
+      </section>
+
+      <section class="formes" aria-labelledby="t-formes">
+        <h2 id="t-formes">D'autres formes, d'autres couleurs</h2>
+        <div class="grille">
+          <article class="carte foret" data-fond="grain" data-fond-forme="coins"><h3>Coins</h3><p>Grain, palette menthe</p></article>
+          <article class="carte nuit" data-fond="grain" data-fond-forme="ondes"><h3>Ondes</h3><p>Grain, palette nuit</p></article>
+          <article class="carte encre" data-fond="grain" data-fond-forme="bulles"><h3>Bulles</h3><p>Grain, palette encre</p></article>
+          <article class="carte sable" data-fond="rayons" data-fond-origine="haut-gauche"><h3>Rayons en coin</h3><p>Palette sable</p></article>
+          <article class="carte nuit" data-fond="degrade" data-fond-instant="40" data-fond-grain="0.25"><h3>Dégradé au grain</h3><p>Palette nuit</p></article>
+          <article class="carte foret" data-fond="degrade" data-fond-instant="12" data-fond-vitesse="0"><h3>Dégradé fixe</h3><p>Vitesse 0, palette menthe</p></article>
+        </div>
+        <a class="lien" href="./studio-effet.html?effet=fond">Régler un fond dans le Studio</a>
+      </section>
+    </main>
+  </body>
+</html>

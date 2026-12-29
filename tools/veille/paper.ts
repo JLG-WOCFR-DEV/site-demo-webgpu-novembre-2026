@@ -6,7 +6,8 @@
  * Rien n'est inventé : la liste des shaders est celle des exports `<nom>FragmentShader` de `dist/index.js` du paquet
  * (le nom kebab vient du fichier `dist/shaders/<nom>.js` qui l'exporte) ; un shader « prend une image » si son source
  * déclare l'uniforme `u_image`. La couverture vient du code :
- *   - WGSL : les filtres portés dans src/gpu/paper.ts (`PAPER_FILTERS`, attribut `data-gl-filter`) ;
+ *   - WGSL : les filtres portés dans src/gpu/paper.ts (`PAPER_FILTERS`, attribut `data-gl-filter`) et les fonds animés
+ *     de src/presse/fond.ts (`SHADERS_FOND`, attribut `data-fond`) ;
  *   - WebGL2 : les matières du logo (src/presse/logo.ts, `MATIERES[m].shader`, attribut `data-logo`) ;
  *   - mentions : un nom (kebab ou camelCase) cité dans src/components (indicatif : une implémentation maison, pas Paper).
  */
@@ -74,14 +75,14 @@ export function lireCouverture(racine: string, filtresWgsl: Iterable<string>, ma
 }
 
 export type Ligne = { nom: string; image: boolean; palette: boolean; wgsl: boolean; webgl2: string[]; mentions: string[]; nouveau: boolean };
-export type Analyse = { installee: string; derniere: string | null; reseau: string; lignes: Ligne[]; disparus: string[] };
+export type Analyse = { installee: string; derniere: string | null; reseau: string; lignes: Ligne[]; disparus: string[]; ecartes: ReadonlyMap<string, string> };
 
-export function analyser(installe: Paquet, dernier: Paquet | null, c: Couverture, reseau: string): Analyse {
+export function analyser(installe: Paquet, dernier: Paquet | null, c: Couverture, reseau: string, ecartes: ReadonlyMap<string, string> = new Map()): Analyse {
   const ref = dernier ?? installe;
   const avant = new Set(installe.shaders.map((s) => s.nom));
   const lignes = ref.shaders.map((s) => ({ nom: s.nom, image: s.image, palette: s.uniformes.includes("u_colors"), wgsl: c.wgsl.has(s.nom), webgl2: c.webgl2.get(s.nom) ?? [], mentions: c.mentions.get(s.nom) ?? [], nouveau: !!dernier && !avant.has(s.nom) }));
   const disparus = dernier ? installe.shaders.map((s) => s.nom).filter((n) => !dernier.shaders.some((s) => s.nom === n)) : [];
-  return { installee: installe.version, derniere: dernier?.version ?? null, reseau, lignes, disparus };
+  return { installee: installe.version, derniere: dernier?.version ?? null, reseau, lignes, disparus, ecartes };
 }
 
 export type Idee = { priorite: 1 | 2 | 3; shader: string; idee: string };
@@ -91,7 +92,7 @@ export type Idee = { priorite: 1 | 2 | 3; shader: string; idee: string };
  *   1. un shader à image déjà joué en WebGL2 par le logo mais pas porté en WGSL : le moteur l'aurait en
  *      `data-gl-filter` sur toute la page, sans second contexte (une idée par shader) ;
  *   2. les shaders génératifs à palette (`u_colors`) : un fond de section animé dont les couleurs viennent du système
- *      de design (variables `--presse-*`), joué par le rendu WebGL2 du logo (une idée pour le groupe) ;
+ *      de design (variables `--presse-*`), par `data-fond` (une idée pour le groupe) ;
  *   3. les autres génératifs (deux couleurs, motifs) : matières du logo ou fonds ; et les nouveautés d'une version.
  */
 export function idees(a: Analyse): Idee[] {
@@ -99,13 +100,14 @@ export function idees(a: Analyse): Idee[] {
   const liste = (l: Ligne[]) => l.map((x) => `\`${x.nom}\``).join(", ");
   for (const l of a.lignes) {
     if (l.nouveau) out.push({ priorite: 3, shader: l.nom, idee: `nouveau dans ${a.derniere} : lire son source et sa licence avant de monter de version` });
+    else if (a.ecartes.has(l.nom)) continue;
     else if (l.image && !l.wgsl && l.webgl2.length) out.push({ priorite: 1, shader: l.nom, idee: `porter en WGSL (src/gpu/paper.ts, \`data-gl-filter="${l.nom}"\`) : déjà joué en WebGL2 par le logo (${l.webgl2.join(", ")}) ; porté, il s'ouvre à toute la page, dans la composition du moteur` });
     else if (l.image && !l.wgsl) out.push({ priorite: 1, shader: l.nom, idee: "shader à image non couvert : matière du logo d'abord (WebGL2, src/presse/logo.ts), puis port WGSL" });
   }
   const gen = a.lignes.filter((l) => !l.image && !l.wgsl && !l.webgl2.length && !l.nouveau);
   const pal = gen.filter((l) => l.palette);
   const autres = gen.filter((l) => !l.palette);
-  if (pal.length) out.push({ priorite: 2, shader: pal.map((l) => l.nom).join(", "), idee: `génératifs à palette (${liste(pal)}) : un effet « fond de section » du registre, couleurs tirées du système de design (\`--presse-*\`), rendu WebGL2 réutilisé de logo-rendu.ts ; une fiche Studio par shader` });
+  if (pal.length) out.push({ priorite: 2, shader: pal.map((l) => l.nom).join(", "), idee: `génératifs à palette (${liste(pal)}) : un style de plus pour \`data-fond\` (src/presse/fond.ts), en WGSL, si un vrai besoin se présente` });
   if (autres.length) out.push({ priorite: 3, shader: autres.map((l) => l.nom).join(", "), idee: `autres génératifs (${liste(autres)}) : matières supplémentaires du logo ou fonds, après le groupe à palette${autres.some((l) => l.mentions.length) ? ` ; versions maison possibles : ${autres.filter((l) => l.mentions.length).map((l) => `${l.nom} (${l.mentions.join(", ")})`).join(", ")}` : ""}` });
   return out.sort((x, y) => x.priorite - y.priorite || x.shader.localeCompare(y.shader));
 }
@@ -122,10 +124,10 @@ export function rapportMarkdown(a: Analyse, date: string): string {
     `- Version installée : **${a.installee}** (package.json, node_modules)`,
     `- Dernière version publiée (npm, dist-tag \`latest\`) : **${a.derniere ?? "inconnue"}** — ${a.reseau}`,
     `- Shaders exportés (${a.derniere ? `version ${a.derniere}` : `version installée ${a.installee}`}) : ${a.lignes.length} ; couverts par Presse : ${couverts.length} ; non couverts : ${non.length}.`,
-    a.derniere && a.derniere !== a.installee ? `- **Montée possible** : ${a.installee} → ${a.derniere}.` : "- Aucune montée de version à faire : la version installée est la dernière publiée.",
+    !a.derniere ? "- Montée de version : inconnue, le registre n'a pas répondu." : a.derniere !== a.installee ? `- **Montée possible** : ${a.installee} → ${a.derniere}.` : "- Aucune montée de version à faire : la version installée est la dernière publiée.",
     a.disparus.length ? `- Disparus depuis la version installée : ${a.disparus.join(", ")}.` : "",
     "",
-    "Couverture lue dans le code : WGSL = `PAPER_FILTERS` de src/gpu/paper.ts (`data-gl-filter`) ; WebGL2 = matières de src/presse/logo.ts (`data-logo`, Paper tel quel) ; mentions = nom cité dans src/components (indicatif).",
+    "Couverture lue dans le code : WGSL = `PAPER_FILTERS` de src/gpu/paper.ts (`data-gl-filter`) et `SHADERS_FOND` de src/presse/fond.ts (`data-fond`) ; WebGL2 = matières de src/presse/logo.ts (`data-logo`, Paper tel quel) ; mentions = nom cité dans src/components (indicatif).",
     "",
     "## Couverts",
     "",
@@ -139,6 +141,7 @@ export function rapportMarkdown(a: Analyse, date: string): string {
     "|---|---|---|---|---|",
     ...non.map((l) => `| \`${l.nom}\` | ${l.image ? "oui" : "non"} | ${l.palette ? "oui" : "non"} | ${l.nouveau ? "oui" : "—"} | ${l.mentions.join(", ") || "—"} |`),
     "",
+    ...(a.ecartes.size ? ["## Écartés du portage", "", ...[...a.ecartes].map(([n, r]) => `- \`${n}\` : ${r}.`), ""] : []),
     "## Idées d'intégration (par priorité)",
     "",
     ...idees(a).map((i) => `- **P${i.priorite}** ${i.shader.includes(",") ? "" : `\`${i.shader}\` — `}${i.idee}.`),

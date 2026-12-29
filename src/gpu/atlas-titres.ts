@@ -44,8 +44,8 @@ export function cleTitre(cs: StylePolice): string | null {
   return `${cs.fontWeight}|${Math.round(Number.parseFloat(largeurPolice(cs.fontStretch, cs.fontVariationSettings)) || 100)}`;
 }
 
-/** Le texte que ces balises contiennent n'est jamais dessiné par le GPU. */
-export const SANS_LETTRES = "a, button, label, input, select, textarea, pre, .sr-only, [data-gl-skip]";
+/** Le texte que ces balises contiennent n'est jamais dessiné par le GPU (dans un fond animé, il serait sous la toile du fond). */
+export const SANS_LETTRES = "a, button, label, input, select, textarea, pre, .sr-only, [data-gl-skip], [data-fond]";
 /** Des lettres à dessiner, par clé de planche. */
 export type LettresVoulues = Map<string, Set<string>>;
 export const vouloir = (v: LettresVoulues, cle: string, lettres: Iterable<string>) => {

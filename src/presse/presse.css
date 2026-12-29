@@ -26,7 +26,8 @@ html.gl-on body {
   background: transparent;
 }
 /* .gl-lecture : le temps que le moteur lise les vraies couleurs (src/gpu/text.ts). */
-html.gl-on:where(:not(.gl-lecture)) [data-gl-text] {
+/* Un fond animé (src/presse/fond.ts) cache la toile du moteur : ce qu'il contient reste peint par le DOM. */
+html.gl-on:where(:not(.gl-lecture)) [data-gl-text]:where(:not([data-fond] *)) {
   color: transparent;
 }
 html.gl-on [data-gl-text] a {
@@ -36,12 +37,12 @@ html.gl-on [data-gl-text] a {
 html.gl-on [data-gl-text] li::marker {
   color: var(--ink, #121212);
 }
-html.gl-on img[data-gl-img],
+html.gl-on img[data-gl-img]:where(:not([data-fond] *)),
 html.gl-on video[data-gl-video-active] {
   /* !important : une opacité posée en style (moteur de temps) ne doit pas rallumer l'image DOM ; le GPU la lit. */
   opacity: 0 !important;
 }
-html.gl-on ::selection {
+html.gl-on :where(:not([data-fond] *))::selection {
   color: transparent;
 }
 /* Sections imprimées au défilement : ce que le DOM peint lui-même suit le front. */

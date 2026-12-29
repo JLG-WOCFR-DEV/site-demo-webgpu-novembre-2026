@@ -232,7 +232,7 @@ Décisions :
     logos 140,9, sampler 138,9, index 130,5. Aucune dérogation.
   - Veille Paper (`npm run veille:paper` → `docs/veille-paper.md`) : 0.0.82 installée = dernière publiée (réseau npm
     joignable) ; 30 shaders, 10 couverts (6 en WGSL + WebGL2, 4 en WebGL2 seul : gem-smoke, heatmap, liquid-metal,
-    paper-texture → P1 : port WGSL), 20 génératifs non couverts (14 à palette → P2 : effet « fond de section »).
+    paper-texture → P1 : port WGSL), 20 génératifs non couverts (14 à palette → P2 : effet « fond de section », fait le 2026-12-29 : `data-fond`).
   - HTML-in-Canvas : module unique `src/html-in-canvas.ts` (détection simulable, dessin aux noms 155+ et de l'essai,
     repli explicite), Tissu migré (plus de détection dans `tissu/print.ts`), puce dans le Studio ; noms et statut
     documentés dans PRESSE.md.

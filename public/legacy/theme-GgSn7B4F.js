@@ -275,6 +275,11 @@ var T = {
 				"assets/texture-Df2tg2bg.js"
 			]
 		},
+		fond: {
+			js: 7.2,
+			differe: 0,
+			fichiers: ["assets/fond-CrxOmyqO.js", "assets/rythme-C6ki0vMM.js"]
+		},
 		voix: {
 			js: 10.4,
 			differe: 0,
@@ -606,6 +611,34 @@ var A = [
 		resume: "Huit surfaces procédurales WebGPU sans image (papier, béton, marbre, bois, lin, cuir, métal brossé, carbone) avec relief et lumière.",
 		exemple: "texture.html",
 		parametres: () => import("./texture-Bax4hs8W.js")
+	}),
+	O({
+		id: "fond",
+		usages: ["matiere", "theme"],
+		repliWebGPU: "Des dégradés CSS fixes gardent les mêmes couleurs.",
+		nom: "Fond animé",
+		categorie: "matiere",
+		selecteur: "[data-fond]",
+		attributs: [
+			"data-fond",
+			"data-fond-forme",
+			"data-fond-origine",
+			"data-fond-couleurs",
+			"data-fond-base",
+			"data-fond-force",
+			"data-fond-grain",
+			"data-fond-vitesse",
+			"data-fond-instant"
+		],
+		charger: () => import("./fond-CKl5orQL.js"),
+		armer: (e, t) => e.initFond(t),
+		rendu: "WebGPU",
+		gpu: "léger",
+		statut: "essai",
+		module: "src/presse/fond.ts",
+		resume: "Dégradé fluide, grain ou rayons de lumière sous une section, aux couleurs du site, le texte toujours lisible.",
+		exemple: "fonds.html",
+		parametres: () => import("./fond-D-kK0sxK.js")
 	}),
 	O({
 		id: "voix",
@@ -1331,6 +1364,19 @@ j = [
 			"lin",
 			"cuir",
 			"carbone"
+		]
+	},
+	{
+		href: "fonds.html",
+		name: "Fonds animés",
+		text: "Dégradé fluide, grain, rayons de lumière sous une section, aux couleurs du site, le texte lisible",
+		groupe: "catalogue",
+		mots: [
+			"dégradé",
+			"gradient",
+			"rayons",
+			"grain",
+			"arrière-plan"
 		]
 	},
 	{

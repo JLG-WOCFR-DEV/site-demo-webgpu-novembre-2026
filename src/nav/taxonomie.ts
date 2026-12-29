@@ -69,6 +69,7 @@ export const PAGES: readonly Page[] = [
   { href: "goo.html", name: "Goo", text: "Des pièces d'interface qui fusionnent comme une pâte : menu en gouttes, onglets, goutte suiveuse", groupe: "catalogue" },
   { href: "metal.html", name: "Métal", text: "Boutons, lettres et badges en chrome liquide, cinq métaux, reflet sur le voisin", groupe: "catalogue", mots: ["chrome"] },
   { href: "texture.html", name: "Textures", text: "Huit surfaces procédurales WebGPU sans image, lumière partagée et export PNG", groupe: "catalogue", mots: ["papier", "béton", "marbre", "bois", "lin", "cuir", "carbone"] },
+  { href: "fonds.html", name: "Fonds animés", text: "Dégradé fluide, grain, rayons de lumière sous une section, aux couleurs du site, le texte lisible", groupe: "catalogue", mots: ["dégradé", "gradient", "rayons", "grain", "arrière-plan"] },
   { href: "verre-optique.html", name: "Verre optique", text: "Le verre en optique physique : trois moteurs comparés, deux verres qui fusionnent, une encre qui suit le fond", groupe: "laboratoire", mots: ["liquid glass", "réfraction"] },
   { href: "voix.html", name: "La voix", text: "Une lueur qui monte avec la voix sous un champ de saisie, puis balaie pendant la réponse", groupe: "catalogue", mots: ["micro"] },
   { href: "folio.html", name: "Folio", text: "Tirages en bande, en grille et en album, recherche et filtres de collection", groupe: "catalogue" },

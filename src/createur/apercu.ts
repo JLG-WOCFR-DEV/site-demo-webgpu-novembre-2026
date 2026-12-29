@@ -107,8 +107,8 @@ const compSrc = new WeakMap<Element, string>();
  */
 const couloirSrc = new WeakMap<Element, string>();
 const isCouloir = (n: Node): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-couloir");
-/** Ce que le couloir pose à côté de lui (ses commandes) : pas dans la source, on le laisse. */
-const isLive = (n: Node) => n instanceof HTMLElement && n.classList.contains("couloir-commandes");
+/** Ce qu'un module pose dans la page (commandes du couloir, toile d'un fond animé) : pas dans la source, on le laisse. */
+const isLive = (n: Node) => n instanceof HTMLElement && (n.classList.contains("couloir-commandes") || n.hasAttribute("data-fond-toile"));
 /** Un récit (src/presse/recit.ts) mesure et place ses éléments : sa source changée, la section est refaite et réarmée. */
 const recitSrc = new WeakMap<Element, string>();
 const isRecit = (n: Node): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-recit");
@@ -234,6 +234,7 @@ let started = false;
 
 /** Les variantes préparées des photos, lues avant le premier rendu : l'aperçu montre celles que publiera l'export. */
 let variantes: ManifesteImages = {};
+let fonds: Promise<() => void> | undefined;
 
 function nodeOf(html: string) {
   const t = document.createElement("template");
@@ -331,6 +332,9 @@ function reconcile(s: Site, page = slug) {
   if (main.querySelector("[data-couloir]")) initCouloir(main);
   if (main.querySelector("[data-logo]")) void initLogo(main);
   if (main.querySelector("[data-recit]")) initRecit(main);
+  // Un seul armement : le module suit ensuite les fonds qui arrivent, changent ou partent.
+  if (main.querySelector("[data-fond]")) fonds ??= import("../presse/fond.ts").then((m) => (m.initFond(main), m.recolorerFonds));
+  void fonds?.then((recolorer) => recolorer());
   if (first && !started) {
     started = true;
     void startSite();

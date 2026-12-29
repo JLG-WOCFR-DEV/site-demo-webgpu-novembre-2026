@@ -305,6 +305,13 @@ html[data-ps-type="technique"] body.ps {
 .ps-hero[data-height="ecran"] > .ps-in {
   width: 100%;
 }
+/* Fond animé (src/presse/fond.ts) : ses teintes sont réglées pour l'encre pleine ; le chapô et le surtitre la prennent. */
+.ps-sec[data-fond] {
+  --ink-soft: var(--ink);
+}
+.ps-sec[data-fond] .ps-kicker {
+  color: var(--ink);
+}
 .ps-hero[data-stage] {
   border-radius: var(--ps-radius);
   margin: 12px;

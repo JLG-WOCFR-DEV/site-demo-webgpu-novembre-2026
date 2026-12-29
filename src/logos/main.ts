@@ -440,7 +440,7 @@ addEventListener("drop", (e) => {
 /* Fond de l'aperçu (le damier dit la transparence). */
 const selFond = $<HTMLSelectElement>("#fond-apercu");
 function majFondApercu() {
-  scene.dataset.fond = config.fond !== "transparent" ? "couleur" : selFond.value === "couleur" ? "damier" : selFond.value;
+  scene.dataset.sceneFond = config.fond !== "transparent" ? "couleur" : selFond.value === "couleur" ? "damier" : selFond.value;
 }
 selFond.addEventListener("change", majFondApercu);
 

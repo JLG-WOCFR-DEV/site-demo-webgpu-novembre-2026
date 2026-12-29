@@ -86,7 +86,7 @@ export class ImageLayer {
    * contenu peut changer (CMS, script, le Créateur qui remplace un bloc) sans recharger la page.
    */
   collect(suivre?: (video: HTMLVideoElement) => () => void) {
-    const imgs = [...document.querySelectorAll<Media>("img[data-gl-img], video[data-gl-img]")];
+    const imgs = [...document.querySelectorAll<Media>(":is(img, video)[data-gl-img]:not([data-fond] *)")];
     const old = new Map(this.plates.map((p) => [p.img, p]));
     const next: Plate[] = [];
     for (const img of imgs) {
