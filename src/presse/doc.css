@@ -254,6 +254,9 @@ body.pd {
   gap: clamp(12px, 2vw, 24px);
   margin-top: 28px;
 }
+.pd-fx-grid--trois {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .pd-fx {
   margin: 0;
 }

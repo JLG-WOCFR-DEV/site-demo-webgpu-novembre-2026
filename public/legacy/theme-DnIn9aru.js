@@ -235,7 +235,7 @@ var T = {
 		lightbox: {
 			js: 9.6,
 			differe: 0,
-			fichiers: ["assets/hold-BzG9ibAy.js", "assets/lightbox-SooBIAjd.js"]
+			fichiers: ["assets/hold-BzG9ibAy.js", "assets/lightbox-CpxJNvDq.js"]
 		},
 		vague: {
 			js: 1.3,
@@ -296,21 +296,21 @@ var T = {
 			fichiers: ["assets/typo-CAlx6Zab.js", "assets/typo-DWkkLtcC.js"]
 		},
 		rouleau: {
-			js: 13.2,
+			js: 13.3,
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/rouleau-CIOAda2j.js",
-				"assets/rouleau-CvMiOCX1.js",
+				"assets/rouleau-C4bxZn0m.js",
+				"assets/rouleau-DlqTk0Ks.js",
 				"assets/rythme-C6ki0vMM.js"
 			]
 		},
 		couloir: {
 			js: 13.7,
-			differe: 11.7,
+			differe: 11.8,
 			fichiers: [
-				"assets/couloir-C9JbST3R.js",
-				"assets/couloir-T5f_6mkt.js",
+				"assets/couloir-BlkgirCS.js",
+				"assets/couloir-DKhm4MxN.js",
 				"assets/rythme-C6ki0vMM.js",
 				"assets/schema-D7v0-IZe.js"
 			]
@@ -370,7 +370,7 @@ var T = {
 		folio: {
 			js: 7.8,
 			differe: 0,
-			fichiers: ["assets/folio-Cp1z3fOJ.js", "assets/gesture-DarPHbJj.js"]
+			fichiers: ["assets/folio-Cp_gXSxY.js", "assets/gesture-DarPHbJj.js"]
 		},
 		rail: {
 			js: 3.5,

@@ -1753,7 +1753,7 @@ struct Post {
   cui: vec4f,      // effet Canvas UI (index de CUI_EFFECTS, 0 aucun), intensité, taille, activité du défilement (laser)
   cui2: vec4f,     // pointeur amorti x, y (px), présent, défilement (px)
   ripples: array<vec4f, ${MAX_RIPPLES}>, // clics : x, y (px), départ (s), force
-  pfk: array<vec4f, ${MAX_STAGES / 4}>,      // filtre de Paper de chaque plaque (0 aucun, 1…6)
+  pfk: array<vec4f, ${MAX_STAGES / 4}>,      // filtre de Paper de chaque plaque (0 aucun, 1…7)
   pfx: array<vec4f, ${MAX_STAGES * 6}>,      // ses réglages : 12 nombres et trois couleurs par plaque (src/gpu/paper.ts)
 };
 

@@ -234,13 +234,21 @@ fn pp_vnoise(st: vec2f) -> f32 {
   return mix(mix(a, b, u2.x), mix(c, d, u2.x), u2.y);
 }
 fn pp_lst(e0: f32, e1: f32, x: f32) -> f32 { return clamp((x - e0) / (e1 - e0), 0.0, 1.0); }
+/** Un réglage de taille : interpolé de 0 à 1, puis le motif continue de grandir au-delà de 1. */
+fn pp_size_scale(size: f32, smallScale: f32, bigScale: f32) -> f32 {
+  return select(bigScale / max(size, 1e-4), mix(smallScale, bigScale, size), size <= 1.0);
+}
+/** Densité du grain selon grainSize (au-delà de 1 : grains de plus en plus gros). */
+fn pp_grain_density(size: f32) -> f32 {
+  return select(200.0 / max(size * size, 1e-4), mix(2000.0, 200.0, size), size <= 1.0);
+}
 /** Grain posé par-dessus (grainOverlay) : couleur (noir ou blanc) et force. */
 fn pp_grain_overlay(grainUV: vec2f, amount: f32) -> vec2f {
   var g = pp_vnoise(pp_rot(grainUV, 1.0) + vec2f(3.0));
   g = mix(g, pp_vnoise(pp_rot(grainUV, 2.0) + vec2f(-1.0)), 0.5);
   g = pow(g, 1.3);
   let v = g * 2.0 - 1.0;
-  return vec2f(step(0.0, v), pow(amount * abs(v), 0.8));
+  return vec2f(step(0.0, v), pow(select(sqrt(amount), amount, amount <= 1.0) * abs(v), 0.8));
 }
 
 /* ── halftone-dots ── */
@@ -285,7 +293,7 @@ fn pp_halftone_dots(uv0: vec2f) -> vec4f {
   let ty = i32(pp_s[9] + 0.5);
   var mult = 1.0;
   if (ty == 0) { mult = 2.0; } else if (ty == 1 || ty == 3) { mult = 6.0; }
-  let cells = mix(300.0, 7.0, pow(size, 0.7)) / mult;
+  let cells = select(7.0 / size, mix(300.0, 7.0, pow(size, 0.7)), size <= 1.0) / mult;
   var pad = (1.0 / cells) * vec2f(1.0 / pp_aspect(), 1.0);
   if (ty == 1 && grid == 1.0) { pad *= 0.7; }
   let uv = (uv0 - 0.5) / pad;
@@ -338,11 +346,13 @@ fn pp_halftone_dots(uv0: vec2f) -> vec4f {
   var shape = min(1.0, tShape);
   if (ty == 1) { shape = smoothstep(0.5 - 0.04, 0.5 + 0.04, tShape); }
   if (ty == 3) { shape = tShape; }
-  let gs = mix(2000.0, 200.0, pp_s[7]) * vec2f(1.0, 1.0 / pp_aspect());
+  let gs = pp_grain_density(pp_s[7]) * vec2f(1.0, 1.0 / pp_aspect());
   let grainUV = (uv0 - 0.5) * gs + 0.5;
   if (pp_s[5] > 0.0) {
     var gr = pp_vnoise(grainUV);
-    gr = smoothstep(0.55, 0.7 + 0.2 * pp_s[5], gr) * pp_s[5];
+    let mixer = min(pp_s[5], 1.0);
+    let reach = 0.3 * max(pp_s[5] - 1.0, 0.0);
+    gr = smoothstep(0.55 - reach, 0.7 + 0.2 * mixer - reach, gr) * mixer;
     shape = mix(shape, 0.0, gr);
   }
   var color: vec3f;
@@ -360,7 +370,7 @@ fn pp_halftone_dots(uv0: vec2f) -> vec4f {
   }
   if (pp_s[6] > 0.0) {
     let g = pp_grain_overlay(grainUV, pp_s[6]);
-    color = mix(color, vec3f(g.x), 0.5 * g.y);
+    color = mix(color, vec3f(g.x), min(1.0, 0.5 * g.y));
     opacity += 0.5 * g.y;
   }
   return vec4f(color, clamp(opacity, 0.0, 1.0));
@@ -403,6 +413,7 @@ fn pp_dot_mask(pos: vec2f, cc: vec2f, rad: f32, transparency: f32, grain: f32, a
   r = mix(0.0, r, transparency);
   r += addon;
   r *= 1.0 - grain;
+  r = max(r, 1e-4);
   var m = 1.0 - smoothstep(0.0, r, dist);
   if (joined) { m = pow(m, 1.2); } else { m = smoothstep(0.5 - 0.5 * softness, 0.51 + 0.49 * softness, m); }
   return m * mix(1.0, mix(0.5, 1.0, 1.5 * r), softness);
@@ -414,7 +425,7 @@ fn pp_halftone_cmyk(uv: vec2f) -> vec4f {
   let gridNoise = pp_s[6];
   let ty = pp_s[11];
   let gains = pp_c2;
-  let cells = mix(400.0, 7.0, pow(size, 0.7));
+  let cells = select(7.0 / size, mix(400.0, 7.0, pow(size, 0.7)), size <= 1.0);
   let pad = (1.0 / cells) * vec2f(1.0 / pp_aspect(), 1.0);
   let g = (uv - 0.5) / pad;
   let inside = 1.0;
@@ -427,7 +438,7 @@ fn pp_halftone_cmyk(uv: vec2f) -> vec4f {
   let uvM = mat2x2f(cM, sM, -sM, cM) * g - 0.25;
   let uvY = g + 0.2;
   let uvK = mat2x2f(cK, sK, -sK, cK) * g;
-  let gs = mix(2000.0, 200.0, pp_s[3]) * vec2f(1.0, 1.0 / pp_aspect());
+  let gs = pp_grain_density(pp_s[3]) * vec2f(1.0, 1.0 / pp_aspect());
   let grainUV = (uv - 0.5) * gs + 0.5;
   var nv = vec3f(0.0);
   if (pp_s[4] > 0.0 || pp_s[5] > 0.0) { nv = pp_vnoise3(grainUV); }
@@ -486,8 +497,8 @@ fn pp_halftone_cmyk(uv: vec2f) -> vec4f {
   var go = mix(nv.g, nv.b, 0.5);
   go = pow(go, 1.3);
   let gv = go * 2.0 - 1.0;
-  let gStrength = pow(pp_s[5] * abs(gv), 0.8);
-  color = mix(color, vec3f(step(0.0, gv)), 0.5 * gStrength);
+  let gStrength = pow(select(sqrt(pp_s[5]), pp_s[5], pp_s[5] <= 1.0) * abs(gv), 0.8);
+  color = mix(color, vec3f(step(0.0, gv)), min(1.0, 0.5 * gStrength));
   opacity = clamp(opacity + 0.5 * gStrength, 0.0, 1.0);
   return vec4f(color, opacity);
 }
@@ -558,7 +569,7 @@ fn pp_rot_aspect(p0: vec2f, a: f32, aspect: f32) -> vec2f {
 /** La coordonnée de cannelure (avant fract) au point uv : la forme du motif est là. */
 fn pp_flute_x(uv0: vec2f, size: f32, rotation: f32, shape: f32) -> vec2f {
   let aspect = pp_aspect();
-  var uv = (uv0 - 0.5) * mix(200.0, 5.0, size);
+  var uv = (uv0 - 0.5) * pp_size_scale(size, 200.0, 5.0);
   uv = pp_rot_aspect(uv, rotation, aspect);
   let py = uv.y / aspect;
   var curve = 0.0;
@@ -577,7 +588,8 @@ fn pp_fluted_glass(uv0: vec2f) -> vec4f {
   let size = pp_s[0];
   let rotation = -pp_s[2] * PP_PI / 180.0;
   let shape = pp_s[4];
-  let psize = mix(200.0, 5.0, size);
+  let psize = pp_size_scale(size, 200.0, 5.0);
+  let aaSize = min(size, 1.0);
   let aspect = pp_aspect();
   var uv = (uv0 - 0.5) * psize;
   uv = pp_rot_aspect(uv, rotation, aspect);
@@ -606,20 +618,20 @@ fn pp_fluted_glass(uv0: vec2f) -> vec4f {
   if (ds == 1.0) {
     distortion = -pow(1.5 * x, 3.0) + (0.5 - shift);
     frameFade = pow(1.5 * x, 3.0);
-    aa = max(0.2, aa) + mix(0.2, 0.0, size);
+    aa = max(0.2, aa) + mix(0.2, 0.0, aaSize);
     fadeX = smoothstep(0.0, aa, xn) * smoothstep(1.0, 1.0 - aa, xn);
     distortion = mix(0.5, distortion, fadeX);
   } else if (ds == 2.0) {
     distortion = 2.0 * pow(x, 2.0) - (0.5 + shift);
     frameFade = pow(abs(x - 0.5), 4.0);
-    aa = max(0.2, aa) + mix(0.2, 0.0, size);
+    aa = max(0.2, aa) + mix(0.2, 0.0, aaSize);
     fadeX = smoothstep(0.0, aa, xn) * smoothstep(1.0, 1.0 - aa, xn);
     distortion = mix(0.5, distortion, fadeX);
     frameFade = mix(1.0, frameFade, 0.5 * fadeX);
   } else if (ds == 3.0) {
     distortion = pow(2.0 * (xn - 0.5), 6.0) - 0.25 - shift;
     frameFade = 1.0 - 2.0 * pow(abs(x - 0.4), 2.0);
-    aa = 0.15 + mix(0.1, 0.0, size);
+    aa = 0.15 + mix(0.1, 0.0, aaSize);
     fadeX = smoothstep(0.0, aa, xn) * smoothstep(1.0, 1.0 - aa, xn);
     frameFade = mix(1.0, frameFade, fadeX);
   } else if (ds == 4.0) {
@@ -632,7 +644,7 @@ fn pp_fluted_glass(uv0: vec2f) -> vec4f {
     distortion = (-pow(abs(x), 0.2) * x + 0.33 - 3.0 * shift) * 0.33;
     frameFade = 0.3 * smoothstep(0.0, 1.0, x);
     shadows = pow(x, 2.5);
-    aa = max(0.1, aa) + mix(0.1, 0.0, size);
+    aa = max(0.1, aa) + mix(0.1, 0.0, aaSize);
     fadeX = smoothstep(0.0, aa, xn) * smoothstep(1.0, 1.0 - aa, xn);
     distortion *= fadeX;
   }
@@ -745,7 +757,6 @@ fn pp_water(uv0: vec2f) -> vec4f {
   let img = pp_img(iuv);
   var color = mix(pp_c0.rgb * pp_c0.a, img, frame);
   var opacity = pp_c0.a + frame;
-  cn = max(-0.2, cn);
   let hl = 0.025 * pp_s[1] * cn * pp_c1.a;
   color = mix(color, pp_c1.rgb, 0.05 * pp_s[1] * cn * pp_c1.a);
   opacity += hl;
@@ -767,7 +778,7 @@ fn pp_lens(uv0: vec2f) -> vec4f {
   let bulgeP = pp_s[11];
   let inradius = 0.5 * min(aspect, 1.0);
   let outradius = 0.5 * length(vec2f(aspect, 1.0));
-  let reach = 0.7 * pow(spreadP, 1.3 + 2.7 * spreadP);
+  let reach = 0.7 * pow(abs(spreadP), 1.3 + 2.7 * abs(spreadP));
   var fc = uv0 - 0.5;
   fc.x *= aspect;
   let radius = length(fc);
@@ -801,6 +812,7 @@ fn pp_lens(uv0: vec2f) -> vec4f {
   strength *= 1.0 - smoothstep(0.0, margin, length(outside));
   var axis = spreadDir * (reach * strength);
   axis.x /= aspect;
+  if (spreadP < 0.0) { axis = -axis; }
   let count = clamp(floor(pp_s[4]), 1.0, 50.0);
   let n = i32(count);
   let invCount = 1.0 / count;
@@ -809,7 +821,8 @@ fn pp_lens(uv0: vec2f) -> vec4f {
   let biasPow = 1.0 + 2.0 * abs(bias);
   let centerAmt = clamp(1.0 - pp_s[6], 0.0, 1.0);
   let edgesAmt = clamp(1.0 + pp_s[6], 0.0, 1.0);
-  let innerMask = 1.0 - smoothstep(0.5 * inradius, 1.1 * inradius, radius);
+  let innerR = inradius * exp2(pp_s[6] - clamp(pp_s[6], -1.0, 1.0));
+  let innerMask = 1.0 - smoothstep(0.5 * innerR, 1.1 * innerR, radius);
   let dispersion = pp_s[5] * mix(edgesAmt, centerAmt, innerMask);
   let dpow = pow(dispersion, 0.8);
   let swirlAngle = pp_s[10] * 0.4 * PP_PI * strength * spreadP * min(1.0, inradius / max(length(wf), 1e-4));
@@ -848,9 +861,6 @@ fn pp_lens(uv0: vec2f) -> vec4f {
 }
 
 /* ── paper-texture ── */
-fn pp_pt_size_scale(size: f32, smallScale: f32, bigScale: f32) -> f32 {
-  return select(bigScale / max(size, 1e-4), mix(smallScale, bigScale, size), size <= 1.0);
-}
 fn pp_pt_sample(cell: vec2f, shift: vec2f) -> vec3f {
   let c = cell + floor(shift * 50.0);
   return pp_hash23(c - 50.0 * floor(c / 50.0));
@@ -870,7 +880,7 @@ fn pp_pt_roughness(p: vec2f, lightDir: vec2f, seedShift: vec2f, basePixel: f32, 
   let u2 = p / vec2f(2.0, 4.0);
   let w = 100.0 * basePixel;
   let eps = 4.0 * w;
-  let size = pp_pt_size_scale(0.5, 3.2, 0.8);
+  let size = pp_size_scale(0.5, 3.2, 0.8);
   let logLac = log2(2.1);
   let level = -log2(w + 1e-8) / logLac;
   let baseLevel = floor(level) - 2.0;
@@ -915,7 +925,7 @@ fn pp_pt_roughness(p: vec2f, lightDir: vec2f, seedShift: vec2f, basePixel: f32, 
   return grain + 0.6 * rows * (rowBand - 0.5);
 }
 fn pp_pt_fiber(p: vec2f, seedShift: vec2f, basePixel: f32) -> f32 {
-  let size = pp_pt_size_scale(0.5, 4.0, 1.0);
+  let size = pp_size_scale(0.5, 4.0, 1.0);
   let w = 50.0 * basePixel;
   let level = -log2(w + 1e-8);
   let baseLevel = floor(level) - 3.0;
@@ -1160,7 +1170,7 @@ fn pp_paper_texture(uv0: vec2f) -> vec4f {
   }
 
   if (wrinklesAmt > 0.0) {
-    var detailFreq = pp_pt_size_scale(0.65, 10.0, 1.0);
+    var detailFreq = pp_size_scale(0.65, 10.0, 1.0);
     var detailAmp = 0.2;
     var detailGrad = vec2f(0.0);
     var detailDepth = 0.0;
@@ -1182,7 +1192,7 @@ fn pp_paper_texture(uv0: vec2f) -> vec4f {
 
   if (foldsAmt > 0.0) {
     let foldOffset = vec2f(1.0, 1.0);
-    let foldCount = vec2f(pp_pt_size_scale(1.0, 3.0, 0.5));
+    let foldCount = vec2f(pp_size_scale(1.0, 3.0, 0.5));
     let foldNoise = 0.005 * warpNoise * foldCount;
     let g = (patternUV + 0.03 * crumpleFlow) * foldCount + 0.5 * foldOffset + foldNoise;
     let dx = fract(g) - 0.5;
