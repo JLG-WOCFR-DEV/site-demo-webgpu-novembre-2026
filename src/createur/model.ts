@@ -167,7 +167,7 @@ const STAGES = c(["", "Aucun"], ["flammes", "Flammes"], ["nuages", "Brume"], ["g
 const CARD_MATERIALS = c(["", "Aucune"], ["givre", "Givre"], ["nuages", "Brume"], ["flammes", "Flammes"], ["toile", "Toile (photo)"], ["gouttes", "Gouttes (photo)"]);
 const REVEALS = c(["", "Aucune"], ["rideau", "Rideau"], ["dissolution", "Dissolution"], ["pixels", "Pixels"], ["tri", "Tri de pixels"], ["etirement", "Étirement"]);
 /** Filtres d'image de Paper Shaders (src/gpu/paper.ts), noms français. */
-const FILTERS = c(["", "Aucun"], ["trame", "Trame"], ["cmjn", "CMJN"], ["tramage", "Tramage"], ["cannele", "Verre cannelé"], ["eau", "Eau"], ["dispersion", "Dispersion"]);
+const FILTERS = c(["", "Aucun"], ["trame", "Trame"], ["cmjn", "CMJN"], ["tramage", "Tramage"], ["cannele", "Verre cannelé"], ["eau", "Eau"], ["dispersion", "Dispersion"], ["papier", "Papier"]);
 const HOVERS = c(["", "Aucun"], ["deplacement", "Bombé"], ["rvb", "RVB"], ["onde", "Onde"], ["pixels", "Pixels"]);
 const KINETICS = c(["", "Aucune"], ["respire", "Respire"], ["contour", "Contour"], ["vague", "Vague"], ["vitesse", "Vitesse"]);
 const SIZES = c(["l", "Grand"], ["xl", "Très grand"], ["xxl", "Immense"]);

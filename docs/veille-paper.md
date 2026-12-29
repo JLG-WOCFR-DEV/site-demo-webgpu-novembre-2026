@@ -1,6 +1,6 @@
 # Veille Paper Shaders
 
-Généré par `npm run veille:paper` (tools/veille-paper.mjs) le 2026-12-24. Ne pas éditer à la main.
+Généré par `npm run veille:paper` (tools/veille-paper.mjs) le 2026-12-29. Ne pas éditer à la main.
 
 - Version installée : **0.0.84** (package.json, node_modules)
 - Dernière version publiée (npm, dist-tag `latest`) : **0.0.84** — lue sur le registre npm (npm view, npm pack) ; autres étiquettes : debug 0.0.10-debug.4, experimental 0.0.31-backbuffer-experiment.2, next 0.0.58-next.7, canary 0.0.0-canary.3ce21729
@@ -21,7 +21,7 @@ Couverture lue dans le code : WGSL = `PAPER_FILTERS` de src/gpu/paper.ts (`data-
 | `image-dithering` | oui | oui | tramage |
 | `lens-distortion` | oui | oui | lentille |
 | `liquid-metal` | oui | — | liquide-metal |
-| `paper-texture` | oui | — | papier |
+| `paper-texture` | oui | oui | papier |
 | `water` | oui | oui | eau |
 
 ## Non couverts
@@ -54,6 +54,5 @@ Couverture lue dans le code : WGSL = `PAPER_FILTERS` de src/gpu/paper.ts (`data-
 - **P1** `gem-smoke` — porter en WGSL (src/gpu/paper.ts, `data-gl-filter="gem-smoke"`) : déjà joué en WebGL2 par le logo (gemme-fumee) ; porté, il s'ouvre à toute la page, dans la composition du moteur.
 - **P1** `heatmap` — porter en WGSL (src/gpu/paper.ts, `data-gl-filter="heatmap"`) : déjà joué en WebGL2 par le logo (chaleur) ; porté, il s'ouvre à toute la page, dans la composition du moteur.
 - **P1** `liquid-metal` — porter en WGSL (src/gpu/paper.ts, `data-gl-filter="liquid-metal"`) : déjà joué en WebGL2 par le logo (liquide-metal) ; porté, il s'ouvre à toute la page, dans la composition du moteur.
-- **P1** `paper-texture` — porter en WGSL (src/gpu/paper.ts, `data-gl-filter="paper-texture"`) : déjà joué en WebGL2 par le logo (papier) ; porté, il s'ouvre à toute la page, dans la composition du moteur.
 - **P2** génératifs à palette (`color-panels`, `dot-orbit`, `god-rays`, `grain-gradient`, `mesh-gradient`, `metaballs`, `pulsing-border`, `simplex-noise`, `smoke-ring`, `static-mesh-gradient`, `static-radial-gradient`, `swirl`, `voronoi`, `warp`) : un effet « fond de section » du registre, couleurs tirées du système de design (`--presse-*`), rendu WebGL2 réutilisé de logo-rendu.ts ; une fiche Studio par shader.
 - **P3** autres génératifs (`dithering`, `dot-grid`, `neuro-noise`, `perlin-noise`, `spiral`, `waves`) : matières supplémentaires du logo ou fonds, après le groupe à palette.

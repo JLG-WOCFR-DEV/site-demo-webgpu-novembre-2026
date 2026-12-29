@@ -1,16 +1,18 @@
 /**
- * Les filtres d'image de Paper Shaders (https://shaders.paper.design, @paper-design/shaders 0.0.82, Apache-2.0,
- * © 2026 Paper), portés de GLSL en WGSL pour la passe composite de Presse.
+ * Les filtres d'image de Paper Shaders (https://shaders.paper.design, @paper-design/shaders 0.0.84, Apache-2.0,
+ * © 2026 Paper), portés de GLSL en WGSL pour l'étape composite de Presse.
  *
- * Portés : halftone-dots, halftone-cmyk, image-dithering, fluted-glass, water, lens-distortion — mêmes paramètres, mêmes
- * défauts que les préréglages « Default » de la bibliothèque, mêmes formules. Adaptations, et elles seules :
+ * Portés : halftone-dots, halftone-cmyk, image-dithering, fluted-glass, water, lens-distortion, paper-texture — mêmes
+ * paramètres, mêmes défauts que les préréglages « Default » de la bibliothèque, mêmes formules. Adaptations, et elles
+ * seules :
  *   - l'image est ce que la page a déjà peint dans la boîte de l'élément (photo, texte, composant), relue par source() ;
  *     la boîte tient lieu de cadre (fit « cover », sans échelle ni rotation d'objet) ;
- *   - les dérivées (fwidth, dFdx) sont calculées à la main : la passe composite choisit le filtre pixel par pixel, hors du
+ *   - les dérivées (fwidth, dFdx) sont calculées à la main : l'étape composite choisit le filtre pixel par pixel, hors du
  *     contrôle uniforme qu'exige WGSL ;
- *   - la texture de bruit de Paper est remplacée par son hachage procédural (hash22) ;
+ *   - la texture de bruit de Paper est remplacée par son hachage procédural (hash22 / hash23) ;
  *   - fluted-glass : sans marges ; flou plafonné à 2 × 16 prises ; lens-distortion : sans noise, lensCircle ni grain ;
  *     halftone-cmyk : encres C, M, J, N fixes (celles du préréglage), fond réglable ;
+ *     paper-texture : échelles et décalages secondaires fixes comme dans logo.ts, découpe au cadre ;
  *   - le résultat, prémultiplié, est posé sur le papier de la page.
  *
  * Dans une page : <img data-gl-img data-gl-filter="halftone-dots" data-gl-filter-opts="type: classic; grid: square;
@@ -122,6 +124,24 @@ export const PAPER_FILTERS: Record<string, Filter> = {
     },
     colors: {},
   },
+  "paper-texture": {
+    id: 7,
+    params: {
+      blending: { slot: 0, def: 1 },
+      distortion: { slot: 1, def: 0.75 },
+      angle: { slot: 2, def: 300 },
+      seed: { slot: 3, def: 4 },
+      roughness: { slot: 4, def: 0.4 },
+      roughnessRows: { slot: 5, def: 0 },
+      fiber: { slot: 6, def: 0.4 },
+      folds: { slot: 7, def: 0.5 },
+      wrinkles: { slot: 8, def: 1 },
+      crumples: { slot: 9, def: 0 },
+      crumpleCount: { slot: 10, def: 6 },
+      drops: { slot: 11, def: 0.4 },
+    },
+    colors: { colorBack: [0, "#00000000"], colorPaper: [1, "#ffffff"], colorShadow: [2, "#cccccc"] },
+  },
 };
 /** Noms français, pour rester dans la langue des autres attributs. */
 export const PAPER_ALIASES: Record<string, string> = {
@@ -131,6 +151,7 @@ export const PAPER_ALIASES: Record<string, string> = {
   cannele: "fluted-glass",
   eau: "water",
   dispersion: "lens-distortion",
+  papier: "paper-texture",
 };
 export const paperName = (n: string) => (PAPER_FILTERS[n] ? n : PAPER_ALIASES[n] ?? null);
 
@@ -826,6 +847,435 @@ fn pp_lens(uv0: vec2f) -> vec4f {
   return vec4f(max(color - (1.0 - alpha), vec3f(0.0)), alpha) * bulgeFade;
 }
 
+/* ── paper-texture ── */
+fn pp_pt_size_scale(size: f32, smallScale: f32, bigScale: f32) -> f32 {
+  return select(bigScale / max(size, 1e-4), mix(smallScale, bigScale, size), size <= 1.0);
+}
+fn pp_pt_sample(cell: vec2f, shift: vec2f) -> vec3f {
+  let c = cell + floor(shift * 50.0);
+  return pp_hash23(c - 50.0 * floor(c / 50.0));
+}
+fn pp_pt_smooth_noise(p: vec2f) -> vec2f {
+  let t = p * 50.0 - 0.5;
+  let i = floor(t);
+  var f = fract(t);
+  f = f * f * (3.0 - 2.0 * f);
+  let a = pp_hash22(i - 50.0 * floor(i / 50.0));
+  let b = pp_hash22((i + vec2f(1.0, 0.0)) - 50.0 * floor((i + vec2f(1.0, 0.0)) / 50.0));
+  let c = pp_hash22((i + vec2f(0.0, 1.0)) - 50.0 * floor((i + vec2f(0.0, 1.0)) / 50.0));
+  let d = pp_hash22((i + vec2f(1.0, 1.0)) - 50.0 * floor((i + vec2f(1.0, 1.0)) / 50.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+fn pp_pt_roughness(p: vec2f, lightDir: vec2f, seedShift: vec2f, basePixel: f32, rows: f32) -> f32 {
+  let u2 = p / vec2f(2.0, 4.0);
+  let w = 100.0 * basePixel;
+  let eps = 4.0 * w;
+  let size = pp_pt_size_scale(0.5, 3.2, 0.8);
+  let logLac = log2(2.1);
+  let level = -log2(w + 1e-8) / logLac;
+  let baseLevel = floor(level) - 2.0;
+  let fade = fract(level);
+  let px = (u2.x + vec2f(eps, -eps)) * 0.1;
+  let py = u2.y * 0.1;
+  var sum = vec2f(0.0);
+  var norm = 0.0;
+  var amp = 0.5;
+  var freq = exp2(baseLevel * logLac);
+  for (var i = 0; i < 4; i++) {
+    let absIdx = baseLevel + f32(i);
+    let qx = size * px * freq;
+    let qy = size * py * freq;
+    var wi = 1.0;
+    if (i == 0) { wi = 1.0 - fade; }
+    if (i == 3) { wi = fade; }
+    let fx = fract(qx);
+    let fy = fract(qy);
+    let shift = vec2f(0.5 + absIdx * 0.3) + seedShift;
+    let iy = floor(qy);
+    let s0a = pp_pt_sample(vec2f(floor(qx.x), iy), shift);
+    let s1a = pp_pt_sample(vec2f(ceil(qx.x), iy), shift);
+    let s0b = pp_pt_sample(vec2f(floor(qx.y), iy), shift);
+    let s1b = pp_pt_sample(vec2f(ceil(qx.y), iy), shift);
+    let s0a2 = pp_pt_sample(vec2f(floor(qx.x), iy + 1.0), shift);
+    let s1a2 = pp_pt_sample(vec2f(ceil(qx.x), iy + 1.0), shift);
+    let s0b2 = pp_pt_sample(vec2f(floor(qx.y), iy + 1.0), shift);
+    let s1b2 = pp_pt_sample(vec2f(ceil(qx.y), iy + 1.0), shift);
+    let ny0 = mix(vec2f(s0a.x, s0b.x), vec2f(s0a2.x, s0b2.x), fy);
+    let ny1 = mix(vec2f(s1a.x, s1b.x), vec2f(s1a2.x, s1b2.x), fy);
+    let n = mix(ny0, ny1, fx);
+    sum += amp * wi * n;
+    norm += amp * wi;
+    amp *= 0.8;
+    freq *= 2.1;
+  }
+  let r = sum / max(norm, 1e-4);
+  let dx = 0.5 + r.x - r.y;
+  let grain = 3.0 * dx * dx - 0.7;
+  let rowBand = fract(dot(p, lightDir) * 0.05 * size);
+  return grain + 0.6 * rows * (rowBand - 0.5);
+}
+fn pp_pt_fiber(p: vec2f, seedShift: vec2f, basePixel: f32) -> f32 {
+  let size = pp_pt_size_scale(0.5, 4.0, 1.0);
+  let w = 50.0 * basePixel;
+  let level = -log2(w + 1e-8);
+  let baseLevel = floor(level) - 3.0;
+  let fade = fract(level);
+  var grad = vec2f(0.0);
+  var scale = 1.0;
+  var amp = 1.0;
+  var freq = pow(1.7, baseLevel);
+  for (var i = 0; i < 5; i++) {
+    let absIdx = baseLevel + f32(i);
+    var q = size * p * freq;
+    let an = absIdx * 0.8;
+    let rc = cos(an);
+    let rs = sin(an);
+    q = vec2f(rc * q.x - rs * q.y, rs * q.x + rc * q.y);
+    var wi = 1.0;
+    if (i == 0) { wi = 1.0 - fade; }
+    if (i == 4) { wi = fade; }
+    let iq = floor(q);
+    let fq = fract(q);
+    let shift = vec2f(0.5 + absIdx * 0.3) + seedShift;
+    let aF = pp_pt_sample(iq, shift).z;
+    let bF = pp_pt_sample(iq + vec2f(1.0, 0.0), shift).z;
+    let cF = pp_pt_sample(iq + vec2f(0.0, 1.0), shift).z;
+    let dF = pp_pt_sample(iq + vec2f(1.0, 1.0), shift).z;
+    let u2 = fq * fq * (3.0 - 2.0 * fq);
+    let du = 8.0 * fq * (1.0 - fq);
+    let dx = du.x * mix(bF - aF, dF - cF, u2.y);
+    let dy = du.y * mix(cF - aF, dF - bF, u2.x);
+    grad += wi * amp * scale * vec2f(rc * dx + rs * dy, -rs * dx + rc * dy);
+    scale *= 1.7;
+    amp *= 0.5;
+    freq *= 1.7;
+  }
+  return clamp(0.333 * length(grad), 0.0, 1.0);
+}
+fn pp_pt_drops(uv: vec2f, seedShift: vec2f) -> f32 {
+  let iDropsUV = floor(uv);
+  let fDropsUV = fract(uv);
+  var minDist = 1.0;
+  for (var y = -1; y < 2; y++) {
+    for (var x = -1; x < 2; x++) {
+      let neighbor = vec2f(f32(y), f32(x));
+      let offset = pp_hash22(iDropsUV + neighbor + 50.0 * seedShift);
+      let pos = neighbor + offset - fDropsUV;
+      minDist *= min(1.0, dot(pos, pos));
+    }
+  }
+  return 0.5 * pp_lst(0.09, 0.08, sqrt(sqrt(max(minDist, 0.0))));
+}
+fn pp_pt_cell_tilt(idx: f32, radius: f32, seed: f32) -> vec2f {
+  let rand = pp_hash22(vec2f(idx + 31.0, idx * seed + 17.0));
+  let an = rand.x * PP_TWO_PI;
+  return vec2f(cos(an), sin(an)) * mix(0.3, 1.7, rand.y * rand.y) * mix(0.7, 1.0, radius);
+}
+fn pp_pt_crumple_detail(uv: vec2f, freq: f32, shift: f32, basePixel: f32, seed: f32) -> vec3f {
+  let v = uv * freq;
+  let pixel = 0.9 * freq * basePixel;
+  let base = floor(v);
+  var n1 = 9.0;
+  var n2 = 9.0;
+  var s1 = vec2f(0.0);
+  var s2 = vec2f(0.0);
+  var q1 = vec2f(0.0);
+  var q2 = vec2f(0.0);
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let cell = base + vec2f(f32(x), f32(y));
+      let q = pp_hash22(vec2f(cell.y * 1.9 + 3.1 + shift, cell.x * 1.3 + 0.11 * seed));
+      if (q.y > 0.8) { continue; }
+      let r = pp_hash22(vec2f(cell.x + 0.37 * seed + shift + 11.1, cell.y - 0.21 * seed + 5.7));
+      let s = cell + 0.06 + 0.88 * r;
+      let d = v - s;
+      let dsq = dot(d, d);
+      if (dsq < n1) {
+        n2 = n1;
+        s2 = s1;
+        q2 = q1;
+        n1 = dsq;
+        s1 = s;
+        q1 = q;
+      } else if (dsq < n2) {
+        n2 = dsq;
+        s2 = s;
+        q2 = q;
+      }
+    }
+  }
+  if (n1 > 8.0) { return vec3f(0.0); }
+  let an1 = q1.x * PP_TWO_PI;
+  let mag1 = q1.y / 0.8;
+  let t1 = vec2f(cos(an1), sin(an1)) * mix(0.3, 1.7, mag1 * mag1);
+  let an2 = q2.x * PP_TWO_PI;
+  let mag2 = q2.y / 0.8;
+  let t2 = vec2f(cos(an2), sin(an2)) * mix(0.3, 1.7, mag2 * mag2);
+  let spanLen = max(length(s1 - s2), 1e-4);
+  let toEdge = (n2 - n1) / (2.0 * spanLen);
+  let pair = pp_hash21(s1 + s2 + 1.7 * abs(s1 - s2));
+  let pairSoft = 0.05 + 0.1 * step(pair, 0.4);
+  var b = clamp(toEdge / max(1.5 * pixel, 0.5 * pairSoft), 0.0, 1.0);
+  b = b * b * (3.0 - 2.0 * b);
+  let d1 = max(sqrt(n1), 1e-4);
+  let depth = 0.2 * d1;
+  let shoulderAmt = max(0.0, 1.0 - toEdge / 0.42) * b;
+  var shoulder = vec2f(0.0);
+  if (shoulderAmt > 0.0) {
+    let d2 = max(sqrt(n2), 1e-4);
+    shoulder = shoulderAmt * ((v - s2) / d2 - (v - s1) / d1);
+  }
+  let mid = 0.5 * (t1 + t2);
+  let g = mid + (t1 - mid) * b + 0.9 * shoulder;
+  return vec3f(g.x, g.y, depth);
+}
+fn pp_pt_crumples(uv: vec2f, crumpleCount: f32, seed: f32) -> vec4f {
+  let crumpleN = clamp(floor(crumpleCount + 0.5), 2.0, 15.0);
+  var near = 60000.0;
+  var nearB = 60000.0;
+  var idx = 0.0;
+  var rad = 0.0;
+  var nearP = vec2f(0.0);
+  var nearPb = vec2f(0.0);
+  var seeds: array<vec4f, 15>;
+  for (var i = 0; i < 15; i++) {
+    let fi = f32(i);
+    if (fi >= crumpleN) { break; }
+    let rand = pp_hash22(vec2f(fi, fi * seed));
+    let an = rand.x * PP_TWO_PI;
+    let p = vec2f(cos(an), sin(an)) * rand.y;
+    seeds[i] = vec4f(p, rand);
+    let d = uv - p;
+    let dsq = dot(d, d);
+    if (dsq < near) {
+      nearB = near;
+      nearPb = nearP;
+      near = dsq;
+      idx = fi;
+      rad = rand.y;
+      nearP = p;
+    } else if (dsq < nearB) {
+      nearB = dsq;
+      nearPb = p;
+    }
+  }
+  let l = sqrt(near);
+  let lb = sqrt(nearB);
+  let dir = (uv - nearP) / max(l, 1e-4);
+  let edge = pp_lst(0.0, 0.5, lb - l);
+  let shoulderLimit = l + 0.5;
+  var tilt = pp_pt_cell_tilt(idx, rad, seed);
+  var tiltSum = 1.0;
+  var wide = vec2f(0.0);
+  var wideSum = 0.0;
+  var toEdge = 9.0;
+  var edgeSoft = 0.0;
+  for (var i = 0; i < 15; i++) {
+    let fi = f32(i);
+    if (fi >= crumpleN) { break; }
+    if (fi == idx) { continue; }
+    let sd = seeds[i];
+    let p = sd.xy;
+    let rand = sd.zw;
+    let d = uv - p;
+    let dsq = dot(d, d);
+    if (dsq < shoulderLimit * shoulderLimit) {
+      let di = sqrt(dsq);
+      let shoulder = pp_lst(0.5, 0.0, di - l);
+      wide += shoulder * (d / max(di, 1e-4) - dir);
+      wideSum += shoulder;
+    }
+    let pairSoft = 0.01 + 0.05 * step(0.2, rand.x) + 0.3 * rand.y;
+    let toBisector = (dsq - near) / (0.2 * max(length(p - nearP), 1e-4));
+    if (toBisector < toEdge) {
+      toEdge = toBisector;
+      edgeSoft = pairSoft;
+    }
+    var w = 1.0 - toBisector / pairSoft;
+    if (w > 0.0) {
+      w *= w;
+      tilt += w * pp_pt_cell_tilt(fi, rand.y, seed);
+      tiltSum += w;
+    }
+  }
+  let blend = clamp(toEdge / max(edgeSoft, 1e-4), 0.0, 1.0);
+  let sharp = (1.0 - edge) * ((uv - nearPb) / max(lb, 1e-4) - dir);
+  let rounding = mix(sharp, wide / max(wideSum, 1.0), min(2.0 * edgeSoft, 1.0));
+  let radial = l / max(l + toEdge, 1e-4);
+  return vec4f(tilt / tiltSum + rounding * blend * radial, 0.2 * l, edge);
+}
+fn pp_paper_texture(uv0: vec2f) -> vec4f {
+  let blending = pp_s[0];
+  let distortion = pp_s[1];
+  let angle = pp_s[2];
+  let seed = pp_s[3];
+  let roughnessAmt = pp_s[4];
+  let roughnessRows = pp_s[5];
+  let fiberAmt = pp_s[6];
+  let foldsAmt = pp_s[7];
+  let wrinklesAmt = pp_s[8];
+  let crumplesAmt = pp_s[9];
+  let crumpleCount = pp_s[10];
+  let dropsAmt = pp_s[11];
+
+  let aspect = pp_aspect();
+  var patternUV = (uv0 - 0.5) * vec2f(aspect, 1.0);
+  let basePixel = 1.0 / max(pp_st.w, 1.0);
+  let baseFwidth = vec2f(basePixel, basePixel);
+
+  var pattern = 0.0;
+  var crumpleDepth = 0.0;
+  var wrinkleDepth = 0.0;
+  var foldDepth = 0.0;
+  var roughness = 0.0;
+  var fiber = 0.0;
+  var drops = 0.0;
+
+  let grazing = 0.7;
+  let lightRad = angle * PP_PI / 180.0;
+  let lightDir = vec2f(sin(lightRad), -cos(lightRad));
+  let foldAngleInSector = pp_mod(angle, 90.0);
+  let foldLightRad = (angle - foldAngleInSector + mix(12.0, 78.0, foldAngleInSector / 90.0)) * PP_PI / 180.0;
+  let foldLightDir = vec2f(sin(foldLightRad), -cos(foldLightRad));
+  var relief = vec2f(0.0);
+  var foldSlope = vec2f(0.0);
+  var reliefAmount = 0.0;
+  var foldInk = 1.0;
+  var crumpleFlow = vec2f(0.0);
+
+  var warpNoise = vec2f(0.0);
+  if (crumplesAmt > 0.0 || foldsAmt > 0.0 || wrinklesAmt > 0.0) {
+    warpNoise = pp_pt_smooth_noise(patternUV * 0.1 + 0.2 + 0.6 * fract(0.017 * seed)) - 0.5;
+  }
+  let crumplesUV = patternUV * 0.9 + 0.012 * warpNoise;
+
+  if (crumplesAmt > 0.0) {
+    let crumples = pp_pt_crumples(crumplesUV, crumpleCount, seed);
+    var crumpleTilt = 0.5 * crumplesAmt * crumples.xy;
+    crumpleTilt -= 0.1 * max(dot(crumpleTilt, lightDir), 0.0) * lightDir;
+    relief += crumpleTilt;
+    reliefAmount += 0.6 * crumplesAmt;
+    crumpleFlow = crumples.w * crumpleTilt;
+    crumpleDepth = clamp(5.0 * crumples.z, 0.0, 1.0);
+  }
+
+  if (wrinklesAmt > 0.0) {
+    var detailFreq = pp_pt_size_scale(0.65, 10.0, 1.0);
+    var detailAmp = 0.2;
+    var detailGrad = vec2f(0.0);
+    var detailDepth = 0.0;
+    var depthSum = 0.0;
+    for (var i = 0; i < 3; i++) {
+      let layer = pp_pt_crumple_detail(crumplesUV, detailFreq, 31.0 * f32(i), basePixel, seed);
+      detailGrad += detailAmp * layer.xy;
+      detailDepth += detailAmp * layer.z;
+      depthSum += detailAmp;
+      detailAmp *= 0.5 + 0.2 * detailGrad.x;
+      detailFreq *= 2.1;
+    }
+    var detailTilt = 1.5 * wrinklesAmt * detailGrad;
+    detailTilt -= 0.65 * max(dot(detailTilt, lightDir), 0.0) * lightDir;
+    relief += detailTilt;
+    reliefAmount += 0.6 * wrinklesAmt;
+    wrinkleDepth = clamp(5.0 * detailDepth / max(depthSum, 1e-4), 0.0, 1.0);
+  }
+
+  if (foldsAmt > 0.0) {
+    let foldOffset = vec2f(1.0, 1.0);
+    let foldCount = vec2f(pp_pt_size_scale(1.0, 3.0, 0.5));
+    let foldNoise = 0.005 * warpNoise * foldCount;
+    let g = (patternUV + 0.03 * crumpleFlow) * foldCount + 0.5 * foldOffset + foldNoise;
+    let dx = fract(g) - 0.5;
+    let adx = abs(dx);
+    let t = clamp(adx / 0.3, vec2f(0.0), vec2f(1.0));
+    let dark = t * t * (3.0 - 2.0 * t);
+    var lift = 1.0 - t;
+    lift *= lift;
+    let crease = clamp(dx / max(foldCount * baseFwidth, vec2f(1e-5)), vec2f(-1.0), vec2f(1.0));
+    var slope = crease * (1.0 - dark);
+    let lineWidth = max(0.02 * foldCount * mix(vec2f(2.5), vec2f(0.8), dark.yx) + 0.1 * foldNoise, vec2f(1e-4));
+    slope -= 1.0 - smoothstep(vec2f(0.0), lineWidth, adx);
+    foldSlope = foldsAmt * slope;
+    reliefAmount += foldsAmt;
+    let ink = mix(vec2f(0.96), vec2f(1.0), dark);
+    let flatness = dark.x * dark.y;
+    foldInk *= mix(1.0, ink.x * ink.y * mix(0.5, 0.3, flatness), foldsAmt);
+    foldDepth = foldsAmt * (lift.y * foldLightDir.y - lift.x * foldLightDir.x);
+  }
+
+  let unlit = cos(grazing);
+  if (reliefAmount > 0.0) {
+    let lightFalloff = clamp(0.5 + dot(uv0 - 0.5, lightDir), 0.0, 1.0);
+    let lightPower = mix(0.5, 1.0, lightFalloff);
+    let slope = clamp(dot(relief, lightDir) + dot(foldSlope, foldLightDir), -1.2, 1.2);
+    let lit = max(cos(slope + grazing), 0.0);
+    pattern += (clamp(reliefAmount, 0.0, 1.0) * unlit + (lit - unlit)) * foldInk * lightPower;
+  }
+
+  patternUV += 0.04 * crumpleFlow;
+  let seedShift = floor(fract(seed * vec2f(0.7548776662, 0.5698402909)) * 50.0) / 50.0;
+
+  if (roughnessAmt > 0.0) {
+    roughness = roughnessAmt * pp_pt_roughness(1000.0 * patternUV, lightDir, seedShift, basePixel, roughnessRows);
+    pattern += roughness;
+  }
+  if (fiberAmt > 0.0) {
+    fiber = fiberAmt * pp_pt_fiber(50.0 * patternUV, seedShift, basePixel);
+    pattern += fiber;
+  }
+  if (dropsAmt > 0.0) {
+    drops = dropsAmt * pp_pt_drops(patternUV * 10.0, seedShift);
+  }
+  pattern = clamp(pattern, 0.0, 1.0);
+
+  let backColor = pp_c0.rgb * pp_c0.a;
+  let backOpacity = pp_c0.a;
+  let baseColor = pp_c1.rgb * pp_c1.a;
+  let baseOpacity = pp_c1.a;
+  let shadowColor = pp_c2.rgb * pp_c2.a;
+  let shadowOpacity = pp_c2.a;
+
+  let notClipped = 0.1;
+  let imageCenteredUV = uv0 - 0.5;
+  let edgeDist = 2.0 * max(abs(imageCenteredUV.x), abs(imageCenteredUV.y));
+  let wrinkleDistortion = mix(0.38, 0.0175, smoothstep(0.0, 1.0, edgeDist));
+  let scaleDistortion = 0.15 * crumplesAmt * (crumpleDepth - 0.5) + wrinkleDistortion * wrinklesAmt * (wrinkleDepth - 0.5) + 0.05 * foldDepth;
+  let linearDistortion = notClipped * 0.002 * lightDir * drops;
+  let radialDistortion = notClipped * 0.02 * (roughness + fiber);
+  var centeredUV = imageCenteredUV * (1.0 - distortion * scaleDistortion);
+  centeredUV -= distortion * linearDistortion;
+  let imageUV = 0.5 + centeredUV * (1.0 - abs(distortion) * radialDistortion * dot(centeredUV, centeredUV));
+
+  var color = shadowColor * pattern;
+  var opacity = shadowOpacity * pattern;
+  color += baseColor * (1.0 - opacity);
+  opacity += baseOpacity * (1.0 - opacity);
+
+  let frame = pp_frame_soft(imageUV, 0.0);
+  let image = pp_img(imageUV);
+  let maxC = max(max(image.r, image.g), image.b);
+  let minC = min(min(image.r, image.g), image.b);
+  let sat = select(0.0, (maxC - minC) / max(maxC, 1e-4), maxC > 0.0);
+  let midC = image.r + image.g + image.b - maxC - minC;
+  let secondaryness = select(0.0, (midC - minC) / max(maxC - minC, 1e-4), maxC > minC);
+  let satDampen = sat * (1.0 - 0.5 * secondaryness);
+  let darkDampen = 1.0 - dot(vec3f(0.2126, 0.7152, 0.0722), image);
+  let dampen = mix(0.0, 0.7, blending) * max(satDampen, darkDampen);
+  let paper = vec3f(1.0) - opacity + color;
+  var pic = image * paper * blending + image * (1.0 - blending);
+  pic = mix(pic, vec3f(1.0), 0.6 * pow(max(dampen, 0.0), 2.0 + 3.0 * pattern));
+
+  color = mix(color, pic, frame);
+  opacity = frame + opacity * (1.0 - frame);
+  color *= frame;
+  opacity *= frame;
+
+  color *= mix(vec3f(1.0), 0.5 * pp_c2.rgb, drops * shadowOpacity);
+  color += backColor * (1.0 - opacity);
+  opacity += backOpacity * (1.0 - opacity);
+  return vec4f(color, clamp(opacity, 0.0, 1.0));
+}
+
 /** Le filtre de Paper du pixel px, dans la boîte st, réglé par le paquet n° i (24 flottants). */
 fn paper_filter(px: vec2f, st: vec4f, i: i32) -> vec3f {
   pp_st = st;
@@ -846,6 +1296,7 @@ fn paper_filter(px: vec2f, st: vec4f, i: i32) -> vec3f {
   else if (id == 4) { r = pp_fluted_glass(uv); }
   else if (id == 5) { r = pp_water(uv); }
   else if (id == 6) { r = pp_lens(uv); }
+  else if (id == 7) { r = pp_paper_texture(uv); }
   else { return source(px, vec2f(0.0)); }
   // Prémultiplié, posé sur le papier de la page.
   return r.rgb + u.paper.rgb * (1.0 - r.a);

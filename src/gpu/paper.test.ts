@@ -45,3 +45,22 @@ test("chapitre 06 : six genres traduits en filtres de Paper, les autres restent 
   for (const kind of [0, 1, 2, 6, 7, 8]) assert.ok(chapterPaper({ kind, size: 6, amount: 0.5 }, 1000), String(kind));
   for (const kind of [3, 4, 5]) assert.equal(chapterPaper({ kind, size: 6, amount: 0.5 }, 1000), null);
 });
+
+test("paper-texture : alias français, défauts et surcharges", () => {
+  assert.equal(paperName("papier"), "paper-texture");
+  assert.equal(paperName("paper-texture"), "paper-texture");
+  const p = packPaper("paper-texture")!;
+  assert.equal(p.length, 24);
+  assert.deepEqual(
+    [p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11]].map((v) => +v!.toFixed(2)),
+    [1, 0.75, 300, 4, 0.4, 0, 0.4, 0.5, 1, 0, 6, 0.4],
+  );
+  assert.deepEqual([...p.slice(12, 16)], [0, 0, 0, 0]); // colorBack #00000000
+  assert.deepEqual([...p.slice(16, 20)], [1, 1, 1, 1]); // colorPaper #ffffff
+  assert.deepEqual([...p.slice(20, 24)].map((v) => +v.toFixed(3)), [0.8, 0.8, 0.8, 1]); // colorShadow #cccccc
+  const q = packPaper("papier", "blending: 0.6; folds: 0.9; crumples: 0.8; colorShadow: #804020")!;
+  assert.equal(+q[0]!.toFixed(2), 0.6);
+  assert.equal(+q[7]!.toFixed(2), 0.9);
+  assert.equal(+q[9]!.toFixed(2), 0.8);
+  assert.deepEqual([...q.slice(20, 24)].map((v) => +v.toFixed(3)), [+(0x80 / 255).toFixed(3), +(0x40 / 255).toFixed(3), +(0x20 / 255).toFixed(3), 1]);
+});
