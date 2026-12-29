@@ -22,7 +22,7 @@
   --ink: #121212;
   --ink-soft: color-mix(in srgb, var(--ink) 74%, var(--paper));
   /* L'accent d'un petit texte : tiré vers l'encre, il reste lisible là où l'étalonnage assombrit le papier. */
-  --spot-texte: color-mix(in srgb, var(--spot) 86%, var(--ink));
+  --spot-texte: color-mix(in srgb, var(--spot) 78%, var(--ink));
   --spot: #c8321c;
   --rule: color-mix(in srgb, var(--ink) 18%, var(--paper));
   --ps-max: 1240px;
@@ -318,9 +318,9 @@ html[data-ps-type="technique"] body.ps {
 .ps-sec[data-fond] {
   --rule: color-mix(in srgb, var(--ink) 32%, transparent);
 }
-/* La toile de lin est trop proche de l'accent pour un petit texte. */
-.ps-sec:is([data-fond], [data-gl-stage="toile"]) .ps-kicker,
-.ps-card[data-gl-stage="toile"] .ps-kicker {
+/* La toile de lin et la fumée des flammes sont trop proches de l'accent pour un petit texte. */
+.ps-sec:is([data-fond], [data-gl-stage]) .ps-kicker,
+.ps-card:is([data-gl-stage="toile"], [data-gl-stage="flammes"]) .ps-kicker {
   color: var(--ink);
 }
 .ps-sec[data-stage] {
@@ -533,6 +533,13 @@ html[data-ps-type="technique"] body.ps {
 .ps-logo-cadre {
   width: min(100%, 960px);
   margin-inline: auto;
+}
+/* Avant le script, ou sans lui : le logo tient dans son cadre au lieu de s'étaler à sa taille d'origine. */
+:where(.ps-logo-cadre) > :where(img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* ───── Couloir (src/presse/couloir.ts) : le mur occupe toute la largeur, sa hauteur suit data-cadre ───── */

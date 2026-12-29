@@ -9,6 +9,7 @@
  * (`--ouverts` : lui seul). Un écran dont les couleurs suivent le thème du système est relu en sombre.
  *
  * `--sites` : non plus dist/, mais les sites exportés (quatre boutiques, cinq sites du Créateur, leur sommaire).
+ * `--recursif` : les pages des sous-dossiers aussi (avec `--dossier` ; essai-modeles.mjs s'en sert).
  * `--sans-gpu`, `--sans-script` : ce que voit un visiteur sans WebGPU, ou sans JavaScript.
  *
  * On relève la couleur de chaque ligne de texte (opacité des parents comprise), on photographie la page texte caché, et on
@@ -27,12 +28,13 @@ import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
 const d = process.argv.indexOf("--dossier");
 const sites = process.argv.includes("--sites");
+const recursif = sites || process.argv.includes("--recursif");
 const sansGpu = process.argv.includes("--sans-gpu");
 const sansScript = process.argv.includes("--sans-script");
 const dossier = sites ? await ecrireSites() : d < 0 ? "dist" : process.argv[d + 1];
 const choix = process.argv[2]?.endsWith(".html") ? process.argv[2].split(",") : null;
 const tout = process.argv.includes("--tout");
-const pages = fs.readdirSync(dossier, { recursive: sites }).map((f) => f.replaceAll("\\", "/")).filter((f) => f.endsWith(".html") && (!choix || choix.includes(f)));
+const pages = fs.readdirSync(dossier, { recursive: recursif }).map((f) => f.replaceAll("\\", "/")).filter((f) => f.endsWith(".html") && (!choix || choix.includes(f)));
 // Les fiches et les collections d'une boutique partagent leur modèle : deux de chaque suffisent.
 for (const f of [...pages]) if (/\/(produits|collections)\//.test(f) && pages.filter((x) => x.split("/", 2).join("/") === f.split("/", 2).join("/")).length > 2) pages.splice(pages.lastIndexOf(f), 1);
 if (!pages.length) throw new Error("Aucune page dans dist/ : npm run build d'abord.");
@@ -469,8 +471,8 @@ try {
   // Les plus longues d'abord (variations, vitrines, studio, sampler : la fin de l'alphabet), les courtes comblent.
   const file = parties.flatMap((p) => pages.flatMap((f) => [undefined, ...(p === "ouverts" ? (GESTES[f] ?? []) : [])].flatMap((g) => [[p, f, 1280, g], [p, f, 390, g]])).reverse());
   await Promise.all(Array.from({ length: 20 }, async () => { while (file.length) await visiter(...file.shift()); }));
-  if (!choix && !sites && parties.includes("ouverts") && ouvertures < 400) constats.set("ouvertures", { r: 0, seuil: 1, texte: `${ouvertures} seulement : les menus ne s'ouvrent plus`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
-  if (!choix && mesures < (sites ? 1000 : 5000)) constats.set("relevé", { r: 0, seuil: 1, texte: `${mesures} lignes seulement : le relevé ne regarde plus rien`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
+  if (!choix && !recursif && parties.includes("ouverts") && ouvertures < 400) constats.set("ouvertures", { r: 0, seuil: 1, texte: `${ouvertures} seulement : les menus ne s'ouvrent plus`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
+  if (!choix && mesures < (recursif ? 1000 : 5000)) constats.set("relevé", { r: 0, seuil: 1, texte: `${mesures} lignes seulement : le relevé ne regarde plus rien`, largeur: 0, etat: "", fond: [], encre: [], a: 1, n: 1 });
 } finally {
   await browser.close();
   await Promise.all(fils.map((f) => f.terminate()));

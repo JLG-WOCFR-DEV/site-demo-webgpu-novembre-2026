@@ -64,6 +64,9 @@ npm run essai:navigation
 npm run essai:gestes
 npm run essai:selection
 
+# Les modèles de départ du Créateur, tous ses blocs et ses matières sur chaque palette : exportés, puis contrôlés (débordement, erreurs, contraste)
+npm run essai:modeles
+
 # Poids de l'accueil des sites du Créateur, et modules chargés à la demande (--visites 10 : délai avant le moteur)
 npm run essai:demarrage
 
