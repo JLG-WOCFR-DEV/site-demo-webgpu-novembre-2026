@@ -20,7 +20,7 @@
 :root {
   --paper: #efeee8;
   --ink: #121212;
-  --ink-soft: color-mix(in srgb, var(--ink) 66%, var(--paper));
+  --ink-soft: color-mix(in srgb, var(--ink) 74%, var(--paper));
   /* L'accent d'un petit texte : tiré vers l'encre, il reste lisible là où l'étalonnage assombrit le papier. */
   --spot-texte: color-mix(in srgb, var(--spot) 86%, var(--ink));
   --spot: #c8321c;
@@ -245,6 +245,10 @@ html[data-ps-type="technique"] body.ps {
   padding: 112px;
   margin: -112px;
 }
+/* Sur un téléphone, cette marge dépasse de l'écran : elle ne doit pas élargir la page. */
+.ps-sec:has(.ps-fire) {
+  overflow-x: clip;
+}
 .ps-fire .ps-btn {
   display: flex;
 }
@@ -311,12 +315,15 @@ html[data-ps-type="technique"] body.ps {
 .ps-sec:is([data-fond], [data-gl-stage]) {
   --ink-soft: var(--ink);
 }
+.ps-sec[data-fond] {
+  --rule: color-mix(in srgb, var(--ink) 32%, transparent);
+}
 /* La toile de lin est trop proche de l'accent pour un petit texte. */
 .ps-sec:is([data-fond], [data-gl-stage="toile"]) .ps-kicker,
 .ps-card[data-gl-stage="toile"] .ps-kicker {
   color: var(--ink);
 }
-.ps-hero[data-stage] {
+.ps-sec[data-stage] {
   border-radius: var(--ps-radius);
   margin: 12px;
   overflow: hidden;
@@ -713,11 +720,6 @@ html[data-ps-type="technique"] body.ps {
 }
 .ps-cta[data-align="centre"] > .ps-in {
   justify-items: center;
-}
-.ps-cta[data-stage] {
-  margin: 12px;
-  border-radius: var(--ps-radius);
-  overflow: hidden;
 }
 .ps-cta .ps-actions {
   margin-top: 44px;

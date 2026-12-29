@@ -166,8 +166,9 @@ const MATERIALS = c(["", "Aucune"], ["lentille", "Lentille"], ["poussiere", "Pou
 const STAGES = c(["", "Aucun"], ["flammes", "Flammes"], ["nuages", "Brume"], ["givre", "Givre"], ["toile", "Toile"]);
 /** Fonds animés (src/presse/fond.ts) : aux couleurs de la page, sous le texte de la section. */
 const FONDS = c(["", "Aucun"], ["degrade", "Dégradé fluide"], ["grain", "Grain"], ["rayons", "Rayons de lumière"]);
+const champFond = (hint: string): Field => ({ key: "fond", label: "Fond animé", type: "select", choices: FONDS, group: "Effets GPU", hint });
 const CHAMPS_FOND: Field[] = [
-  { key: "fond", label: "Fond animé", type: "select", choices: FONDS, group: "Effets GPU", hint: "Aux couleurs de la page. Le texte reste net : la typo cinétique et les flammes s'effacent" },
+  champFond("Aux couleurs de la page. Le texte reste net : la typo cinétique et les flammes s'effacent"),
   { key: "stage", label: "Fond de matière", type: "select", choices: STAGES, group: "Effets GPU", when: (p) => !p.fond, hint: "Sous la brume et le givre, le texte reste net : la typo cinétique s'efface" },
 ];
 /** Les attributs du fond d'une section : le fond animé l'emporte sur la matière, qu'il cacherait. */
@@ -412,6 +413,7 @@ def({
     { key: "layout", label: "Disposition", type: "select", choices: c(["simple", "Une colonne"], ["colonnes", "Deux colonnes"], ["cote", "Titre à côté"]), group: "Mise en page" },
     { key: "size", label: "Corps", type: "select", choices: c(["normal", "Normal"], ["grand", "Grand"]), group: "Mise en page" },
     { key: "align", label: "Alignement", type: "select", choices: ALIGNS, group: "Mise en page" },
+    champFond("Aux couleurs de la page"),
   ],
   defaults: {
     kicker: "Le studio",
@@ -420,12 +422,13 @@ def({
     layout: "cote",
     size: "grand",
     align: "gauche",
+    fond: "",
     rule: true,
   },
   render: (b, ctx) => {
     const p = b.props;
     const head = `<div>${kicker(b, ctx)}${h2(b, ctx)}</div>`;
-    return `${open(b, ctx, "ps-text", attr("data-layout", p.layout) + attr("data-align", p.align === "centre" ? "centre" : ""))}
+    return `${open(b, ctx, "ps-text", attr("data-layout", p.layout) + attr("data-align", p.align === "centre" ? "centre" : "") + fondDe(p))}
   <div class="ps-in">
     ${head}
     <div class="ps-body" data-size="${esc(p.size)}">
@@ -597,8 +600,9 @@ def({
   fields: [
     { key: "kicker", label: "Surtitre", type: "text", group: "Contenu" },
     { key: "title", label: "Titre", type: "text", group: "Contenu" },
+    champFond("Aux couleurs de la page"),
   ],
-  defaults: { kicker: "En chiffres", title: "", rule: false },
+  defaults: { kicker: "En chiffres", title: "", fond: "", rule: false },
   items: {
     label: "Chiffres",
     noun: "chiffre",
@@ -616,7 +620,7 @@ def({
     { value: "0", label: "ligne de JavaScript à écrire" },
   ],
   render: (b, ctx) =>
-    `${open(b, ctx, "ps-stats")}
+    `${open(b, ctx, "ps-stats", fondDe(b.props))}
   <div class="ps-in">
     ${kicker(b, ctx)}
     ${h2(b, ctx)}
@@ -636,13 +640,14 @@ def({
   fields: [
     { key: "quote", label: "Citation", type: "area", group: "Contenu" },
     { key: "by", label: "Auteur", type: "text", group: "Contenu" },
+    champFond("Aux couleurs de la page. Le texte reste net : la typo cinétique s'efface"),
     { key: "kinetic", label: "Typo cinétique", type: "select", choices: KINETICS, group: "Effets GPU" },
     { key: "align", label: "Alignement", type: "select", choices: ALIGNS, group: "Mise en page" },
   ],
-  defaults: { quote: "« Ce qui peut être calculé à la construction l'est, pour laisser à l'exécution presque rien à faire. »", by: "Principe de fabrication", kinetic: "", align: "gauche" },
+  defaults: { quote: "« Ce qui peut être calculé à la construction l'est, pour laisser à l'exécution presque rien à faire. »", by: "Principe de fabrication", fond: "", kinetic: "", align: "gauche" },
   render: (b, ctx) => {
     const p = b.props;
-    return `${open(b, ctx, "ps-quote", attr("data-align", p.align === "centre" ? "centre" : ""))}
+    return `${open(b, ctx, "ps-quote", attr("data-align", p.align === "centre" ? "centre" : "") + fondDe(p))}
   <figure class="ps-in" style="margin-block: 0">
     <blockquote class="ps-quote-text" style="margin-inline: ${p.align === "centre" ? "auto" : "0"}" data-gl-text${attr("data-gl-kinetic", p.kinetic)}${ed(ctx, "quote")}>${esc(p.quote)}</blockquote>
     ${str(p.by) ? `<figcaption class="ps-quote-by" data-gl-text${ed(ctx, "by")}>${esc(p.by)}</figcaption>` : ""}
@@ -1831,14 +1836,16 @@ export function corrigerIllisibles(site: Site, liste: CouleurIllisible[]) {
     if (cible) (cible as Item)[x.cle] = x.mieux;
   }
 }
-/** La part d'encre du texte secondaire : 66 % (le kit), ou ce qu'il faut pour qu'il se lise sur chaque papier. */
+/** La part d'encre de `--ink-soft` dans le kit (src/presse/sections.css). */
+const PART_ENCRE = 74;
+/** La part d'encre du texte secondaire : celle du kit, ou ce qu'il faut pour qu'il se lise sur chaque papier. */
 function partEncreDouce(palettes: { paper: string; ink: string }[]) {
   const canaux = (h: string) => rvbDeHex(h).map((v) => v * 255);
   const melange = (p: { paper: string; ink: string }, part: number) => {
     const [a, b] = [canaux(p.ink), canaux(p.paper)];
     return "#" + a.map((v, i) => Math.round((v * part + b[i]! * (100 - part)) / 100).toString(16).padStart(2, "0")).join("");
   };
-  let part = 66;
+  let part = PART_ENCRE;
   for (const p of palettes) {
     if (![p.paper, p.ink].every((x) => /^#[0-9a-f]{6}$/i.test(x)) || contrast(p.paper, p.ink) < CONTRASTE_LISIBLE) continue;
     while (part < 100 && contrast(p.paper, melange(p, part)) < CONTRASTE_LISIBLE) part++;
@@ -1868,7 +1875,7 @@ export function htmlAttrs(page: Page, o: { preview?: boolean } = {}): Record<str
 export function rootCss(page: Page, blocs: Block[] = []) {
   const col = colors(page);
   const part = partEncreDouce([col, ...teintesDe(blocs).flatMap((b) => (b.items ?? []).map((it) => ({ paper: str(it.paper), ink: str(it.ink) })))]);
-  const douce = part > 66 ? ` --ink-soft: color-mix(in srgb, var(--ink) ${part}%, var(--paper));` : "";
+  const douce = part > PART_ENCRE ? ` --ink-soft: color-mix(in srgb, var(--ink) ${part}%, var(--paper));` : "";
   return `:root { --paper: ${col.paper}; --ink: ${col.ink}; --spot: ${col.spot};${douce} --ps-max: ${WIDTH_PX[page.width] ?? WIDTH_PX.normale}; --ps-radius: ${Math.max(0, Number(page.radius) || 0)}px; }`;
 }
 

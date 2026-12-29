@@ -72,7 +72,7 @@ export const TEMPLATES: Template[] = [
         makeBlock("epingle", { src: "./plates/alcatraz.jpg", alt: photo("./plates/alcatraz.jpg")!.alt, words: "Une île, une seule lumière." }),
         makeBlock("duo", { kicker: "À propos", title: "Tirer comme autrefois", body: "Chaque photo est un plan GPU : au survol, elle se bombe sous le doigt comme un tirage qu'on soulève.", src: "./plates/cerf.jpg", alt: photo("./plates/cerf.jpg")!.alt, material: "", hover: "deplacement", reveal: "dissolution", ratio: "3/2", anchor: "apropos", side: "gauche" }),
         makeBlock("mur", { title: "Le mur", anchor: "mur" }, PHOTOS.slice(0, 10).map((x) => p(x.src))),
-        makeBlock("citation", { quote: "« La lumière rasante dit la forme mieux que la lumière de midi. »", by: "Carnet, 2025", align: "centre" }),
+        makeBlock("citation", { quote: "« La lumière rasante dit la forme mieux que la lumière de midi. »", by: "Carnet, 2025", align: "centre", fond: "rayons", space: "ample" }),
         makeBlock("pied", { brand, legal: "© 2026 · Tirages sur demande." }),
       ]);
       const pages = projects.map((x) => projectPage({ ...x, kicker: "Série", brand, others: projects.filter((o) => o !== x) }));
@@ -91,7 +91,7 @@ export const TEMPLATES: Template[] = [
         ]),
         makeBlock("hero", { kicker: "Version 1.0 · novembre 2026", title: "Le web, imprimé par le GPU", lede: "Un canvas, toute la page, soixante images par seconde — et le HTML reste la source de vérité.", cta: "Accès anticipé", ctaHref: "#acces", cta2: "La doc", fire: true, kinetic: "contour", size: "xl" }),
         makeBlock("matiere", { kind: "eclair", word: "VOLT", kicker: "Énergie", title: "Foudre générée", body: "Point milieu, branches, arcs en retour ; HDR et halo. Chaque décharge est nouvelle.", anchor: "moteur", ratio: "4/3" }),
-        makeBlock("chiffres", { kicker: "Mesuré", title: "Ce que coûte une page", anchor: "chiffres" }, [
+        makeBlock("chiffres", { kicker: "Mesuré", title: "Ce que coûte une page", anchor: "chiffres", fond: "grain" }, [
           { value: "2,5 ms", label: "pour capturer la page entière" },
           { value: "−81 %", label: "d'octets d'images, AVIF et mips" },
           { value: "1", label: "appel de dessin par galerie" },
@@ -115,7 +115,7 @@ export const TEMPLATES: Template[] = [
           { label: "Salle 2", href: "#salle-2" },
           { label: "Infos", href: "#infos" },
         ]),
-        makeBlock("hero", { kicker: "Exposition · hiver 2026", title: "Un pas de plus\nvers le fond", lede: "Treize photographies accrochées le long d'un mur sans fin. Déplacez le pointeur : plus il va loin, plus le mur file.", cta: "Entrer", ctaHref: "#salle-1", cta2: "", size: "xl", height: "auto", kinetic: "", stage: "" }),
+        makeBlock("hero", { kicker: "Exposition · hiver 2026", title: "Un pas de plus\nvers le fond", lede: "Treize photographies accrochées le long d'un mur sans fin. Déplacez le pointeur : plus il va loin, plus le mur file.", cta: "Entrer", ctaHref: "#salle-1", cta2: "", size: "xl", height: "auto", kinetic: "", stage: "", fond: "degrade" }),
         makeBlock("couloir", { kicker: "Salle 1", title: "Paysages", anchor: "salle-1", preset: "micro", cadre: "moyen" }, PHOTOS.slice(0, 7).map((x) => p(x.src))),
         makeBlock("texte", { kicker: "Accrochage", title: "Le mur comme une phrase", body: "Chaque panneau est un trapèze calculé : immense et coupé au premier plan, une fine lamelle au coude, puis une bande qui file jusqu'au bord.\n\nAu clavier, les flèches avancent d'une image ; Entrée l'ouvre en grand.", layout: "cote", rule: true, anchor: "" }),
         makeBlock("couloir", { ...couloirDuPreset("tunnel"), kicker: "Salle 2", title: "Objets, de nuit", anchor: "salle-2", preset: "tunnel", cadre: "ecran", fondPage: false }, PHOTOS.slice(7).map((x) => p(x.src))),

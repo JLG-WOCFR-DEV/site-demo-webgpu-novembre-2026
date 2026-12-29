@@ -224,9 +224,11 @@ test("couleurs illisibles : signalées sur le site et les teintes, corrigées d'
   assert.deepEqual(illisibles(site).map((x) => [x.bloc ?? "site", x.item, x.cle]), [["site", undefined, "ink"], ["site", undefined, "spot"], [b.id, 1, "ink"], [b.id, 1, "spot"]].filter((x) => x[0] === "site" || contrast("#ffffff", String(b.items![1]![x[2] as string])) < 4.5));
   corrigerIllisibles(site, illisibles(site));
   assert.deepEqual(illisibles(site), []);
-  // Le texte secondaire prend plus d'encre quand 66 % ne suffit pas, et seulement là.
+  // Le texte secondaire prend plus d'encre quand la part du kit ne suffit pas, et seulement là.
   assert.match(rootCss(site.page), /--ink-soft/);
   assert.doesNotMatch(rootCss({ ...site.page, palette: "papier" }), /--ink-soft/);
+  const kit = /--ink-soft: color-mix\(in srgb, var\(--ink\) (\d+)%/.exec(fs.readFileSync("src/presse/sections.css", "utf8"))![1]!;
+  assert.ok(Number(/var\(--ink\) (\d+)%/.exec(rootCss(site.page))![1]) > Number(kit), "jamais moins d'encre que le kit");
 });
 
 test("sommaire automatique : une entrée par section ancrée et titrée de la page", () => {
