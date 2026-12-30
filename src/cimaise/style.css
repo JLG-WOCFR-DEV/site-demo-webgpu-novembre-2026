@@ -29,6 +29,13 @@ html:not(.en-salle) .salle li { break-inside: avoid; padding-bottom: 40px; }
 html:not(.en-salle) figure { margin: 0; }
 html:not(.en-salle) figure img { width: 100%; height: auto; }
 
+/* Avec JavaScript, la page attend sa mise en salle plutôt que de montrer la liste puis de tout déplacer. Si le script
+   n'arrive pas en 3 s, la liste s'affiche. */
+@media (scripting: enabled) {
+  html:not(.en-salle) body { animation: attente 0s 3s backwards; }
+}
+@keyframes attente { from { visibility: hidden; } }
+
 /* Une salle à la fois, sur tout l'écran, sous une barre. */
 .en-salle body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 .en-salle main { display: grid; grid-template-rows: var(--tete) minmax(0, 1fr); height: 100%; }

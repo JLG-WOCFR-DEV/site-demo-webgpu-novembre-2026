@@ -1117,69 +1117,69 @@ var tr = /* @__PURE__ */ new Map(), q = class {
 				} else e instanceof Element && !H(e) && e.tagName !== "BR" && e.tagName !== "WBR" && (er.has(e.tagName) || e.namespaceURI !== "http://www.w3.org/1999/xhtml" ? n.push(void 0) : e.childNodes.forEach(a));
 			};
 			return e.childNodes.forEach(a), r.detach?.(), n;
-		}(e, t), a = document.createDocumentFragment(), o = 0, s = -1, c = "rien", l = (e, r) => {
+		}(e, t), a = document.readyState === "complete" || document.fonts?.status !== "loading", o = document.createDocumentFragment(), s = 0, c = -1, l = "rien", u = (e, r) => {
 			if (t === "glyphe") {
 				let t = B("cin-g", e);
 				return this.atomes.push({
 					m: t,
 					p: t,
-					mot: s,
+					mot: c,
 					ligne: 0,
 					g: 0,
 					texte: r,
 					boite: null
 				}), t;
 			}
-			let a = B(n ? "cin-m cin-masque" : "cin-m");
-			a.setAttribute("aria-hidden", "true");
-			let c = B("cin-p", e);
-			a.append(c);
-			let l = i[o++];
-			return l && l.w > 0 && (a.style.width = `${l.w}px`), this.atomes.push({
-				m: a,
-				p: c,
-				mot: s,
+			let o = B(n ? "cin-m cin-masque" : "cin-m");
+			o.setAttribute("aria-hidden", "true");
+			let l = B("cin-p", e);
+			o.append(l);
+			let u = i[s++];
+			return a && u && u.w > 0 && (o.style.width = `${u.w}px`), this.atomes.push({
+				m: o,
+				p: l,
+				mot: c,
 				ligne: 0,
 				g: 0,
 				texte: r,
 				boite: null,
-				orig: l
-			}), a;
-		}, u = (e) => {
-			c === "atome" && t !== "glyphe" && e.appendChild(document.createTextNode("⁠"));
-		}, d = (e, n) => {
+				orig: u
+			}), o;
+		}, d = (e) => {
+			l === "atome" && t !== "glyphe" && e.appendChild(document.createTextNode("⁠"));
+		}, f = (e, n) => {
 			if (e.nodeType === Node.TEXT_NODE) {
-				for (let r of w(e.data)) if (r.type !== "mot") n.appendChild(document.createTextNode(r.t)), c = "espace";
+				for (let r of w(e.data)) if (r.type !== "mot") n.appendChild(document.createTextNode(r.t)), l = "espace";
 				else {
-					if (r.apresTiret && c === "atome" || u(n), c !== "atome" && s++, t === "mot") n.appendChild(l(r.t, r.t));
+					if (r.apresTiret && l === "atome" || d(n), l !== "atome" && c++, t === "mot") n.appendChild(u(r.t, r.t));
 					else {
 						let e = t === "lettre" ? B("cin-w") : null;
-						for (let t of r.lettres) (e ?? n).appendChild(l(t, t));
+						for (let t of r.lettres) (e ?? n).appendChild(u(t, t));
 						e && n.appendChild(e);
 					}
-					c = "atome";
+					l = "atome";
 				}
 				return;
 			}
 			if (!(e instanceof Element) || H(e)) return;
 			if (e.tagName === "BR" || e.tagName === "WBR") {
-				n.appendChild(K(e, !1)), c = "espace";
+				n.appendChild(K(e, !1)), l = "espace";
 				return;
 			}
 			if (er.has(e.tagName) || e.namespaceURI !== "http://www.w3.org/1999/xhtml") {
-				u(n), c !== "atome" && s++;
+				d(n), l !== "atome" && c++;
 				let r = K(e, !0);
-				t === "glyphe" ? n.appendChild(r) : n.appendChild(l(r, "")), c = "atome";
+				t === "glyphe" ? n.appendChild(r) : n.appendChild(u(r, "")), l = "atome";
 				return;
 			}
 			let r = K(e, !1);
-			for (let t of Array.from(e.childNodes)) d(t, r);
+			for (let t of Array.from(e.childNodes)) f(t, r);
 			n.appendChild(r);
 		};
-		for (let t of Array.from(e.childNodes)) d(t, a);
-		for (let e of Array.from(a.childNodes)) e instanceof Element && e.setAttribute("aria-hidden", "true");
+		for (let t of Array.from(e.childNodes)) f(t, o);
+		for (let e of Array.from(o.childNodes)) e instanceof Element && e.setAttribute("aria-hidden", "true");
 		this.lu = B("cin-lu"), this.lu.setAttribute("data-cin-calque", ""), r && e.classList.add(...r.split(" ").filter(Boolean)), this.classes = r.split(" ").filter(Boolean), G(e, () => {
-			this.lu.append(...Array.from(e.childNodes)), e.prepend(this.lu), e.append(a);
+			this.lu.append(...Array.from(e.childNodes)), e.prepend(this.lu), e.append(o);
 		}), t !== "glyphe" && this.decorer();
 	}
 	decorer() {

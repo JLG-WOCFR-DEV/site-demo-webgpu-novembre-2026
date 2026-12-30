@@ -274,3 +274,8 @@ kbd { display: inline-block; min-width: 22px; padding: 3px 6px; border-radius: 5
 .pr-ex-camera [data-plan="premierPlan"] { background: linear-gradient(8deg, #2c3a2b 26%, transparent 26.4%); }
 .pr-ex-lumiere { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; background: var(--ex-fond); color: var(--ex-encre); font-size: 12px; font-weight: 600; }
 .pr-ex-lumiere span { display: grid; place-items: end start; padding: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; background: radial-gradient(circle at var(--ex-x) var(--ex-y), rgb(255 255 255 / var(--ex-amplitude)), transparent 70%); }
+
+/* Téléphone : la pastille « Repli sans WebGPU » est plus courte ; la barre garde ses lignes, l'aperçu ne remonte pas. */
+@media (max-width: 480px) {
+  .st-barre-g { min-height: 142px; }
+}

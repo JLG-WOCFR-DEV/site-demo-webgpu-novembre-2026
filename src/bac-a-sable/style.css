@@ -320,4 +320,13 @@ body.bas {
     border-bottom: 1px solid var(--bas-filet);
   }
   .bas-barre-d { margin-left: 0; }
+  /* La place des recettes, avant que le script les écrive. */
+  .bas-recettes:empty { width: 100%; min-height: 32px; }
+}
+@media (max-width: 520px) {
+  .bas-recettes:empty { min-height: 70px; }
+}
+/* Le bouton « Studio » y prend sa propre ligne. */
+@media (max-width: 405px) {
+  .bas-barre-g { min-height: 70px; }
 }

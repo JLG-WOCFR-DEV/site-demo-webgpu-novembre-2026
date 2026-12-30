@@ -18,7 +18,30 @@
   justify-content: center;
   gap: 8px;
 }
-/* La place des onglets, avant que le script les écrive. */
+/* La place des onglets et de leur texte, avant que le script les écrive. */
+@media (max-width: 899px) {
+  .k-tabs-list:empty {
+    min-height: 88px;
+  }
+  .k-tabs .k-about {
+    min-height: 2lh;
+  }
+}
+@media (max-width: 680px) {
+  .k-tabs-list:empty {
+    min-height: 136px;
+  }
+}
+@media (max-width: 440px) {
+  .k-tabs-list:empty {
+    min-height: 184px;
+  }
+}
+@media (max-width: 410px) {
+  .k-tabs .k-about {
+    min-height: 3lh;
+  }
+}
 @media (min-width: 900px) {
   .k-tabs-list:empty {
     min-height: 111px;

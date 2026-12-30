@@ -17,8 +17,6 @@ enhanceAngles();
 
 const stage = document.querySelector<HTMLElement>("[data-fl]")!;
 const panel = document.querySelector<HTMLElement>(".fl-panel")!;
-const details = panel.querySelector<HTMLDetailsElement>("[data-fl-details]")!;
-if (matchMedia("(max-width: 720px)").matches) details.open = false;
 
 let api: FluidApi | null = null;
 const state: Partial<FluidConfig> & { mode: Mode } = { mode: "champ", speed: 1, paused: false, ...PRESETS.champ };

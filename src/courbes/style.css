@@ -40,6 +40,12 @@ main { outline: none; }
   .editeur-hote:has(> noscript:only-child) { min-height: 812px; }
   .cmp:empty { min-height: 307px; }
 }
+@media (max-width: 899px) and (scripting: enabled) {
+  .editeur-hote:has(> noscript:only-child) { min-height: 860px; }
+}
+@media (max-width: 759px) and (scripting: enabled) {
+  .editeur-hote:has(> noscript:only-child) { min-height: min(840px + 140vw, 1566px); }
+}
 
 .icone { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; color: var(--encre); background: var(--blanc); border: 1px solid var(--filet); border-radius: 10px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {

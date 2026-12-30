@@ -175,6 +175,13 @@
 .lq-frame-bar[hidden] {
   display: none;
 }
+/* En attendant le script qui la montre, elle garde sa place : les photos ne descendent pas à son arrivée. */
+@media (scripting: enabled) {
+  .lq-frame-bar[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
+}
 .lq-sizes {
   display: flex;
   flex-wrap: wrap;

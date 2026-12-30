@@ -348,8 +348,8 @@ var T = {
 			js: 17.6,
 			differe: 0,
 			fichiers: [
-				"assets/cinetique-CNZf-49n.js",
-				"assets/cinetique-DeFgvoHp.js",
+				"assets/cinetique-Dp_yvqwa.js",
+				"assets/cinetique-MjmsRE_R.js",
 				"assets/tranches-BuMAZMXB.js"
 			]
 		},
@@ -891,7 +891,7 @@ var A = [
 		categorie: "texte",
 		selecteur: "[data-cinetique], [data-roule], [data-marque], [data-defile], [data-reflet], [data-cercle], [data-coupe], [data-brouille], [data-frappe]",
 		attributs: /* @__PURE__ */ "data-cinetique.data-roule.data-marque.data-defile.data-reflet.data-cercle.data-coupe.data-brouille.data-frappe.data-cinetique-par.data-cinetique-quand.data-cinetique-duree.data-cinetique-delai.data-cinetique-cascade.data-cinetique-ordre.data-cinetique-sortie.data-cinetique-rejoue.data-cinetique-courbe.data-cinetique-courbe-sortie.data-roule-tempo.data-defile-rangs.data-defile-vitesse.data-defile-incline.data-defile-separateur.data-cercle-rayon.data-cercle-vitesse.data-frappe-vitesse".split("."),
-		charger: () => import("./cinetique-lh9u9de_.js"),
+		charger: () => import("./cinetique-DXm8txCh.js"),
 		armer: (e, t) => e.initCinetique(t),
 		manuel: !0,
 		rendu: "DOM",

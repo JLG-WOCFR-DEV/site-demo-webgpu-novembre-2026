@@ -88,6 +88,8 @@
             <p class="fl-keys">Espace : pause · R : recommencer · clic droit : repousser</p>
           </div>
         </details>
+        <!-- Fermé sur téléphone avant le premier affichage : le panneau, posé en bas, ne saute pas. -->
+        <script>if (matchMedia("(max-width: 720px)").matches) document.currentScript.previousElementSibling.open = false;</script>
       </aside>
     </main>
   </body>

@@ -158,7 +158,7 @@ $("#bas-partager").addEventListener("click", async () => {
 
 function majEtatGpu(webgpu: boolean) {
   gpuEl.dataset.etat = webgpu ? "gpu" : "repli";
-  gpuEl.textContent = webgpu ? "WebGPU actif" : "Mode repli HTML actif · WebGPU indisponible ici";
+  gpuEl.textContent = webgpu ? "WebGPU actif" : "Repli HTML · sans WebGPU";
 }
 
 addEventListener("message", (ev: MessageEvent) => {

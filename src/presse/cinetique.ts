@@ -1004,6 +1004,9 @@ class Decoupe {
   constructor(el: HTMLElement, mode: ModeDecoupe, masque: boolean, classeEl = "") {
     this.el = el;
     const largeurs = mode === "glyphe" ? [] : mesurerLargeurs(el, mode);
+    // Pendant l'ouverture, les mots suivent la police qui arrive : figés à la largeur de la police d'attente, ils se
+    // couperaient autrement pendant un instant. Tout est mesuré de nouveau à la fin du chargement des polices.
+    const figer = document.readyState === "complete" || document.fonts?.status !== "loading";
     const frag = document.createDocumentFragment();
     let k = 0;
     let mot = -1;
@@ -1019,7 +1022,7 @@ class Decoupe {
       const p = span("cin-p", contenu);
       m.append(p);
       const o = largeurs[k++];
-      if (o && o.w > 0) m.style.width = `${o.w}px`;
+      if (figer && o && o.w > 0) m.style.width = `${o.w}px`;
       this.atomes.push({ m, p, mot, ligne: 0, g: 0, texte, boite: null, orig: o });
       return m;
     };

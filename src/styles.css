@@ -2050,6 +2050,12 @@ html.gl-on .menu[data-style="planche"] .sheet {
     order: 1;
     scroll-margin-top: calc(var(--bar-h) + 8px);
   }
+  /* Vide, il garde la hauteur d'un écran : la suite ne descend pas quand le script le remplit. */
+  @media (scripting: enabled) {
+    .sp-inspector:not(:has(.sp-form:not([hidden]))) {
+      min-height: 100svh;
+    }
+  }
   .sp-inspector {
     order: 2;
     grid-column: auto;
