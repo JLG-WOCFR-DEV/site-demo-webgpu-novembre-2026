@@ -33,6 +33,7 @@
     "urls:publiees": "node tools/gen-urls-publiees.mjs",
     "mesurer:effets": "node tools/mesurer-effets.mjs",
     "mesurer:demarrage": "node tools/mesurer-demarrage.mjs",
+    "essais": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essais.mjs",
     "essai:repli": "node tools/essai-repli-html.mjs",
     "essai:navigation": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-navigation.mjs",
     "essai:pages": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/essai-pages.mjs",

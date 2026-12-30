@@ -262,7 +262,7 @@ console.log(`Chrome ${version}`);
   }
   const caches4c = caches.filter((c) => c.dansSuivi);
   verifier("clavier : 80 tabulations, aucun élément focalisé caché sous un data-scroll", caches4c.length === 0, { sousDataScroll: caches4c.length, ailleurs: caches.map((c) => c.nom) });
-  await page.evaluate(() => scrollTo({ top: document.querySelector(".pd-pin").offsetTop - 200, behavior: "instant" }));
+  await page.evaluate(() => scrollTo({ top: document.querySelector(".pd-pin").getBoundingClientRect().top + scrollY - 200, behavior: "instant" }));
   await page.evaluate(() => document.activeElement?.blur());
   await images(page);
   const avant = await page.evaluate(() => Number(getComputedStyle(document.querySelector(".pd-pin")).getPropertyValue("--p")));
@@ -284,8 +284,9 @@ console.log(`Chrome ${version}`);
 {
   const { ctx, page } = await ouvrir(nav, { temoins: false });
   const y = await page.evaluate(() => {
-    const s = document.querySelector(".pd-pin");
-    return Math.round(s.offsetTop + (s.offsetHeight - innerHeight) * 0.5);
+    // Pas offsetTop : il change de repère quand le moteur s'allume.
+    const r = document.querySelector(".pd-pin").getBoundingClientRect();
+    return Math.round(r.top + scrollY + (r.height - innerHeight) * 0.5);
   });
   await aller(page, y);
   await page.addInitScript(() => {

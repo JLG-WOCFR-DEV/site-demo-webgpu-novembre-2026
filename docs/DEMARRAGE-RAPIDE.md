@@ -41,6 +41,10 @@ npm run -s presse -- selection --sortie ./tmp-selection --origine https://exempl
 npm run build:sdk
 npm run essai:sdk
 
+# Tous les essais du navigateur d'un coup (npm run build d'abord), environ 5 minutes, un seul bilan ; ou quelques-uns :
+# npm run essais -- repos pages
+npm run essais
+
 # Rejouer les scénarios navigateur réels (sans JS, clavier, 320 px, mouvement réduit, Studio)
 npm run essai:multipage
 

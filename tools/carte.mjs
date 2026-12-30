@@ -24,7 +24,9 @@ const ORDINAIRES = /^(chrome|chromium|firefox|playwright|webkit|webview|dwm\.exe
 if (process.platform === "win32" && !process.env.GPU_TICKET) {
   const outil = path.basename(process.argv[1], ".mjs");
   const genre = outil.startsWith("mesurer") ? "mesure" : "essai";
-  const r = spawnSync("gpu", [genre, "--nom", `Presse · ${outil}`, "--", process.execPath, ...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
+  // Quatre navigateurs à la fois pour l'ensemble (tools/essais.mjs), un seul sinon.
+  const vram = outil === "essais" ? "8" : "3";
+  const r = spawnSync("gpu", [genre, "--vram", vram, "--nom", `Presse · ${outil}`, "--", process.execPath, ...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
   if (!r.error) process.exit(r.status ?? 1);
 }
 
