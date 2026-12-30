@@ -233,7 +233,9 @@ export function armerCimaise(racine: HTMLElement): ControleCimaise | null {
   const tapis = new Tapis(0);
   /** Où en est le tapis, en places. */
   const p = new Ressort(0, undefined, "espace", 1 / 2000);
-  let origine = 0, courante = -1, image = 0, dernier = 0, etroit = false, vue = false;
+  let origine = 0, courante = -1, image = 0, dernier = 0, vue = false;
+  /** Lu d'abord ici : posée large puis corrigée par l'observateur, la salle sauterait à l'ouverture d'un téléphone. */
+  let etroit = racine.clientWidth > 0 && racine.clientWidth < 760;
 
   const boite = (classe: string) => Object.assign(document.createElement("div"), { className: classe });
   const scene = boite("cimaise-scene"), panneau = boite("cimaise-panneau"), menu = boite("cimaise-menu");

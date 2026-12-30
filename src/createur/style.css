@@ -1236,6 +1236,14 @@ body[data-cr-mode="try"] .cr-frame {
 }
 /* Étroit : la barre passe sur deux lignes ; les panneaux, en onglets (la coque, sous 860 px). */
 @media (max-width: 860px) {
+  /* Avant le script, la page a déjà la forme que la coque lui donnera : ses onglets (53 px), une vue à la fois. */
+  body.cr:not([data-coque-mode]) {
+    grid-template: auto 53px minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas: "bar" "vues" "stage";
+  }
+  body.cr:not([data-coque-mode]) :is(.cr-left, .cr-right) {
+    display: none;
+  }
   .cr-bar {
     flex-wrap: wrap;
     height: auto;
@@ -1252,6 +1260,13 @@ body[data-cr-mode="try"] .cr-frame {
   }
   .cr-btn--fill {
     display: none;
+  }
+}
+
+/* Sur téléphone, le bouton « Pages » du script se pose après le logo : les boutons sont déjà à la ligne. */
+@media (max-width: 519px) {
+  .cr-bar-end {
+    width: 100%;
   }
 }
 

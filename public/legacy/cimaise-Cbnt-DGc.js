@@ -128,7 +128,7 @@ function y(i) {
 		let e = document.createElement("style");
 		e.dataset.presse = "cimaise", e.textContent = ee, document.head.append(e);
 	}
-	let c = new AbortController(), { signal: u } = c, d = matchMedia("(prefers-reduced-motion: reduce)"), v = s.length, y = f(i.dataset), b = new h(0), x = new n(0, void 0, "espace", 5e-4), S = 0, C = -1, w = 0, T = 0, E = !1, D = !1, O = (e) => Object.assign(document.createElement("div"), { className: e }), k = O("cimaise-scene"), A = O("cimaise-panneau"), j = O("cimaise-menu");
+	let c = new AbortController(), { signal: u } = c, d = matchMedia("(prefers-reduced-motion: reduce)"), v = s.length, y = f(i.dataset), b = new h(0), x = new n(0, void 0, "espace", 5e-4), S = 0, C = -1, w = 0, T = 0, E = !1, D = i.clientWidth > 0 && i.clientWidth < 760, O = (e) => Object.assign(document.createElement("div"), { className: e }), k = O("cimaise-scene"), A = O("cimaise-panneau"), j = O("cimaise-menu");
 	j.setAttribute("role", "toolbar"), j.setAttribute("aria-label", "Choisir une photo");
 	let M = s.map(({ img: e, legende: t, src: n }, r) => {
 		let i = document.createElement("button");
@@ -168,7 +168,7 @@ function y(i) {
 	let B = /* @__PURE__ */ new Set();
 	function V(e) {
 		let { img: t } = s[e], n = t.dataset.cimaiseGrand;
-		if (!D || !n || B.has(e)) return;
+		if (!E || !n || B.has(e)) return;
 		B.add(e);
 		let r = new Image();
 		r.src = n, r.decode().then(() => {
@@ -258,22 +258,22 @@ function y(i) {
 	visualViewport?.addEventListener("resize", Q, { signal: u });
 	let $ = () => {
 		y = f(i.dataset);
-		let e = p(y.menu, y.texte, E), { style: t } = i;
+		let e = p(y.menu, y.texte, D), { style: t } = i;
 		t.gridTemplateAreas = e.zones, t.gridTemplateColumns = e.colonnes, t.gridTemplateRows = e.lignes;
-		let n = E ? 1 : y.rangs;
+		let n = D ? 1 : y.rangs;
 		for (let [e, r] of [
-			["vignette", `${E ? Math.min(y.vignette, 64) : y.vignette}px`],
+			["vignette", `${D ? Math.min(y.vignette, 64) : y.vignette}px`],
 			["rangs", n],
 			["largeur", `${y.largeur}px`],
-			["marge", `${E ? Math.min(y.marge, 16) : y.marge}px`],
+			["marge", `${D ? Math.min(y.marge, 16) : y.marge}px`],
 			["attente", `${Math.round(y.duree * 380)}ms`]
 		]) t.setProperty(`--cimaise-${e}`, String(r));
-		let r = E || y.menu === "haut" || y.menu === "bas";
+		let r = D || y.menu === "haut" || y.menu === "bas";
 		i.classList.toggle("cimaise-couche", r), i.classList.toggle("cimaise-couvre", y.cadre === "couvrir"), j.setAttribute("aria-orientation", r ? "horizontal" : "vertical"), Q(), L(), C >= 0 && U(!1);
 	}, ne = new ResizeObserver(() => {
-		i.clientWidth && (E = i.clientWidth < 760, $());
+		i.clientWidth && (D = i.clientWidth < 760, $());
 	}), re = new IntersectionObserver(([e]) => {
-		e?.isIntersecting && !D && (D = !0, w || z());
+		e?.isIntersecting && !E && (E = !0, w || z());
 	});
 	i.prepend(j, k, A), i.classList.add("cimaise-prete"), $(), H(0, !1), ne.observe(i), re.observe(i);
 	let ie = {

@@ -325,6 +325,9 @@ body.bas {
 }
 @media (max-width: 520px) {
   .bas-recettes:empty { min-height: 70px; }
+  /* Deux lignes de résumé, deux de consigne, une de puces. */
+  .bas-aide, .bas-consigne { width: 100%; min-height: 36px; }
+  .bas-puces { width: 100%; min-height: 22px; }
 }
 /* Le bouton « Studio » y prend sa propre ligne. */
 @media (max-width: 405px) {

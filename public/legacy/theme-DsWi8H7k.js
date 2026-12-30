@@ -334,8 +334,8 @@ var T = {
 			js: 6.5,
 			differe: 0,
 			fichiers: [
-				"assets/cimaise-Bfq_1pjP.js",
-				"assets/cimaise-OZVNKGTT.js",
+				"assets/cimaise-3b0JVe7D.js",
+				"assets/cimaise-BJW1sPxM.js",
 				"assets/gesture-DarPHbJj.js"
 			]
 		},
@@ -857,7 +857,7 @@ var A = [
 			"data-cimaise-molette",
 			"data-cimaise-grand"
 		],
-		charger: () => import("./cimaise-Dj_eHwU4.js"),
+		charger: () => import("./cimaise-Cbnt-DGc.js"),
 		armer: (e, t) => e.initCimaise(t),
 		rendu: "DOM",
 		gpu: "aucun",

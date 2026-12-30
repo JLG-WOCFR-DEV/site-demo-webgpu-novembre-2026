@@ -530,6 +530,9 @@ input[type="range"] {
   touch-action: pan-y;
 }
 /* La place de la composition, avant que le script l'écrive. */
+.vr-calque-a:empty {
+  min-height: 900px;
+}
 @media (min-width: 900px) {
   .vr-calque-a:empty {
     min-height: 1112px;

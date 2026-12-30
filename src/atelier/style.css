@@ -159,6 +159,16 @@ body.at {
     max-height: 42vh;
   }
 }
+/* Sur téléphone, les six rendus sur deux rangs égaux, quelle que soit la largeur des mots. */
+@media (max-width: 480px) {
+  .at-choice[data-at-styles] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .at-choice[data-at-styles] label {
+    justify-content: center;
+  }
+}
 .at-credit {
   margin: 4px 0 10px;
   font: 11px/1.4 var(--f-mono, "IBM Plex Mono", monospace);

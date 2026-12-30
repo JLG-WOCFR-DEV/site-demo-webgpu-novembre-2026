@@ -247,6 +247,14 @@
 .dc[data-coque-mode="large"][data-coque-replie~="diapos"] .dc-left,
 .dc[data-coque-mode="large"][data-coque-replie~="inspecteur"] .dc-right { display: none; }
 .dc .coque-vues { grid-area: vues; }
+/* Avant le script, la page a déjà cette forme : la barre, les onglets (45 px), une vue. */
+@media (max-width: 860px) {
+  .dc:not([data-coque-mode]) { grid-template: 48px 45px minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "barre" "vues" "apercu"; }
+  .dc:not([data-coque-mode]) :is(.dc-left, .dc-right) { display: none; }
+  .dc:not([data-coque-mode]) .dc-stage { padding: 10px; }
+}
+/* La place du bouton « Pages », que le script pose après le logo. */
+.dc:not([data-coque-mode]) .dc-logo { margin-right: 182px; }
 .dc[data-coque-mode="etroit"] { grid-template: 48px auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "barre" "vues" "vue"; }
 .dc[data-coque-mode="etroit"] .dc-left, .dc[data-coque-mode="etroit"] .dc-stage, .dc[data-coque-mode="etroit"] .dc-right { grid-area: vue; border: 0; }
 .dc[data-coque-mode="etroit"] .dc-bar { overflow-x: auto; scrollbar-width: none; }

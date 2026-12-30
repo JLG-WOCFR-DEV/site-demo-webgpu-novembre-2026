@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * Presse — aucune page de dist/ ne saute pendant qu'elle s'ouvre, dans Chrome : ordinateur et téléphone avec WebGPU, téléphone sans.
+ * Presse — aucune page de dist/ ne saute pendant qu'elle s'ouvre, dans Chrome : ordinateur et téléphone avec WebGPU,
+ * puis trois largeurs de téléphone et une tablette sans.
  *
  *   npm run build && npm run essai:sauts [-- goo.html,presse.html] [--tout]
  *
- * Les scripts arrivent 300 ms après la page, et les polices 600 ms, comme sur un téléphone moyen : la page s'affiche
- * d'abord telle que son HTML et ses styles la décrivent. Le saut est la mesure du navigateur
- * (layout-shift, le « CLS » des Core Web Vitals) : au-delà de 0,1, la page est refusée, avec ce qui a bougé. D'habitude :
- * un bloc que le script remplit et dont la place n'est pas réservée, ou une police sans repli à sa taille
- * (src/presse/police-repli.ts). `--tout` affiche chaque page.
+ * Les scripts et les polices arrivent en retard, comme sur un téléphone : la page s'affiche d'abord telle que son HTML et
+ * ses styles la décrivent. Dans un sens, les scripts d'abord ; dans l'autre, les polices : une mise en page peut ne sauter
+ * que dans l'un des deux. Les largeurs varient aussi : une ligne qui tient tout juste déborde à l'arrivée de la police.
+ * Le saut est la mesure du navigateur (layout-shift, le « CLS » des Core Web Vitals) : au-delà de 0,1, la page est
+ * refusée, avec ce qui a bougé. D'habitude : un bloc que le script remplit et dont la place n'est pas réservée, ou une
+ * police sans repli à sa taille (src/presse/police-repli.ts). `--tout` affiche chaque page.
  */
 import "./carte.mjs"; // prend son tour : gpu essai
 import fs from "node:fs";
@@ -16,8 +18,10 @@ import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 
 const SEUIL = 0.1;
-const A_LA_FOIS = 8;
-const RETARDS = { js: 300, woff2: 600, woff: 600 };
+const A_LA_FOIS = 12;
+/** Retards en ms, par type de fichier. */
+const VIF = { js: 300, woff2: 600, woff: 600 };
+const LENT = { js: 1200, woff2: 500, woff: 500 };
 const POSE_MS = 2500;
 
 const choix = process.argv[2]?.endsWith(".html") ? process.argv[2].split(",") : null;
@@ -45,12 +49,12 @@ function sonde() {
   }).observe({ type: "layout-shift", buffered: true });
 }
 
-async function mesurer(nom, largeur, browser) {
-  const mobile = largeur < 500;
+async function mesurer(nom, largeur, browser, retards) {
+  const mobile = largeur < 900;
   const ctx = await browser.newContext({ viewport: { width: largeur, height: 800 }, isMobile: mobile, hasTouch: mobile });
   const page = await ctx.newPage();
   await page.route(/\.(js|woff2?)(\?|$)/, async (r) => {
-    await new Promise((fin) => setTimeout(fin, RETARDS[r.request().url().match(/\.(js|woff2?)(\?|$)/)[1]]));
+    await new Promise((fin) => setTimeout(fin, retards[r.request().url().match(/\.(js|woff2?)(\?|$)/)[1]]));
     await r.continue().catch(() => {});
   });
   await page.addInitScript(sonde);
@@ -61,7 +65,7 @@ async function mesurer(nom, largeur, browser) {
   await ctx.close();
 }
 
-const file = pages.flatMap((p) => [[p, 1280, avec], [p, 390, avec], [p, 390, sans]]);
+const file = pages.flatMap((p) => [[p, 1280, avec, VIF], [p, 390, avec, VIF], [p, 360, sans, LENT], [p, 412, sans, LENT], [p, 430, sans, VIF], [p, 768, sans, LENT]]);
 await Promise.all(
   Array.from({ length: A_LA_FOIS }, async () => {
     for (let v = file.shift(); v; v = file.shift()) await mesurer(...v);

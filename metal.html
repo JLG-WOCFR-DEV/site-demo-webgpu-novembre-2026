@@ -22,6 +22,7 @@
       main { max-width: 1080px; margin: 0 auto; padding: 76px 20px 80px; }
       header h1 { font: 500 clamp(40px, 7vw, 72px)/1 var(--f-titre); letter-spacing: -0.02em; margin: 0 0 12px; }
       header p { max-width: 62ch; margin: 0; color: var(--gris); }
+      header p + p { margin-top: 8px; }
       code { font: 500 0.88em/1 ui-monospace, "IBM Plex Mono", monospace; }
       h2 { font: 600 13px/1.2 var(--f-texte); letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 18px; }
       .bloc { margin-top: 36px; padding: 28px 24px 32px; border: 1px solid var(--filet); border-radius: 22px; }
@@ -37,6 +38,8 @@
       .envoi { display: inline-flex; align-items: center; gap: 12px; padding: 6px 6px 6px 18px; border-radius: 999px; background: #e3ddcf; }
       .nuit .envoi { background: #1d1d21; }
       .envoi input { border: 0; background: none; font: inherit; color: inherit; width: 150px; outline: none; }
+      /* La forme de la pastille, avant que le module pose la sienne. */
+      [data-metal-badge] { display: inline-block; padding: 0.28em 0.8em; font-weight: 650; font-size: 0.78em; letter-spacing: 0.04em; line-height: 1.2; }
       .auto { padding: 6px 12px; border-radius: 999px; background: #d4cdbd; font-size: 13px; font-weight: 600; }
       .nuit .auto { background: #2a2a30; }
       .rond { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #17171a; color: #f4f2ec; font-size: 18px; display: grid; place-items: center; }
@@ -53,7 +56,8 @@
     <main>
       <header>
         <h1>Métal</h1>
-        <p>Du chrome liquide sur des éléments d'interface : bandes de reflets qui coulent, franges de couleur sur leurs bords, halo qui fait le tour, curseur qui courbe les anneaux. Attributs : <code>data-metal</code>, <code>data-metal-texte</code>, <code>data-metal-badge</code>, <code>data-metal-nom</code> / <code>data-metal-reflet</code>.</p>
+        <p>Du chrome liquide sur des éléments d'interface : bandes de reflets qui coulent, franges de couleur sur leurs bords, halo qui fait le tour, curseur qui courbe les anneaux.</p>
+        <p>Attributs :<br /><code>data-metal</code>, <code>data-metal-texte</code>, <code>data-metal-badge</code>, <code>data-metal-nom</code> / <code>data-metal-reflet</code>.</p>
       </header>
 
       <section class="bloc" aria-labelledby="t-clair">
