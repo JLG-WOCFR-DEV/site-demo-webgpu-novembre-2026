@@ -68,6 +68,7 @@ Faire la liste entière sur chacun.
 | B11 | Descendre sous le bouton d'achat | Une barre d'achat apparaît en bas, sans être cachée par la barre du navigateur ou de l'iPhone |
 | B12 | Ouvrir le panier, ajouter un article, puis « Commander » jusqu'à la confirmation | « Commande simulée confirmée » ; aucune donnée bancaire demandée |
 | B13 | Tourner le téléphone sur l'accueil, la fiche et le panier ouvert | La page se replace, le panier reste utilisable |
+| B14 | Ouvrir l'accueil dans un onglet de navigation privée, sans toucher l'écran | Le dessin des lettres change une fois, mais le texte et les photos ne bougent pas |
 
 ### Orbital, `/orbital/`
 
