@@ -54,10 +54,10 @@ export const DECALAGES: Record<Harmonie, number[]> = {
 
 /** Les fontes déjà embarquées par le dépôt (fontsource) : aucune requête vers un tiers. */
 export const POLICES = {
-  archivo: { nom: "Archivo", pile: '"Archivo Variable", Arial, sans-serif', graisses: [100, 900], largeur: true, titre: true, texte: true },
-  bodoni: { nom: "Bodoni Moda", pile: '"Bodoni Moda Variable", "Bodoni 72", Georgia, serif', graisses: [400, 900], largeur: false, titre: true, texte: false },
-  cormorant: { nom: "Cormorant Garamond", pile: '"Cormorant Garamond", Garamond, Georgia, serif', graisses: [400, 700], largeur: false, titre: true, texte: true },
-  plex: { nom: "IBM Plex Mono", pile: '"IBM Plex Mono", ui-monospace, monospace', graisses: [400, 600], largeur: false, titre: true, texte: true },
+  archivo: { nom: "Archivo", pile: '"Archivo Variable", "Archivo Repli", Arial, sans-serif', graisses: [100, 900], largeur: true, titre: true, texte: true },
+  bodoni: { nom: "Bodoni Moda", pile: '"Bodoni Moda Variable", "Bodoni Repli", "Bodoni 72", Georgia, serif', graisses: [400, 900], largeur: false, titre: true, texte: false },
+  cormorant: { nom: "Cormorant Garamond", pile: '"Cormorant Garamond", "Cormorant Repli", Garamond, Georgia, serif', graisses: [400, 700], largeur: false, titre: true, texte: true },
+  plex: { nom: "IBM Plex Mono", pile: '"IBM Plex Mono", "Plex Repli", ui-monospace, monospace', graisses: [400, 600], largeur: false, titre: true, texte: true },
 } as const;
 export type Police = keyof typeof POLICES;
 export const POLICES_IDS = Object.keys(POLICES) as Police[];

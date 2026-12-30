@@ -54,6 +54,9 @@ npm run essai:pages
 # Ce que chaque page dessine quand personne n'y touche (batterie), et le réveil au premier geste
 npm run essai:repos
 
+# Rien ne saute pendant l'ouverture : polices en retard, blocs remplis par un script (le « CLS », 0,1 au plus)
+npm run essai:sauts
+
 # Chaque ligne de texte contre les pixels derrière elle (photo, canvas, verre), sur ordinateur et téléphone, menus et
 # dialogues ouverts, en clair et en sombre (une moitié seule : -- --defile, ou -- --ouverts)
 npm run essai:contrastes

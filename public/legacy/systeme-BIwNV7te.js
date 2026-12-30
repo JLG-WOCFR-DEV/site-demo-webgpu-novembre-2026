@@ -1,5 +1,5 @@
 import { n as e } from "./look-DnspOvr4.js";
-import { attributs as t, css as n, decoderSysteme as r } from "./variations-D-JK4ueh.js";
+import { attributs as t, css as n, decoderSysteme as r } from "./variations-Cvg8L4Ha.js";
 // src/presse/systeme.ts
 var i = {
 	archivo: () => [Promise.resolve({         })],

@@ -18,7 +18,7 @@ import { plageUtile } from "../presse/police.ts";
  * droit de charger une police d'une autre origine). Si une police ne se lit pas, sa pile de repli joue.
  */
 export async function policesEnLigne(doc: DocumentVitrine, source: Document = document, texte = ""): Promise<string> {
-  const familles = policesDe(doc.jetons).map((p) => POLICES[p].pile.split(",")[0]!.replace(/"/g, "").trim());
+  const familles = policesDe(doc.jetons).flatMap((p) => POLICES[p].pile.split(",").slice(0, 2).map((n) => n.replace(/"/g, "").trim()));
   const regles: { css: string; urls: string[] }[] = [];
   for (const f of Array.from(source.styleSheets)) {
     let rs: CSSRuleList;

@@ -227,9 +227,9 @@ var T = {
 				"assets/oklch-BLRUvVYN.js",
 				"assets/slide-transition-5xJHCVTx.js",
 				"assets/state-CqJ8_sSg.js",
-				"assets/systeme-Dw1rtID8.js",
-				"assets/systeme-ef0Pi5uj.js",
-				"assets/variations-Qsyr2qHk.js"
+				"assets/systeme-DPHQiyXz.js",
+				"assets/systeme-lEGgC-3J.js",
+				"assets/variations-0IYC2lxs.js"
 			]
 		},
 		lightbox: {
@@ -290,8 +290,8 @@ var T = {
 			differe: 0,
 			fichiers: [
 				"assets/gesture-DarPHbJj.js",
-				"assets/ruban-BnBkaXs1.js",
-				"assets/ruban-CAGI22QA.js",
+				"assets/ruban-ZV4KHMdv.js",
+				"assets/ruban-c42eBJ6u.js",
 				"assets/rythme-C6ki0vMM.js"
 			]
 		},
@@ -446,7 +446,7 @@ var A = [
 		categorie: "page",
 		selecteur: "[data-systeme]",
 		attributs: ["data-systeme", "data-systeme-actif"],
-		charger: () => import("./systeme-C7bExeap.js"),
+		charger: () => import("./systeme-BIwNV7te.js"),
 		armer: (e) => e.initSysteme(),
 		parametre: "systeme",
 		tot: !0,
@@ -686,7 +686,7 @@ var A = [
 			"data-ruban-repos",
 			"data-ruban-auto"
 		],
-		charger: () => import("./ruban-CjoASLKu.js"),
+		charger: () => import("./ruban-BG24zsOA.js"),
 		armer: (e, t) => e.initRuban(t),
 		rendu: "WebGPU",
 		gpu: "moyen",

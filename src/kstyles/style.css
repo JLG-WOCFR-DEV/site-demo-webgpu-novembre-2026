@@ -18,6 +18,12 @@
   justify-content: center;
   gap: 8px;
 }
+/* La place des onglets, avant que le script les écrive. */
+@media (min-width: 900px) {
+  .k-tabs-list:empty {
+    min-height: 111px;
+  }
+}
 .k-tabs-list button {
   min-height: 40px;
   padding: 0 16px;

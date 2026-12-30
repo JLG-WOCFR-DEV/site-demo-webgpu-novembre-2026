@@ -535,6 +535,10 @@ textarea {
     0 24px 80px -20px rgba(0, 0, 0, 0.8);
   background: #fff;
 }
+/* Tant que le script ne l'a pas mis à l'échelle, le cadre n'a pas sa taille : il paraît à sa place. */
+.cr-frame:not([style]) {
+  visibility: hidden;
+}
 .cr-frame iframe {
   display: block;
   border: 0;

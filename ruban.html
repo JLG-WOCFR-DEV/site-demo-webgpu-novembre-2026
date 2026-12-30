@@ -35,6 +35,14 @@
       .cadre { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
       [data-ruban] { --ruban-accent: var(--vermillon); }
       .sombre [data-ruban] { --ruban-accent: #f0b429; }
+      /* Avant le module, et sans JavaScript : la boîte a déjà sa hauteur, les images défilent dedans. Le module écrit les mêmes valeurs. */
+      [data-ruban="torsade"] { --ruban-h: 300px; --ruban-boite: 525px; }
+      [data-ruban="accordeon"] { --ruban-h: 260px; --ruban-boite: 338px; }
+      [data-ruban="lentille"] { --ruban-h: 250px; --ruban-boite: 320px; }
+      [data-ruban="barillet"] { --ruban-boite: 560px; }
+      [data-ruban="roue"] { --ruban-boite: 520px; }
+      [data-ruban]:not(.ruban-gpu, .ruban-repli) { display: flex; align-items: center; gap: 6px; height: var(--ruban-boite); overflow: auto; contain: paint; }
+      [data-ruban]:not(.ruban-gpu, .ruban-repli) img { flex: none; height: var(--ruban-h, 100%); width: auto; }
       @media (max-width: 600px) { section > .texte { grid-template-columns: 1fr; } .choix { text-align: left; } }
     </style>
   </head>

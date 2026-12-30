@@ -35,6 +35,11 @@ main { outline: none; }
 .bloc-tete h2 { margin: 0; font: 500 clamp(30px, 3.6vw, 44px)/1 var(--f-titre); letter-spacing: -0.02em; }
 .bloc-tete p { margin: 0; color: var(--doux); font-size: 15px; }
 .editeur-hote { max-width: 980px; }
+/* La place de l'éditeur et du comparateur, avant que le script les écrive. */
+@media (min-width: 900px) and (scripting: enabled) {
+  .editeur-hote:has(> noscript:only-child) { min-height: 812px; }
+  .cmp:empty { min-height: 307px; }
+}
 
 .icone { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; color: var(--encre); background: var(--blanc); border: 1px solid var(--filet); border-radius: 10px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {

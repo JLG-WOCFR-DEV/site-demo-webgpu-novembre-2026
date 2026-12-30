@@ -379,8 +379,9 @@ export function indexSousRoue(xs: number, ys: number, pos: number, courant: numb
 
 /* ───────────────────────── CSS ───────────────────────── */
 
+/* contain: paint : sans lui, Chrome compte comme un saut de page le moment où la bande cesse de défiler (repli → GPU). */
 const CSS = `
-[data-ruban] { position: relative; display: block; box-sizing: border-box; height: var(--ruban-boite, 480px); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+[data-ruban] { position: relative; display: block; box-sizing: border-box; height: var(--ruban-boite, 480px); contain: paint; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 [data-ruban] img { -webkit-user-drag: none; }
 [data-ruban] img:focus { outline: none; }
 .ruban-canvas { position: absolute !important; inset: 0; width: 100%; height: 100%; display: block; margin: 0; padding: 0; border: 0; pointer-events: none; }

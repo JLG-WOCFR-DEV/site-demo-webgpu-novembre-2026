@@ -14,6 +14,7 @@ import type { Site } from "../createur/model.ts";
 import { ATLAS_LETTRES, modelesSite } from "../createur/fichiers-site.ts";
 import type { ManifesteImages } from "../createur/images-site.ts";
 import { rendreSiteCreateur, type KitCreateur, type OptionsSiteCreateur } from "../createur/site.ts";
+import { facesRepli } from "../presse/police-repli.ts";
 import { POLICES, type Police } from "../presse/variations.ts";
 import { policesDe, type Jetons } from "./jetons.ts";
 import { estLocale, ressourcesPage } from "./ressources.ts";
@@ -341,6 +342,7 @@ export function policesAutonomes(jetons: Jetons): { feuilles: Record<string, str
       }
     }
     if (!regles.length) throw new Error(`Police introuvable dans node_modules : ${POLICES[police].nom} (npm install)`);
+    regles.push(facesRepli(POLICES[police].pile.split(",")[0]!.replace(/"/g, "")));
   }
   return { feuilles: { "polices/polices.css": `${regles.join("\n")}\n` }, joints };
 }
@@ -354,6 +356,7 @@ interface SortieCompilee {
 async function compilerEntree(entree: string, nom: string): Promise<SortieCompilee> {
   const { build } = await import("vite");
   const { presseWgsl } = await import("../../presse/build/wgsl.ts");
+  const { pressePolicesRepli } = await import("../../presse/build/polices-repli.ts");
   const resultat = await build({
     root: RACINE_DEPOT,
     base: "./",
@@ -361,7 +364,7 @@ async function compilerEntree(entree: string, nom: string): Promise<SortieCompil
     publicDir: false,
     logLevel: "silent",
     // Les shaders sans leurs commentaires ni leurs retraits, comme dans le build du dépôt.
-    plugins: [presseWgsl()],
+    plugins: [presseWgsl(), pressePolicesRepli()],
     build: {
       write: false,
       target: "es2022",
@@ -416,7 +419,7 @@ export function compilerKitCreateur(): Promise<KitCreateurCompile> {
     const feuille = Object.keys(textes).find((f) => /^scripts\/site-[^/]+\.css$/.test(f));
     if (!feuille) throw new Error("La feuille des sections du Créateur est absente de la compilation.");
     const css = textes[feuille]!
-      .replace(/@font-face\s*\{[^}]*\}/g, (regle) => (/-latin(?:-ext)?-/.test(regle) ? regle.replace(/,\s*url\([^)]*\.woff\)\s*format\([^)]*\)/g, "") : ""));
+      .replace(/@font-face\s*\{[^}]*\}/g, (regle) => (/-latin(?:-ext)?-|size-adjust/.test(regle) ? regle.replace(/,\s*url\([^)]*\.woff\)\s*format\([^)]*\)/g, "") : ""));
     const fichiers = { ...textes, [feuille]: css };
     // Ne reste que ce qu'un fichier du site nomme encore.
     const corpus = Object.values(fichiers).join("\n");

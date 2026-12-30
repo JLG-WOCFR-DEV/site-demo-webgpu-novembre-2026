@@ -529,6 +529,12 @@ input[type="range"] {
   box-shadow: 0 0 0 1px var(--line), 0 18px 40px #0007;
   touch-action: pan-y;
 }
+/* La place de la composition, avant que le script l'écrive. */
+@media (min-width: 900px) {
+  .vr-calque-a:empty {
+    min-height: 1112px;
+  }
+}
 .vr-calque-b {
   position: absolute;
   inset: 0;
@@ -846,6 +852,9 @@ input[type="range"] {
   white-space: pre;
   tab-size: 2;
   scrollbar-width: thin;
+}
+.vr-code:has(> code:empty) {
+  min-height: 340px;
 }
 .vr-code .c {
   color: #8c8a83;

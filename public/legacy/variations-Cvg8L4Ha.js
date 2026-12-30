@@ -270,7 +270,7 @@ var re = [
 }, w = {
 	archivo: {
 		nom: "Archivo",
-		pile: "\"Archivo Variable\", Arial, sans-serif",
+		pile: "\"Archivo Variable\", \"Archivo Repli\", Arial, sans-serif",
 		graisses: [100, 900],
 		largeur: !0,
 		titre: !0,
@@ -278,7 +278,7 @@ var re = [
 	},
 	bodoni: {
 		nom: "Bodoni Moda",
-		pile: "\"Bodoni Moda Variable\", \"Bodoni 72\", Georgia, serif",
+		pile: "\"Bodoni Moda Variable\", \"Bodoni Repli\", \"Bodoni 72\", Georgia, serif",
 		graisses: [400, 900],
 		largeur: !1,
 		titre: !0,
@@ -286,7 +286,7 @@ var re = [
 	},
 	cormorant: {
 		nom: "Cormorant Garamond",
-		pile: "\"Cormorant Garamond\", Garamond, Georgia, serif",
+		pile: "\"Cormorant Garamond\", \"Cormorant Repli\", Garamond, Georgia, serif",
 		graisses: [400, 700],
 		largeur: !1,
 		titre: !0,
@@ -294,7 +294,7 @@ var re = [
 	},
 	plex: {
 		nom: "IBM Plex Mono",
-		pile: "\"IBM Plex Mono\", ui-monospace, monospace",
+		pile: "\"IBM Plex Mono\", \"Plex Repli\", ui-monospace, monospace",
 		graisses: [400, 600],
 		largeur: !1,
 		titre: !0,
