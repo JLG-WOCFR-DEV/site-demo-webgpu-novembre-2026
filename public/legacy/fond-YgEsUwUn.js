@@ -1,5 +1,5 @@
 import { n as e, t } from "./device-DzGqF95s.js";
-import { n } from "./rythme-DczKDj2j.js";
+import { n } from "./rythme-DnO8qMZQ.js";
 // src/presse/fond.ts
 var r = [
 	"degrade",

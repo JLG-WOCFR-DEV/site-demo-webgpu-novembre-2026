@@ -36,6 +36,7 @@
  * balayage, le niveau reste lisible (lissé lentement), la réflexion devient une lente pulsation d'opacité.
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { currentDpr, renderDpr } from "../gpu/governor.ts";
 import { springStep, type Spring } from "./tokens.ts";
 
 /* ───────────────────────── Partie pure (testée sans DOM) ───────────────────────── */
@@ -794,7 +795,7 @@ class Voix {
     this.dessinerSiArrete();
   }
 
-  private mesurer() {
+  private mesurer(dessiner = true) {
     const el = this.el;
     const cs = getComputedStyle(el);
     const bl = Number.parseFloat(cs.borderLeftWidth) || 0;
@@ -806,7 +807,7 @@ class Voix {
     this.H = el.offsetHeight;
     const d = this.debord;
     Object.assign(this.canvas.style, { left: `${-d - bl}px`, right: `${-d - br}px`, top: `${-bt}px`, bottom: `${-d - bb}px` });
-    this.dpr = Math.min(devicePixelRatio || 1, 2);
+    this.dpr = currentDpr();
     const cw = Math.max(1, Math.round((this.W + 2 * d) * this.dpr));
     const ch = Math.max(1, Math.round((this.H + d) * this.dpr));
     if (this.canvas.width !== cw || this.canvas.height !== ch) {
@@ -814,7 +815,7 @@ class Voix {
       this.canvas.height = ch;
       if (this.gpu) this.gpu.vide = false;
     }
-    this.dessinerSiArrete();
+    if (dessiner) this.dessinerSiArrete();
   }
 
   private initGpu() {
@@ -1097,6 +1098,8 @@ class Voix {
 
   private image = (now: number) => {
     this.raf = 0;
+    const d = renderDpr();
+    if (Math.abs(d - this.dpr) > 1e-3) this.mesurer(false);
     const dt = clamp((now - this.dernier) / 1000, 0.001, 0.05);
     this.dernier = now;
     this.pas(dt);

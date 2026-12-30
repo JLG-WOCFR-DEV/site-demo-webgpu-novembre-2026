@@ -21,6 +21,7 @@
  */
 
 import { OneShots } from "../presse/oneshots.ts";
+import { currentDpr, renderDpr } from "../gpu/governor.ts";
 import { SPRING_WGSL } from "../gpu/springs.ts";
 
 export const CELL = 4;
@@ -764,7 +765,7 @@ export async function createLava(device: GPUDevice, canvas: HTMLCanvasElement) {
   };
 
   const resize = (w: number, h: number, horizon: number) => {
-    const ndpr = Math.min(2, devicePixelRatio || 1);
+    const ndpr = currentDpr();
     const nfire = Math.round(Math.min(320, Math.max(160, horizon * 0.55)));
     const changed = Math.round(w) !== Math.round(W) || nfire !== fireH || !grid;
     W = w;
@@ -844,6 +845,12 @@ export async function createLava(device: GPUDevice, canvas: HTMLCanvasElement) {
 
   const frame = (now: number, dt: number, f: Frame) => {
     if (!grid) return;
+    const ndpr = renderDpr();
+    if (Math.abs(ndpr - dpr) > 1e-3) {
+      dpr = ndpr;
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+    }
     hor = f.hor;
     fireTop = hor - fireH + CELL;
     hotFuel = f.hot;
@@ -1026,8 +1033,18 @@ export async function createLava(device: GPUDevice, canvas: HTMLCanvasElement) {
       return burns.length > 0 || fires.some((e) => performance.now() - e.t0 < 6000);
     },
     destroy() {
-      if (grid) for (const t of [...grid.S, ...grid.R]) t.destroy();
-      for (const b of burns) b.tex.destroy();
+      if (grid) {
+        for (const t of [...grid.S, ...grid.R]) t.destroy();
+        grid.fuel.destroy();
+        grid = null;
+      }
+      uni.destroy();
+      simUni.destroy();
+      for (const b of burns) {
+        b.tex.destroy();
+        b.buf.destroy();
+      }
+      burns.length = 0;
     },
   };
 }

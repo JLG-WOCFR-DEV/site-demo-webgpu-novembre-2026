@@ -16,7 +16,7 @@
  * mise en scène.
  */
 import { addDebugWire, setDebugCaps } from "../../debug-panel.ts";
-import { renderScale } from "../../gpu/governor.ts";
+import { renderDpr } from "../../gpu/governor.ts";
 import { demanderImage } from "../../gpu/rythme.ts";
 import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
@@ -478,6 +478,7 @@ export function mount(root: HTMLElement) {
   const io = new IntersectionObserver(([e]) => (onScreen = !!e?.isIntersecting), { rootMargin: "100px" });
   io.observe(root);
   let stopped = false;
+  let annulerImage = () => {};
   let tenues: PhotosTenues | null = null;
   let unwire = () => {};
   /** Refaire les particules (nombre changé) : posé ici, fait par le rendu. */
@@ -641,13 +642,13 @@ export function mount(root: HTMLElement) {
 
     const frame = () => {
       if (stopped) return;
-      demanderImage(frame, full && rec.busy ? "plein" : reduced.matches || (!full && !onScreen) ? "repos" : "fluide");
+      annulerImage = demanderImage(frame, full && rec.busy ? "plein" : reduced.matches || (!full && !onScreen) ? "repos" : "fluide");
       const now = clockNow();
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       if (!full && !onScreen) return;
       box = root.getBoundingClientRect();
-      const dpr = Math.min(devicePixelRatio || 1, 2) * renderScale();
+      const dpr = renderDpr();
       const PW = Math.max(2, Math.round(W() * dpr));
       const PH = Math.max(2, Math.round(H() * dpr));
       if (canvas.width !== PW || canvas.height !== PH) {
@@ -786,7 +787,7 @@ export function mount(root: HTMLElement) {
         painted(root);
       }
     };
-    demanderImage(frame);
+    if (!stopped) annulerImage = demanderImage(frame);
   };
 
   start().catch((e) => {
@@ -797,6 +798,8 @@ export function mount(root: HTMLElement) {
 
   return () => {
     stopped = true;
+    annulerImage();
+    annulerImage = () => {};
     tenues?.rendre();
     apis.delete(root);
     io.disconnect();

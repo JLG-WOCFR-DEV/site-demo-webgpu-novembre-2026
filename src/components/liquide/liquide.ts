@@ -14,7 +14,7 @@ import { type PhotosTenues, tenirPhotos } from "../../gpu/photos.ts";
 import { clockNow, recordable } from "../../gpu/recorder.ts";
 import { motionScale } from "../../motion-scale.ts";
 import { painted } from "../../presse/sweep.ts";
-import { renderScale } from "../../gpu/governor.ts";
+import { renderDpr } from "../../gpu/governor.ts";
 import { frameInterval } from "../../gpu/clock.ts";
 import { sommeil, type Sommeil } from "../../gpu/sommeil.ts";
 import { getDevice } from "../device.ts";
@@ -494,7 +494,8 @@ export function mount(root: HTMLElement) {
         return;
       }
       // Échelle du rendu tenue par le gouverneur (D2) : la cadence d'abord, la netteté ensuite.
-      const dpr = Math.min(devicePixelRatio || 1, 2) * renderScale();
+      // Au réveil, l'écart avec l'image d'avant n'est pas une image lente : on le signale au gouverneur.
+      const dpr = renderDpr(sleep?.woke);
       const box = canvas.getBoundingClientRect();
       const w = Math.min(MAX_PX, Math.round(box.width * dpr));
       const h = Math.min(MAX_PX, Math.round(box.height * dpr));

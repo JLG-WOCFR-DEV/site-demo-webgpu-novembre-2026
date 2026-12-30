@@ -27,7 +27,7 @@
  * comme une marbrure sur papier).
  */
 import { getDevice } from "../components/device.ts";
-import { renderScale } from "../gpu/governor.ts";
+import { renderDpr } from "../gpu/governor.ts";
 import { demanderImage, depuisEntree, reveiller } from "../gpu/rythme.ts";
 
 export const H = 0.35;
@@ -755,7 +755,7 @@ export async function mountFluide(root: HTMLElement, init: Partial<FluidConfig> 
 
   const resize = () => {
     const b = canvas.getBoundingClientRect();
-    const dpr = Math.min(devicePixelRatio || 1, 2) * renderScale();
+    const dpr = renderDpr();
     const pw = Math.max(2, Math.round(b.width * dpr));
     const ph = Math.max(2, Math.round(b.height * dpr));
     if (canvas.width !== pw || canvas.height !== ph || !field) {
@@ -787,10 +787,11 @@ export async function mountFluide(root: HTMLElement, init: Partial<FluidConfig> 
     return dpr;
   };
 
+  let annulerImage = () => {};
   const frame = () => {
     if (stopped) return;
     // Mouvement réduit : le liquide se pose, puis s'arrête jusqu'au geste suivant.
-    demanderImage(frame, !visible || cfg.paused || (reduce.matches && depuisEntree() > 8000) ? "repos" : "fluide");
+    annulerImage = demanderImage(frame, !visible || cfg.paused || (reduce.matches && depuisEntree() > 8000) ? "repos" : "fluide");
     if (!visible) {
       prev = performance.now();
       return;
@@ -940,7 +941,7 @@ export async function mountFluide(root: HTMLElement, init: Partial<FluidConfig> 
     inflight++;
     void device.queue.onSubmittedWorkDone().then(() => inflight--);
   };
-  requestAnimationFrame(frame);
+  annulerImage = demanderImage(frame);
 
   return {
     cfg,
@@ -975,6 +976,8 @@ export async function mountFluide(root: HTMLElement, init: Partial<FluidConfig> 
     stats: () => ({ n, ticks, W, H: Hh, cells: gx * gy }),
     stop() {
       stopped = true;
+      annulerImage();
+      annulerImage = () => {};
       io.disconnect();
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerdown", onDown);

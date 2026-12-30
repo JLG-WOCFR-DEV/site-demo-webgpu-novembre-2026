@@ -43,6 +43,17 @@ test("rythme : plein pendant la grâce, espacé ensuite, arrêté au repos jusqu
   reveiller();
   jouer(6);
   assert.equal(n, 3, "annulée : elle ne repart pas");
+  // Annulation pendant un réveil : une boucle annulée ne doit pas être programmée.
+  heure += GRACE_MS;
+  let annuleeB = () => {};
+  demanderImage(() => {
+    n++;
+    annuleeB();
+  }, "repos");
+  annuleeB = demanderImage(() => void n++, "repos");
+  reveiller();
+  jouer(7);
+  assert.equal(n, 4, "la boucle annulée pendant le réveil ne s'exécute pas");
 });
 
 test("pas fixes : une seconde simulée dure une seconde, de 30 à 165 Hz", () => {

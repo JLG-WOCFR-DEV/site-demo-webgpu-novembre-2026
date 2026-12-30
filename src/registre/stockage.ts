@@ -85,6 +85,7 @@ export const CLES = {
   diapoExport: cle({ domaine: "diapo-createur", nom: "export", anciennes: ["presse-diapo-createur:export"] }),
   orbiteCourant: cle({ domaine: "orbite", nom: "courant", anciennes: ["presse:orbite:courant"] }),
   orbiteReglages: cle({ domaine: "orbite", nom: "reglages", anciennes: ["presse:orbite:reglages"] }),
+  qualiteRendu: cle({ domaine: "qualite", nom: "mode" }),
 } as const;
 
 

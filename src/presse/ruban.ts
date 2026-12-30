@@ -43,6 +43,7 @@
  * quelque chose bouge (la torsade au repos respire : elle tourne tant qu'elle est visible, sauf en mouvement réduit).
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { currentDpr, renderDpr } from "../gpu/governor.ts";
 import { demanderImage, type Rythme } from "../gpu/rythme.ts";
 import { bitmapDe } from "../gpu/decoder.ts";
 import { Ressort, REGLAGES, Vitesse, DECELERATION, projette } from "./gesture.ts";
@@ -1023,7 +1024,7 @@ class Ruban {
     this.H = H;
     this.h = this.epaisseur();
     if (changeH || this.disp.joint * this.h !== this.joint) this.redisposer();
-    this.dpr = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 2);
+    this.dpr = currentDpr();
     if (this.canvas) {
       const cw = Math.max(1, Math.round(W * this.dpr));
       const ch = Math.max(1, Math.round(H * this.dpr));
@@ -1438,7 +1439,8 @@ class Ruban {
   frame = (now: number) => {
     this.raf = null;
     if (!this.gpu) return;
-    if (this.aMesurer) this.mesurer();
+    const d = renderDpr();
+    if (this.aMesurer || Math.abs(d - this.dpr) > 1e-3) this.mesurer();
     const dt = fige ? 0 : Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const bouge = this.pas(dt);

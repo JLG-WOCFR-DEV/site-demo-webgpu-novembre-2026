@@ -46,6 +46,7 @@
  * dessinent hors écran, relisent la texture et la peignent en 2D dans leur canvas. `?typo-repli` force le repli.
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { currentDpr } from "../gpu/governor.ts";
 import { everyFrame, EASES, reducedMotion } from "./timeline.ts";
 import { spring, springStep, type Spring } from "./tokens.ts";
 import { lintOn, lintSample } from "./motion-lint.ts";
@@ -920,7 +921,7 @@ class RenduGpu implements Rendu {
   private H: number;
   constructor(el: HTMLElement, m: Mesure, mode: 0 | 1, graine: number) {
     const s = gpu!;
-    const k = Math.min(devicePixelRatio || 1, 2);
+    const k = currentDpr();
     const M = Math.ceil(m.taille * (mode === 0 ? 0.35 : 0.15));
     const c = document.createElement("canvas");
     c.className = "typo-canvas";

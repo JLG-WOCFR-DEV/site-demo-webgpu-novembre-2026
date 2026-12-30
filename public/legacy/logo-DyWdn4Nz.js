@@ -1478,7 +1478,7 @@ async function re(e = document) {
 	e.matches?.("[data-logo]") && t.unshift(e);
 	let n = t.filter((e) => !$.has(e));
 	if (!n.length) return t.map((e) => $.get(e)).filter(Boolean);
-	let { monterLogo: r } = await import("./logo-rendu-CgHXbLQS.js");
+	let { monterLogo: r } = await import("./logo-rendu-Dn5Ceh-C.js");
 	for (let e of n) $.has(e) || $.set(e, r(e));
 	return t.map((e) => $.get(e)).filter(Boolean);
 }

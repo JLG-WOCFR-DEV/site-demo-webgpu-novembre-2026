@@ -49,23 +49,32 @@ export const attenteDe = (r: Exclude<Rythme, "repos">) => (depuisEntree() < GRAC
 export function demanderImage(image: (t: number) => void, rythme: Rythme = "plein"): () => void {
   let raf = 0;
   let minuterie: ReturnType<typeof setTimeout> | 0 = 0;
+  let annulee = false;
+  const executer = (t: number) => {
+    if (annulee) return;
+    image(t);
+  };
   const repartir = () => {
+    if (annulee) return;
     endormies.delete(repartir);
-    raf = requestAnimationFrame(image);
+    raf = requestAnimationFrame(executer);
   };
   if (rythme === "repos" && depuisEntree() >= GRACE_MS) endormies.add(repartir);
   else {
     const ms = rythme === "repos" ? 0 : attenteDe(rythme);
-    if (!ms) raf = requestAnimationFrame(image);
+    if (!ms) raf = requestAnimationFrame(executer);
     else
       minuterie = setTimeout(() => {
+        if (annulee) return;
         raf = requestAnimationFrame((t) => {
+          if (annulee) return;
           marquerEspacee(t);
           image(t);
         });
       }, ms);
   }
   return () => {
+    annulee = true;
     endormies.delete(repartir);
     clearTimeout(minuterie);
     cancelAnimationFrame(raf);

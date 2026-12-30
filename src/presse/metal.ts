@@ -40,6 +40,7 @@
  * d'écoulement, halo posé), redessinée seulement au redimensionnement.
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { currentDpr, renderDpr } from "../gpu/governor.ts";
 import { demanderImage } from "../gpu/rythme.ts";
 
 /* ───────────────────────── Fonctions pures (testées sous Node) ───────────────────────── */
@@ -587,7 +588,7 @@ function mesurer(m: Metal) {
   m.rayon = Math.min(rr.endsWith("%") ? (n / 100) * Math.min(r.width, r.height) : n, r.width / 2, r.height / 2);
   // Le texte : les glyphes débordent souvent la boîte (line-height serré) ; la marge suit la taille de police.
   m.marge = m.genre === "texte" ? Math.ceil((Number.parseFloat(cs.fontSize) || 16) * 0.35) + 4 : 10;
-  m.dpr = Math.min(devicePixelRatio || 1, 2);
+  m.dpr = currentDpr();
   m.el.style.setProperty("--m-bord", `${m.bordG}px`);
   const c = m.canvas;
   if (!c) return;
@@ -762,7 +763,8 @@ function frame(now: number) {
   if (!fige && !reduit) temps += dt;
   // Lectures d'abord (boîtes), écritures ensuite (variables des reflets) : une seule mise en page par image, au plus.
   const vis = [...els.values()].filter((m) => m.visible && m.el.isConnected);
-  for (const m of vis) if (m.aMesurer) mesurer(m);
+  const d = renderDpr();
+  for (const m of vis) if (m.aMesurer || Math.abs(m.dpr - d) > 1e-3) mesurer(m);
   if (rectsSales) {
     rectsSales = false;
     for (const m of els.values()) {

@@ -169,7 +169,46 @@ export interface MesureVerreHdr {
 }
 
 const STRIDE = 20;
-type Groupe = { surfaces: number[][]; zone: [number, number, number, number]; fusion: number };
+
+interface SurfaceCache {
+  el: HTMLElement;
+  visibleStyle: boolean;
+  rayonValeur: number;
+  rayonPct: boolean;
+  biseau: number;
+  refraction: number;
+  flouBrut: number;
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+  cleGroupe: Element;
+  fusion: number;
+}
+
+interface SurfaceActive {
+  cx: number;
+  cy: number;
+  hw: number;
+  hh: number;
+  rayon: number;
+  refraction: number;
+  biseau: number;
+  flou: number;
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+interface Groupe {
+  surfaces: SurfaceActive[];
+  zone0: number;
+  zone1: number;
+  zone2: number;
+  zone3: number;
+  fusion: number;
+}
 
 export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat, sampler: GPUSampler, reveiller: () => void) {
   const module = device.createShaderModule({ label: "verre-hdr", code: VERRE_HDR });
@@ -185,9 +224,62 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
     fragment: { module: moduleReduire, entryPoint: "fs", targets: [{ format }] },
     primitive: { topology: "triangle-list" },
   });
+
+  let geometrieSale = true;
+  let stylesSales = true;
+  let transitionsEnCours = 0;
+  let dernierW = -1;
+  let dernierH = -1;
+  let dernierSommaire = false;
+  let dernierPlat = false;
+
+  const invaliderGeometrie = () => {
+    geometrieSale = true;
+  };
+  const invaliderTout = () => {
+    geometrieSale = true;
+    stylesSales = true;
+  };
+  const onPlat = () => {
+    invaliderTout();
+    reveiller();
+  };
+  const onDebutAnim = () => {
+    transitionsEnCours++;
+    geometrieSale = true;
+  };
+  const onFinAnim = () => {
+    transitionsEnCours = Math.max(0, transitionsEnCours - 1);
+    geometrieSale = true;
+  };
+
   const plat = matchMedia("(prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more)");
-  plat.addEventListener("change", reveiller);
+  plat.addEventListener("change", onPlat);
+  window.addEventListener("scroll", invaliderGeometrie, { capture: true, passive: true });
+  window.addEventListener("resize", invaliderGeometrie, { passive: true });
+  document.addEventListener("transitionrun", onDebutAnim, { capture: true, passive: true });
+  document.addEventListener("transitionend", onFinAnim, { capture: true, passive: true });
+  document.addEventListener("transitioncancel", onFinAnim, { capture: true, passive: true });
+  document.addEventListener("animationstart", onDebutAnim, { capture: true, passive: true });
+  document.addEventListener("animationend", onFinAnim, { capture: true, passive: true });
+  document.addEventListener("animationcancel", onFinAnim, { capture: true, passive: true });
+
+  const mo = typeof MutationObserver !== "undefined"
+    ? new MutationObserver((records) => {
+        for (const rec of records) {
+          if (rec.type === "attributes" && rec.attributeName === "data-verre-gpu-actif") continue;
+          invaliderTout();
+          return;
+        }
+      })
+    : null;
+  if (mo && document.body) mo.observe(document.body, { subtree: true, childList: true, attributes: true });
+
+  const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invaliderGeometrie) : null;
+  if (ro && document.body) ro.observe(document.body);
+
   let tampon: GPUBuffer | undefined;
+  let donnees = new Float32Array(0);
   let copie: GPUTexture | undefined;
   let liaison: GPUBindGroup | undefined;
   /** Une liaison et une vue de destination par niveau réduit (niveau n lu, n + 1 écrit). */
@@ -198,6 +290,7 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
   let flouMax = 0;
   let largeurCss = 1;
   let debuts: number[] = [];
+  let cacheElements: SurfaceCache[] = [];
   let derniereMesure: MesureVerreHdr = {
     lentillesActives: 0,
     groupesActifs: 0,
@@ -226,45 +319,106 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
     actifs = suivants;
   }
 
+  function collecterStyles() {
+    stylesSales = false;
+    const liste: SurfaceCache[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("[data-verre]")) {
+      const lire = lectureDe(el);
+      if (lire("data-verre-moteur")?.trim().toLowerCase() !== "webgpu") continue;
+      const css = getComputedStyle(el);
+      const visibleStyle = css.visibility === "visible" && el.checkVisibility?.({ opacityProperty: true }) !== false;
+      const groupe = el.closest("[data-verre-groupe]");
+      const fusion = fusionDe(groupe?.getAttribute("data-verre-fusion"));
+      const cleGroupe = fusion > 0 && groupe ? groupe : el;
+      const { biseau, refraction, flou, materiau, teinte } = reglagesDe(lire);
+      const flouBrut = lire("data-verre-flou") === null ? 0 : flou;
+      const rayonRaw = css.borderTopLeftRadius;
+      const rayonValeur = parseFloat(rayonRaw) || 0;
+      const rayonPct = rayonRaw.includes("%");
+      const rgb = parseInt(teinte.slice(1), 16);
+      const teinteActive = materiau === "teinte";
+      liste.push({
+        el,
+        visibleStyle,
+        rayonValeur,
+        rayonPct,
+        biseau,
+        refraction,
+        flouBrut,
+        r: (rgb >> 16) / 255,
+        g: ((rgb >> 8) & 255) / 255,
+        b: (rgb & 255) / 255,
+        a: teinteActive ? 0.22 : 0.025,
+        cleGroupe,
+        fusion,
+      });
+    }
+    cacheElements = liste;
+  }
+
   return {
     preparer(w: number, h: number, sommaire: boolean) {
+      const budget = budgetDecoratif();
+      const estPlat = plat.matches;
+      const changementVue = w !== dernierW || h !== dernierH || sommaire !== dernierSommaire || estPlat !== dernierPlat;
+      const changementBudget = budget.echelleFlou !== echelleFlouCourante || budget.palier !== palierCourant;
+      if (!geometrieSale && !stylesSales && transitionsEnCours === 0 && !changementVue && !changementBudget) {
+        return;
+      }
+
+      dernierW = w;
+      dernierH = h;
+      dernierSommaire = sommaire;
+      dernierPlat = estPlat;
+      echelleFlouCourante = budget.echelleFlou;
+      palierCourant = budget.palier;
+      geometrieSale = false;
+
       visibles = new Set();
       debuts = [];
       flouMax = 0;
       largeurCss = Math.max(1, w);
-      const budget = budgetDecoratif();
-      echelleFlouCourante = budget.echelleFlou;
-      palierCourant = budget.palier;
       const groupes = new Map<Element, Groupe>();
-      if (!plat.matches && !sommaire) for (const el of document.querySelectorAll<HTMLElement>("[data-verre]")) {
-        const lire = lectureDe(el);
-        if (lire("data-verre-moteur")?.trim().toLowerCase() !== "webgpu") continue;
-        const r = el.getBoundingClientRect();
-        if (visibles.size >= capacite) break;
-        if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= w || r.top >= h) continue;
-        const css = getComputedStyle(el);
-        if (css.visibility !== "visible" || el.checkVisibility?.({ opacityProperty: true }) === false) continue;
-        const groupe = el.closest("[data-verre-groupe]");
-        const fusion = fusionDe(groupe?.getAttribute("data-verre-fusion"));
-        const cle = fusion > 0 && groupe ? groupe : el;
-        let g = groupes.get(cle);
-        if (!g) {
-          g = { surfaces: [], zone: [Infinity, Infinity, -Infinity, -Infinity], fusion };
-          groupes.set(cle, g);
+
+      if (!estPlat && !sommaire) {
+        if (stylesSales) collecterStyles();
+        for (const item of cacheElements) {
+          if (visibles.size >= capacite) break;
+          if (!item.visibleStyle || !item.el.isConnected) continue;
+          const r = item.el.getBoundingClientRect();
+          if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= w || r.top >= h) continue;
+          let g = groupes.get(item.cleGroupe);
+          if (!g) {
+            g = { surfaces: [], zone0: Infinity, zone1: Infinity, zone2: -Infinity, zone3: -Infinity, fusion: item.fusion };
+            groupes.set(item.cleGroupe, g);
+          }
+          const flouActif = item.flouBrut > 0 ? item.flouBrut * echelleFlouCourante : 0;
+          flouMax = Math.max(flouMax, flouActif);
+          const hw = r.width / 2;
+          const hh = r.height / 2;
+          const rayon = Math.min(hw, hh, item.rayonPct ? (item.rayonValeur * Math.min(r.width, r.height)) / 100 : item.rayonValeur);
+          g.surfaces.push({
+            cx: r.x + hw,
+            cy: r.y + hh,
+            hw,
+            hh,
+            rayon,
+            refraction: item.refraction,
+            biseau: biseauUtile(item.biseau, hw, hh),
+            flou: flouActif,
+            r: item.r,
+            g: item.g,
+            b: item.b,
+            a: item.a,
+          });
+          if (r.left < g.zone0) g.zone0 = r.left;
+          if (r.top < g.zone1) g.zone1 = r.top;
+          if (r.right > g.zone2) g.zone2 = r.right;
+          if (r.bottom > g.zone3) g.zone3 = r.bottom;
+          visibles.add(item.el);
         }
-        const { biseau, refraction, flou, materiau, teinte } = reglagesDe(lire);
-        const flouBrut = lire("data-verre-flou") === null ? 0 : flou;
-        const flouActif = flouBrut > 0 ? flouBrut * echelleFlouCourante : 0;
-        flouMax = Math.max(flouMax, flouActif);
-        const rayonCss = parseFloat(css.borderTopLeftRadius) || 0;
-        const rayon = Math.min(r.width / 2, r.height / 2, css.borderTopLeftRadius.includes("%") ? rayonCss * Math.min(r.width, r.height) / 100 : rayonCss);
-        const rgb = parseInt(teinte.slice(1), 16);
-        const teinteActive = materiau === "teinte";
-        g.surfaces.push([r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2,
-          rayon, refraction, biseauUtile(biseau, r.width / 2, r.height / 2), flouActif, (rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, teinteActive ? 0.22 : 0.025]);
-        g.zone = [Math.min(g.zone[0], r.left), Math.min(g.zone[1], r.top), Math.max(g.zone[2], r.right), Math.max(g.zone[3], r.bottom)];
-        visibles.add(el);
       }
+
       if (!visibles.size) {
         publierMesure({
           lentillesActives: 0,
@@ -279,23 +433,52 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
         });
         return;
       }
-      const donnees = new Float32Array(visibles.size * STRIDE);
+
+      const nbFloats = visibles.size * STRIDE;
+      if (donnees.length < nbFloats) {
+        donnees = new Float32Array(Math.max(nbFloats, 16 * STRIDE));
+      }
       let i = 0;
       for (const g of groupes.values()) {
         debuts.push(i);
         const marge = g.fusion + 1;
-        const zone = [g.zone[0] - marge, g.zone[1] - marge, g.zone[2] + marge, g.zone[3] + marge];
-        for (const surface of g.surfaces) {
-          donnees.set([...surface, ...zone, w, h, g.surfaces.length, g.fusion], i * STRIDE);
+        const z0 = g.zone0 - marge;
+        const z1 = g.zone1 - marge;
+        const z2 = g.zone2 + marge;
+        const z3 = g.zone3 + marge;
+        const tailleGroupe = g.surfaces.length;
+        for (const s of g.surfaces) {
+          const o = i * STRIDE;
+          donnees[o] = s.cx;
+          donnees[o + 1] = s.cy;
+          donnees[o + 2] = s.hw;
+          donnees[o + 3] = s.hh;
+          donnees[o + 4] = s.rayon;
+          donnees[o + 5] = s.refraction;
+          donnees[o + 6] = s.biseau;
+          donnees[o + 7] = s.flou;
+          donnees[o + 8] = s.r;
+          donnees[o + 9] = s.g;
+          donnees[o + 10] = s.b;
+          donnees[o + 11] = s.a;
+          donnees[o + 12] = z0;
+          donnees[o + 13] = z1;
+          donnees[o + 14] = z2;
+          donnees[o + 15] = z3;
+          donnees[o + 16] = w;
+          donnees[o + 17] = h;
+          donnees[o + 18] = tailleGroupe;
+          donnees[o + 19] = g.fusion;
           i++;
         }
       }
-      if (!tampon || tampon.size < donnees.byteLength) {
+      const octets = nbFloats * 4;
+      if (!tampon || tampon.size < octets) {
         tampon?.destroy();
-        tampon = device.createBuffer({ label: "surfaces-verre", size: donnees.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        tampon = device.createBuffer({ label: "surfaces-verre", size: octets, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
         liaison = undefined;
       }
-      device.queue.writeBuffer(tampon, 0, donnees);
+      device.queue.writeBuffer(tampon, 0, donnees.buffer, donnees.byteOffset, octets);
     },
     dessiner(enc: GPUCommandEncoder, scene: GPUTexture) {
       if (!debuts.length || !tampon) return;
@@ -349,7 +532,17 @@ export async function creerVerreHdr(device: GPUDevice, format: GPUTextureFormat,
     mesure(): MesureVerreHdr { return derniereMesure; },
     afficher() { marquer(visibles); },
     detruire() {
-      plat.removeEventListener("change", reveiller);
+      plat.removeEventListener("change", onPlat);
+      window.removeEventListener("scroll", invaliderGeometrie, { capture: true });
+      window.removeEventListener("resize", invaliderGeometrie);
+      document.removeEventListener("transitionrun", onDebutAnim, { capture: true });
+      document.removeEventListener("transitionend", onFinAnim, { capture: true });
+      document.removeEventListener("transitioncancel", onFinAnim, { capture: true });
+      document.removeEventListener("animationstart", onDebutAnim, { capture: true });
+      document.removeEventListener("animationend", onFinAnim, { capture: true });
+      document.removeEventListener("animationcancel", onFinAnim, { capture: true });
+      mo?.disconnect();
+      ro?.disconnect();
       marquer(new Set());
       tampon?.destroy();
       copie?.destroy();

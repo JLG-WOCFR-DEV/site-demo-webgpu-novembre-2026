@@ -1,6 +1,7 @@
-import { E, O as t, S as n, T as r, a as i, b as a, c, f, g, h, i as u, l, m, n as p, o, r as d, s, t as _, u as v, x, y } from "./theme-DsWi8H7k.js";
+import { S, b as t, c as n, g as r, h as i, i as a, l as v, m, n as c, o as l, p, r as d, t as f, u, y } from "./theme-6wzytgOM.js";
+import { a as h, i as g, n as _, o, r as s, t as b } from "./stockage-DYCEqC5_.js";
 // src/nav/recherche.ts
-var b = {
+var x = {
 	œ: "oe",
 	Œ: "oe",
 	æ: "ae",
@@ -9,10 +10,10 @@ var b = {
 	"’": "'",
 	"‘": "'"
 };
-function S(e) {
+function Z(e) {
 	let t = "", n = [];
 	for (let r = 0; r < e.length; r++) {
-		let i = e[r], a = b[i] ?? i.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+		let i = e[r], a = x[i] ?? i.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 		for (let e of a) t += e, n.push(r);
 	}
 	return {
@@ -20,8 +21,8 @@ function S(e) {
 		origine: n
 	};
 }
-var C = (e) => S(e).texte, w = /[\s\-_·.,:;/'()«»"]+/, T = (e, t) => t === 0 || w.test(e[t - 1]);
-function Z(e, t) {
+var C = (e) => Z(e).texte, w = /[\s\-_·.,:;/'()«»"]+/, T = (e, t) => t === 0 || w.test(e[t - 1]);
+function E(e, t) {
 	if (Math.abs(e.length - t.length) > 1) return 2;
 	let n = Array.from({ length: e.length + 1 }, (e, n) => [n, ...Array(t.length).fill(0)]);
 	for (let e = 1; e <= t.length; e++) n[0][e] = e;
@@ -51,36 +52,36 @@ function O(e, t, n, r = 1e400) {
 				score: 0,
 				positions: []
 			};
-			let { texte: r, origine: i } = S(t.titre), a = r.split(w).filter(Boolean), c = (t.mots ?? []).map(C), f = C(t.texte ?? ""), g = /* @__PURE__ */ new Set(), h = 0;
+			let { texte: r, origine: i } = Z(t.titre), a = r.split(w).filter(Boolean), v = (t.mots ?? []).map(C), m = C(t.texte ?? ""), c = /* @__PURE__ */ new Set(), l = 0;
 			for (let e of n) {
-				let t = 0, n = [], u = (t) => n = Array.from({ length: e.length }, (e, n) => t + n);
-				if (r === e) t = 1e3, u(0);
-				else if (r.startsWith(e)) t = 800, u(0);
+				let t = 0, n = [], p = (t) => n = Array.from({ length: e.length }, (e, n) => t + n);
+				if (r === e) t = 1e3, p(0);
+				else if (r.startsWith(e)) t = 800, p(0);
 				else {
-					let i = r.indexOf(e), g = -1;
+					let i = r.indexOf(e), c = -1;
 					for (; i >= 0;) {
 						if (T(r, i)) {
-							g = i;
+							c = i;
 							break;
 						}
 						i = r.indexOf(e, i + 1);
 					}
-					if (g >= 0) t = 600 - g, u(g);
-					else if ((i = r.indexOf(e)) >= 0) t = 400 - i, u(i);
-					else if (c.some((t) => t.split(w).some((t) => t.startsWith(e)))) t = 350;
-					else if (c.some((t) => t.includes(e))) t = 260;
+					if (c >= 0) t = 600 - c, p(c);
+					else if ((i = r.indexOf(e)) >= 0) t = 400 - i, p(i);
+					else if (v.some((t) => t.split(w).some((t) => t.startsWith(e)))) t = 350;
+					else if (v.some((t) => t.includes(e))) t = 260;
 					else {
 						let i = e.length >= 2 ? D(r, e) : null;
-						i && i.trous <= Math.max(1, Math.floor(e.length / 2)) ? (t = 220 - i.trous * 20, n = i.positions) : e.length >= 4 && a.some((t) => Z(t.slice(0, e.length + 1), e) <= 1 || Z(t, e) <= 1) ? t = 180 : e.length >= 4 && c.some((t) => t.split(w).some((t) => Z(t, e) <= 1)) ? t = 140 : f.split(w).some((t) => t.startsWith(e)) ? t = 120 : e.length >= 3 && f.includes(e) && (t = 80);
+						i && i.trous <= Math.max(1, Math.floor(e.length / 2)) ? (t = 220 - i.trous * 20, n = i.positions) : e.length >= 4 && a.some((t) => E(t.slice(0, e.length + 1), e) <= 1 || E(t, e) <= 1) ? t = 180 : e.length >= 4 && v.some((t) => t.split(w).some((t) => E(t, e) <= 1)) ? t = 140 : m.split(w).some((t) => t.startsWith(e)) ? t = 120 : e.length >= 3 && m.includes(e) && (t = 80);
 					}
 				}
 				if (!t) return null;
-				h += t;
-				for (let e of n) g.add(i[e]);
+				l += t;
+				for (let e of n) c.add(i[e]);
 			}
 			return {
-				score: h - Math.min(40, t.titre.length) / 10,
-				positions: [...g].sort((e, t) => e - t)
+				score: l - Math.min(40, t.titre.length) / 10,
+				positions: [...c].sort((e, t) => e - t)
 			};
 		}(e, n(t));
 		a && i.push({
@@ -97,7 +98,7 @@ function O(e, t, n, r = 1e400) {
 }
 var k = (e) => typeof e.texte == "function" ? e.texte() : e.texte ?? "", A = (e) => Array.isArray(e) && e.every((e) => typeof e == "string");
 function j(e) {
-	return l(i.navRecents, [], A, e).slice(0, 8);
+	return h(b.navRecents, [], A, e).slice(0, 8);
 }
 var M = [
 	"aucune",
@@ -109,11 +110,11 @@ var M = [
 	expressif: "expressive"
 };
 function P(e) {
-	let t = c(i.douceurNiveau, e);
+	let t = g(b.douceurNiveau, e);
 	return M.includes(t ?? "") ? t : null;
 }
 function F(e, t = typeof document > "u" ? null : document.documentElement, n) {
-	let r = e === null ? (v(i.douceurNiveau, n), !0) : o(i.douceurNiveau, e, n);
+	let r = e === null ? (o(b.douceurNiveau, n), !0) : _(b.douceurNiveau, e, n);
 	return t && (e === null ? t.removeAttribute("data-douceur-defaut") : t.setAttribute("data-douceur-defaut", e)), typeof dispatchEvent == "function" && typeof CustomEvent == "function" && dispatchEvent(new CustomEvent("douceur:niveau", { detail: e })), r;
 }
 function I(e) {
@@ -205,7 +206,7 @@ async function K(e) {
 }
 var q = () => window.__presseMotion, J = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function Y(e) {
-	let n = (
+	let r = (
 	// src/nav/commandes.ts
 	function() {
 		let e = [], t = {
@@ -213,7 +214,7 @@ function Y(e) {
 				if (!/^[a-z0-9][a-z0-9:.-]*$/.test(t.id)) throw Error(`commande « ${t.id} » : identifiant mal formé`);
 				if (e.some((e) => e.id === t.id)) throw Error(`commande « ${t.id} » : identifiant déjà pris`);
 				if (!t.titre.trim()) throw Error(`commande « ${t.id} » : titre vide`);
-				t.raccourci && m(t.raccourci), e.push(t);
+				t.raccourci && n(t.raccourci), e.push(t);
 			},
 			retirer(t) {
 				let n = e.findIndex((e) => e.id === t);
@@ -227,15 +228,15 @@ function Y(e) {
 			}
 		};
 		return t;
-	})(), i = function(e) {
+	})(), v = function(e) {
 		let t = new URL(e, location.href).pathname, n = location.pathname.startsWith(t) ? location.pathname.slice(t.length) : location.pathname.split("/").pop() ?? "";
 		return n === "" || n.endsWith("/") ? `${n}index.html` : n;
-	}(e.base), c = (t) => void (location.href = e.base + t);
-	n.ajouter({
+	}(e.base), l = (t) => void (location.href = e.base + t);
+	r.ajouter({
 		id: "theme",
 		titre: "Basculer le thème clair / sombre",
 		groupe: "Affichage",
-		texte: () => `Menu, palette et Studio · ${u() === "sombre" ? "sombre" : "clair"}${d() ? "" : " (système)"}`,
+		texte: () => `Menu, palette et Studio · ${a() === "sombre" ? "sombre" : "clair"}${d() ? "" : " (système)"}`,
 		mots: [
 			"mode sombre",
 			"clair",
@@ -243,8 +244,8 @@ function Y(e) {
 			"couleurs"
 		],
 		icone: "theme",
-		executer: () => G(`Thème ${p()}.`)
-	}), n.ajouter({
+		executer: () => G(`Thème ${c()}.`)
+	}), r.ajouter({
 		id: "mouvement",
 		titre: J() ? "Rallumer les animations" : "Réduire les animations",
 		groupe: "Affichage",
@@ -256,14 +257,14 @@ function Y(e) {
 			"accessibilité"
 		],
 		icone: "mouvement",
-		disponible: () => !!q() && !r(),
+		disponible: () => !!q() && !y(),
 		executer: () => {
 			let e = q();
 			J() ? (e.reduit && e.reduire?.(!1), J() && e.set(!0)) : (e.force && e.set(!1), J() || e.reduire?.(!0)), G(J() ? "Mouvement réduit." : "Animations rallumées.");
 		}
 	});
-	for (let e of I({ dire: G })) n.ajouter(e);
-	if (n.ajouter({
+	for (let e of I({ dire: G })) r.ajouter(e);
+	if (r.ajouter({
 		id: "lien",
 		titre: "Copier le lien de cette page",
 		groupe: "Page",
@@ -275,15 +276,15 @@ function Y(e) {
 		],
 		icone: "lien",
 		executer: async () => G(await K(location.href) ? "Lien copié." : "Copie refusée par le navigateur.")
-	}), i !== "studio-effet.html") {
-		let e = x.filter((e) => e.accesStudio === "réglages" && (e.exemple === i || function(e) {
+	}), v !== "studio-effet.html") {
+		let e = i.filter((e) => e.accesStudio === "réglages" && (e.exemple === v || function(e) {
 			try {
 				return !!document.querySelector(e);
 			} catch {
 				return !1;
 			}
 		}(e.selecteur)));
-		for (let t of e) n.ajouter({
+		for (let t of e) r.ajouter({
 			id: `studio:${t.id}`,
 			titre: `Ouvrir dans le Studio : ${t.nom}`,
 			groupe: "Page",
@@ -294,29 +295,29 @@ function Y(e) {
 				t.id
 			],
 			icone: "studio",
-			executer: () => c(`studio-effet.html?effet=${t.id}`)
+			executer: () => l(`studio-effet.html?effet=${t.id}`)
 		});
 	}
-	let f = a(i, -1), g = a(i, 1);
-	return n.ajouter({
+	let p = m(v, -1), f = m(v, 1);
+	return r.ajouter({
 		id: "precedente",
 		titre: "Aller à la page précédente",
 		groupe: "Aller",
-		texte: f.name,
-		raccourci: r() ? "Maj+Gauche" : void 0,
+		texte: p.name,
+		raccourci: y() ? "Maj+Gauche" : void 0,
 		mots: ["précédent", "retour"],
 		icone: "precedente",
-		executer: () => c(f.href)
-	}), n.ajouter({
+		executer: () => l(p.href)
+	}), r.ajouter({
 		id: "suivante",
 		titre: "Aller à la page suivante",
 		groupe: "Aller",
-		texte: g.name,
-		raccourci: r() ? "Maj+Droite" : void 0,
+		texte: f.name,
+		raccourci: y() ? "Maj+Droite" : void 0,
 		mots: ["suivant"],
 		icone: "suivante",
-		executer: () => c(g.href)
-	}), e.ouvrirMenu && n.ajouter({
+		executer: () => l(f.href)
+	}), e.ouvrirMenu && r.ajouter({
 		id: "menu",
 		titre: "Menu des pages",
 		groupe: "Aller",
@@ -324,68 +325,68 @@ function Y(e) {
 		mots: ["pages", "navigation"],
 		icone: "menu",
 		executer: () => e.ouvrirMenu()
-	}), n.ajouter({
+	}), r.ajouter({
 		id: "presentation",
-		titre: r() ? "Quitter le mode présentation" : "Mode présentation",
+		titre: y() ? "Quitter le mode présentation" : "Mode présentation",
 		groupe: "Affichage",
 		texte: "Animations, sans débogage ; Maj + ← → entre les démos",
-		raccourci: r() ? "Maj+Echap" : void 0,
+		raccourci: y() ? "Maj+Echap" : void 0,
 		mots: ["conférence", "télécommande"],
 		icone: "presentation",
-		executer: () => E(!r())
-	}), n.ajouter({
+		executer: () => t(!y())
+	}), r.ajouter({
 		id: "debogage",
 		titre: "Débogage",
 		groupe: "Page",
 		texte: "Fil de fer, grille, capture vidéo",
 		mots: ["debug", "fil de fer"],
 		icone: "debogage",
-		executer: () => t(U ?? document.body)
-	}), n;
+		executer: () => S(U ?? document.body)
+	}), r;
 }
 function X(e, t) {
-	let r = [], i = Object.fromEntries(h.map((e) => [e.id, e.nom]));
-	for (let n of Y(e).lister()) r.push({
-		id: `cmd:${n.id}`,
+	let n = [], a = Object.fromEntries(v.map((e) => [e.id, e.nom]));
+	for (let r of Y(e).lister()) n.push({
+		id: `cmd:${r.id}`,
 		genre: "commande",
-		titre: n.titre,
-		texte: k(n),
-		mots: [...n.mots ?? [], n.groupe],
-		touches: n.raccourci ? f(n.raccourci, t) : void 0,
-		etiquette: n.groupe,
-		icone: n.icone ?? "effet",
-		commande: n
+		titre: r.titre,
+		texte: k(r),
+		mots: [...r.mots ?? [], r.groupe],
+		touches: r.raccourci ? l(r.raccourci, t) : void 0,
+		etiquette: r.groupe,
+		icone: r.icone ?? "effet",
+		commande: r
 	});
-	for (let e of y()) {
-		let t = e.id.startsWith("effet:"), n = t ? x.find((t) => t.id === e.effet) : void 0, a = n?.moteurOptionnel ? `${n.moteurOptionnel} en option` : n?.repliWebGPU ? "Fonctionne sans WebGPU" : void 0;
-		r.push({
+	for (let e of p()) {
+		let t = e.id.startsWith("effet:"), r = t ? i.find((t) => t.id === e.effet) : void 0, v = r?.moteurOptionnel ? `${r.moteurOptionnel} en option` : r?.repliWebGPU ? "Fonctionne sans WebGPU" : void 0;
+		n.push({
 			id: e.id,
 			genre: t ? "effet" : "page",
 			titre: e.nom,
 			texte: e.texte,
 			mots: e.mots,
-			etiquette: a ?? i[e.groupe],
+			etiquette: v ?? a[e.groupe],
 			icone: t ? "effet" : "page",
 			href: e.href
 		});
 	}
-	let a = /* @__PURE__ */ new Set();
-	for (let e of x) for (let t of e.attributs) {
-		if (a.has(t)) continue;
-		a.add(t);
-		let i = n(e);
-		r.push({
+	let m = /* @__PURE__ */ new Set();
+	for (let e of i) for (let t of e.attributs) {
+		if (m.has(t)) continue;
+		m.add(t);
+		let i = r(e);
+		n.push({
 			id: `attr:${t}`,
 			genre: "attribut",
 			titre: t,
-			texte: `${e.nom} · ${g[e.categorie]}`,
+			texte: `${e.nom} · ${u[e.categorie]}`,
 			mots: [e.nom, e.id],
 			etiquette: e.accesStudio === "réglages" ? "Studio" : i?.libelle,
 			icone: "attribut",
 			href: i?.href ?? e.exemple ?? "presse.html"
 		});
 	}
-	return r;
+	return n;
 }
 function e(e, t) {
 	if (H?.open) return Q();
@@ -396,7 +397,7 @@ function Q() {
 }
 function $(e, t) {
 	let n = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-	U = t, _(), document.querySelector(".pages-pop:popover-open")?.hidePopover();
+	U = t, f(), document.querySelector(".pages-pop:popover-open")?.hidePopover();
 	let r = H ??= function() {
 		let e = document.createElement("style");
 		e.textContent = V, document.head.append(e);
@@ -411,16 +412,16 @@ function $(e, t) {
 <p class="pal-vide" hidden></p>
 <div class="pal-pied" id="pal-aide"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span><span class="sr">; recherche sans accents, une faute tolérée.</span></div>
 <p class="sr" role="status" aria-live="polite" aria-atomic="true" id="pal-annonce"></p>`, document.body.append(t), t;
-	}(), a = r.querySelector("#pal-q"), c = r.querySelector("#pal-liste"), f = r.querySelector(".pal-vide"), g = r.querySelector("#pal-annonce"), h = X(e, n), u = [], l = -1, m = 0, p = (e, t = !0) => {
-		if (!u.length) {
-			l = -1, a.removeAttribute("aria-activedescendant");
+	}(), i = r.querySelector("#pal-q"), a = r.querySelector("#pal-liste"), v = r.querySelector(".pal-vide"), m = r.querySelector("#pal-annonce"), c = X(e, n), l = [], p = -1, d = 0, u = (e, t = !0) => {
+		if (!l.length) {
+			p = -1, i.removeAttribute("aria-activedescendant");
 			return;
 		}
-		l = (e + u.length) % u.length, u.forEach((e, t) => e.el.setAttribute("aria-selected", String(t === l)));
-		let n = u[l].el;
-		a.setAttribute("aria-activedescendant", n.id), t && n.scrollIntoView({ block: "nearest" });
-	}, o = () => {
-		let e = a.value, t = function(e, t) {
+		p = (e + l.length) % l.length, l.forEach((e, t) => e.el.setAttribute("aria-selected", String(t === p)));
+		let n = l[p].el;
+		i.setAttribute("aria-activedescendant", n.id), t && n.scrollIntoView({ block: "nearest" });
+	}, y = () => {
+		let e = i.value, t = function(e, t) {
 			let n = (e) => ({
 				titre: e.titre,
 				mots: e.mots,
@@ -462,8 +463,8 @@ function $(e, t) {
 					meilleur: i[0]?.score ?? -1e400
 				};
 			}).filter((e) => e.liste.length).sort((e, t) => t.meilleur - e.meilleur);
-		}(e, h), n = 0;
-		u = [], c.innerHTML = t.map((e, t) => {
+		}(e, c), n = 0;
+		l = [], a.innerHTML = t.map((e, t) => {
 			let r = e.liste.map(({ item: t, positions: r }) => {
 				let i = `pal-o-${n++}`, a = function(e, t) {
 					let n = new Set(t), r = [];
@@ -475,24 +476,24 @@ function $(e, t) {
 						});
 					}
 					return r;
-				}(t.titre, r).map((e) => e.marque ? `<mark>${B(e.texte)}</mark>` : B(e.texte)).join(""), c = t.commande?.disponible && !t.commande.disponible(), f = t.touches ? t.touches.map((e) => `<kbd>${B(e)}</kbd>`).join("") : t.etiquette ? B(t.etiquette) : "";
-				return `<div role="option" id="${i}" class="pal-o" data-id="${B(t.id)}" aria-selected="false"${c ? " aria-disabled=\"true\"" : ""}><span class="pal-i">${z(e.genre === "recents" ? "recent" : t.icone)}</span><span class="pal-t"><span class="pal-nom">${a}</span>${t.texte ? `<span class="pal-d">${B(t.texte)}</span>` : ""}</span><span class="pal-x" aria-hidden="true">${f}</span></div>`;
+				}(t.titre, r).map((e) => e.marque ? `<mark>${B(e.texte)}</mark>` : B(e.texte)).join(""), v = t.commande?.disponible && !t.commande.disponible(), m = t.touches ? t.touches.map((e) => `<kbd>${B(e)}</kbd>`).join("") : t.etiquette ? B(t.etiquette) : "";
+				return `<div role="option" id="${i}" class="pal-o" data-id="${B(t.id)}" aria-selected="false"${v ? " aria-disabled=\"true\"" : ""}><span class="pal-i">${z(e.genre === "recents" ? "recent" : t.icone)}</span><span class="pal-t"><span class="pal-nom">${a}</span>${t.texte ? `<span class="pal-d">${B(t.texte)}</span>` : ""}</span><span class="pal-x" aria-hidden="true">${m}</span></div>`;
 			}).join("");
 			return `<div role="group" aria-labelledby="pal-g-${t}"><div role="presentation" class="pal-g" id="pal-g-${t}">${L[e.genre]}</div>${r}</div>`;
 		}).join("");
-		let r = new Map(h.map((e) => [e.id, e]));
-		u = [...c.querySelectorAll("[role=\"option\"]")].map((e) => ({
+		let r = new Map(c.map((e) => [e.id, e]));
+		l = [...a.querySelectorAll("[role=\"option\"]")].map((e) => ({
 			el: e,
 			item: r.get(e.dataset.id)
-		})), f.hidden = u.length > 0, f.textContent = u.length ? "" : `Rien pour « ${e.trim()} ». Essayez un nom de page, d'effet ou un attribut (data-goo).`, a.setAttribute("aria-expanded", String(u.length > 0)), p(0), clearTimeout(m), m = window.setTimeout(() => {
-			g.textContent = u.length ? `${u.length} résultat${u.length > 1 ? "s" : ""}${e.trim() ? "" : ", récents et commandes d'abord"}. Flèches pour choisir, Entrée pour ouvrir.` : f.textContent;
+		})), v.hidden = l.length > 0, v.textContent = l.length ? "" : `Rien pour « ${e.trim()} ». Essayez un nom de page, d'effet ou un attribut (data-goo).`, i.setAttribute("aria-expanded", String(l.length > 0)), u(0), clearTimeout(d), d = window.setTimeout(() => {
+			m.textContent = l.length ? `${l.length} résultat${l.length > 1 ? "s" : ""}${e.trim() ? "" : ", récents et commandes d'abord"}. Flèches pour choisir, Entrée pour ouvrir.` : v.textContent;
 		}, e ? 350 : 60);
-	}, d = async (t, n = !1) => {
-		let r = u[t];
+	}, h = async (t, n = !1) => {
+		let r = l[t];
 		if (r && r.el.getAttribute("aria-disabled") !== "true") {
 			if (function(e, t) {
 				let n = [e, ...j(t).filter((t) => t !== e)].slice(0, 8);
-				return s(i.navRecents, n, t), n;
+				return s(b.navRecents, n, t), n;
 			}(r.item.id), r.item.commande) Q(), await r.item.commande.executer();
 			else if (r.item.href) {
 				let t = e.base + r.item.href;
@@ -500,26 +501,26 @@ function $(e, t) {
 			}
 		}
 	};
-	a.oninput = () => o(), a.onkeydown = (e) => {
+	i.oninput = () => y(), i.onkeydown = (e) => {
 		if (e.isComposing) return;
 		let t = n ? e.metaKey : e.ctrlKey;
-		e.key === "ArrowDown" ? (e.preventDefault(), p(l + 1)) : e.key === "ArrowUp" ? (e.preventDefault(), p(l - 1)) : e.key === "PageDown" ? (e.preventDefault(), p(Math.min(u.length - 1, l + 5))) : e.key === "PageUp" ? (e.preventDefault(), p(Math.max(0, l - 5))) : e.key === "Enter" ? (e.preventDefault(), d(l, t)) : e.key === "Escape" ? (e.preventDefault(), a.value ? (a.value = "", o()) : Q()) : e.key === "Tab" && e.preventDefault();
+		e.key === "ArrowDown" ? (e.preventDefault(), u(p + 1)) : e.key === "ArrowUp" ? (e.preventDefault(), u(p - 1)) : e.key === "PageDown" ? (e.preventDefault(), u(Math.min(l.length - 1, p + 5))) : e.key === "PageUp" ? (e.preventDefault(), u(Math.max(0, p - 5))) : e.key === "Enter" ? (e.preventDefault(), h(p, t)) : e.key === "Escape" ? (e.preventDefault(), i.value ? (i.value = "", y()) : Q()) : e.key === "Tab" && e.preventDefault();
 	}, r.onkeydown = (e) => {
 		e.key.toLowerCase() === "k" && (n ? e.metaKey : e.ctrlKey) && !e.shiftKey && (e.preventDefault(), Q()), e.stopPropagation();
-	}, r.onkeyup = (e) => e.stopPropagation(), c.onpointermove = (e) => {
-		let t = e.target.closest("[role=\"option\"]"), n = u.findIndex((e) => e.el === t);
-		n >= 0 && n !== l && p(n, !1);
-	}, c.onclick = (e) => {
-		let t = e.target.closest("[role=\"option\"]"), n = u.findIndex((e) => e.el === t);
-		n >= 0 && d(n, e.metaKey || e.ctrlKey);
-	}, c.onmousedown = (e) => e.preventDefault(), r.onclick = (e) => {
+	}, r.onkeyup = (e) => e.stopPropagation(), a.onpointermove = (e) => {
+		let t = e.target.closest("[role=\"option\"]"), n = l.findIndex((e) => e.el === t);
+		n >= 0 && n !== p && u(n, !1);
+	}, a.onclick = (e) => {
+		let t = e.target.closest("[role=\"option\"]"), n = l.findIndex((e) => e.el === t);
+		n >= 0 && h(n, e.metaKey || e.ctrlKey);
+	}, a.onmousedown = (e) => e.preventDefault(), r.onclick = (e) => {
 		e.target === r && Q();
 	}, r.oncancel = (e) => {
-		a.value && (e.preventDefault(), a.value = "", o());
+		i.value && (e.preventDefault(), i.value = "", y());
 	}, r.onclose = () => {
-		clearTimeout(m);
+		clearTimeout(d);
 		let e = U;
 		U = null, e?.isConnected && e.focus({ preventScroll: !0 });
-	}, a.value = "", h = X(e, n), o(), r.showModal(), a.focus();
+	}, i.value = "", c = X(e, n), y(), r.showModal(), i.focus();
 }
 export { e as basculerPalette, $ as ouvrir };

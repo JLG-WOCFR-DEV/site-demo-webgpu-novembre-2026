@@ -17,7 +17,7 @@ import { chapterPaper, PAPER_FLOATS, paperPack } from "./paper.ts";
 import { seuilHalo } from "./seuil-halo.ts";
 import { CUI, groupeDuType, IMPRESSION, KINDS_AT, LOURDS, masqueComposition, meilleureComposition, PAPER as GROUPE_PAPER, PETITS, RARES, STAGES_AT, TRAME } from "./composite-plein.ts";
 import { BLOOM, BOXES, composite, FLUID, GLYPH, INK, LAYERS, MAX_CHAPTERS, MAX_STAGES, PEEL, PEEL_X, PEEL_Y, FIRE, PLANE, PROC, SHEET, SIM, TRACE, TRACE_LAYERS, TRACE_SIZE, SCREEN_LAYER, MAX_TEARS } from "./wgsl.ts";
-import { renderScale } from "./governor.ts";
+import { budgetDecoratif, budgetMoteur, renderDpr } from "./governor.ts";
 import { cadence, CONTROLE_MS, Empreinte, garderScene, imageLegere, jusquALaTranche, type SceneRendue } from "./cadence.ts";
 import { EVENTS_REVEIL } from "./sommeil.ts";
 import { SlideTransitionPass, type VagueOptions } from "./slide-transition.ts";
@@ -550,7 +550,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
     } catch (err) {
       console.warn("[pli] atlas MTSDF indisponible", err);
     }
-    await text.preparer(Math.min(window.devicePixelRatio || 1, 2) * renderScale(false), () => !destroyed);
+    await text.preparer(renderDpr(false), () => !destroyed);
   })();
   texte$.catch(() => undefined);
 
@@ -646,8 +646,13 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
   const HERO_ARRIVEE_MS = 1300;
   let heroPerturbe = Number.NEGATIVE_INFINITY;
 
-  /* Calcul : encre */
-  const inkCount = innerWidth < 900 ? 16384 : 65536;
+  /* Calcul : encre (plafonné sur petite configuration, puis modulé par budgetDecoratif()) */
+  const petiteConfig =
+    typeof navigator !== "undefined" &&
+    typeof navigator.hardwareConcurrency === "number" &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 4;
+  const inkCount = innerWidth < 900 ? 16384 : petiteConfig ? 32768 : 65536;
   const inkBuf = device.createBuffer({ size: TAILLES.InkU, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const dropBuf = device.createBuffer({ size: inkCount * TAILLES.Drop, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   {
@@ -763,7 +768,13 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
         ],
       });
     }
-    hooks.onLayout?.({ glyphs: text.glyphCount, atlas: text.atlasGlyphs, msdf: text.msdfGlyphs, textures: images.bytes, drops: inkCount });
+    hooks.onLayout?.({
+      glyphs: text.glyphCount,
+      atlas: text.atlasGlyphs,
+      msdf: text.msdfGlyphs,
+      textures: images.bytes,
+      drops: budgetMoteur(BLOOM_LEVELS, inkCount).gouttesEncre,
+    });
   };
 
   /* ───── Cibles dépendantes de la taille ───── */
@@ -1248,7 +1259,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       return;
     }
     // Échelle tenue par le gouverneur (D2) : on perd un peu de netteté plutôt que des images.
-    const nextDpr = Math.min(window.devicePixelRatio || 1, 2) * renderScale(repris);
+    const nextDpr = renderDpr(repris);
     const w = Math.round(cssW * nextDpr);
     const h = Math.round(cssH * nextDpr);
     // Au calme : le moteur attend la tranche suivante du film, ou s'endort. Le gouverneur ne compte pas l'image qui
@@ -1884,6 +1895,9 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       if (!relance && inkVitesse < 0.01) inkVitesse = 0;
       if (relance && inkVitesse > 0.99) inkVitesse = 1;
     }
+    const budget = budgetDecoratif();
+    const bm = budgetMoteur(bloomSteps ? bloomSteps.down.length + 1 : BLOOM_LEVELS, inkCount, budget);
+    const activeInkCount = bm.gouttesEncre;
     const inkAnime = inkOn && !reduced && inkVitesse > 0;
     // Une simulation fait avancer un état qui vit sur le GPU : l'empreinte des données ne le voit pas, c'est un mouvement.
     simule = heroSim || inkAnime || (inkOn && reduced && !inkPrerolled) || !!fluidPlate;
@@ -1895,7 +1909,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       inkTime += dt * motionScale;
       const aspect = inkBox.height / Math.max(1, inkBox.width);
       const inside = inkInside;
-      inkData.set([dt * motionScale, inkTime, inkCount, aspect], 0);
+      inkData.set([dt * motionScale, inkTime, activeInkCount, aspect], 0);
       inkData.set([inkBox.left, inkBox.top, inkBox.width, inkBox.height], 4);
       inkData.set([(pointer.x - inkBox.left) / inkBox.width, ((pointer.y - inkBox.top) / inkBox.width), inside ? 1 : 0, settings.ink.stir], 8);
       inkData.set([pvx / inkBox.width, pvy / inkBox.width, settings.ink.flow, 2.4], 12);
@@ -1951,20 +1965,21 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
           force: [pvx / fr.width, pvy / fr.height],
           strength: settings.fluid.force,
           dry: settings.fluid.dry,
+          jacobi: bm.jacobiFluide,
         });
       }
       if (inkOn && inkBox) {
         cp.setPipeline(inkSimPipe);
         cp.setBindGroup(0, inkSimBind);
         if (inkAnime) {
-          cp.dispatchWorkgroups(Math.ceil(inkCount / 64));
+          cp.dispatchWorkgroups(Math.ceil(activeInkCount / 64));
         } else if (reduced && !inkPrerolled) {
           // Mouvement réduit : on laisse l'encre s'étaler une fois, hors champ,
           // puis l'image reste fixe.
           inkPrerolled = true;
           inkData[0] = 1 / 30;
           device.queue.writeBuffer(inkBuf, 0, inkData);
-          for (let i = 0; i < 240; i++) cp.dispatchWorkgroups(Math.ceil(inkCount / 64));
+          for (let i = 0; i < 240; i++) cp.dispatchWorkgroups(Math.ceil(activeInkCount / 64));
         }
       }
       cp.end();
@@ -2023,7 +2038,7 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
       if (inkOn) {
         scenePass.setPipeline(inkDrawPipe);
         scenePass.setBindGroup(1, inkDrawBind);
-        scenePass.draw(4, inkCount);
+        scenePass.draw(4, activeInkCount);
       }
       if (menuOpen) {
         for (const j of sheetJobs) {
@@ -2064,12 +2079,14 @@ async function monter(canvas: HTMLCanvasElement, hooks: EngineHooks, device: GPU
 
       if (c.bloom && bloomSteps) {
         runStep(bloomSteps.pre, 2, "both");
-        bloomSteps.down.forEach((s, i, a) =>
-          runStep(s, 3, a.length === 1 ? "both" : i === 0 ? "start" : i === a.length - 1 ? "end" : "none"),
-        );
-        bloomSteps.up.forEach((s, i, a) =>
-          runStep(s, 4, a.length === 1 ? "both" : i === 0 ? "start" : i === a.length - 1 ? "end" : "none"),
-        );
+        const nbPasses = Math.max(0, Math.min(bloomSteps.down.length, bm.niveauxBloom - 1));
+        for (let i = 0; i < nbPasses; i++) {
+          runStep(bloomSteps.down[i]!, 3, nbPasses === 1 ? "both" : i === 0 ? "start" : i === nbPasses - 1 ? "end" : "none");
+        }
+        const upStart = bloomSteps.up.length - nbPasses;
+        for (let i = 0; i < nbPasses; i++) {
+          runStep(bloomSteps.up[upStart + i]!, 4, nbPasses === 1 ? "both" : i === 0 ? "start" : i === nbPasses - 1 ? "end" : "none");
+        }
       }
     }
 
@@ -2385,6 +2402,7 @@ type FluidStep = {
   force: [number, number];
   strength: number;
   dry: number;
+  jacobi?: number;
 };
 
 async function createFluid(device: GPUDevice, sampler: GPUSampler) {
@@ -2494,7 +2512,9 @@ async function createFluid(device: GPUDevice, sampler: GPUSampler) {
       cp.setBindGroup(1, divBind);
       cp.dispatchWorkgroups(...wg(VEL_W, VEL_H));
       cp.setPipeline(jacPipe);
-      for (let i = 0; i < JACOBI; i++) {
+      // Nombre pair d'itérations pour que la pression finale retombe dans pA (lu par project).
+      const iterations = Math.max(2, Math.round((s.jacobi ?? JACOBI) / 2) * 2);
+      for (let i = 0; i < iterations; i++) {
         cp.setBindGroup(1, i % 2 === 0 ? jacAB : jacBA);
         cp.dispatchWorkgroups(...wg(VEL_W, VEL_H));
       }

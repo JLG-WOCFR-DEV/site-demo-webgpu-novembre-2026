@@ -21,6 +21,7 @@
  * portée, calculée à quart de résolution puis floutée, sous ce qui se soulève.
  */
 
+import { currentDpr, renderDpr } from "../gpu/governor.ts";
 import { demanderImage, pasFixes, reveiller } from "../gpu/rythme.ts";
 
 export type ClothMode = "drap" | "rideau" | "suspendu";
@@ -483,8 +484,10 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
     relaxBA = rb(posB, posA);
     sizeTargets();
   };
+  let curDpr = 1;
   const sizeTargets = () => {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = currentDpr();
+    curDpr = dpr;
     const cw = W + opts.margin * 2;
     const ch = H + opts.margin * 2;
     canvas.width = Math.round(cw * dpr);
@@ -558,6 +561,8 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
     lastTouch: () => touched,
     stop() {
       stopped = true;
+      annulerImage();
+      annulerImage = () => {};
       io.disconnect();
       for (const b of [posA, posB, prev, held, ubuf]) b.destroy();
       for (const t of [htmlTex, shadowTex, depthTex]) t.destroy();
@@ -580,16 +585,19 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
   let avant = t0;
   const pas = pasFixes(PAS, 4);
 
+  let annulerImage = () => {};
   const frame = () => {
     if (stopped) return;
     const now = performance.now();
     const r = `${api.mode} ${api.fabric} ${api.wind}`;
     if (r !== reglage || grab.state || api.wind) agite = now;
     reglage = r;
-    demanderImage(frame, !visible || now - Math.max(agite, touched) > POSEE ? "repos" : "fluide");
+    annulerImage = demanderImage(frame, !visible || now - Math.max(agite, touched) > POSEE ? "repos" : "fluide");
     const n = pas((now - avant) / 1000);
     avant = now;
     if (!visible || !n) return;
+    const nextDpr = renderDpr();
+    if (Math.abs(nextDpr - curDpr) > 1e-3) sizeTargets();
     const dt = PAS;
     const recall = grab.state ? 0 : Math.min(1, Math.max(0, (now - touched - 300) / 900));
     const modeI = MODES.indexOf(api.mode);
@@ -637,6 +645,6 @@ export async function createCloth(device: GPUDevice, canvas: HTMLCanvasElement, 
     pass.end();
     device.queue.submit([enc.finish()]);
   };
-  demanderImage(frame);
+  annulerImage = demanderImage(frame);
   return api;
 }

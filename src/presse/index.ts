@@ -1,6 +1,7 @@
 import "./presse.css";
 import { mountDebugPanel, setDebugCaps } from "../debug-panel.ts";
 import { createEngine, type Engine } from "../gpu/engine.ts";
+import { setQualityMode, type ModeQualite } from "../gpu/governor.ts";
 import { setMotionLevel, type MotionLevel } from "../motion-scale.ts";
 import { CUI_EFFECTS, type CuiEffect } from "../gpu/cui.ts";
 import { mountComponents } from "./components.ts";
@@ -29,6 +30,8 @@ export type PresseOptions = {
   effects?: Effect[];
   /** Intensité du mouvement de tous les effets. */
   motion?: MotionLevel;
+  /** Mode de qualité du gouverneur GPU (auto, eco, standard ou fixe). */
+  quality?: ModeQualite;
   /** Panneau de débogage (fil de fer, grille, capture). */
   debug?: boolean;
   /** Canvas à utiliser ; sinon, Presse en crée un, fixe, derrière la page. */
@@ -68,6 +71,7 @@ export async function presse(o: PresseOptions = {}): Promise<Presse> {
   settings.transition.style = ti >= 0 ? ti : 0;
   root.dataset.transition = TRANSITIONS[settings.transition.style];
   if (o.motion) setMotionLevel(o.motion);
+  if (o.quality) setQualityMode(o.quality, false);
   settings.cui.effect = Math.max(0, CUI_EFFECTS.indexOf(o.canvasUi ?? "aucun"));
   if (o.debug) mountDebugPanel();
 
@@ -189,6 +193,7 @@ export function presseFromHtml() {
     transition: (d.presseTransition as PresseOptions["transition"]) ?? undefined,
     effects: d.presseEffects ? (d.presseEffects.split(/\s+/).filter(Boolean) as Effect[]) : undefined,
     motion: (d.presseMotion as MotionLevel) ?? undefined,
+    quality: (d.presseQuality as ModeQualite) ?? undefined,
     debug: d.presseDebug !== undefined,
     canvasUi: (d.presseCanvasUi as CuiEffect) ?? undefined,
   });

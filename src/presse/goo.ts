@@ -46,6 +46,7 @@
  * redimensionnement, à l'arrivée des polices et quand une pièce change.
  */
 import { getDevice, onDeviceLost } from "../components/device.ts";
+import { currentDpr, renderDpr } from "../gpu/governor.ts";
 import { DUR, springStep, SPRINGS, type Spring } from "./tokens.ts";
 import { easeOf, type Ease } from "./timeline.ts";
 import { lireTemps } from "../registre/schema/index.ts";
@@ -630,7 +631,7 @@ class Goo {
     const gauche = Math.max(Math.floor(x0 - m), Math.floor(-bord));
     const droite = Math.min(Math.ceil(x1 + m), Math.floor(document.documentElement.clientWidth - bord));
     this.zone = { x: gauche, y: Math.floor(y0 - m), w: Math.max(1, droite - gauche), h: Math.ceil(y1 - y0 + 2 * m) };
-    this.dpr = Math.min(devicePixelRatio || 1, 2);
+    this.dpr = currentDpr();
     if (this.canvas) {
       const c = this.canvas;
       Object.assign(c.style, { left: `${this.zone.x}px`, top: `${this.zone.y}px`, width: `${this.zone.w}px`, height: `${this.zone.h}px` });
@@ -763,7 +764,8 @@ class Goo {
   }
   frame = (now: number) => {
     this.raf = 0;
-    if (this.aMesurer) this.mesurer();
+    const d = renderDpr();
+    if (this.aMesurer || Math.abs(d - this.dpr) > 1e-3) this.mesurer();
     const dt = fige ? 0 : Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const bouge = this.pas(dt, now) || fige;

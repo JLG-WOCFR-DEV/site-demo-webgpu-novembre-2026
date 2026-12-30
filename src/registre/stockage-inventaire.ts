@@ -20,6 +20,7 @@ export const ROLES: Record<keyof typeof CLES, string> = {
   diapoExport: "Créateur de diaporama : réglages du menu Exporter (JSON).",
   orbiteCourant: "Orbite : le réglage courant (écarts aux défauts, JSON).",
   orbiteReglages: "Orbite : réglages du panneau (JSON).",
+  qualiteRendu: "Mode de qualité du gouverneur GPU (« auto », « eco », « standard » ou « fixe »).",
 };
 
 /** Les clés que l'on ne renomme pas (lues par du code qui ne passe pas par ce module), avec la raison. */

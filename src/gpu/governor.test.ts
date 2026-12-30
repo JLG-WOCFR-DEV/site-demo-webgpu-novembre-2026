@@ -7,7 +7,17 @@ const g = globalThis as unknown as Record<string, unknown>;
 g.document = { hidden: false, documentElement: { dataset: {} } };
 g.devicePixelRatio = 2;
 Object.defineProperty(globalThis, "performance", { value: { now: () => T }, configurable: true });
-const { budgetDecoratif, governorState, renderScale } = await import("./governor.ts");
+const {
+  budgetDecoratif,
+  budgetMoteur,
+  currentDpr,
+  governorState,
+  maxDpr,
+  qualityMode,
+  renderDpr,
+  renderScale,
+  setQualityMode,
+} = await import("./governor.ts");
 
 /** n images de dt ms ; rend l'échelle finale. */
 const frames = (n: number, dt: number) => {
@@ -17,7 +27,7 @@ const frames = (n: number, dt: number) => {
 };
 
 test("gouverneur : un chargement lent ne dégrade pas ; une page qui dort regagne sa netteté", () => {
-  // Chargement : deux secondes d'images lentes (compilation, décodage) — on ne touche pas à l'échelle.
+  // Chargement : deux secondes d'images lentes (compilation, décodage), on ne touche pas à l'échelle.
   assert.equal(frames(1, 16.67), 1);
   assert.equal(frames(50, 40), 1);
   // Une vraie animation trop lourde, après le chargement : l'échelle baisse.
@@ -25,7 +35,7 @@ test("gouverneur : un chargement lent ne dégrade pas ; une page qui dort regagn
   const low = frames(150, 40);
   assert.ok(low < 1, `échelle ${low}`);
   // Puis la page dort presque tout le temps : de courts réveils fluides (une seconde d'images), séparés de 3 s
-  // de sommeil — les secondes fluides s'additionnent d'un réveil à l'autre.
+  // de sommeil : les secondes fluides s'additionnent d'un réveil à l'autre.
   let s = low;
   for (let k = 0; k < 60 && s < 1; k++) {
     T += 3000;
@@ -36,9 +46,8 @@ test("gouverneur : un chargement lent ne dégrade pas ; une page qui dort regagn
 
 test("gouverneur : l'heure de l'appel varie dans l'image, la cadence reste celle de l'écran", () => {
   // 60 Hz tenu, mais la boucle qui appelle renderScale() démarre plus ou moins tard dans l'image (d'autres rappels
-  // rAF passent avant elle) : de 0 à 6 ms. Mesurées à l'heure de l'appel, deux images voisines semblent séparées de
-  // 10,7 ms — « un écran à 90 Hz » — et chaque image à 16,7 ms paraît en retard. Mesurées à l'horodatage de l'image
-  // (document.timeline), elles sont à 16,7 ms : rien à baisser.
+  // rAF passent avant elle) : de 0 à 6 ms. Mesurées à l'horodatage de l'image (document.timeline), elles sont à
+  // 16,7 ms : rien à baisser.
   const doc = g.document as { timeline?: { currentTime: number } };
   let F = T;
   doc.timeline = { currentTime: F };
@@ -53,13 +62,21 @@ test("gouverneur : l'heure de l'appel varie dans l'image, la cadence reste celle
   assert.equal(s, 1, "60 Hz tenu : aucune raison de baisser l'échelle");
 });
 
-test("gouverneur : sur un écran à densité 1, jamais sous un pixel par pixel CSS", () => {
+test("gouverneur : sur un écran à densité 1, descend sous 1.0 jusqu'au plancher 0.65 puis remonte", () => {
   g.devicePixelRatio = 1;
   T += 5000;
   frames(200, 16.67);
   const s = frames(400, 45);
+  assert.ok(s < 1, `en DPR 1 sous charge, l'échelle doit baisser sous 1.0 (obtenu ${s})`);
+  assert.ok(s >= 0.65, `en DPR 1, le plancher doit rester >= 0.65 (obtenu ${s})`);
+  // Remontée à 1.0 quand la cadence redevient fluide.
+  let up = s;
+  for (let k = 0; k < 60 && up < 1; k++) {
+    T += 3000;
+    up = frames(60, 16.67);
+  }
   g.devicePixelRatio = 2;
-  assert.equal(s, 1, "le texte resterait sans ses traits");
+  assert.equal(up, 1, "l'échelle doit remonter à 1 une fois la cadence retrouvée");
 });
 
 test("gouverneur : la cadence film au repos (une image par 24e de seconde, après attente) ne baisse pas la netteté", () => {
@@ -108,4 +125,41 @@ test("gouverneur (Lot 14b) : palier 165 Hz, budget décoratif réduit d'abord, m
   assert.equal(fixe.echantillonsDecor, 1);
   assert.equal(fixe.echelleRendu, 1);
   delete doc.documentElement.dataset.presseQuality;
+});
+
+test("gouverneur : modes de qualité (auto / eco / standard) et budget moteur", () => {
+  g.devicePixelRatio = 2;
+  setQualityMode("eco", false);
+  assert.equal(qualityMode(), "eco");
+  assert.equal(maxDpr(), 1);
+  assert.ok(currentDpr() <= 1, `currentDpr en mode éco devrait être <= 1 (obtenu ${currentDpr()})`);
+  assert.ok(renderDpr(true) <= 1, "renderDpr en mode éco plafonne à 1");
+  const bEco = budgetDecoratif();
+  assert.equal(bEco.palier, "sobre");
+  assert.equal(bEco.echelleFlou, 0.5);
+  assert.equal(bEco.echantillonsDecor, 0.5);
+  assert.deepEqual(budgetMoteur(5, 65536, bEco), { jacobiFluide: 10, niveauxBloom: 3, gouttesEncre: 32768 });
+
+  setQualityMode("standard", false);
+  assert.equal(qualityMode(), "standard");
+  assert.equal(maxDpr(), 2);
+  assert.equal(currentDpr(), 2);
+  const bStd = budgetDecoratif();
+  assert.equal(bStd.palier, "plein");
+  assert.equal(bStd.echelleFlou, 1);
+  assert.equal(bStd.echantillonsDecor, 1);
+  assert.deepEqual(budgetMoteur(5, 65536, bStd), { jacobiFluide: 20, niveauxBloom: 5, gouttesEncre: 65536 });
+
+  assert.deepEqual(
+    budgetMoteur(5, 65536, { palier: "flou-reduit", echelleFlou: 0.65, echantillonsDecor: 1, echelleRendu: 1, netteteTexte: 1 }),
+    { jacobiFluide: 12, niveauxBloom: 4, gouttesEncre: 65536 },
+  );
+
+  // Paramètre URL ?presse-quality=eco
+  setQualityMode(null, false);
+  g.location = { search: "?presse-quality=eco" };
+  assert.equal(qualityMode(), "eco");
+  assert.equal(maxDpr(), 1);
+  delete g.location;
+  assert.equal(qualityMode(), "auto");
 });

@@ -181,7 +181,7 @@ function D(e) {
 	let r = null, i = null, a = !1, o = (t) => {
 		t && console.warn("[presse] espace sans WebGPU", t), e.classList.add("espace-sans");
 	};
-	navigator.gpu ? import("./espace-B7-xLMjO.js").then((t) => {
+	navigator.gpu ? import("./espace-Be6SZXoI.js").then((t) => {
 		a || (i = t.espace(e, n, (e) => r = e, o));
 	}, o) : o();
 	let s = {

@@ -23,7 +23,7 @@ import { frameInterval, timeScale } from "../../gpu/clock.ts";
 import { motionScale } from "../../motion-scale.ts";
 import { claimFlight, type Flight, onArrive, onLeave, onSource, type Source } from "../../presse/flight.ts";
 import { drawCover, onSnapshot, painted } from "../../presse/sweep.ts";
-import { renderScale } from "../../gpu/governor.ts";
+import { renderDpr } from "../../gpu/governor.ts";
 import { SPRINGS, springStep } from "../../presse/tokens.ts";
 import { lintOn, lintSample } from "../../presse/motion-lint.ts";
 import { getDevice } from "../device.ts";
@@ -1300,7 +1300,7 @@ export function mount(root: HTMLElement) {
       const b = box();
       // Échelle du rendu tenue par le gouverneur (D2) : la cadence d'abord, la netteté ensuite.
       // Au sortir d'une attente (sommeil, cadence film), l'écart n'est pas une image lente : le gouverneur ne le compte pas.
-      const dpr = Math.min(devicePixelRatio || 1, 2) * renderScale(sleep?.woke);
+      const dpr = renderDpr(sleep?.woke);
       const PW = Math.round(b.W * dpr);
       const PH = Math.round(b.H * dpr);
       if (canvas.width !== PW || canvas.height !== PH) {
