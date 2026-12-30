@@ -11,6 +11,7 @@
  * préparé (src/gpu/prechauffe-webgl.ts), et une vidéo relue sur le fil principal (src/gpu/lire-image.ts). Refuse aussi une
  * photo téléchargée dans son fichier d'origine alors que `npm run images` en a préparé des versions légères.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";

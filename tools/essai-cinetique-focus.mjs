@@ -21,6 +21,7 @@
  *            toujours la sortie puis l'entrée ; le focus reste sur le même nœud pendant et après.
  * Sortie : 0 si tout passe, 1 sinon.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import http from "node:http";

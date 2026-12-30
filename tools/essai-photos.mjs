@@ -9,6 +9,7 @@
  * galerie rangent leurs photos dans une seule planche, une couche par photo ; après une perte de la carte graphique,
  * l'ancienne est libérée et une neuve la remplace, au complet. Jamais d'erreur WebGPU.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";

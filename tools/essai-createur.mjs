@@ -7,6 +7,7 @@
  * Chaque modification réécrit le HTML des listes. Après chaque geste, le focus doit être sur l'élément attendu, jamais
  * sur <body>. Une liste n'a qu'un arrêt de Tab pour ses lignes, et une option de liste ne contient aucun bouton.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";
 

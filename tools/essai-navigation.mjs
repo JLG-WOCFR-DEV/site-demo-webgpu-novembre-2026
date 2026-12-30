@@ -12,6 +12,7 @@
  * S'ajoutent des cas dirigés : Retour hors ligne, arrivée du vol sur la photo, double clic, accueil → fiche, filtres retrouvés.
  * Une suite en échec affiche sa graine : la relancer avec `--graine` rejoue la même.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

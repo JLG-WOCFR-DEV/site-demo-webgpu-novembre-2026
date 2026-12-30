@@ -21,6 +21,7 @@
  * Par défaut, Chromium demande le vrai GPU (headless avec --enable-unsafe-webgpu) ; --logiciel force SwiftShader
  * (les temps n'ont alors rien de réel, les comptes restent justes). L'adaptateur obtenu est affiché.
  */
+import "./carte.mjs"; // prend son tour : gpu mesure
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { writeFileSync } from "node:fs";

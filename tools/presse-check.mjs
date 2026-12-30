@@ -12,6 +12,7 @@
 //   (le serveur de prévisualisation doit tourner : npx vite preview --port 4173)
 //
 // Rapport : test-results/check/rapport.md ; arbres : test-results/check/<page>.tree.json.
+import "./carte.mjs"; // prend son tour : gpu essai
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";

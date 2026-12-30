@@ -40,6 +40,7 @@
  *               intervalles, observateurs (hors `veille` et `vigie`, intermittents) et canvas revenus à leur nombre
  *               d'avant la perte (pas d'effet monté deux fois) ; aucune erreur de page ni promesse rejetée non tenue
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

@@ -18,6 +18,7 @@
  * Hors du relevé, comme dans WCAG : commandes désactivées, décor (`aria-hidden`), texte recouvert ou caché.
  * `--tout` affiche aussi les textes à moins de 5:1 ; `--vues dossier` y range une vignette de chaque constat, avec le texte puis sans.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

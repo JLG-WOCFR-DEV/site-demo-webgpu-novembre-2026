@@ -5,6 +5,7 @@
  *
  *   npm run build && npm run essai:cimaise [-- --dossier dist]
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";

@@ -4,6 +4,7 @@
  * capture par étape.
  *   node tools/tour.mjs <dossier> [--w 1440] [--h 900] [--dpr 1] [--nogpu] [--reduced] [--only regex]
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

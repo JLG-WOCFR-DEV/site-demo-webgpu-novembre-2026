@@ -15,6 +15,7 @@
  *   erreurs   erreurs de page, de console et GPU
  * Deux passages : mouvement réduit (comparaison au pixel), puis mouvement ordinaire (délai, saccade, erreurs).
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

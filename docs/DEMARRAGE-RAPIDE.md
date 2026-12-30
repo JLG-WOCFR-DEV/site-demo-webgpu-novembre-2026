@@ -74,6 +74,10 @@ npm run essai:demarrage
 npm run essai:photos
 ```
 
+Ces essais ouvrent un navigateur sans fenêtre et se servent de la carte graphique. Sur un poste qui a la file d'attente
+`gpu`, chacun y prend son tour tout seul (`tools/carte.mjs`). S'il échoue pendant qu'un autre programme occupe la carte, il
+finit par « CARTE OCCUPÉE », avec le nom du programme, et le code 75 au lieu de 1 : relancer avant de chercher un défaut.
+
 Si le binaire natif `presse-cli` est compilé (`cargo build -p presse-cli`), la commande vérifie automatiquement le site généré avant sa promotion atomique sur disque :
 
 ```powershell

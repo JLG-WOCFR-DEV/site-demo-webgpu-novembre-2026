@@ -15,6 +15,7 @@
  * page refusée est revue une fois, seule : douze à la fois saturent la carte graphique, et une simulation saute alors des
  * images exprès.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { demarrerServeurStatique } from "../src/vitrine/site-disque.ts";

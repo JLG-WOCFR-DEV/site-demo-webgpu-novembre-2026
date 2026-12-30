@@ -26,6 +26,8 @@ npm test                    # tests node:test, sans GPU
 npm run valider             # valide chaque page (0 erreur exigé)
 npm run build               # dist/
 npm run -s presse -- effet <id>      # interroger le registre sans lire la doc (aussi : parametres, chercher, valider)
+# npm run essai:* : contrôles dans un navigateur. Code 75 = carte graphique occupée, à relancer (docs/DEMARRAGE-RAPIDE.md)
+# Un nouvel outil qui ouvre un navigateur importe tools/carte.mjs en premier
 npm run gpu:verifier        # compile dans Dawn le WGSL créé par les pages (pilote Vulkan logiciel requis)
 ```
 

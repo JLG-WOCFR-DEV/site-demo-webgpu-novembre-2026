@@ -17,6 +17,7 @@
  *   5. Si dist/ est construit : Sampler Studio (« ouvrir une fiche » → Folio) et Studio d'effet
  *      (panneau Séquence 3 pistes + Vérification, modification au clavier +50 ms).
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

@@ -19,6 +19,7 @@
  * passe avant le moteur dans chaque image : un écart de compteurs relevé à l'image n est celui de l'image moteur qui
  * suit le relevé n − 1 ; le délai est compté jusqu'à ce relevé-là.
  */
+import "../carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";

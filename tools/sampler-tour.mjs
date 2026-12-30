@@ -3,6 +3,7 @@
  * Recette du sampler : un échantillon par catégorie (ou ceux passés en --only).
  *   node tools/sampler-tour.mjs <dossier> [--only id1,id2] [--w 1440] [--h 900] [--nogpu]
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

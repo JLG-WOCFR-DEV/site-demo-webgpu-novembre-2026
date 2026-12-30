@@ -12,6 +12,7 @@
  *
  * À relancer quand une de ces scènes change. Il faut un GPU et le Chrome installé.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

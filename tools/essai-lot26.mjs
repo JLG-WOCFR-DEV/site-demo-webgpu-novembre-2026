@@ -10,6 +10,7 @@
  *   étapes de rendu, octets estimés et p50/p95 ;
  * - 26b : comparaison mode adaptatif vs `data-presse-quality="fixe"` et vérification `netteteTexte === 1`.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";

@@ -3,6 +3,7 @@
  * Recette des matières (leçon 06.1) : vue d'ensemble, puis gestes du pointeur.
  *   node tools/matter-tour.mjs <dossier> [--w 1440] [--h 900] [--dpr 1] [--nogpu] [--reduced] [--from givre]
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

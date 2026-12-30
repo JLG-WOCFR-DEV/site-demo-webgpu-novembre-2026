@@ -9,6 +9,7 @@
  * servi seul. Partout : aucun fichier manquant, aucune erreur, le moteur allumé, rien qui déborde à 320, 360, 768 et
  * 1280 px, avec WebGPU, sans WebGPU et sans JavaScript. Puis `essai-contrastes.mjs` relève le contraste de chaque texte sur les pixels réels.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -129,8 +130,8 @@ try {
 
 // Les contrastes, par l'essai qui les mesure déjà pour dist/ et pour les sites publics.
 const code = await new Promise((fin) =>
-  spawn(process.execPath, ["--experimental-strip-types", "--no-warnings=ExperimentalWarning", "tools/essai-contrastes.mjs", "--dossier", tmp, "--recursif", "--defile"], { stdio: "inherit" }).on("close", fin),
+  spawn(process.execPath, ["--experimental-strip-types", "--no-warnings=ExperimentalWarning", "tools/essai-contrastes.mjs", "--dossier", tmp, "--recursif", "--defile"], { stdio: "inherit" }).on("close", (c) => fin(c ?? 1)),
 );
 if (echecs.length) console.error([...new Set(echecs)].join("\n"));
-if (code || echecs.length) process.exit(1);
+if (code || echecs.length) process.exit(echecs.length ? 1 : code);
 console.log(`OK modèles : ${sites.size} sites exportés, ${vues} vues sans débordement ni erreur.`);

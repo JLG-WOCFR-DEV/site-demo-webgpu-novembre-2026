@@ -10,6 +10,7 @@
  * chaque site du Créateur, vue avec et sans WebGPU : l'effet ne doit pas la brûler (le halo des pages sombres l'a fait). Les scènes propres à chaque site sont traversées
  * par `essai-scenes.mjs`.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

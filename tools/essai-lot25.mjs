@@ -5,6 +5,7 @@
  *
  *   node tools/essai-lot25.mjs
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

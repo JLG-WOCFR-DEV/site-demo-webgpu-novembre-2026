@@ -5,6 +5,7 @@
  *        [--nogpu] [--reduced] [--mouse x,y] [--eval "js"] [--url …]
  * WebGPU via SwiftShader (rendu logiciel) ; --nogpu force le repli HTML.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { existsSync, writeFileSync } from "node:fs";
 

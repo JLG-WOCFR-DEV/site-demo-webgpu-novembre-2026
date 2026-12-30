@@ -24,6 +24,7 @@
  *   recharge recharge au milieu de la section : la position est restaurée, --p juste dès la première image.
  * Sortie : 0 si tout passe, 1 sinon.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import http from "node:http";
 import { readFile, writeFile } from "node:fs/promises";

@@ -21,6 +21,7 @@
  *   réduit         prefers-reduced-motion : pas de transition native ; le vol JS pose l'image sans voler.
  * Sortie : 0 si tout passe, 1 sinon.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import http from "node:http";
 import { readFile, writeFile } from "node:fs/promises";

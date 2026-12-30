@@ -12,6 +12,7 @@
  * 4. Depuis la même archive (Lot 24), type ce projet en mode strict (`NodeNext` puis `bundler`, bibliothèques comprises),
  *    vérifie que deux imports faux sont refusés, construit une application Vite et l'exécute dans Chrome sans fenêtre.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";

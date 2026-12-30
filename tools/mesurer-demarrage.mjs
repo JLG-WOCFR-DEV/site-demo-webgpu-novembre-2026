@@ -58,6 +58,7 @@
  * dernière avant gl-on, la première après, +250 ms, la dernière), en PNG, pour les regarder.
  * --dist dossier : sert ce dossier au lieu de dist/ (comparer deux constructions sur la même machine).
  */
+import "./carte.mjs"; // prend son tour : gpu mesure
 import { chromium } from "playwright";
 import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

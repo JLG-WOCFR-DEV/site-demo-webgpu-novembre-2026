@@ -23,6 +23,7 @@
  * Puis, une fois : l'éligibilité des liens (page d'essai servie par l'outil : quels liens survolés sont préchargés),
  * le coût en octets d'un survol sans clic, et le repli (préchargement refusé par le serveur : la navigation se fait).
  */
+import "./carte.mjs"; // prend son tour : gpu mesure
 import { chromium } from "playwright";
 import http from "node:http";
 import { readFile, writeFile } from "node:fs/promises";

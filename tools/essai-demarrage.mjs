@@ -9,6 +9,7 @@
  * Créateur, déballé, s'ouvre au complet.
  * `--visites n` ajoute le délai médian avant le moteur, sur n visites sans cache à 10 Mbit/s.
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

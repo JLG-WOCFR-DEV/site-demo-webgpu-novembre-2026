@@ -11,6 +11,7 @@
 //   node tools/visual/run.mjs --files=1       une page à la fois (4 par défaut)
 // Chaque page est aussi rendue sans WebGPU (`nogpu`) : c'est ce que voient Firefox (hors Windows) et Safari avant 26.
 // Variables : PORT (4173), PW_CHROMIUM (binaire), VISUAL_THRESHOLD (part de pixels différents tolérée, 0,004).
+import "../carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";

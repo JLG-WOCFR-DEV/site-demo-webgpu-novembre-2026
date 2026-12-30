@@ -3,6 +3,7 @@
  * Recette de « Huit regards » : chaque regard, puis quelques entrées.
  *   node tools/kstyles-tour.mjs <dossier> [--w 1280] [--h 800] [--only 0,3] [--entries]
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import { chromium } from "playwright";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -13,6 +13,7 @@
  * Ces deux moteurs n'ont pas WebGPU sans fenêtre : on voit ici le repli. Les shaders se vérifient avec gpu:verifier (Naga,
  * le compilateur de Firefox) et les effets sur un appareil réel (docs/ESSAI-APPAREILS.md).
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as playwright from "playwright";

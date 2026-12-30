@@ -5,6 +5,7 @@
  *
  *   node tools/essai-textures.mjs [--captures <dossier>]
  */
+import "./carte.mjs"; // prend son tour : gpu essai
 import assert from "node:assert/strict";
 import path from "node:path";
 import { chromium } from "playwright";
